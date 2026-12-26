@@ -47,6 +47,7 @@ def stand_in():
 
 def build():
     g = Street(); m = g.tile_mesh(0, 0); far = g.tile_mesh(0, 0, lod=1); os.makedirs(OUT, exist_ok=True); g.tile_mesh(0, 0)
+    from PIL import Image; sys.path.insert(0, os.path.join(ROOT, "Runtime", "nature")); import cover_mask; soft = U([g.cl[k] for k in ("median", "lawn")]); Image.fromarray(cover_mask.mask(256, 1024, lawn=[np.asarray(p.exterior.coords) * [1, -1] for p in W.polys(soft)], hard=[np.asarray(p.exterior.coords) * [1, -1] for p in W.polys(box(-9, -300, 300, 9).difference(soft)) if not p.interiors])).save(os.path.join(OUT, "lawn.png"))
     v = getattr(g, "verge_mesh", C.Mesh()); n = C.write_glb(os.path.join(OUT, "street.glb"), {"ground": m, "verge": v}); tri = {k: sum(len(p[1]) for p in v) for k, v in {**m.parts, **v.parts}.items()}
     print("near", n, tri, "far", far.tris()); return g, m, far
 
@@ -55,9 +56,9 @@ def check(g, m):
     def ok(name, v, info=""):
         nonlocal bad; print("ok  " if v else "FAIL", name, info); bad += not v
     J = {**m.joined(), **g.verge_mesh.joined()}; P, F, N, uv, uv2 = J["pavement"][:5]; cr = lambda V, F: (lambda u, w: u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0])(V[F[:, 1], :2] - V[F[:, 0], :2], V[F[:, 2], :2] - V[F[:, 0], :2]); area = lambda V, F: float(np.abs(cr(V, F)).sum() / 2)
-    A = area(P, F); want = g.cl["pave"].area; ok("pavement covers its ground once", abs(A - want) < .01 * want, (round(A, 1), round(want, 1)))
+    A = area(P, F); want = g.cl["pave"].difference(g.car.buffer(.10, quad_segs=2)).area; ok("pavement covers its ground once", abs(A - want) < .01 * want, (round(A, 1), round(want, 1)))
     b = uv2[F[:, 0], 1] == 1; t = F[b]; L = np.linalg.norm(P[t][:, [1, 2, 0], :2] - P[t][..., :2], axis=2); U_ = np.linalg.norm(uv[t][:, [1, 2, 0]] - uv[t], axis=2); k = L > .3
-    ok("slabs beside the kerb are to scale (the outer row of a corner is squeezed by up to a third)", np.mean(np.abs(U_[k] / L[k] - 1) < .42) > .97, round(float(np.mean(np.abs(U_[k] / L[k] - 1) < .42)), 3)); share = area(P, t) / g.car.intersection(box(0, -256, 256, 0)).buffer(W.SLAB).intersection(g.cl["pave"]).area; ok("the row beside the kerb has no holes", share > .97, round(share, 3))
+    ok("slabs beside the kerb are to scale (the outer row of a corner is squeezed by up to a third)", np.mean(np.abs(U_[k] / L[k] - 1) < .42) > .97, round(float(np.mean(np.abs(U_[k] / L[k] - 1) < .42)), 3)); share = area(P, t) / g.car.intersection(box(0, -256, 256, 0)).buffer(W.SLAB).difference(g.car.buffer(.10)).intersection(g.cl["pave"]).area; ok("the row beside the kerb has no holes", share > .97, round(share, 3))
     V, T, _, ku, k2 = J["kerb"][:5]; q = np.abs(k2[T[:, 0], 0]) < 1; drains = q.sum() / 8; ok("street drains stand on full kerbs", drains >= 2 and (k2[T[q]][..., 1] > .98).all(), drains)
     pts = V[np.abs(V[:, 2] - g.H(V[:, :2])) < .001][:, :2]; s = g.along(pts)[0]; i = np.abs(V[:, 2] - g.H(V[:, :2])) < .001; d = (ku[i, 0] - s) % W.STONES; d = np.minimum(d, W.STONES - d); ok("kerb joints are in step with the slabs", np.quantile(d, .99) < .02, round(float(np.quantile(d, .99)), 4))
     Q, _, _, vu, _, col = J["verge"][:6]; up = Q[:, 2] - g.H(Q[:, :2]) - g.kerb_h(Q[:, :2]); ok("turf stays between the stone and a hand's breadth above", up.min() > -.05 and up.max() < .12, (round(float(up.min()), 3), round(float(up.max()), 3)))

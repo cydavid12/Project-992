@@ -10,8 +10,9 @@ uniform vec3 kerb_albedo : source_color = vec3(0.66, 0.63, 0.57);
 uniform vec3 main_a : source_color = vec3(0.70, 0.36, 0.30);
 uniform vec3 main_b : source_color = vec3(0.80, 0.56, 0.48);
 uniform vec3 band_a : source_color = vec3(0.82, 0.62, 0.54);
-uniform vec3 plain_a : source_color = vec3(0.60, 0.585, 0.55);        // uncoloured concrete: repaired slabs, and every slab west of plain_west
-uniform float plain_west = -1000000.0;           // world x; west of it the town casts plain grey pavements (Miami: the mainland; the coloured ones belong to the beach)
+uniform vec3 plain_a : source_color = vec3(0.60, 0.585, 0.55);        // uncoloured concrete: repaired slabs, and every slab further than tint_reach from the coloured street
+uniform vec4 tint_line = vec4(0.0);              // the coloured street as a line, world x, z to x, z (Miami: Ocean Drive from 5th to 15th Street); all other pavements are plain grey
+uniform float tint_reach = 1000000.0;            // metres to either side of it; the default colours every pavement of a place
 uniform vec3 tactile_albedo : source_color = vec3(0.84, 0.62, 0.12);
 uniform vec3 bed_albedo : source_color = vec3(0.24, 0.20, 0.13);
 uniform vec2 panel = vec2(1.5, 1.5);             // cast joints along and across, 0 = the scan has its own
@@ -26,7 +27,7 @@ float slot(float d, float w, float fw) { return (1. - smoothstep(w - .5 * fw, w 
 void fragment() {
 	int sf = SURF; float s = UV.x, x = UV.y, e = KERB_DIST; vec2 p = wpos.xz; float up = wn0.y, view = length(VERTEX); bool flat_ = up > .6, cast_ = (sf == 1 || sf == 2) && panel.x > 0., near = view < 25.;
 	float slow = vnoise(p * .3), mid = vnoise(p * 1.3 + 9.);
-	vec2 px = dFdx(UV), py = dFdy(UV), fw = max(abs(px) + abs(py), vec2(.0008)); vec3 wx = dFdx(wpos), wy = dFdy(wpos);
+	vec2 px = dFdx(UV), py = dFdy(UV), fw = max(abs(px) + abs(py), vec2(.0008)); mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wx = iv * dFdx(VERTEX), wy = iv * dFdy(VERTEX);
 	// which way s and x run in the world: paving follows the kerb, so it is not the same everywhere
 	vec3 ts, tx;
 	if (flat_) { float det = wx.x * wy.z - wx.z * wy.x; vec2 a = vec2(wy.z, -wy.x) / (abs(det) < 1e-12 ? 1e-12 : det), b = vec2(-wx.z, wx.x) / (abs(det) < 1e-12 ? 1e-12 : det); vec2 gs = a * px.x + b * py.x, gx = a * px.y + b * py.y; ts = vec3(gs.x, 0., gs.y); tx = vec3(gx.x, 0., gx.y); ts /= max(length(ts), 1e-5); tx /= max(length(tx), 1e-5); }
@@ -41,21 +42,24 @@ void fragment() {
 	if (cast_ || sf == 3 || own) { vec3 u = vec3(q / T, float(L)); vec4 a = texture(pave_ah, u), n = texture(pave_nra, u); S = Scan(a.rgb / .18, a.a, n.rg * 2. - 1., n.b, n.a); }
 	else S = scan(pave_ah, pave_nra, float(L), q / T, vnoise(p * .21));
 	vec4 W = texture(wear_tex, p / 13.); float gum = W.a; if (near) gum = max(gum, .8 * texture(wear_tex, p.yx / 5.3 + .4).a);
-	vec3 mac = texture(macro_ah, vec3(p / 23., 0.)).rgb / .18;
+	vec3 mac = texture(macro_ah, vec3(p / 23., 0.)).rgb / .18; mac = mix(vec3(dot(mac, vec3(.333))), mac, .25);      // the blotches of the aerial scan, not its brown
 
 	vec3 base = kerb_albedo, m = vec3(0.); float joint = 0., clean = 1., moss = 0., rough = mix(.82, S.r, .5), ao = mix(1., S.ao, .6), spec = .45, porous = .85, keepn = 1.; vec2 tilt = vec2(0.);
 	if (cast_) {
-		float plain = max(step(p.x, plain_west), step(h, .07) * detail);           // one slab in fourteen was cast again: grey, cleaner
-		clean = h < .07 ? .45 : 1.;
-		base = sf == 2 ? band_a : mix(main_a, main_b, step(.62, h11(floor(id.x / panel_every) + SEED * 13. + floor(id.y / 3.) * 3.1))); base = mix(base, plain_a, plain);
-		base *= .86 + .22 * r1.x + .05 * (1. - clean);
+		vec2 o_ = p - ts.xz * l.x - tx.xz * l.y - tint_line.xy, ab = tint_line.zw - tint_line.xy; float off = length(o_ - ab * clamp(dot(o_, ab) / max(dot(ab, ab), 1.), 0., 1.));      // from the middle of the slab: the colour changes at a joint
+		float again = step(h, .07) * detail, plain = max(step(tint_reach, off), again), pour = h11(floor(id.x / panel_every) + SEED * 13. + floor(id.y / 3.) * 3.1 + KIND * 5.);           // one slab in fourteen was cast again: paler, cleaner
+		clean = 1. - .55 * again;
+		base = sf == 2 ? band_a : mix(main_a, main_b, step(.62, pour)); base = mix(base, plain_a * (.86 + .26 * pour), plain);      // what was poured on one day has one grey
+		base *= .83 + .27 * r1.x + .14 * again; base *= mix(vec3(1.), vec3(1.035, 1., .94), r2.y - .5);
 		// the trowelled frame of a slab, its rounded edge and the groove itself; every fourth joint is a wide one with felt or weeds in it
 		vec2 b = pn * .5 - abs(l); vec2 sg = sign(l); float wide = step(mod(id.x + (l.x > 0. ? 1. : 0.), 4.), .5), rag = near ? .0035 * vnoise(vec2(s + x, s - x) * 24.) : .0017;
 		vec2 w = vec2(.004 + .005 * wide, .0035) + rag; vec2 j = vec2(slot(b.x, w.x, fw.x), slot(b.y, w.y, fw.y)); joint = max(j.x, j.y);
 		vec2 round_ = smoothstep(w + .013, w, b) * smoothstep(.03, .006, fw); tilt = sg * round_ * .85;
 		tilt += (r2 - .5) * .035 * detail;                                            // no slab lies quite level: low sun shows it
 		float tool = (1. - smoothstep(.05, .062, min(b.x, b.y))) * smoothstep(.05, .012, max(fw.x, fw.y)); keepn = 1. - .75 * tool; base *= 1. + .055 * tool; rough -= .05 * tool;
-		float edge = min(b.x, b.y); base *= 1. - dirt * (.20 * smoothstep(.16, 0., edge) * (.5 + mid)) * clean;
+		float edge = min(b.x, b.y); base *= 1. - dirt * (.20 * smoothstep(.16, 0., edge) * (.5 + mid)) * clean; base *= 1. - .30 * dirt * (slot(b.x, .020, fw.x) * (.4 + r1.y) + slot(b.y, .016, fw.y) * (.4 + r2.x)) * clean;      // the dirt that the joint gathers is what shows it from afar
+		base *= 1. - .26 * dirt * smoothstep(.70, .84, mid) * clean;                      // spilt and trodden in
+		if (near) { vec2 k = smoothstep(vec2(.024, .080), vec2(.005, .016), fw.xx) * (1. - tool), b2 = vec2(vnoise(vec2(s * 88. + r1.y * 9., x * 2.6 + id.x * 3.)), vnoise(vec2(s * 21. + r1.x * 9., x * 1.1 + id.x * 3.))) - .5; base *= 1. + .20 * b2.x * k.x + .13 * b2.y * k.y; tilt.x += b2.x * .24 * k.x; }      // drawn with a broom across the walk
 		moss = wide * j.x * step(.45, vnoise(vec2(x * 3., id.x * 5.)));
 		if (detail > 0. && near) {
 			if (r2.x > .88) {                                                         // cracked right through
@@ -105,13 +109,16 @@ void fragment() {
 		c *= 1. - .38 * dirt * smoothstep(.26, .05, abs(x - .13) + .10 * a);              // where the water runs
 		float silt = smoothstep(.0, .10, .115 * (.25 + 1.2 * vnoise(vec2(s * .33, 2.))) + .05 * b - x) * dirt; c = mix(c, vec3(.215, .175, .125) * (.55 + .8 * b), silt * .85); rough = mix(rough, .95, silt); n *= 1. - .6 * silt;     // sand and crumbled leaves swept against the kerb
 		c *= mix(1., .45, smoothstep(.018 + f, 0., x));
+		if (near) { vec2 g = vec2(s, x + .02) / .085, id2 = floor(g), z = h22(id2 + 3.); if (z.x < .05 + .55 * silt + .30 * smoothstep(.55, .85, vnoise(vec2(s * .21, 6.))) * step(id2.y, 1.5)) {      // dry leaves lie where the water left them
+			float t = z.y * 40.; vec2 v = (fract(g) - .3 - .4 * h22(id2 + 9.)) * .085; v = vec2(v.x * cos(t) + v.y * sin(t), (v.y * cos(t) - v.x * sin(t)) * 2.3); float in_ = clamp((.034 - length(v)) / max(f, .003) + .5, 0., 1.) * min(1., .05 / f);
+			c = mix(c, mix(vec3(.16, .095, .040), vec3(.23, .17, .07), z.x * 3.) * (.5 + .8 * fract(z.y * 17.)), in_ * .85); rough = mix(rough, .8, in_); } }
 		float brk = x - (.424 + .030 * vnoise(vec2(s * 2.1, 1.)) - .018 * b); c = mix(c, vec3(.095, .092, .088) * mix(vec3(1.), S.c, .8), smoothstep(-.5 * f, .5 * f + .002, brk)); c *= 1. - .7 * slot(abs(brk + .004), .004, f);        // ragged edge of the asphalt and the crack before it
 		if (HOLE.y > .5 && abs(HOLE.x) < 1.) { vec2 g = vec2(HOLE.x, x - .215); vec2 z = vec2(.44, .185) - abs(g); float in_ = smoothstep(-.5 * f, .5 * f, min(z.x, z.y));
 			float bar = min(slot(abs(fract(g.x / .055) - .5) * .055, .0125, fw.x), smoothstep(-.5 * f, .5 * f, min(z.x - .03, z.y - .03))) * (1. - slot(abs(g.y), .012, fw.y));
 			c = mix(c, mix(vec3(.13, .105, .085) * (.6 + .7 * b), vec3(.004), bar), in_); rough = mix(rough, .6, in_); ao = mix(ao, 1. - .9 * bar, in_); joint = max(joint * (1. - in_), slot(abs(min(z.x, z.y)), .005, f)); c *= 1. - .6 * joint; n *= 1. - in_; porous = mix(porous, .2, in_); }
 	}
 	float low = flat_ ? clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid + .5 * joint + (sf == 6 ? .35 * smoothstep(.40, .05, x) : 0.), 0., 1.) : 0.;       // water stands in joints and gutters first
-	if (max(max(WET, PUD), max(SNOW, sand)) > 0.) weather(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0.);          // dry weather: ten noise lookups less
+	if (max(max(WET, PUD), max(SNOW, sand)) > 0.) weather_at(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0., WET, PUD * (sf == 6 ? .80 : .42));          // dry weather: ten noise lookups less. As on the road, but a pavement falls towards its gutter: fewer puddles, and the gutter runs
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz);
 	tilt *= smoothstep(.05, .2, rough);      // a puddle lies level

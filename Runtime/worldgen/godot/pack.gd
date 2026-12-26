@@ -171,7 +171,7 @@ func _streets() -> void:
 	if not ResourceLoader.exists("res://streets/gen/road_ah.res"): push_warning("rt/streets is not plugged in: plain road surfaces"); return
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).get(slug, {})
 	var kit: GDScript = load("res://streets/street_kit.gd")
-	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.66, 0.645, 0.595], "polish": -0.6, "lane_tone": 0.1, "oil_line": 1.3, "spots": 0.4, "tar": 0.05, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
+	for row: Array in [["asphalt", "road_wg", "road", {}], ["asphalt_lot", "road_wg", "road", {"traffic": 0.45}], ["road_concrete", "road_wg", "road", {"albedo": [0.66, 0.645, 0.595], "polish": -0.6, "lane_tone": 0.1, "oil_line": 1.3, "spots": 0.4, "tar": 0.05, "age": 0.2}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["plaza", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}],
 			["gutter", "pave_wg", "pave", {"surface": 6}], ["concrete", "pave_wg", "pave", {"surface": 4}], ["seawall", "pave_wg", "pave", {"surface": 4}], ["verge", "verge_wg", "verge", {}]]:
 		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % row[1])
 		var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
@@ -180,7 +180,6 @@ func _streets() -> void:
 			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
 		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
 		if row[0] == "road_concrete": p.merge(cfg.get("concrete", {}), true)      # rt/streets: slabs with joints
-		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60], "panel": [1.524, 1.524], "plain_west": -1200.0}, true)     # FACTS_miami.md: pale pink-beige, not red
 		for k: String in p:
 			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
 		for q: Array in [["road_ah", ["layer_a", "layer_b", "layer_old"]], ["pave_ah", ["layer"]]]:      # a scan that is not in the texture set would silently become the last one: brown concrete on every road

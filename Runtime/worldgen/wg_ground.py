@@ -46,6 +46,10 @@ def robust(op, a, b):
         return op(shapely.make_valid(a), shapely.make_valid(b), grid_size=1e-4)
 
 
+def cut_(g, B, by=6):
+    return robust(shapely.intersection, g, B.buffer(by, join_style=2))
+
+
 def runs(k):
     """First and last index of every run of True."""
     d = np.diff(np.r_[0, np.asarray(k).astype(int), 0])
@@ -622,6 +626,10 @@ class Ground:
         if "road" in cl and self.slab.intersects(B):              # the pale concrete of the causeway
             c = robust(shapely.intersection, cl["road"], self.slab)
             parts2["road"], parts2["slab"] = robust(shapely.difference, cl["road"], self.slab), c
+        if not lod and "road" in cl:                             # what lies behind a kerb begins under the stone: up to the road's edge it stuck out of the rounded nose as a thin line
+            nose = robust(shapely.intersection, robust(shapely.intersection, cut_(self.car, B), cut_(self.kerbed(), B)), cut_(self.shore, B))
+            nose = (robust(shapely.difference, nose, cut_(self.low_wide, B)) if self.deck else nose).buffer(.10, quad_segs=2)
+            parts2 = {k: robust(shapely.difference, g, nose) if k in self.RAISED and k not in ("sand", "dune") else g for k, g in parts2.items()}
         for k, g in [(k, q) for k, g in parts2.items() for q in (self.banded(g, B) if k == "pave" and not lod else [g])]:
             if k in self.RAISED and k not in ("sand", "dune") and not lod and not self.rdisc.is_empty:
                 parts = [g.difference(self.rdisc), g.intersection(self.rdisc)]
