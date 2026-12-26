@@ -22,9 +22,10 @@ func _ready() -> void:
 	RenderingServer.environment_set_ssr_half_size(true); w.compositor = Compositor.new()
 	 get_viewport().mesh_lod_threshold = 0.0
 	var su: PackedStringArray = String(opt.get("sun", "40,35,3")).split(","); var az := deg_to_rad(float(su[0])); var el := deg_to_rad(float(su[1]))
+	var sun_: DirectionalLight3D; var sun_power := 0.0
 	if float(su[2]) > 0.0:
-		var sun := DirectionalLight3D.new(); sun.light_energy = float(su[2]) / PI; if physical: sun.light_energy = 1.0; sun.light_intensity_lux = float(su[2]) * 4000.0
-		sun.light_color = Color(1.0, 0.97, 0.93).linear_to_srgb(); sun.shadow_enabled = true; sun.light_angular_distance = 0.53; sun.directional_shadow_max_distance = 40.0; sun.directional_shadow_split_1 = 0.2; sun.shadow_bias = 0.03; sun.shadow_normal_bias = 0.8; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
+		var sun := DirectionalLight3D.new(); sun_ = sun; sun.light_energy = float(su[2]) / PI; if physical: sun.light_energy = 1.0; sun.light_intensity_lux = float(su[2]) * 4000.0
+		sun.light_color = Color(1.0, 0.97, 0.93).linear_to_srgb(); sun.shadow_enabled = true; sun.light_angular_distance = 0.53; sun.directional_shadow_max_distance = 40.0; sun.directional_shadow_split_1 = 0.2; sun.shadow_bias = 0.03; sun.shadow_normal_bias = 0.8; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun); sun_power = sun.light_energy
 		sun.look_at_from_position(Vector3.ZERO, -Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)))
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.10).linear_to_srgb(); m.roughness = 0.85 if float(opt.get("road", "0")) == 0.0 else 0.12; g.material_override = m; add_child(g)
 	var car: Node3D = (load("res://vehicle/%s.tscn" % opt.get("kind", "car")) as PackedScene).instantiate(); if "probe" in car: car.probe = opt.has("probe")
@@ -45,13 +46,18 @@ func _ready() -> void:
 	var st := {"speed": 0.0}
 	for kv in String(opt.get("set", "")).split(",", false): st[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 	var cam := Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; add_child(cam); cam.current = true
-	for s: String in String(opt.get("shots", "chase")).split(","):
+	var plain := st.duplicate(); var at := 0
+	for take: String in String(opt.get("shots", "chase")).split(","):          # chase/wetness:1/rain:0.6 : a shot with its own state; _sun and _sky dim the day, _gain is the camera's sensitivity
+		var s := take.get_slice("/", 0); st = plain.duplicate()
+		for kv in take.split("/").slice(1): st[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
+		if sun_: sun_.light_energy = sun_power * float(st.get("_sun", 1.0)); sun_.visible = sun_.light_energy > 0.0
+		if physical: env.background_intensity = 4000.0 * float(st.get("_sky", 1.0)); (w.camera_attributes as CameraAttributesPhysical).exposure_sensitivity = 28.8 * float(st.get("_gain", 1.0))
 		var c: Array = SHOTS[s]; cam.fov = c[2]; cam.look_at_from_position(c[0], c[1])
-		for i in int(opt.get("frames", "14")): 
+		for i in int(opt.get("frames", "14")):
 			car.drive(st, 1.0 / 30.0)
 			for o: Array in others: o[0].drive({"id": o[1], "seed": o[1], "speed": 0.0} if o[2] else {"id": o[1], "seed": o[1], "speed": 12.0, "brake": 0.0, "night": st.get("night", 0.0)}, 1.0 / 30.0)
 			await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [opt.out, s]); print("VIEW ", s)
+		get_viewport().get_texture().get_image().save_png("%s_%d_%s.png" % [opt.out, at, s]); print("VIEW ", take, " ", Time.get_ticks_msec() / 1000, " s"); at += 1
 	get_tree().quit()
 
 ## A street to be mirrored: fronts with windows, trees, pavements, lane lines, a post every 20 m, and probes like those of P992StreetProbes.

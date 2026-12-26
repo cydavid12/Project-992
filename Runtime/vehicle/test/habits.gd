@@ -4,7 +4,8 @@ var bad := 0
 func ok(what: String, fine: bool, more := "") -> void:
 	print("ok    " if fine else "FAIL  ", what, "  ", more); if not fine: bad += 1
 func _init() -> void:
-	var H := load(ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/habits.gd")) as GDScript; var dt := 1.0 / 30.0
+	var at := "res://vehicle/habits.gd"; if not ResourceLoader.exists(at): at = ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/habits.gd")
+	var H := load(at) as GDScript; var dt := 1.0 / 30.0
 	var h: RefCounted = H.new(); for i in 90: h.blade(12.0, 0.0, 0.0, 0.0, dt)
 	ok("wing rests in town", h.wing == 0.0)
 	for i in 90: h.blade(31.0, 0.5, 0.0, 0.0, dt)
