@@ -168,7 +168,7 @@ func _look_far(c: Vector3) -> void:
 		_mtaken = false; _mgain = _mnext; RenderingServer.call_on_render_thread(_gpu.smear_mirror.bind(_mirror.get_texture().get_rid())); mat.set_shader_parameter("mirror_view", _mcam.global_basis.inverse()); mat.set_shader_parameter("mirror_at", eye_of_picture); mat.set_shader_parameter("mirror_on", 1.0 if sea.get("mirror", true) else 0.0)
 	if near_wet == INF or not sea.get("mirror", true): return
 	var dark: float = smoothstep(.25, .8, float(rig.get("night")))
-	if dark <= .2 and bed_tex and _near_surf(): mat.set_shader_parameter("mirror_on", 0.0); eye_of_picture = Vector2(1e9, 0); return        # by day the open sea mirrors nothing but sky, and the engine's own sky serves for that
+	var open := dark <= .2 and bed_tex != null and _near_surf()            # by day the open sea mirrors nothing but sky: a picture without any things in it
 	if _mirror == null:
 		_mirror = SubViewport.new(); _mirror.size = MIRROR; _mirror.use_hdr_2d = true; _mirror.msaa_3d = Viewport.MSAA_DISABLED; _mirror.positional_shadow_atlas_size = 0; _mirror.name = "SeaMirror"; _mirror.mesh_lod_threshold = 4.0; _mirror.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		_mcam = Camera3D.new(); _mirror.add_child(_mcam); add_child(_mirror); _mirror.world_3d = get_world_3d(); var e := Environment.new(); var m: Environment = rig.env
@@ -182,6 +182,7 @@ func _look_far(c: Vector3) -> void:
 	_mwait = 6; _mold = 0; _myaw = yaw; eye_of_picture = eye; _mtaken = true; mirror_n += 1; _mnext = float(rig.kcd_to_picture()); _mcam.environment.fog_density = 3.0 / maxf(float(rig.get("vis")) if rig.get("vis") is float else 16000.0, 200.0)
 	# by day the light comes from the probes' sun: one short shadow map instead of the eye's cascades. After dark the far lamps' glow lies on the eye's layer.
 	_mcam.cull_mask = 0xFFFFF & ~LAYER & ~2 & ~((1 << 17) if dark > .2 else (1 << 18)); _mcam.near = 60.0 if far or dark <= .2 else 25.0
+	if open: _mcam.cull_mask = 0
 	_mcam.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, .333), c); _mirror.render_target_update_mode = SubViewport.UPDATE_ONCE
 var eye_of_picture := Vector2(1e9, 0); var _myaw := 0.0; var _mgain := 1.0; var _mnext := 1.0
 
@@ -194,8 +195,9 @@ func _all_boats(s: Dictionary) -> Array:
 		for m: Dictionary in d:
 			if m.get("what", "") == "boat": var k: Array = HULL.get(m.kind, HULL.motorboat); out.append({"x": m.xz.x, "z": m.xz.y, "yaw": atan2(-m.dir.x, -m.dir.y), "speed": m.get("speed", 6.0), "length": k[0], "beam": k[1], "draught": .4 + k[1] * .06})
 	for n in (get_tree().get_nodes_in_group("wakes") if is_inside_tree() else []):            # boats and dolphins of the events: meta "wake" = [m/s, length, beam], the bow looks to -z
-		if n is Node3D and n.is_visible_in_tree() and n.has_meta("wake"): var k: Array = n.get_meta("wake"); var f: Vector3 = -n.global_basis.z; out.append({"x": n.global_position.x + origin.x, "z": n.global_position.z + origin.z, "yaw": atan2(-f.x, -f.z), "speed": k[0], "length": k[1], "beam": k[2], "draught": .3 + k[2] * .06})
+		if n is Node3D and n.is_visible_in_tree() and n.has_meta("wake"): out.append(hull_of(n.global_transform, n.get_meta("wake"), origin))
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a.x, a.z).distance_squared_to(eye) < Vector2(b.x, b.z).distance_squared_to(eye)); return out.slice(0, 16)
+static func hull_of(at: Transform3D, k: Array, o: Vector3) -> Dictionary: return {"x": at.origin.x + o.x, "z": at.origin.z + o.z, "yaw": atan2(at.basis.z.x, at.basis.z.z), "speed": k[0], "length": k[1], "beam": k[2], "draught": .3 + k[2] * .06}
 func _tell_boats(all: Array) -> void:                                      # the eight nearest, for the wakes beyond the computed window
 	var a := PackedVector4Array(); var b := PackedVector4Array(); a.resize(8); b.resize(8); var n := mini(all.size(), 8)
 	for i in n: var q: Dictionary = all[i]; a[i] = Vector4(q.x, q.z, -sin(q.yaw), -cos(q.yaw)); b[i] = Vector4(q.get("speed", 0.0), q.get("length", 9.0) * .5, q.get("beam", 2.8) * .5, q.get("draught", .5))

@@ -83,6 +83,7 @@ vec4 mirrored(vec3 n, vec3 V, float var, vec2 w) {
 	vec2 q = clamp(t * .5 + .5, vec2(.002), vec2(.998)); float deg = 57.3 * 1.4 * sqrt(var), l = deg < 1.2 ? deg / 1.2 : min(1.0 + log(deg / 1.2) / 1.0986, 3.0), i = floor(l);
 	vec3 m = textureLod(mirror, vec3(q, i), 0.0).rgb; if (l > i) m = mix(m, textureLod(mirror, vec3(q, i + 1.0), 0.0).rgb, l - i); return vec4(m, a);
 }
+float sea_fresnel(float nv, float sv) { return .02 + .98 * pow(1.0 - nv, 5.0 * exp(-2.69 * sv)) / (1.0 + 22.7 * sv * sqrt(sv)); }      // sv: standard deviation of the slopes the pixel cannot show
 // Glitter: a share q of the slopes too fine for the pixel is taken out of the roughness and given back as one tilted facet per cell, which turns about twice a second. On average the light is
 // the same; seen, it is sparks instead of a dull glow. Only round the sun's mirror image, and only as far as a pixel still holds few facets. The engine lights it, so shade and clouds count.
 vec2 facet(vec2 w, float s) {
@@ -148,7 +149,8 @@ void fragment() {
 		float near = smoothstep(1.2, .1, px), thin = 1.0 - smoothstep(.45, 1.05, dens); if (near > 0.0) { vec2 bp = w - (w1 > .5 ? dr.xy - o1 : dr.zw - o2); fh = mix(.5, bubbles(bp), near); fg = (vec2(bubbles(bp + vec2(.12, 0.0)), bubbles(bp + vec2(0.0, .12))) - bubbles(bp)) * near * 1.6; } cov *= mix(1.0, smoothstep(.22, .62, fh + .12), .75 * thin * near) * mix(1.0, .82, thin); }
 	sl = sl * (1.0 - .7 * cov) + fg * cov; vec3 n = normalize(vec3(-sl.x, 1.0, -sl.y)); vec3 V = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float nv = dot(n, V); if (nv < .02) n = normalize(n + V * (.02 - nv));       // facets turned away are hidden behind their neighbours
 	// light sent back by the water: absorption and scattering down to the bed and up again. The bed ray bends with the calm part of the slope only, or sand flashes through wakes as brown dashes
-	vec3 kc = mix(k_in, k_c, ex) * (1.0 + gale * 1.5), dc = mix(mix(deep_in, inlet_in, smoothstep(4.0, 9.0, h)), deep_c, ex), su = mix(surf_in, surf_c, ex), T = exp(-2.1 * kc * h) * (1.0 - smoothstep(.22, .75, churn)), bc = bed_c;
+	vec3 kc = mix(k_in, k_c, ex) * (1.0 + gale * 1.5), dc = mix(mix(deep_in, inlet_in, smoothstep(4.0, 9.0, h)), deep_c, ex), su = mix(surf_in, surf_c, ex); if (p992_rain > .01) { float g = .6 * p992_rain; dc = mix(dc, vec3(.92, 1.05, 1.0) * dot(dc, vec3(.33)), g); su = mix(su, vec3(.95, 1.03, 1.0) * dot(su, vec3(.33)), g); }      // drops stir air and silt in: grey-green
+	vec3 T = exp(-2.1 * kc * h) * (1.0 - smoothstep(.22, .75, churn)), bc = bed_c;
 	if (max(T.g, T.b) > .02) { vec2 wb = w - .18 * h * clamp(sl, vec2(-.5), vec2(.5)); float patch = .5; if (px < 20.0) patch = mix(fbm(wb / 34.0) * .7 + fbm(wb / 7.0 + 3.0) * .3, .5, smoothstep(5.0, 20.0, px)); float caus = 1.0; bc = bed_c * mix(vec3(.16, .22, .17), vec3(1.0), mix(smoothstep(.46, .72, patch) * .75, 1.0, ex)) * mix(.55, 1.25, smoothstep(.3, .62, patch)) * mix(.8, 1.0, ex);        // seagrass on the floor of a sheltered bay
 		if (h > .02 && h < 5.0 && px < .5) { float st = .16; vec2 qx = vec2(st, 0.0); float div = (slopes(wb + qx, 2.0, LEN.z).x - slopes(wb - qx, 2.0, LEN.z).x + slopes(wb + qx.yx, 2.0, LEN.z).y - slopes(wb - qx.yx, 2.0, LEN.z).y) * .7 * by + slopes(wb + qx, 3.0, LEN.w).x - slopes(wb - qx, 3.0, LEN.w).x + slopes(wb + qx.yx, 3.0, LEN.w).y - slopes(wb - qx.yx, 3.0, LEN.w).y;
 			float foc = 1.0 + .25 * min(h, 2.5) * div / (2.0 * st) * shal; caus = mix(clamp(.92 / max(abs(foc), .3), .55, 2.6), 1.0, smoothstep(.12, .5, px)); }
@@ -160,11 +162,14 @@ void fragment() {
 #endif
 	float mss = mix(.0001, .0008 + .00012 * wind_ms, smoothstep(.01, .12, px)) + var, r = clamp(sqrt(sqrt(2.0 * mss)), .05, .6);                // close by, every ripple is drawn and the skin between them is a clear mirror
 	// Mean Fresnel share of a rough sea (Bruneton, Neyret, Holzschuch 2010). Far away the eye sees mostly the facets that lean towards it: more of the water's own colour gets out than from a flat sheet.
-	float sv = sqrt(mss * .5), fres = .02 + .98 * pow(1.0 - clamp(dot(n, V), .01, 1.0), 5.0 * exp(-2.69 * sv)) / (1.0 + 22.7 * sv * sqrt(sv)); col *= 1.0 - (1.0 - isle) * fres; ALBEDO = mix(col, mix(vec3(.40, .47, .49), vec3(.78, .80, .81), smoothstep(.2, .9, cov)) * mix(.62, 1.08, smoothstep(.2, .7, fh)), cov);
-	vec3 ns = n; if (sun_to.y > .02 && px < 14.0) { vec3 hv = normalize(V + sun_to); vec2 ds = -hv.xz / max(hv.y, .05) - sl; float q = .88 * exp(-dot(ds, ds) / (5.0 * mss)) * smoothstep(14.0, 4.0, px) * (1.0 - cov);
-		if (q > .02) { vec2 fc = facet(w, exp2(ceil(log2(max(min(p1, p2), .06))))); vec2 s2 = sl + fc * sqrt(mss * .5 * q); ns = normalize(vec3(-s2.x, 1.0, -s2.y)); r = clamp(sqrt(sqrt(2.0 * mss * (1.0 - q))), .05, .6); } }
+	float sv = sqrt(mss * .5), nd = clamp(dot(n, V), .01, 1.0), fres = sea_fresnel(nd, sv); col *= 1.0 - (1.0 - isle) * fres; ALBEDO = mix(col, mix(vec3(.40, .47, .49), vec3(.78, .80, .81), smoothstep(.2, .9, cov)) * mix(.62, 1.08, smoothstep(.2, .7, fh)), cov);
+	float spark = 0.0; vec3 ns = n; if (sun_to.y > .02 && px < 14.0) { vec3 hv = normalize(V + sun_to); vec2 ds = -hv.xz / max(hv.y, .05) - sl; spark = .88 * exp(-dot(ds, ds) / (5.0 * mss)) * smoothstep(14.0, 4.0, px) * (1.0 - cov);
+		if (spark > .02) { vec2 fc = facet(w, exp2(ceil(log2(max(min(p1, p2), .06))))); vec2 s2 = sl + fc * sqrt(mss * .5 * spark); ns = normalize(vec3(-s2.x, 1.0, -s2.y)); r = clamp(sqrt(sqrt(2.0 * mss * (1.0 - spark))), .05, .6); } }
 	ROUGHNESS = mix(mix(max(r, smoothstep(.15, .7, churn) * .28), mix(mix(.85, .42, damp), .05, film), isle), .95, cov); SPECULAR = mix(.355, .25, cov) * mix(1.0, mix(.35, 1.0, film), isle); METALLIC = 0.0;
 	if (mirror_on > 0.0) { vec2 hv = normalize(V.xz + 1e-5); vec3 nm = normalize(n + vec3(hv.x, 0.0, hv.y) * sv * .8 * exp(-max(dot(n, V), 0.0) / sv));        // seen flat, the facets turned to the eye count most
-		vec4 m = mirrored(nm, V, mss, w); RADIANCE = vec4(m.rgb * mirror_gain, m.a * mirror_on * (1.0 - cov) * (1.0 - isle)); }
+		vec4 m = mirrored(nm, V, mss, w);
+		// The engine weighs a reflection with the table for rough plaster and metal, which gives a far sea only 40 to 50 % of what the same formula as above says: that was the dark blue sheet.
+		// The ratio of the two, fitted (within 10 % for roughness .3 to .55; Runtime/ocean/FLOW.md), goes into the light that is mirrored.
+		float lift = (1.0 + (3.6 * r - 1.9 * r * r) * exp(-.35 * nd / (r * r))) * (spark > .02 ? fres / sea_fresnel(nd, .5 * r * r) : 1.0); RADIANCE = vec4(m.rgb * mirror_gain * lift, m.a * mirror_on * (1.0 - cov) * (1.0 - isle)); }
 	NORMAL = normalize((VIEW_MATRIX * vec4(mix(ns, vec3(0.0, 1.0, 0.0), isle * .9), 0.0)).xyz); BACKLIGHT = body * 1.5 * smoothstep(.4, 2.0, crest) * (1.0 - cov);
 }
