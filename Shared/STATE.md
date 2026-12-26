@@ -733,3 +733,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Why Ocean Drive looked bare in every build, the Mac too:** beach.py knew its houses by the identity of a list; after state.pkl is read back every list is a copy, so ledges, portals, coral stone and balconies were left out. Cured, with a test.
 - After every pack: `godot --headless --path Runtime/app -s tools/drips.gd -- user://worlds/miami` (drops from awnings).
 - FEATURES.csv unchanged: events are tested without pictures.
+
+### 26 Dec 2026, 10:24 UTC
+- Merged and tested together: **skyshow** (922575f), **lines** first part (f6c4e19: at km 2.19 the line was cut away for the path, not sunk; 2,748 m of really sunk paint elsewhere, second part follows), pigeons repaired. run 268, all_scripts 176, sky_play 15, holiday 42, lines, assets: 0 failed.
+- **All 61 events played on the real city: passed** (roofs, water, boats, wrecks in place; pigeons after a repair, six of six).
+- Real city drawn at night, km 1.2 (Handoff not used, sent to the owner): holiday lights, people, cars, umbrellas good; road round the car black beside a lit lamp and the beam begins with a hard edge: job night, READY 10:45.
+- **Round 5 for the Mac is in Runtime/mac/ORDERS.md** (app first, then measuring, pictures r5_*). It takes whatever main holds when it starts; late repairs go to main.
