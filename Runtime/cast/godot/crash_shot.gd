@@ -7,9 +7,12 @@ var opt := {}
 var road := Road.new(); var ev: CastEvents; var cam: Camera3D; var ego := 0.0; var speed := 19.0; var now := 0.0; var nodes := {}; var night := 0.0; var wet := 0.0; var bad := 0
 
 ## Stands in for the road graph and the director.
+class Core extends RefCounted:
+	var graph: Object; var solids: Object = null
+	func _init(g: Object) -> void: graph = g
 class Road extends Node:
 	var edge_lane0 := PackedInt32Array([0, 1, 2, 3]); var edge_lanes := PackedInt32Array([1, 1, 1, 1]); var lane_len := PackedFloat32Array([6000, 6000, 6000, 6000]); var lane_speed := PackedFloat32Array([20, 20, 20, 20]); var urban := false; var left := false
-	var cars: Array = []; var told: Array = []; var me := 0.0; var core := {"graph": self, "solids": null}; var taken := 0
+	var cars: Array = []; var told: Array = []; var me := 0.0; var core := Core.new(self); var taken := 0
 	func edges_near(_x: float, _z: float, _r: float) -> Array: return [0, 1, 2, 3]
 	func pos(l: int, s: float) -> Vector3: return Vector3(LANES[l][0], 0.0, -s if LANES[l][1] > 0.0 else s - 6000.0)
 	func dir(l: int, _s: float) -> Vector2: return Vector2(0, -LANES[l][1])
@@ -66,6 +69,8 @@ func _tick(dt: float) -> void:
 var _v := 19.0
 func _far(sc: CastCrash) -> float: return -(sc.position.z)
 
+func _exit_tree() -> void: if is_instance_valid(road): road.free()
+
 func _shoot() -> void:
 	RenderingServer.render_loop_enabled = false; var times := String(opt.get("at", "2,6")).split(","); var sc: CastCrash = null; var guard := 0
 	for q in times:
@@ -75,16 +80,22 @@ func _shoot() -> void:
 			if sc and sc.state == "play" and (sc.t - (sc.plan.first if not sc.after else sc.plan.seconds() + 40.0) >= at - 0.2) and (not sc.after or _far(sc) < float(opt.get("near", "60"))): break
 			_tick(1.0 / 30.0); guard += 1
 			if guard % 30 == 0: await get_tree().process_frame
+			if guard > 30 * 190: print("CRASH shot waits: ", sc.why if sc else "no scene")
 		if sc == null or sc.state != "play": print("CRASH shot: nothing played: ", ev.missed); break
 		RenderingServer.render_loop_enabled = true
-		if opt.has("cam"): var v := PackedFloat32Array(Array(String(opt.cam).split(",")).map(func(x: String) -> float: return float(x))); var o := sc.position; cam.look_at_from_position(o + Vector3(v[0], v[1], v[2]), o + Vector3(v[3], v[4], v[5]))
 		for i in 6: _tick(1.0 / 30.0); _follow(sc); await RenderingServer.frame_post_draw
-		var f := "%s_%s.png" % [opt.get("out", "/tmp/crash"), q]; get_viewport().get_texture().get_image().save_png(f); RenderingServer.render_loop_enabled = false
+		var f := "%s_%s.png" % [opt.get("out", "/tmp/crash"), q]; get_viewport().get_texture().get_image().save_png(f)
+		if opt.has("both"):                                   # and the same moment from the wallpaper's own place
+			cam.position = Vector3(0, 1.85, 6.4); cam.rotation = Vector3(-0.035, 0, 0); cam.fov = 30.0 if _far(sc) > 60.0 else 54.0
+			for i in 2: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(f.replace(".png", "_from_us.png")); cam.fov = 54.0
+		RenderingServer.render_loop_enabled = false
 		print("CRASH shot ", f, " story ", sc.plan.story, " t ", snappedf(sc.t, 0.01), " first ", snappedf(sc.plan.first, 0.01), " rest ", snappedf(sc.plan.rest, 0.01), " ahead ", snappedf(_far(sc), 0.1), " m, guests ", road.told.size(), " taken ", road.taken, " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+## Beside the first car, or where the chase camera is.
 func _follow(sc: CastCrash) -> void:
 	if not opt.has("cam"): return
-	var v := PackedFloat32Array(Array(String(opt.cam).split(",")).map(func(x: String) -> float: return float(x))); var o := sc.position; cam.look_at_from_position(o + Vector3(v[0], v[1], v[2]), o + Vector3(v[3], v[4], v[5]))
+	var v := PackedFloat32Array(Array(String(opt.cam).split(",")).map(func(x: String) -> float: return float(x))); var o := sc.position + sc.cars[0].position; cam.look_at_from_position(o + Vector3(v[0], v[1], v[2]), o + Vector3(v[3], v[4], v[5]))
 
 func _stage(hour: String) -> void:
 	var env := Environment.new(); var sky := Sky.new(); var sm := PhysicalSkyMaterial.new(); sky.sky_material = sm; sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.ssao_enabled = true; env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.fog_enabled = true; env.fog_density = 0.0009; env.fog_light_color = Color(0.72, 0.78, 0.85); env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_hdr_threshold = 1.3; env.ssr_enabled = hour == "rain"

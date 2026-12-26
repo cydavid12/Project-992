@@ -615,7 +615,7 @@ func _drive(i: int, dt: float) -> void:
 			if b < 200.0:
 				vt = minf(vt, sqrt(56.0 + 3.0 * maxf(b - 12.0, 0.0)))
 	if ego and sight < 1e8:                                  # an accident, on whatever side: brakes early and passes it slowly
-		vt = minf(vt, sqrt(64.0 + 2.2 * maxf(sight - 14.0, 0.0)))
+		vt = minf(vt, sqrt(64.0 + 1.7 * maxf(sight - 12.0, 0.0)))
 	var look := vi * vi / 2.6 + vi * 3.0 + 20.0
 	var acc := 9.0
 	var gap := 1e9

@@ -4,7 +4,7 @@ extends "res://tests/events_play.gd"
 ## For each: the Porsche's smallest distance to every body on the road, no wreck in a house, a parked car, the traffic or another wreck once it stands, the energy only falls,
 ## everything is taken away afterwards, and what it costs the processor in a picture.
 const IDS := ["junction_bump", "supercar_spin", "junction_bump", "load_shed", "recovery_truck", "junction_bump"]
-var all := {"near": 1e9, "worst": 0.0, "mean": 0.0, "look": 0.0, "played": 0, "stories": {}}
+var all := {"near": 1e9, "played": 0, "stories": {}, "look": [], "ready": [], "begin": [], "play": []}
 
 func run() -> void:
 	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
@@ -16,8 +16,19 @@ func run() -> void:
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false); start("x", 4.0); for i in 10: frame()
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
 	for k: int in list: await crash(ids[k % ids.size()], k)
-	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; script %.2f ms on average, %.2f ms at worst while it plays; looking for a place %.2f ms at worst" % [all.played, list.size(), all.stories, all.near, all.mean / maxf(all.played, 1), all.worst, all.look])
+	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m" % [all.played, list.size(), all.stories, all.near])
+	for k: String in ["look", "ready", "begin", "play"]: print("  milliseconds of one picture, %-5s: %s" % [k, share(all[k])])
 	print("crash_city: ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
+
+## This machine is shared: the middle and the 95th of a hundred say more than the worst.
+func share(l: Array) -> String:
+	if l.is_empty(): return "-"
+	l.sort(); return "middle %.2f, 95 of 100 under %.2f, worst %.2f, of %d" % [l[l.size() / 2], l[int(l.size() * 0.95)], l[-1], l.size()]
+
+func roll(dt: float) -> void:
+	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
+	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt)
+var ticks := 0
 
 func scene() -> CastCrash:
 	for s: Dictionary in cast.events._on.values(): if s.do == "wreck" and is_instance_valid(s.scene): return s.scene
@@ -28,24 +39,30 @@ func crash(id: String, k: int) -> void:
 	for go in 4:
 		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), r.randf_range(20.9, 25.0)][k % 2]      # the causeways first: that is where it has room
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
-		for i in 150: frame()
+		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		var x: Dictionary = core.events.play(id, core.local); x.seed = 77 + k * 13 + go
-		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var mean := 0.0; var most := 0.0; var folk := 0
+		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var times := {}
 		while t < (600.0 if on else 150.0):
-			if int(t / STEP) % 15 == 0: await process_frame
-			var u := Time.get_ticks_usec(); frame(); t += STEP; sc = scene()
+			ticks += 1; if ticks % 15 == 0: await process_frame
+			var dt := STEP if on or sc != null and sc.state != "look" else 0.1      # quicker while nothing is on
+			roll(dt); t += dt; sc = scene()
 			if sc == null:
 				if on or t > 2.0: over = true; break
 				continue
-			if sc.state != "play": why[sc.why] = int(why.get(sc.why, 0)) + 1; continue
-			if not on: on = true; at = t; plan = sc.plan
-			mean = sc.spent / sc.pictures; most = sc.worst; var e: Dictionary = m.director.ego(); near = minf(near, gap_to(ev.guests)); var l := INF
+			if sc.state != "play":
+				why[sc.why] = int(why.get(sc.why, 0)) + 1
+				if trace and ticks % 200 == 0: print("   looking for %3.0f s at metre %d: %s" % [t, ev.at_m, why])
+				continue
+			if not on: on = true; at = t; plan = sc.plan; times = sc.times
+			var e: Dictionary = m.director.ego(); var l := INF
+			for g: Dictionary in ev.guests:
+				var d := gap_to([g]); if d < near: near = d; who = "%s, %.1f m ahead, %.2f m beside" % [g.id, g.ahead_m, Vector2(g.x - e.x, g.z - e.z).dot(Vector2(cos(e.yaw), -sin(e.yaw)))]
 			for q: Dictionary in ev.guests: if absf(q.ahead_m) < l: l = absf(q.ahead_m)
 			if l < 60.0: slow = minf(slow, e.speed)
 			if e.speed < 0.3 and l < 60.0: stood += STEP
 			bodies = maxi(bodies, ev.guests.size()); folk = maxi(folk, cast.people.still.filter(func(q: Dictionary) -> bool: return String(q.key).begins_with("crash")).size())
-			if sc.t > plan.seconds() + 1.0 and int(t / STEP) % 15 == 0: var b := standing(sc); if b[0] > inside_: inside_ = b[0]; what = b[1]
+			if sc.t > plan.seconds() + 1.0 and ticks % 15 == 0: var b := standing(sc); if b[0] > inside_: inside_ = b[0]; what = b[1]
 			if trace and int(t / STEP) % 30 == 0: print("   %5.1f s  t %5.1f  v %4.1f  nearest %5.1f m  gap %.2f  in %.2f %s" % [t - at, sc.t, e.speed, l, near, inside_, what])
 			given = Array(sc._gone).filter(func(q: int) -> bool: return q > 0).size()
 		if not on: continue
@@ -60,9 +77,10 @@ func crash(id: String, k: int) -> void:
 		if gain > 0.004: faults.append("energy grew %.2f %%" % (gain * 100.0))
 		if stood > 60.0: faults.append("stood %.0f s" % stood)
 		if not faults.is_empty(): bad += 1
-		all.played += 1; all.near = minf(all.near, near); all.worst = maxf(all.worst, most); all.mean += mean; all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
+		for q: String in times: all[q].append_array(Array(times[q]))
+		all.played += 1; all.near = minf(all.near, near); all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
-		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m, slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, %.2f ms, worst %.2f, objects %+d%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, slow, given, folk, t - at, mean, most, more, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, slow, given, folk, t - at, share(Array(times.play)), more, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	bad += 1; print("FAIL %2d %s never began: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.

@@ -32,10 +32,10 @@ var _zone := Vector2.ZERO                # metres ahead between which the lanes 
 var _turn := 0                           # which place is asked next
 var _until := PackedFloat32Array()       # for each car: when the traffic gets it back, INF for a wreck
 var _gone := PackedByteArray()           # 1: given back, drawn once more; 2: not ours any more
+var _rubber: Array = []                  # the mesh of the tyre marks, from the worker thread
+var _todo: Array[Callable] = []          # what is still to be built, one a picture while everybody still drives
 var _walk: Array = []                    # drivers on their way from the door to the kerb
-var worst := 0.0                         # milliseconds of the slowest picture and of all together, for the tests
-var spent := 0.0
-var pictures := 0
+var times := {"look": [], "ready": [], "begin": [], "play": []}      # milliseconds of each picture, for the tests
 
 func setup(e: CastEvents, s: Dictionary) -> void: ev = e; stories = String(s.story).split("|"); after = s.get("after", false); seed_ = int(s.e.seed); visible = false; name = "Crash"
 
@@ -45,9 +45,8 @@ func _exit_tree() -> void:
 
 ## False when it is over or finds no place in 15 minutes.
 func run(delta: float, traffic: Array) -> bool:
-	var u := Time.get_ticks_usec(); var on := _run(delta, traffic); var ms := (Time.get_ticks_usec() - u) / 1000.0
-	if state == "play": worst = maxf(worst, ms); spent += ms; pictures += 1
-	return on
+	var was := state; var u := Time.get_ticks_usec(); var on := _run(delta, traffic); var ms := (Time.get_ticks_usec() - u) / 1000.0
+	(times["begin" if was != state and state == "play" else "ready" if was == "plan" else was] as Array).append(ms); return on
 func _run(delta: float, traffic: Array) -> bool:
 	clock += delta
 	match state:
@@ -58,11 +57,22 @@ func _run(delta: float, traffic: Array) -> bool:
 		"plan":
 			_prepare()
 			if WorkerThreadPool.is_task_completed(_job): WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _judge()
-		"ready": if clock >= _start: _begin(traffic)
+		"ready":
+			if cars.size() < _d.cars.size(): _prepare()
+			elif not _todo.is_empty(): (_todo.pop_front() as Callable).call()
+			if clock >= _start: _begin(traffic)
 		"play": return _play(delta)
 	return true
 
 # ---------------------------------------------------------------- the place and the cars
+## Metres along lane l nearest to p, found by walking there from its middle as the traffic does it: a causeway has lanes of a kilometre.
+static func _nearest(g: Object, l: int, p: Vector3) -> float:
+	var s: float = g.lane_len[l] * 0.5
+	for n in 12:
+		var o: Vector3 = g.pos(l, s); var d := Vector2(p.x - o.x, p.z - o.z).dot(g.dir(l, s)); s = clampf(s + d, 0.0, g.lane_len[l])
+		if absf(d) < 0.3: break
+	return s
+
 ## Sideways places of the lanes in one direction s metres ahead: only those on one side of us, the nearest first. y: how much higher than our way.
 func _lanes(s: float, sense: float) -> Array:
 	var g: Object = ev.ctx.graph; var out := []
@@ -71,12 +81,8 @@ func _lanes(s: float, sense: float) -> Array:
 	for e: int in g.edges_near(p.x, p.z, 20.0):
 		var l0: int = g.edge_lane0[e]
 		for l in range(l0, l0 + g.edge_lanes[e]):
-			var hit := Vector2.ZERO
-			for u in range(0, int(g.lane_len[l]) + 1, 6):
-				var x: Vector3 = g.pos(l, u); var v := Vector2(x.x - p.x, x.z - p.z); var f := v.dot(fwd)
-				if absf(f) > 3.1 or absf(x.y - p.y) > 2.0: continue
-				var side := v.dot(right)
-				if g.dir(l, u).dot(fwd) * sense > 0.97 and absf(side) > 2.7 and absf(side) < 19.0: hit = Vector2(side, x.y - p.y)
+			var u := _nearest(g, l, p); var x: Vector3 = g.pos(l, u); var v := Vector2(x.x - p.x, x.z - p.z); var side := v.dot(right); var hit := Vector2.ZERO
+			if absf(v.dot(fwd)) < 1.5 and absf(x.y - p.y) < 2.0 and (g.dir(l, u) as Vector2).dot(fwd) * sense > 0.97 and absf(side) > 2.7 and absf(side) < 19.0: hit = Vector2(side, x.y - p.y)
 			if hit != Vector2.ZERO and not out.any(func(o: Vector2) -> bool: return absf(o.x - hit.x) < 1.0): out.append(hit)
 	out.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(a.x) < absf(b.x)); return out
 
@@ -96,7 +102,8 @@ func _between_junctions(s: float, side: float, sense: float) -> Vector2:
 	var q := line.along(s); var p: Vector3 = (q[0] as Vector3) + Vector3(cos(q[1]), 0, -sin(q[1])) * side; var e := -1; var d := 1.6
 	for x: int in g.edges_near(p.x, p.z, 12.0):
 		for l in range(g.edge_lane0[x], g.edge_lane0[x] + g.edge_lanes[x]):
-			for u in range(0, int(g.lane_len[l]) + 1, 3): var o: Vector3 = g.pos(l, u); var w := Vector2(o.x - p.x, o.z - p.z).length(); if w < d and absf(o.y - p.y) < 2.5 and (g.dir(l, u) as Vector2).dot(Vector2(-sin(q[1]), -cos(q[1]))) * sense > 0.9: d = w; e = x
+			var u := _nearest(g, l, p); var o: Vector3 = g.pos(l, u); var w := Vector2(o.x - p.x, o.z - p.z).length()
+			if w < d and absf(o.y - p.y) < 2.5 and (g.dir(l, u) as Vector2).dot(Vector2(-sin(q[1]), -cos(q[1]))) * sense > 0.9: d = w; e = x
 	if e < 0: return Vector2.ZERO
 	var a := e; var b := e
 	for k in 10:
@@ -108,7 +115,9 @@ func _between_junctions(s: float, side: float, sense: float) -> Vector2:
 		for x: int in g.edges_near(o.x, o.z, 30.0): if x != a and _plain(g, x) == a: from = x; break
 		if from < 0 or from == e: break
 		a = from
-	var x0: Vector3 = g.pos(g.edge_lane0[a], 0.0); var lb: int = g.edge_lane0[b]; var x1: Vector3 = g.pos(lb, g.lane_len[lb]); var s0: float = -line.local(x0.x, x0.z)[1]; var s1: float = -line.local(x1.x, x1.z)[1]
+	var x0: Vector3 = g.pos(g.edge_lane0[a], 0.0); var lb: int = g.edge_lane0[b]; var end: float = g.lane_len[lb]
+	for l in range(lb, lb + g.edge_lanes[b]): for q_: Array in g.lane_xing.get(l, []): end = minf(end, float(q_[0]) - 3.0)      # a crosswalk
+	var x1: Vector3 = g.pos(lb, maxf(end, 0.0)); var s0: float = -line.local(x0.x, x0.z)[1]; var s1: float = -line.local(x1.x, x1.z)[1]
 	var stops := [s0, s1]; if absf(line.local(x0.x, x0.z)[0] - side) > 9.0: stops[0] = s      # it comes from round a corner
 	return Vector2(minf(stops[0], stops[1]) + 7.0, maxf(stops[0], stops[1]) - 7.0)
 
@@ -140,20 +149,20 @@ func _seek(traffic: Array) -> String:
 	if at > reach - 30.0: return "no straight road"
 	for sense: float in ([1.0, -1.0] if "spin" in stories else [-1.0, 1.0]):
 		var lanes := _lanes(at, sense)
-		if lanes.is_empty(): continue
+		if lanes.is_empty(): why = "no lanes beside ours"; continue
 		var side := signf(lanes[0].x); _zone = _between_junctions(at, lanes[0].x, sense); _zone = Vector2(maxf(_zone.x, 30.0), minf(_zone.y, reach))
 		if _zone.y - _zone.x < 130.0: why = "junctions too near"; continue
 		lanes = _steady(_zone.x + 5.0, minf(_zone.y - 5.0, 460.0), sense)
 		if lanes.is_empty() or signf(lanes[0].x) != side: continue
 		for story: String in stories:
-			if lanes.size() < NEEDS_LANES[story]: continue
+			if lanes.size() < NEEDS_LANES[story] or story == "shed" and absf(lanes[0].x) < 3.0: continue
 			var pick := _pick(story, seen, lanes, sense, reach)
 			if pick.is_empty() and clock > 20.0 and sense < 0.0 and _zone.y > 470.0 and _zone.x < 140.0: pick = _bring(story, lanes, seen)
-			if pick.is_empty(): continue
+			if pick.is_empty(): why = ""; continue
 			var no := _order(story, pick, lanes, sense, seen, reach)
 			if no == "": return ""
 			why = no
-	return "no cars in the right places"
+	return why if why in ["junctions too near", "no lanes beside ours"] else "no cars in the right places"
 
 ## Cars of the director in front of us, as places on the way.
 func _near(traffic: Array) -> Array:
@@ -167,7 +176,7 @@ func _near(traffic: Array) -> Array:
 	return out
 
 func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float) -> Array:
-	var far := minf(reach - 60.0, 420.0); var near := 45.0 if sense > 0.0 else 130.0; var by := []
+	var far := minf(reach - 60.0, 420.0 if sense < 0.0 else 250.0); var near := 45.0 if sense > 0.0 else 130.0; var by := []
 	for l: Vector2 in lanes: var row := seen.filter(func(q: Dictionary) -> bool: return q.sense == sense and q.straight and absf(q.side - l.x) < 0.5 and q.s > maxf(near, _zone.x) and q.s < minf(far, _zone.y) and q.v > 7.0 and CrashPlan.MASS.has(q.q.kind)); row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.s * sense > b.s * sense); by.append(row)      # the one in front first
 	var small := func(q: Dictionary) -> bool: return CrashPlan.MASS[q.q.kind] < 4000.0
 	match story:
@@ -215,20 +224,27 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 		if list.size() >= CrashPlan.MOST: return "too many cars at once"
 		list.append({"id": q.q.id, "seed": q.q.seed, "kind": q.q.kind, "role": role, "x": x, "z": z, "yaw": wrapf(float(q.q.yaw) - float(line.along(q.s)[1]) - (0.0 if sense > 0.0 else PI), -PI, PI) if not q.get("own", false) else 0.0, "speed": q.v, "length": KINDS[q.q.kind][0], "width": KINDS[q.q.kind][1], "lane": x}); _d.own.append(q.get("own", false))
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
-	if sense < 0.0: wait = maxf(0.0, (line.mid - 125.0) / maxf(lead.v + c.speed, 1.0) - est)
+	if sense < 0.0: wait = maxf(0.0, (line.mid - 150.0) / maxf(lead.v + c.speed, 1.0) - est)
 	elif line.mid + lead.v * (est + 3.0) + 40.0 > reach: return "the road bends too soon"
 	return _send(story, list, lanes, wait)
 
 func _send(story: String, list: Array, lanes: Array, wait: float) -> String:
 	var c: Dictionary = ev.ctx; var solid: Object = _solids(lanes); var wet := clampf(float(c.wetness), 0.0, 1.0); var far := absf((lanes[-1] as Vector2).x)
 	_d.merge({"story": story, "cars": list, "grip": lerpf(0.86, 0.58, wet) if story != "spin" else lerpf(0.78, 0.55, wet), "outer": far + _kerb(lanes), "solids": solid, "line": line, "wait": wait}, true)
-	plan = null; state = "plan"; _start = clock + LEAD; var d := _d; var sd := hash([seed_, int(clock * 10.0)]); _job = WorkerThreadPool.add_task(func() -> void: plan = CrashPlan.make(d, sd)); return ""
+	plan = null; state = "plan"; _start = clock + LEAD; var d := _d; var sd := hash([seed_, int(clock * 10.0)]); _job = WorkerThreadPool.add_task(_think.bind(d, sd)); return ""
+
+## On the worker thread: the course, and what its tyres leave on the road.
+func _think(d: Dictionary, sd: int) -> void:
+	var p := CrashPlan.make(d, sd)
+	if p and p.refused == "": var last := p.at(0, p.seconds()); _anchor = line.world(last[0], last[1])[0]; _rubber = CrashParts.rubber(p, _here)
+	plan = p
 
 ## From the middle of the outermost lane to where the kerb or a parked car begins.
 func _kerb(lanes: Array) -> float:
 	var g: Object = ev.ctx.graph; var q := line.along((_zone.x + minf(_zone.y, 460.0)) * 0.5); var side: float = (lanes[-1] as Vector2).x; var p: Vector3 = (q[0] as Vector3) + Vector3(cos(q[1]), 0, -sin(q[1])) * side; var best := 1.55; var d := 3.0
 	if not "lane_width" in g: return 1.9
-	for e: int in g.edges_near(p.x, p.z, 12.0): for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]): var o: Vector3 = g.pos(l, clampf(g.lane_len[l] * 0.5, 0.0, g.lane_len[l])); var w := absf(line.local(o.x, o.z)[0] * line.dirn - side); if w < d: d = w; best = float(g.lane_width[l]) * 0.5 + (0.10 if g.urban else 0.3)
+	var dir: Object = ev.ctx.director; var parks: bool = dir.get("core") != null and dir.core.get("sim") != null
+	for e: int in g.edges_near(p.x, p.z, 12.0): for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]): var o: Vector3 = g.pos(l, clampf(g.lane_len[l] * 0.5, 0.0, g.lane_len[l])); var w := absf(line.local(o.x, o.z)[0] * line.dirn - side); if w < d: d = w; best = float(g.lane_width[l]) * 0.5 + (0.10 if parks and dir.core.sim.spaces(e) > 0 else 0.5)      # a corner may hang over the kerb, but not into a parked car
 	return maxf(best, 1.45)
 
 ## A private copy of the solid things beside those lanes: the hash itself changes while tiles come and go.
@@ -247,10 +263,11 @@ func _judge() -> void:
 	why = plan.refused if plan else "no plan"
 	if why == "" and not after:
 		var c: Dictionary = ev.ctx; var hit := plan.at(0, plan.first); var s := line.mid - line.dirn * hit[1]; var gap: float = s - c.speed * (plan.first + _start - clock)
-		if gap < 38.0 or gap > 260.0: why = "would happen at the wrong distance"
+		if gap < (75.0 if line.dirn < 0.0 else 38.0) or gap > 260.0: why = "would happen at the wrong distance"
 		_plan_return()
 	if why != "": state = "look"; _ask = 0.4; _drop_cars(); return
-	state = "ready"
+	state = "ready"; _todo = [_make_bits, _make_marks, _make_smoke] as Array[Callable]
+	if after: _todo.append_array([_make_police, _make_lorry, _make_cones])
 
 ## When each car that only drove by goes back to the traffic: once it has left the wreck behind, before the next junction, or at the end.
 func _plan_return() -> void:
@@ -267,12 +284,12 @@ func _plan_return() -> void:
 		var l := line.local(w.at.x, w.at.z); if absf(l[0]) < 24.0 and l[1] < 60.0 and l[1] > -90.0: why = "somebody crosses there"; return
 
 func _drop_cars() -> void:
-	for c in cars: c.queue_free()
-	cars = []
+	for c in get_children(): c.queue_free()
+	cars = []; _todo = []; _smoke = []; _bits = null; _sparks = null; _marks = null; _bumper = null; _boxes = null; _steam = null; _cop = null; _lorry = null; _tow = {}
 
 ## While the thread works: one car a frame, so that no frame has to build them all.
 func _prepare() -> void:
-	if cars.size() < _d.cars.size(): cars.append(_car(_d.cars[cars.size()].kind))
+	if cars.size() < _d.cars.size(): var q: Dictionary = _d.cars[cars.size()]; var n := _car(q.kind); n._choose(q.id, q.seed); cars.append(n)
 func _car(kind: String) -> TrafficCar:
 	var n: TrafficCar = (load("res://vehicle/traffic/%s.tscn" % kind) as PackedScene).instantiate(); n.visible = false; add_child(n); return n
 
@@ -288,16 +305,17 @@ func _begin(traffic: Array) -> void:
 		if gone or Vector2(d.x, d.z).length() > 2.2 or absf(float(q.speed) - p[3]) > 3.0: why = "the traffic did something else"; state = "look"; _ask = 0.5; _drop_cars(); return
 		_off.append([d, wrapf(float(q.yaw) - (p[2] + float(w[1])), -PI, PI)])
 	while cars.size() < _d.cars.size(): _prepare()
+	while not _todo.is_empty(): (_todo.pop_front() as Callable).call()
 	if not after:
 		var dir: Object = ev.ctx.director
 		for i in plan.cars.size(): if not _d.own[i] and not dir.take(plan.cars[i].id): push_warning("crash: car %d could not be taken over" % plan.cars[i].id)
 	if after: _until.resize(plan.cars.size()); _until.fill(INF)
-	_gone.resize(plan.cars.size()); _gone.fill(0); state = "play"; t = late if not after else plan.seconds() + 40.0; visible = true; _things()
+	_gone.resize(plan.cars.size()); _gone.fill(0); state = "play"; t = late if not after else plan.seconds() + 40.0; visible = true; _play(0.0)
 
 func _here(x: float, z: float) -> Vector3: return (line.world(x, z)[0] as Vector3) - _anchor
 
-func _things() -> void:
-	var last := plan.at(0, plan.seconds()); _anchor = line.world(last[0], last[1])[0]; var r := RandomNumberGenerator.new(); r.seed = seed_; var rows := []; var fire := []
+func _make_bits() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = seed_; var rows := []; var fire := []
 	for h: Dictionary in plan.hits:
 		if h.dv < 0.35: continue
 		var p := _here(h.x, h.z); var A: CrashPlan.Car = plan.cars[h.a]; var q := plan.at(h.a, h.t); var turn: float = line.world(h.x, h.z)[1]; var go := Vector3(-sin(q[2] + turn), 0, -cos(q[2] + turn)) * maxf(plan.at(h.a, h.t + 0.1)[3], q[3] * 0.4); var paints := [cars[h.a]._paint, cars[h.b]._paint if h.b >= 0 else Color(0.02, 0.02, 0.02)]
@@ -311,15 +329,17 @@ func _things() -> void:
 			var B := plan.cars[h.b]; _bumper = CrashParts.bumper(cars[h.b]._paint, B.hw * 1.86); add_child(_bumper); var s0 := plan.at(h.b, h.t); _bump = {"t": h.t, "x": h.x, "z": h.z, "v": clampf(absf(s0[3]) * 0.75, 1.5, 9.0), "yaw": r.randf_range(-1.4, 1.4), "side": r.randf_range(0.5, 1.3) * signf(plan.cars[0].x), "turn": turn}
 	if rows.size() > 0: _bits = CrashParts.bits(rows); add_child(_bits)
 	if fire.size() > 0 and not after: _sparks = CrashParts.bits(fire, true); add_child(_sparks)
-	_marks = CrashParts.marks(plan, _here); add_child(_marks)
+	if plan.debris.size() > 0: _boxes = CrashParts.Boxes.new(13, seed_, plan.debris.v); add_child(_boxes)
+
+func _make_marks() -> void: _marks = CrashParts.marks(_rubber); add_child(_marks)
+
+func _make_smoke() -> void:
 	if not after:
 		for i in mini(plan.cars.size(), 3):
 			if plan.cars[i].role == "by" and not plan.cars[i].trouble: continue
 			var f := CastFx.cloud({"color": Color(0.70, 0.71, 0.72), "size": 2.7, "grow": 4.5, "life": 2.6, "n": 46, "speed": Vector3(0, 0.7, 0), "spread": 70.0, "box": Vector3(0.75, 0.05, 1.5), "alpha": 0.30, "drag": 0.6, "gravity": Vector3(ev.ctx.wind.x * 0.25, 0.15, ev.ctx.wind.y * 0.25)}); f.emitting = false; add_child(f); _smoke.append([f, i])
-	if plan.debris.size() > 0: _boxes = CrashParts.Boxes.new(13, seed_, plan.debris.v); add_child(_boxes)
 	for i in plan.cars.size():                                                     # a broken radiator steams
 		if plan.cars[i].dents.any(func(e: Dictionary) -> bool: return e.z < 0.0 and e.d > 0.16) and _steam == null and plan.cars[i].m < 5000.0: _steam = CastFx.cloud({"color": Color(0.86, 0.87, 0.88), "size": 1.5, "grow": 5.0, "life": 3.4, "n": 30, "speed": Vector3(0, 1.1, 0), "spread": 16.0, "box": Vector3(0.5, 0.05, 0.25), "alpha": 0.24, "drag": 0.35, "gravity": Vector3(ev.ctx.wind.x * 0.35, 0.25, ev.ctx.wind.y * 0.35)}); _steam.emitting = false; _steam.set_meta("car", i); add_child(_steam)
-	if after: _rescue()
 
 func _play(delta: float) -> bool:
 	t += delta; position = ev.rel(_anchor); var c: Dictionary = ev.ctx; var fade := 1.0 - smoothstep(0.0, 1.5, t); var ahead := false; var main_ahead := 1e9
@@ -335,7 +355,7 @@ func _play(delta: float) -> bool:
 		n.drive({"id": car.id, "seed": car.seed_, "speed": q[3], "steer": q[4], "brake": q[5] if not after else 0.0, "night": c.night, "wetness": c.wetness, "lights": float(c.rain) > 0.2, "indicator": 2 if bad else 0, "occupied": full and not (_folk and car.role != "by"), "dents": plan.dents(i, t), "lean": Vector4(q[6], q[7], q[10], 0.0)}, delta)
 		if f > -45.0 and (car.role != "by" or _until[i] == INF or f < 160.0): ahead = true
 		if car.role != "by": main_ahead = minf(main_ahead, absf(f))
-		if n.visible and f < 260.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > plan.first})
+		if n.visible and f < 260.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > plan.t0 + 0.4})
 		if t >= _until[i] and _give(car, q, p, yaw): _gone[i] = 1
 	_effects(delta, c)
 	if after: _standing(delta, c)
@@ -362,7 +382,7 @@ func _effects(_delta: float, c: Dictionary) -> void:
 			var v: float = _bump.v; var stop := v / 5.0; var k := minf(u, stop); var go := v * k - 2.5 * k * k; var part := clampf(k / stop, 0.0, 1.0); var fall := maxf(0.0, 0.35 - 4.9 * u * u); _bumper.position = _here(float(_bump.x) + float(_bump.side) * part, float(_bump.z) - go) + Vector3(0, fall + 0.01, 0); _bumper.rotation = Vector3(-PI * 0.42 * minf(1.0, u * 2.5), float(_bump.turn) + float(_bump.yaw) * part * (2.0 - part), 0.0)
 	if _boxes:
 		var b := plan.debris; _boxes.run(t - float(b.t), b.x, b.z, b.v, _here, line.world(b.x, b.z)[1])
-		if t > float(b.t) + 0.8: for k in 3: var w: Vector3 = line.world(b.x, float(b.z) - float(b.v) * (0.7 + 0.5 * k))[0]; if ev.along(w) < 260.0: ev.guests.append({"id": "load%d" % k, "x": w.x, "y": w.y, "z": w.z, "yaw": 0.0, "speed": 0.0, "length": 4.0, "width": 2.6, "hazard": true, "ahead_m": ev.along(w)})
+		if t > float(b.t) + 0.8: for k in 3: var at := line.world(b.x, float(b.z) - float(b.v) * (0.7 + 0.5 * k)); var w: Vector3 = at[0]; if ev.along(w) < 260.0: ev.guests.append({"id": "load%d" % k, "x": w.x, "y": w.y, "z": w.z, "yaw": at[1], "speed": 0.0, "length": 4.0, "width": 2.4, "hazard": true, "ahead_m": ev.along(w)})
 
 # ---------------------------------------------------------------- long after
 func _seek_after(traffic: Array, reach: float) -> String:
@@ -379,9 +399,12 @@ func _seek_after(traffic: Array, reach: float) -> String:
 		return _send("rear", list, lanes, 0.0)
 	return "no lane for it"
 
-func _rescue() -> void:
-	var a := plan.at(0, 99.0); var b := plan.at(1, 99.0); var sd := signf(a[0]); var H := plan.cars[0].hl
-	_cop = _car("suv"); _cop_bar = CrashParts.bar(false); _cop.add_child(_cop_bar); CastStreet.police_sides(_cop); _cop_at = Vector3(a[0] - sd * 0.25, a[1] + H + 9.5, 0.22 * sd)
+func _make_police() -> void:
+	var a := plan.at(0, 99.0); var sd := signf(a[0]); var H := plan.cars[0].hl
+	_cop = _car("suv"); _cop_bar = CrashParts.bar(false); _cop.add_child(_cop_bar); CastStreet.police_sides(_cop); _cop_at = Vector3(a[0] + sd * 0.1, a[1] + H + 9.5, 0.14 * sd)      # a little across, but inside its lane
+
+func _make_lorry() -> void:
+	var b := plan.at(1, 99.0)
 	if ResourceLoader.exists("res://vehicle/traffic/box_truck.tscn"):
 		_lorry = _car("box_truck"); var i: Dictionary = _lorry._now.info; var back: float = i.L * 0.5; var cab := -back + 2.15
 		for m: MeshInstance3D in _lorry._now.parts:
@@ -389,7 +412,9 @@ func _rescue() -> void:
 			for k in m.mesh.get_surface_count(): m.set_surface_override_material(k, TrafficCar._glass if m.mesh.surface_get_material(k).resource_name.begins_with("glass") else TrafficCar._solid)
 		if _lorry._now.get("shade"): _lorry._now.shade.visible = false; for m: MeshInstance3D in _lorry._now.parts: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_deck = CrashParts.deck(back - cab - 0.15 + 0.4, 2.35); _lorry.add_child(_deck); _lorry_bar = CrashParts.bar(true); _lorry.add_child(_lorry_bar); _lorry_bar.position = Vector3(0, minf(float(i.H), 2.55) + 0.06, -back + 1.35); _tow = {"long": back - cab + 0.25, "back": back, "x": b[0], "z": b[1] - plan.cars[1].hl - back - 3.4, "on": 0.15}
-	var feet := PackedVector3Array()
+
+func _make_cones() -> void:
+	var a := plan.at(0, 99.0); var sd := signf(a[0]); var H := plan.cars[0].hl; var feet := PackedVector3Array()
 	for k in 7: var u := k / 6.0; feet.append(_here(a[0] + sd * 1.35 - sd * 2.55 * u, a[1] + H + 30.0 - 15.0 * u))      # they lead away from the kerb lane
 	for k in 4: feet.append(_here(a[0] - sd * 1.35, a[1] + H + 11.0 - k * 7.0))
 	add_child(CrashParts.cones(feet))

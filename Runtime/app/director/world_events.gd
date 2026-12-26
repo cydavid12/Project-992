@@ -136,7 +136,7 @@ func _pick(c: Dictionary) -> Dictionary:
 			var hours: float = (c.now - float(seen[e.id][1])) / 3600.0 if seen.has(e.id) else 48.0
 			var w: float = float(e.get("weight", 1.0)) * clampf(hours / 6.0, 0.2, 4.0) * (0.15 if e.get("group", "") == _group and _group != "" else 1.0)
 			if "crash" in e.get("tags", []):                       # brakes lock and cars swim in the wet
-				w *= 1.0 + 2.5 * clampf(float(c.get("wet", 0.0)), 0.0, 1.0)
+				w *= 1.0 + 5.0 * clampf(float(c.get("wet", 0.0)), 0.0, 1.0)
 			weights.append(w)
 			sum += w
 		var u := rng.randf() * sum
