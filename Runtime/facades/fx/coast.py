@@ -62,19 +62,29 @@ class House:
         if neon and glow: m.quad("glow", q(0.02, 0, 0), list(col[:3]) + [1], ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.35, 1))
         m.lod = keep; return W, H
 
+    def ring(self, F, e, h0, h1, out, col, under=0.55):
+        """Ledge along a whole side; at outer corners a small square closes the gap to the ledge of the next side."""
+        self.slab(F, e.a, e.b, h0, h1, 0.0, out, col, "fte", drip=True); self.slab(F, e.a, e.b, h0, h1, 0.0, out, dark(col, under), "b"); p, m = self.plan, self.m
+        if e.cvb:
+            c = p.P(e.b, (h0 + h1) / 2); n1, n2 = p.V(e.b - 1e-3, (0, 0, 1)), p.V(e.b + 1e-3, (0, 0, 1))
+            if abs(float(n1 @ n2)) < 0.35: keep = m.lod; m.lod = (0, 2); m.box(MAT, c + (n1 + n2) * out / 2, (out, h1 - h0, out), col, p.yaw(e.b - 1e-3)); m.lod = keep
     # ---- one volume: walls of every edge from h0 to its top
     def volume(self, pts, share, h0, storeys, fh, par, ground, first):
         """h0: foot of the volume; storeys above it (first = height of the first of them); ground: function(edge) that fills h0..first, or None for an upper volume."""
-        self.plan = plan = Plan([tuple(p) for p in pts]); m = self.m; P = self.P; n = len(pts); E = []
-        for i in range(n):
-            a, b = plan.edges[i]; d0, d, d1 = (pts[(i + j + 1) % n] - pts[(i + j) % n] for j in (-1, 0, 1)); cr = lambda u, v: u[0] * v[1] - u[1] * v[0]
-            E.append(Edge(a, b, d[0] / np.hypot(*d), share[i], cr(d0, d) > 0, cr(d, d1) > 0))
+        self.plan = plan = Plan([tuple(p) for p in pts]); m = self.m; P = self.P; n = len(pts); E = []; D = [(lambda d: d / np.hypot(*d))(pts[(i + 1) % n] - pts[i]) for i in range(n)]
+        turn = [math.degrees(math.atan2(D[i - 1][0] * D[i][1] - D[i - 1][1] * D[i][0], float(D[i - 1] @ D[i]))) for i in range(n)]; sharp = [i for i in range(n) if abs(turn[i]) > 24] or [0]; per = plan.per
+        for i, j in zip(sharp, sharp[1:] + [sharp[0] + n]):      # sides that bend a little at a time (a round corner, a curved hotel) are one side
+            ids = [k % n for k in range(i, j)]; a, b = plan.edges[i][0], plan.edges[(j - 1) % n][1] + (per if j > n else 0.0); L = [plan.edges[k][1] - plan.edges[k][0] for k in ids]
+            if 0 in ids and i > 0: a -= per; b -= per
+            e = Edge(a, b, float(np.dot([D[k][0] for k in ids], L) / sum(L)), min(9000, sum(share[k] for k in ids)), turn[i] > 24, turn[j % n] > 24); e.nzmax = max(D[k][0] for k in ids); E.append(e)
+        E = [e for e in E if e.a <= 1e-6 < e.b] + [e for e in E if not e.a <= 1e-6 < e.b]
         self.E = E; top = first + fh * storeys; self.top, self.par, self.first, self.fh, self.n, self.h0 = top, par, first, fh, storeys, h0
         for e in E:
             F0 = Front(m, plan, (self.S.key, h0, round(e.a, 1)), mat=MAT, trim=self.trim, frame=self.frame); self.zone = None; self.paints = []; self.cols = []
             face = "none" if e.L < 1.6 or not e.seen else P.get("face", "punched") if e.L > 5.5 and (e.street or e.share > 400 or ground is None) else "punched"
             if ground: ground(F0, e)
             if face != "none" and storeys: getattr(self, face)(F0, e)
+            if ground and e.street and e.L > 6 and P.get("crest"): self.crest(F0, e, P["crest"])
             z = self.zone; H0 = h0 + (LOW if ground else 0.0); m.lod = (0, 3)
             def paint(s, h):
                 for a, b, lo, hi, c in reversed(self.paints):
@@ -147,7 +157,7 @@ class House:
             if led: self.slab(F, z0 - 0.1, z1 + 0.1, hi + 0.06, hi + 0.18, 0.0, led, self.trim, "fte", drip=True); self.slab(F, z0 - 0.1, z1 + 0.1, hi + 0.06, hi + 0.18, 0.0, led, dark(self.trim, 0.55), "b")
             self.slab(F, z0 - 0.05, z1 + 0.05, h + 0.88, h + 0.95, 0.0, 0.05, self.trim, "ftbe", lod=(0, 1), drip=True); self.paints.append((z0, z1, h, h + 0.9, self.acc2))
         if P.get("fins"):
-            for j in range(0, nb + 1, P["fins"]): s = z0 + j * bw; self.slab(F, s - 0.05, s + 0.05, self.first + 0.2, self.top, 0.0, 0.32, self.acc, "fe", lod=(0, 2))
+            for j in range(0, nb + 1, P["fins"]): s = z0 + j * bw; self.slab(F, s - 0.05, s + 0.05, self.first + 0.2, self.top, 0.0, 0.32, self.trim if self.n > 6 else self.acc, "fe", lod=(0, 2))
     def punched(self, F, e):
         P, r = self.P, self.r; z0, z1, nb, bw = self.bays(e, P.get("bay_side", 4.4), 1.0); ww = min(P.get("win_w", 1.7), bw - 0.7); far = e.share < 700
         if e.L < 3.0 or ww < 0.6: return
@@ -156,9 +166,54 @@ class House:
             for j in range(nb):
                 c = z0 + (j + 0.5) * bw; w = ww * (0.55 if (j * 7 + nb) % 5 == 3 else 1.0); lo = h + (1.35 if w < ww else 0.95)
                 F.win(c - w / 2, c + w / 2, lo, hi, cols=1 if w < 1.0 else 2, bars=P.get("jalousie", 0), rev=0.15, ac=w >= ww and r.random() < P.get("ac", 0.22), open_=False, simple=far and j > 1)
-                if P.get("brows") and not far: self.slab(F, c - w / 2 - 0.15, c + w / 2 + 0.15, hi + 0.08, hi + 0.16, 0.0, 0.45, self.trim, "ftbe", drip=True)
+                if P.get("brows") == "each" and not far: self.slab(F, c - w / 2 - 0.15, c + w / 2 + 0.15, hi + 0.08, hi + 0.16, 0.0, 0.45, self.trim, "ftbe", drip=True)
+            if P.get("brows") == "ring" and e.share > 60: self.ring(F, e, hi + 0.08, hi + 0.17, 0.5, self.trim)
         if P.get("stripe") and e.street: self.paints.append((e.a, e.b, self.first + 0.75, self.first + 0.9, self.acc)); self.paints.append((e.a, e.b, self.first + 0.45, self.first + 0.6, self.acc))
         if e.share > 200: F.pipe(e.a + 0.35 if r.random() < 0.5 else e.b - 0.35, self.h0 if self.h0 else 0.0, self.par - 0.25)
+    def framed(self, F, e):
+        """A band of windows inside one thick concrete frame that stands out from the wall, the panel under the glass in a second colour: the shop block of 1955."""
+        P, r = self.P, self.r; m0 = min(0.9, e.L * 0.08); z0, z1, nb, bw = self.bays(e, P.get("bay", 3.2), m0); lo, hi = self.first + 0.35, self.top - 0.12; d = 0.42
+        for i, h in self.floors():
+            for j in range(nb):
+                a = z0 + j * bw; F.win(a + 0.05, a + bw - 0.05, h + 1.0, min(h + 2.4, h + self.fh - 0.3), cols=max(2, round(bw / 1.3)), bars=0, rev=0.16, sill=False, ac=r.random() < P.get("ac", 0.1), open_=False)
+        self.paints.append((z0, z1, lo, hi, self.acc if r.random() < 0.45 else self.acc2))
+        for a, b in ((lo - 0.16, lo), (hi, hi + 0.16)): self.slab(F, z0 - 0.16, z1 + 0.16, a, b, 0.0, d, self.trim, "fte", drip=True); self.slab(F, z0 - 0.16, z1 + 0.16, a, b, 0.0, d, dark(self.trim, 0.55), "b")
+        for s in (z0 - 0.16, z1): self.slab(F, s, s + 0.16, lo, hi, 0.0, d, self.trim, "fe")
+        for j in range(1, nb): s = z0 + j * bw; self.slab(F, s - 0.04, s + 0.04, lo, hi, 0.0, d - 0.08, self.trim, "fe", lod=(0, 1))
+    def screen(self, F, e):
+        """Pierced concrete blocks hung before the windows as sun screen, open at one or two bays where the glass shows."""
+        P, r, m = self.P, self.r, self.m; z0, z1, nb, bw = self.bays(e, P.get("bay", 3.6), 0.6); lo, hi = self.first + 0.45, self.top - 0.1; gap = {r.randrange(nb)} | ({nb // 2} if nb > 5 else set()); d = 0.38; run = None
+        for i, h in self.floors():
+            for j in range(nb): a = z0 + j * bw; F.win(a + 0.25, a + bw - 0.25, h + 0.9, min(h + 2.35, h + self.fh - 0.35), cols=max(2, round(bw / 1.4)), bars=0, rev=0.14, sill=j in gap, open_=False, simple=j not in gap)
+        for j in range(nb + 1):
+            if j < nb and j not in gap: run = j if run is None else run; continue
+            if run is None: continue
+            a, b = z0 + run * bw, z0 + j * bw; run = None; self.rail(a, b, lo, hi - lo, d, "blocks", self.trim if r.random() < 0.7 else self.acc2, (0, 3))
+            self.slab(F, a - 0.1, b + 0.1, hi, hi + 0.14, 0.0, d + 0.1, self.trim, "fte", drip=True); self.slab(F, a - 0.1, b + 0.1, hi, hi + 0.14, 0.0, d + 0.1, dark(self.trim, 0.55), "b"); self.slab(F, a - 0.1, b + 0.1, lo - 0.14, lo, 0.0, d + 0.1, self.trim, "ftbe")
+            for s in (a - 0.1, b): self.slab(F, s, s + 0.1, lo, hi, 0.0, d + 0.1, self.trim, "fe")
+    def blades(self, F, e):
+        """Upright metal blades before a band of glass, close together, in the shop's second colour."""
+        P, r = self.P, self.r; z0, z1, nb, bw = self.bays(e, P.get("bay", 3.4), min(1.4, e.L * 0.1)); lo, hi = self.first + 0.3, self.top + 0.05; c = self.acc if r.random() < 0.5 else ALU
+        for i, h in self.floors():
+            for j in range(nb): a = z0 + j * bw; F.win(a + 0.04, a + bw - 0.04, h + 0.7, min(h + 2.5, h + self.fh - 0.25), cols=max(2, round(bw / 1.3)), bars=0, rev=0.16, sill=False, open_=False)
+        n = max(2, int((z1 - z0) / (0.62 if e.L < 40 else 0.9)))
+        for k in range(n + 1): s = z0 + (z1 - z0) * k / n; self.slab(F, s - 0.025, s + 0.025, lo, hi, 0.05, 0.4, c, "fe", mat="metal", lod=(0, 2))
+        for h in (lo - 0.12, hi): self.slab(F, z0 - 0.15, z1 + 0.15, h, h + 0.12, 0.0, 0.46, self.trim, "ftbe", drip=True)
+    def crest(self, F, e, kind):
+        """What stands up over the roof line of a small house: a stepped middle, a square sign tower at one end, a coloured band with stripes, a fin."""
+        P, m, r, p = self.P, self.m, self.r, self.plan; h, t = self.par, P.get("tower_h", 1.4); g = self.first if self.n else self.par - 1.0; w = min(e.L * 0.34, 9.0); c = (e.a + e.b) / 2
+        def block(a, b, lo, top, d0, d1, col, cap=True):
+            self.slab(F, a, b, lo, top, d0, d1, col, "ftek", drip=False)
+            if cap: self.slab(F, a - 0.05, b + 0.05, top, top + 0.09, d0 - 0.05, d1 + 0.06, self.trim, "ftbek")
+        if kind == "step": block(c - w / 2, c + w / 2, h - 0.5, h + t * 0.75, -0.3, 0.1, self.body); block(c - w * 0.28, c + w * 0.28, h - 0.5, h + t * 1.2, -0.32, 0.16, self.acc2)
+        elif kind == "tower": w = min(3.4, e.L * 0.25); s = e.a + 0.02 if r.random() < 0.5 else e.b - w - 0.02; block(s, s + w, g + 0.1, h + t, -0.35, 0.34, lin(r.choice(["#c9bda8", "#b9a88c", "#5f9a98", "#c07f62", "#d9b98a", "#7f9aa3"])) if r.random() < 0.7 else self.acc2); self.sign_tower(F, s + w / 2, (g + h + t) / 2, h + t - g)
+        elif kind == "fin": s = e.a + e.L * r.choice([0.12, 0.34, 0.66, 0.88]); [self.slab(F, s + k * 0.42 - 0.09, s + k * 0.42 + 0.09, g - 0.2 if self.n else 0.3, h + t - 0.35 * abs(k), -0.1, 0.4, self.acc if k == 0 else self.trim, "ftek") for k in (-1, 0, 1)]
+        elif kind == "band":
+            for q, cc in ((0.12, self.acc), (0.34, self.acc), (0.56, self.acc)): self.slab(F, e.a, e.b, h - q - 0.07, h - q, 0.0, 0.05, cc, "ftbe", lod=(0, 2))
+    def sign_tower(self, F, s, y, high):
+        """Upright letters on the tower."""
+        nm = self.P.get("tower_name"); cap = min(0.5, (high - 1.0) / len(nm) / 1.42) if nm and self.n else 0
+        if cap > 0.2: self.letters(nm, s, y, 0.36, cap, lin(self.r.choice(["#fff4e0", "#ffd7c0", "#cfe6ff"])), "BebasNeue-Regular", vertical=True, glow=True)
     def gallery(self, F, e):
         """Motel walk: doors and slatted windows open on an outside corridor with a light rail, thin posts to the roof, one stair cage of pierced blocks."""
         P, m, r = self.P, self.m, self.r; dep = P.get("depth", 1.45); z0, z1, nb, bw, B = self._loggia(F, e, dep, 0.45, P.get("bay", 4.4)); kind = "glass" if P.get("rail") == "glass" else "bars"; cage = r.randrange(nb) if nb > 3 else -1; doorc = [lin(c) for c in P.get("doors", ["#3f8f93", "#3f8f93", "#d9d6cc"])]
