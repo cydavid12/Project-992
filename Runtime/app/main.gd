@@ -10,6 +10,8 @@ var director: Node
 var car: Node3D
 var ocean: Node3D
 var governor := Governor.new()
+var quality := Quality.new()   # carries out what the governor or a choice asks for, unseen
+var pace := Pace.new()         # even steps from uneven clock times
 var slug := "miami"
 var place := {}
 var preset := {}
@@ -21,10 +23,17 @@ var fixed_step := 0.0
 var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
+var shown_time := 0.0        # seconds for the shaders (p992_time): starts again behind a cut, because a jump of it moves every leaf
+const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the next cut; at the latest here (after that 32 bits are too coarse)
+var flap := 0.0              # where the flags are in their wave, 0..TAU
+var drift := Vector2.ZERO     # how far the gusts have blown (p992_drift), metres
+var _off_at := -1e9
+var _zone := 1e9             # minutes the Mac's clock is ahead of UTC
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
 var signals := StreetSignals.new()
+var bridges := BridgeShow.new()      # bascule bridges: leaves, gates, red lamps
 var _label: Label
 var fall := Fall.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
@@ -38,29 +47,35 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
+var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
+var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
-## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
+## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
 	if slug != "miami" or opt.has("no-skyline"): return
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	if code.reload() != OK: push_warning("skyline did not compile"); return
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
+	var code: GDScript = load("res://skyline/skyline.gd")
+	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
 	if not skyline.setup(self): skyline.queue_free(); skyline = null
 
 func _ready() -> void:
-	opt = Options.new()
+	opt = Options.new(); quality.main = self; quality.view = get_viewport()
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
-	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
+	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
-	for n: Node in [rig, tiles, cam, fall]: add_child(n)
+	guard.main = self; add_child(guard); tiles.breathe = end_frame
+	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
+	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
+	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
+	for n: Node in [rig, tiles, cam, fall, bridges]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
-		_street_plants(n)
+		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -71,13 +86,17 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
+	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
 	var capture := opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
-	if refused != "": set_process(false); printerr("P992 ERROR ", refused); get_tree().quit(2); return
+	if refused != "":
+		set_process(false); printerr("P992 ERROR ", refused)
+		if First.shipped() and not opt.has("selftest"): OS.alert("Files of Project 992 are missing or damaged. Please install the app again.", "Project 992")
+		get_tree().quit(2); return
 	if venue: add_child(venue)
 	var helper: Node = load("res://core/profile.gd" if opt.has("profile") else "res://core/capture.gd" if opt.has("shot") or opt.has("bench") else "res://core/endurance.gd" if opt.has("endurance") else "res://core/wallpaper.gd").new(); helper.set("main", self)
 	if not capture:
@@ -87,18 +106,25 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
-	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed)
+	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
 func set_running(on: bool) -> void:
 	set_process(on); RenderingServer.render_loop_enabled = on
-	Engine.max_fps = int(preset.fps) if on else 4
+	Engine.max_fps = Pace.limit(governor.pace()) if on else 4
 	if on: resume_after_gap()
+
+## Ends the engine's frame without drawing the scene: what was uploaded so far is sent off, and what was freed is really given back. Only while a whole place loads at once.
+func end_frame() -> void:
+	if RenderingServer.get_rendering_device() == null: return
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_active(vp, false); RenderingServer.force_draw(false, 0.0); RenderingServer.viewport_set_active(vp, true)
 
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
-	resumes += 1
+	resumes += 1; quality.hidden = true      # nobody has seen the picture before: now is the time for whatever would show
+	if shown_time > TIME_SOON: shown_time = 0.0; drift = Vector2.ZERO
 	if director == null: return
 	director.step(0.0, _clock())
 	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
@@ -151,6 +177,7 @@ func open_world(s: String) -> void:
 	place = {"lat": i[1], "lon": i[2], "utc_offset_hours": i[3], "sea_level": 0.0}
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
+	if src == null and OS.has_feature("p992app") and not opt.has("standins"): refused = "the city %s is not in the app" % slug; return
 	if src == null: src = StandinWorld.new()
 	if nature: nature.queue_free(); nature = null
 	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
@@ -158,7 +185,7 @@ func open_world(s: String) -> void:
 		if code.can_instantiate() and FileAccess.file_exists("res://nature_assets/species.json"):
 			nature = code.new(); add_child(nature)
 			if not nature.setup(src.dir.path_join("nature")): nature.queue_free(); nature = null
-			else: nature.set_quality(Presets.nature_detail(preset_name))
+			else: nature.set_quality(quality.leaves())
 	var cars: GDScript = load("res://vehicle/traffic.gd") if ResourceLoader.exists("res://vehicle/traffic.gd") else null
 	if cars and cars.get("plate_style") != null: cars.set("plate_style", {"norway": 1, "iceland": 1, "swiss-alps": 1, "amalfi": 1, "elysium": 1, "tokyo": 2, "dubai": 3}.get(slug, 0))
 	tiles.start(src)
@@ -170,7 +197,7 @@ func open_world(s: String) -> void:
 	else:
 		director = (load("res://standin/director.gd") as GDScript).new()
 		if not "director" in standins: standins.append("director")
-	add_child(director)
+	add_child(director); quality.renew()
 	var ready: Variant = director.setup({"slug": slug, "world_dir": src.dir if src is WorldSource else "", "world": src.info, "seed": int(opt.num("seed", 992)), "civil_unix": civil_unix(), "keep": not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("lab")), "state_dir": "user://state"})
 	if ready is bool and not ready: refused = director.failed; return      # never a free drive on a graph the path was not made for
 	if src is WorldSource and director.get("core"): _start_inside(src)
@@ -243,11 +270,22 @@ func _rebase(e: Dictionary, force := false) -> void:
 	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
+## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
+static func weather_on(e: Dictionary, w: Dictionary) -> void:
+	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
+
 func pose(p: Dictionary) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(p.get("pitch", 0.0), p.yaw, p.get("roll", 0.0))), Vector3(p.x - origin[0], p.y - origin[1], p.z - origin[2]))
 
 func _process(delta: float) -> void:
-	_frame(fixed_step if fixed_step > 0.0 else minf(delta, 0.1), false)
+	# Summer time or another zone: the clock jumps, but no time has passed, so nothing else notices it.
+	var zone := float(Time.get_time_zone_from_system().bias)
+	if zone != _zone:
+		var first := _zone > 1e8; _zone = zone
+		if not first and clock_frozen < 0.0: resume_after_gap()
+	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
+	if automatic: _govern(delta)
 
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -259,14 +297,16 @@ func _frame(delta: float, eager: bool) -> void:
 	if held: e.speed = 0.0; e.accel = 0.0
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
-	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0 and elapsed - _off_at > 10.0:      # not in every frame: loading everything again freezes the picture
+		_off_at = elapsed
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
+	e.night = rig.night; weather_on(e, w)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
+	cam.look_round(self, delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
@@ -274,15 +314,19 @@ func _frame(delta: float, eager: bool) -> void:
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
+	bridges.update(director, origin, car.position, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
+	if eager: end_frame()
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
-	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
-	if automatic: _govern(delta)
+	shown_time = fmod(shown_time + delta, TIME_LAST); flap = fposmod(flap + delta * (1.5 + 0.9 * Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length()), TAU)
+	drift = Vector2.ZERO if shown_time < delta else drift + (rig._wind as Vector2) * delta * 0.9; RenderingServer.global_shader_parameter_set("p992_drift", drift)
+	RenderingServer.global_shader_parameter_set("p992_time", shown_time); RenderingServer.global_shader_parameter_set("p992_flap", flap)
+	quality.step(delta)
 	_script_ms = (Time.get_ticks_usec() - started) / 1000.0
 	if not eager: worst_ms = maxf(worst_ms, _script_ms)
 
@@ -327,33 +371,48 @@ func _street_plants(tile: Node3D = null) -> void:
 		if not is_instance_valid(f) or not (f as Object).has_method("set_lod"): return
 		_tile_field = f
 	elif not known: return
-	_tile_field.call("set_lod", Presets.nature_detail(preset_name))
+	_tile_field.call("set_lod", quality.leaves())
 
+## By name at once; "auto" hands over to the governor, which goes on where it was last time. While it governs, "battery" (heat, battery, Low Power Mode) is a ceiling and is
+## reached by the same slow slides, and so is the way back.
 func set_quality(n: String) -> void:
-	automatic = n == "auto"
-	# A wallpaper should stay cool and quiet: Automatic never goes past High by itself.
-	if automatic: n = "balanced"; governor.ceiling = 2
-	if not Presets.TABLE.has(n): n = "balanced"
-	preset_name = n; governor.tier = Presets.ORDER.find(n); speed.set("_for", "")
-	preset = Presets.apply(n, get_viewport(), rig, tiles, opt.text("upscaler", "auto")); fall.quality = 0.4 if n == "battery" else 1.0; governor.target_ms = 1000.0 / float(preset.fps)
-	if nature: nature.set_quality(Presets.nature_detail(n))
-	_street_plants()
+	var governed := automatic; automatic = n == "auto" or governed and n == "battery" and not opt.has("preset")
+	governor.refresh_hz = maxf(DisplayServer.screen_get_refresh_rate(), 0.0); pace.refresh = 1.0 / governor.refresh_hz if governor.refresh_hz > 20.0 else 1.0 / 60.0
+	if automatic:
+		# A wallpaper should stay cool and quiet: Automatic never goes past High by itself.
+		governor.ceiling = 0 if n == "battery" else 2
+		if governed:
+			if governor.tier > governor.ceiling: _climb(Presets.rung_of(governor.ceiling))
+			return
+		governor.recall(GOVERNOR_FILE if not opt.has("shot") else ""); n = Presets.ORDER[governor.tier]
+	elif not Presets.TABLE.has(n): n = "balanced"
+	preset_name = n; preset = Presets.TABLE[n]
+	if not automatic: governor.tier = Presets.ORDER.find(n)
+	governor.target_ms = 1000.0 / float(preset.fps); governor.pace_ms = 0.0; Engine.max_fps = Pace.limit(governor.target_ms); tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics
+	quality.jump(n, opt.text("upscaler", "auto"))
+	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
+
+func _climb(rung: int) -> void:
+	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.
 func gpu_ms() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 func cpu_ms() -> float:
 	return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu() + _script_ms
 
+const GOVERNOR_FILE := "user://governor.cfg"
+var _heat_in := 0.0
 func _govern(delta: float) -> void:
-	var work := maxf(gpu_ms(), cpu_ms())
-	if gpu_ms() <= 0.0: work = maxf(work, delta * 1000.0 * (0.8 if delta * 1000.0 < governor.target_ms * 1.1 else 1.0))
-	var vp := get_viewport(); var r := governor.observe(work, delta, vp.scaling_3d_scale, Presets.FLOOR, 1.0)
-	if r.has("scale"): vp.scaling_3d_scale = Presets.clamped(r.scale, vp.scaling_3d_mode)
-	if r.has("tier"): preset_name = Presets.ORDER[r.tier]; preset = Presets.apply(preset_name, vp, rig, tiles, opt.text("upscaler", "auto"), true)
-	if r.has("tier") and nature: nature.set_quality(Presets.nature_detail(preset_name))
-	if r.has("tier"): _street_plants()
+	_heat_in -= delta
+	if _heat_in <= 0.0: _heat_in = 10.0; governor.heat = int(maxf(0.0, Mac.ask(Mac.THERMAL))); if resumes > 0 or elapsed > 60.0: governor.remember(GOVERNOR_FILE)
+	governor.waiting = quality.waiting(); governor.arriving = quality.late and not quality.settled()
+	var scale := get_viewport().scaling_3d_scale; var r := governor.observe(governor.cost(gpu_ms(), cpu_ms(), delta * 1000.0), delta, scale, Presets.FLOOR, 1.0)
+	quality.late = governor.pressed
+	if r.has("scale"): quality.resize(r.scale, r.scale < scale)
+	if r.has("rung"): _climb(r.rung)
+	if r.has("pace"): Engine.max_fps = Pace.limit(governor.pace())
 
 ## The sea's textures exist only after its first pass on the graphics chip. A material given one before that cannot be drawn and can crash
 ## the engine, so it gets them, and becomes visible, when all of them are real.

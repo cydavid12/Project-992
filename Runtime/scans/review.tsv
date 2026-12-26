@@ -15,9 +15,9 @@ bench_concrete_wood	yes
 bench_park_wood	yes	
 bicycle_rusty	yes	
 bicycle_racked	yes	
-scooter_pink	yes	small maker badge on the front shield: paint over for close shots
-scooter_orange	yes	small maker badge on the front shield: paint over for close shots
-moped_dark	yes	small maker lettering: paint over for close shots
+scooter_pink	no	licence hold: maker badge on the front shield; use the unbranded scooters of Runtime/vehicle
+scooter_orange	no	licence hold: maker badge on the front shield; use the unbranded scooters of Runtime/vehicle
+moped_dark	no	licence hold: maker lettering on the scan; use the unbranded scooters of Runtime/vehicle
 planter_hexagon_double	yes	
 planter_urn	yes	
 planter_flowers	yes	
@@ -26,7 +26,7 @@ cone_a	yes
 cone_b	yes	
 utilbox_grey	yes	
 utilbox_tall	yes	
-utilbox_stickers	yes	carries a street poster
+utilbox_stickers	no	licence hold: carries other people's poster and stickers; use utilbox_tall or utilbox_grey
 mailbox_us	no	texture comes out black
 ac_condenser	no	cut-out of a yard, no clean object
 kerb_pavement_8m	yes	
@@ -69,7 +69,7 @@ ph_payphone	yes
 ph_chalkboard	no	the board itself is missing
 parking_meter	yes	
 parking_meter_ny	yes	
-signal_stickers	yes	
+signal_stickers	no	licence hold: covered in other people's stickers; use the signals of Runtime/streets
 bollard_concrete	yes	
 broken_barrier	yes	
 excavator_small	no	loose fragments around it
@@ -145,7 +145,7 @@ fruit_stall	no	far LODs fall apart
 hat_straw	yes	dark striped felt hat
 shoe_oxford	yes	
 payphone_us	yes	
-graffiti_wall	yes	
+graffiti_wall	no	licence hold: other people's street art; use Runtime/facades/murals.py
 billboard_old	no	readable advertising
 wet_floor_sign	yes	
 concrete_cracked	yes	
@@ -164,14 +164,14 @@ box_burger	yes
 van_step	no	dented roof, lettering
 vending_kyoto	no	drink brands, open back
 coral_wall_rock	yes	
-gso_pot_terracotta	yes	
-gso_pot_turquoise	yes	
-gso_pot_orchid	yes	
-gso_mug	yes	
-gso_bowl	yes	
+gso_pot_terracotta	no	licence hold: a product by name
+gso_pot_turquoise	no	licence hold: a product by name
+gso_pot_orchid	no	licence hold: a product by name
+gso_mug	no	licence hold: a product by name
+gso_bowl	no	licence hold: a product by name
 gso_bagel	no	a wooden toy
-gso_waste_basket	yes	
-gso_towel	yes	
+gso_waste_basket	no	licence hold: a product by name
+gso_towel	no	licence hold: a product by name
 ph_streetlamp	yes	
 ph_statue_shark	yes	
 ph_coffee_cart	yes	

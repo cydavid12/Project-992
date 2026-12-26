@@ -6,7 +6,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 import steady
 GREEN = (.062, .150, .078); KERB_YELLOW = (.80, .50, .045)
-SURVEY = {"red": (.55, .045, .030), "orange": (.72, .17, .025), "blue": (.045, .15, .50), "white": (.70, .70, .68)}       # electric, telephone, water, planned work
+SURVEY = {"red": (.200, .070, .056), "orange": (.235, .105, .060), "blue": (.065, .100, .190), "white": (.30, .30, .29)}       # electric, telephone, water, planned work; months old: mostly road colour
 rng = lambda *k: np.random.default_rng(zlib.crc32(repr(k).encode()))
 under = lambda c: c == GREEN
 
@@ -31,11 +31,11 @@ def along(G, R, l, lo, hi, W):
             for s in (x0 + 9, (x0 + x1) / 2, x1 - 14):
                 if x1 - x0 > 40: R += [(g, W, .35, l) for d in (1, -1) for g in bike(l, s + (0 if d > 0 else 4), m + d * q, d)]
     if l.bridge or not l.urban or l.name not in G.D.get("survey_streets", ("Biscayne Boulevard", "Brickell Avenue", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")): return
-    r = rng(slug, l.id, "survey"); s = lo + r.uniform(2, 7)          # what is marked before the road is opened: sprayed by hand, so never straight
+    r = rng(slug, l.id, "survey"); s = lo + r.uniform(0, 420)          # what is marked before the road is opened: sprayed by hand, so never straight
     while s < hi - 6:
-        e0, e1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5; k = r.random(); col = SURVEY["red" if k < .70 else "orange" if k < .82 else "blue" if k < .93 else "white"]; w = float(r.uniform(.065, .11)); wear = float(r.choice([.1, .3, .5]))
-        if r.random() < .62: n = int((e1 - e0) * r.uniform(.45, .95) / .55); u = r.uniform(e0, e1 - n * .55); q = [(s + .16 * math.sin(i * .5 + k * 9) + r.normal(0, .035) + (i * .55) * (k - .5) * .5, u + i * .55) for i in range(n)]        # across the lanes
-        else: n = int(r.uniform(8, 26)); u = r.uniform(e0 + .5, e1 - .5); q = [(s + i * .6, u + r.normal(0, .04) + .1 * math.sin(i * .35)) for i in range(n)]            # along a duct
+        e0, e1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5; k = r.random(); col = SURVEY["red" if k < .70 else "orange" if k < .82 else "blue" if k < .93 else "white"]; w = float(r.uniform(.035, .055)); wear = float(r.choice([.6, .7, .8]))
+        if r.random() < .62: n = int(min(e1 - e0, 6) * r.uniform(.35, .6) / .55); u = r.uniform(e0, e1 - n * .55); q = [(s + .16 * math.sin(i * .5 + k * 9) + r.normal(0, .035) + (i * .55) * (k - .5) * .5, u + i * .55) for i in range(n)]        # across the lanes
+        else: n = int(r.uniform(5, 9)); u = r.uniform(e0 + .5, e1 - .5); q = [(s + i * .6, u + r.normal(0, .04) + .1 * math.sin(i * .35)) for i in range(n)]            # along a duct
         q = [v for v in q if lo < v[0] < hi]
         if len(q) > 3:
             X = np.array([l.at(*v) for v in q]); g = []
@@ -47,7 +47,7 @@ def along(G, R, l, lo, hi, W):
             for i in range(int(r.integers(0, 4))):                                      # a few strokes of writing
                 c = X[len(X) // 2] + r.uniform(-.5, .5, 2) + .35; g.append(LineString([c + r.uniform(-.13, .13, 2) for _ in range(3)]).buffer(w * .4, cap_style=2))
             R.append((unary_union(g), col, wear, l))
-        s += r.uniform(3, 17)
+        s += r.uniform(180, 520)
 def _kerb_zones(G):
     """Where a kerb is yellow in the photographs: corners of Ocean Drive on both sides, some stretches before its hotels, the ends of the planted median of Brickell Avenue."""
     Z = []; J = shapely.STRtree([j["area"] for j in G.juncs]) if G.juncs else None
