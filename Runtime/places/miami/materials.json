@@ -1,12 +1,15 @@
 {
-  "make": ["make_murals.py"],
+  "make": ["make_murals.py", "make_fronts.py"],
   "materials": {
     "mural": {"shader": "mural", "tex": "plaster", "maps": {"mural_t": "murals_a"}, "params": {"size": 2.4, "bumpiness": 0.55}},
     "wyn_glass": {"shader": "wyn_glass", "maps": {"mural_t": "murals_a", "shops_t": "shops_a"}},
     "wyn_bits": {"shader": "wyn_bits"},
     "wyn_mesh": {"shader": "wyn_mesh"},
     "wyn_wire": {"shader": "wyn_wire"},
-    "keystone": {"shader": "keystone", "tex": "keystone", "params": {"size": 2.0}}
+    "keystone": {"shader": "keystone", "tex": "keystone", "params": {"size": 2.0}},
+    "shopglass": {"shader": "shopglass", "maps": {"rooms_t": "rooms_a", "shows_t": "shows_a", "signs_t": "fronts_a"}},
+    "shopart": {"shader": "shopart", "maps": {"a_t": "fronts_a"}},
+    "shopcut": {"shader": "shopcut", "maps": {"a_t": "fronts_a"}}
   },
   "textures": {"keystone": ["coral_stone_wall", 1024, 0.6]}
 }

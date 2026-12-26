@@ -713,3 +713,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 08:55 UTC
 - Merged **fin/people** (bdffe9c): 41 Rocketbox avatars (MIT) with recorded motion, 16 outfits each, dogs, umbrellas; crowd rows keep their order (smear). Combined run 227, all_scripts 158; crowd.gd 8 in its worktree. Mac: `Runtime/cast/install.sh miami` downloads 3.1 GB once.
+
+### 26 Dec 2026, 09:00 UTC
+- Merged **fin/wynwood** (20e8a7e: 340 houses km 14 to 21, no blank walls, new murals) and **fin/shops** (563c5a2: every shop its own tenant). style.py now only shares out the hooks (beach, wynwood, venue/fronts); conflict settled by hand. test_wynwood 2896, test_fronts 15, test_deco, all_scripts 160: 0 failed.
+- **City of 07:18 is packed here** (634 tiles, 1,478 MB, no error): the pack code of tonight works. user://worlds must be a link to cache/worlds (a worker had made a real folder there).
