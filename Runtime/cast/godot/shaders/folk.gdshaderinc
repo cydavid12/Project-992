@@ -56,25 +56,26 @@ varying flat vec4 top;
 varying flat vec4 legs;
 varying flat vec4 cut;
 varying flat vec4 bare;         // colour of the skin; layer of the sheet
-varying flat vec3 size;         // of this person: waist, end of a short sleeve, wrist, as shares of the height
-varying vec4 how;               // out along the arm, open to the sky, height, hair of the head
+varying flat vec3 size;         // of this person: -, end of a short sleeve, wrist, as shares of the height
+varying vec4 how;               // out along the arm (-1: trousers), open to the sky, height, hair of the head
 const vec3 TONE[6] = {vec3(1.0), vec3(0.80, 0.69, 0.60), vec3(0.58, 0.45, 0.36), vec3(0.36, 0.255, 0.19), vec3(0.23, 0.155, 0.115), vec3(1.55, 1.45, 1.38)};
 const vec3 HAIR_TINT[5] = {vec3(1.0), vec3(0.46, 0.36, 0.29), vec3(0.17, 0.14, 0.13), vec3(0.70, 0.55, 0.42), vec3(1.0)};
 vec3 hair_of(vec3 c, int k) { return k == 4 ? vec3(dot(c, vec3(0.3, 0.5, 0.2))) * 1.5 + 0.05 : c * HAIR_TINT[k]; }
 
 void vertex() {
-	int who = int(INSTANCE_CUSTOM.w) / 64; int set = int(INSTANCE_CUSTOM.w) % 64; mat4 m = mat4(0.0); float open;
+	int who = int(INSTANCE_CUSTOM.w) / 64; int set = int(INSTANCE_CUSTOM.w) % 64; mat4 m = mat4(0.0); float open; bool trouser;
 #ifdef FAR
-	vec4 a = texelFetch(corners, ivec2(VERTEX_ID * 2, who * 2 + level), 0); vec4 b = texelFetch(corners, ivec2(VERTEX_ID * 2 + 1, who * 2 + level), 0); int w = int(a.w + 0.5); float g = float((w >> 6) & 127) / 127.0; open = float(w & 63) / 63.0;
+	vec4 a = texelFetch(corners, ivec2(VERTEX_ID * 2, who * 2 + level), 0); vec4 b = texelFetch(corners, ivec2(VERTEX_ID * 2 + 1, who * 2 + level), 0); int w = int(a.w + 0.5); float g = float((w >> 6) & 127) / 127.0; open = float(w & 63) / 63.0; trouser = w >= 8388608;
 	VERTEX = a.xyz; UV = b.xy; vec3 n = vec3(b.zw, 1.0 - abs(b.z) - abs(b.w)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0); NORMAL = normalize(n);
 	m = posed((w >> 18) & 31, INSTANCE_CUSTOM, who) * g; if (g < 0.98) m += posed((w >> 13) & 31, INSTANCE_CUSTOM, who) * (1.0 - g);
 #else
 	for (int i = 0; i < 4; i++) { float w = CUSTOM1[i]; if (w > 0.004) m += posed(int(CUSTOM0[i] * 255.0 + 0.5), INSTANCE_CUSTOM, who) * w; }
-	open = COLOR.r;
+	open = COLOR.r; trouser = COLOR.g > 0.5;
 #endif
-	vec4 q = texelFetch(dress, ivec2(34, who), 0); cut = texelFetch(dress, ivec2(36 + set, who), 0); float h = VERTEX.y / q.x; float arm = abs(VERTEX.x) / q.x; size = vec3(q.y, mix(0.105, q.z, 0.74), q.w);
+	vec4 q = texelFetch(dress, ivec2(34, who), 0); cut = texelFetch(dress, ivec2(36 + set, who), 0); float h = VERTEX.y / q.x; float arm = trouser ? -1.0 : abs(VERTEX.x) / q.x; size = vec3(0.0, mix(0.105, q.z, 0.74), q.w);
 	how = vec4(arm, open, h, max(smoothstep(0.948, 0.960, h), smoothstep(-0.012, 0.012, VERTEX.z) * step(0.865, h)));
-	float slim = arm < 0.165 ? smoothstep(cut.x, cut.x - 0.018, h) * smoothstep(0.036, 0.060, h) * mix(0.0125, 0.0070, clamp((h - 0.07) * 5.0, 0.0, 1.0)) : cut.y * smoothstep(size.y, size.y + 0.012, arm) * smoothstep(size.z, size.z - 0.03, arm) * 0.0055;
+	float slim = trouser ? smoothstep(cut.x, cut.x - 0.018, h) * mix(0.0125, 0.0070, clamp((h - 0.07) * 5.0, 0.0, 1.0)) : cut.y * smoothstep(size.y, size.y + 0.012, arm) * smoothstep(size.z, size.z - 0.03, arm) * 0.0055;
+	if (trouser && cut.x > 0.0 && h < 0.09) { vec2 axis = vec2(q.y * sign(VERTEX.x), texelFetch(dress, ivec2(52, who), 0).x); VERTEX.xz = axis + (VERTEX.xz - axis) * min(1.0, 0.034 / max(length(VERTEX.xz - axis), 0.001)); slim = 0.0; }      // the wide hem draws in to the ankle, into the shoe
 	VERTEX -= NORMAL * slim * q.x;                                   // bare legs and arms are thinner than cloth
 	VERTEX = (vec4(VERTEX, 1.0) * m).xyz; NORMAL = normalize((vec4(NORMAL, 0.0) * m).xyz + vec3(0.0, 1e-5, 0.0));
 #ifdef CAST
@@ -93,9 +94,9 @@ void fragment() {
 #else
 	float cloth = clamp((r.a - 0.62) * 4.0, 0.0, 1.0); float skin = clamp(1.0 - abs(r.a - 0.5) * 6.0, 0.0, 1.0);
 	if (top.a > 0.0) { float t = dot(c, vec3(0.2126, 0.7152, 0.0722)) / top.a; c = mix(c, top.rgb * min(t, 1.0 + (t - 1.0) * 0.55), cloth); }
-	float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); float low = smoothstep(0.055, 0.070, how.z) * (1.0 - smoothstep(size.x - 0.02, size.x, how.z)) * (1.0 - smoothstep(0.155, 0.17, how.x)) * (1.0 - skin) * (1.0 - cloth);
-	c = mix(c, legs.a > 0.0 ? legs.rgb * mix(1.0, min(l / legs.a, 2.0), 0.72) : c * legs.rgb, low);
-	float hem = (1.0 - smoothstep(cut.x - 0.003, cut.x, how.z)) * smoothstep(0.040, 0.046, how.z) * (1.0 - smoothstep(0.155, 0.17, how.x)); float sleeve = cut.y * smoothstep(size.y, size.y + 0.004, how.x) * (1.0 - smoothstep(size.z - 0.012, size.z, how.x)) * step(0.30, how.z); float naked = max(hem, sleeve);
+	float low = step(how.x, -0.5);
+	if (legs.a > 0.0) c = mix(c, legs.rgb * min(sqrt(dot(c, vec3(0.2126, 0.7152, 0.0722)) / legs.a), 1.35), low); else c *= mix(vec3(1.0), legs.rgb, low);
+	float hem = low * (1.0 - smoothstep(cut.x - 0.003, cut.x, how.z)); float sleeve = cut.y * smoothstep(size.y, size.y + 0.004, how.x) * (1.0 - smoothstep(size.z + 0.006, size.z + 0.014, how.x)) * step(0.30, how.z); float naked = max(hem, sleeve);
 	vec3 own = bare.rgb * mix(0.62, 1.0, smoothstep(0.0, 0.022, hem > sleeve ? cut.x - how.z : how.x - size.y));                // shade of the cloth on the skin below it
 	float head = step(0.6667, UV.y); float mane = how.w * head * (1.0 - skin); skin = max(skin, head * (1.0 - how.w));      // eyes, brows and lips take the tone of the face
 	c = mix(mix(c, hair_of(c, int(cut.w + 0.5)), mane), c * TONE[int(cut.z + 0.5)], skin); c = mix(c, own, naked); skin = max(skin, naked);

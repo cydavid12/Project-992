@@ -11,11 +11,11 @@ import folk_move as M  # noqa: E402
 import store  # noqa: E402
 F = os.path.join(ROOT, "cache", "runtime", "cast", "folk"); OUT = os.path.join(ROOT, "cache", "runtime", "cast", "raw"); C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
 FPS = 8; LONG = 8.5; COLOURS = 16; TRIS = (7400, 2700, 900, 260); SHEET = (1024, 1536)
-# name: where they belong (s summer street, a cooler days, e evening, b beach, j jogs, c child, p police, g guard, w works, o office) and what the clothes allow: T the top takes other colours, S its long sleeves can be short, L long trousers take other colours or end above the knee, H hair of this head may be darker, I the shirt is tucked in
+# name: where they belong (s summer street, a cooler days, e evening, b beach, j jogs, c child, p police, g guard, w works, o office) and what the clothes allow: T the top takes other colours, S its long sleeves can be short, L long trousers take other colours or end above the knee, H hair of this head may be darker
 CAST = {"Female_Adult_01": "sa TLH", "Female_Adult_02": "sa TSH", "Female_Adult_03": "se TLH", "Female_Adult_05": "a LH", "Female_Adult_08": "sa TLH", "Female_Adult_11": "ae H", "Female_Adult_12": "sa H", "Female_Adult_13": "sa LH", "Female_Adult_14": "a LH", "Female_Adult_15": "sae TSH",
         "Female_Adult_17": "s TLH", "Female_Party_01": "se H", "Female_Party_02": "se H", "Business_Female_01": "ao H", "Sports_Female_01": "b H", "Sports_Female_02": "sj TLH",
-        "Male_Adult_01": "s TH", "Male_Adult_02": "sa TSLH", "Male_Adult_04": "a LH", "Male_Adult_06": "sa TSLH", "Male_Adult_08": "sae TLH", "Male_Adult_09": "s TLH", "Male_Adult_11": "se TLH", "Male_Adult_12": "a LH", "Male_Adult_14": "sae TSLI", "Male_Adult_16": "s TLH",
-        "Male_Adult_18": "a TSL", "Male_Adult_20": "a TSLH", "Business_Male_05": "o H", "Business_Male_06": "soe TSLHI", "Business_Male_07": "so TSLI", "Male_Child_01": "c TSLH", "Male_Child_02": "c T", "Female_Child_01": "c TLH", "Sports_Male_01": "b H", "Sports_Male_04": "j TH",
+        "Male_Adult_01": "s TH", "Male_Adult_02": "sa TSLH", "Male_Adult_04": "a LH", "Male_Adult_06": "sa TSLH", "Male_Adult_08": "sae TLH", "Male_Adult_09": "s TLH", "Male_Adult_11": "se TLH", "Male_Adult_12": "a LH", "Male_Adult_14": "sae TSL", "Male_Adult_16": "s TLH",
+        "Male_Adult_18": "a TSL", "Male_Adult_20": "a TSLH", "Business_Male_05": "o H", "Business_Male_06": "soe TSLH", "Business_Male_07": "so TSL", "Male_Child_01": "c TSLH", "Male_Child_02": "c", "Female_Child_01": "c TLH", "Sports_Male_01": "b H", "Sports_Male_04": "j TH",
         "Security_Male_01": "g", "Security_Female_01": "g", "Police_Male_06": "p", "Delivery_Male_01": "a", "Construction_Male_07": "w"}
 can = lambda n, k: k in CAST[n].split()[1] if " " in CAST[n] else False
 # cloth of a warm city: linear-ish display colours; the first four sets keep the garment as it was made
@@ -53,7 +53,12 @@ def model(n):
     v = uv[:, 1]; uv[:, 1] = 1 - v; sheet = np.zeros_like(uv); k = part == 0; sheet[k] = uv[k] * [1, 2 / 3]; k = part == 1; sheet[k] = uv[k] * [.5, 1 / 3] + [0, 2 / 3]; k = part == 2; sheet[k] = uv[k] * [.5, 1 / 3] + [.5, 2 / 3]
     key = np.concatenate([lv[:, None], np.round(sheet * 8192), np.round(z["no"] * 60)], 1); _, u, J = np.unique(key, axis=0, return_index=True, return_inverse=True); J = J.ravel(); I = J[tri]; keep = part[tri[:, 0]] < 3; I = I[keep]; hair = part[tri[keep, 0]] == 2
     w = W[lv[u]]; o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); ww /= np.maximum(ww.sum(1, keepdims=True), 1e-9)
-    return B, dict(p=V[lv[u]], n=z["no"][u] @ M.TURN.T, uv=sheet[u], j=o, w=ww, i=I, hair=hair, part=part[u])
+    leg = np.zeros(len(u), bool)
+    if can(n, "L"):                                                      # the trousers are their own islands of the sheet, from the waist to the shoe
+        from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+        q = V[lv[u]]; tall = q[:, 2].max(); _, weld = np.unique(np.round(np.concatenate([q, sheet[u]], 1), 4), axis=0, return_inverse=True); weld = weld.ravel(); t = weld[I]; _, isle = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(weld.max() + 1,) * 2), False); isle = isle[weld]
+        for c in np.unique(isle): k = isle == c; up = q[k, 2] / tall; leg[k] = (up.min() < .13) and (.35 < up.max() < .65)
+    return B, dict(leg=leg, p=V[lv[u]], n=z["no"][u] @ M.TURN.T, uv=sheet[u], j=o, w=ww, i=I, hair=hair, part=part[u])
 
 
 def shade(m, dirs=64):
@@ -67,24 +72,23 @@ def shade(m, dirs=64):
 
 def paint(n, m, H):
     """Sheets as the app wants them: colour as it is; normal x, y, gloss, and what the cloth is (1 top that may change colour, .5 skin, 0 the rest; for hair cards their cover)."""
-    from PIL import Image
+    from PIL import Image; from scipy import ndimage as nd
     c = Image.open(os.path.join(F, "tex", n + "_c.png")); g = np.asarray(Image.open(os.path.join(F, "tex", n + "_n.png")), np.uint8); h, w = g.shape[:2]; A = np.asarray(c.resize((w, h), Image.BOX), np.float32) / 255; rgb = A[..., :3]; body = w
-    zmap = np.full((h, w), -1.); arm = np.zeros((h, w)); hand = np.zeros((h, w)); I = m["i"][~m["hair"]]; px = m["uv"] * [w, h]; W = np.zeros((len(m["p"]), len(M.BONES))); np.put_along_axis(W, m["j"], m["w"], 1)
+    zmap = np.full((h, w), -1.); arm = np.zeros((h, w)); hand = np.zeros((h, w)); legs_ = np.zeros((h, w)); I = m["i"][~m["hair"]]; px = m["uv"] * [w, h]; W = np.zeros((len(m["p"]), len(M.BONES))); np.put_along_axis(W, m["j"], m["w"], 1)
     ia = [M.IX[f"{s} {b}"] for s in M.SIDE for b in ("UpperArm", "Forearm", "Clavicle")]; ih = [M.IX[f"{s} {b}"] for s in M.SIDE for b in ("Hand", "Finger2", "Finger21", "Finger0")]; wa, wh = W[:, ia].sum(1), W[:, ih].sum(1)
     for t in I:
         e = px[t]; k = int(np.ceil(max(np.linalg.norm(e[0] - e[1]), np.linalg.norm(e[1] - e[2]), np.linalg.norm(e[2] - e[0])) * 1.3)) + 1; a, b = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, 1, k + 1)); s = a + b <= 1.0001; a, b = a[s], b[s]; q = e[0] + (e[1] - e[0]) * a[:, None] + (e[2] - e[0]) * b[:, None]; x = np.clip(q.astype(int), 0, [w - 1, h - 1]); f = lambda v: v[t[0]] * (1 - a - b) + v[t[1]] * a + v[t[2]] * b
-        zmap[x[:, 1], x[:, 0]] = f(m["p"][:, 2]); arm[x[:, 1], x[:, 0]] = f(wa); hand[x[:, 1], x[:, 0]] = f(wh)
+        zmap[x[:, 1], x[:, 0]] = f(m["p"][:, 2]); arm[x[:, 1], x[:, 0]] = f(wa); hand[x[:, 1], x[:, 0]] = f(wh); legs_[x[:, 1], x[:, 0]] = m["leg"][t[0]]
     face = rgb[body + int(.30 * w / 2):body + int(.42 * w / 2), int(.40 * w / 2):int(.60 * w / 2)].reshape(-1, 3); ref = np.median(face, 0); s = rgb.sum(2) + 1e-3; ch = rgb / s[..., None]; rc = ref / ref.sum(); dist = np.hypot(ch[..., 0] - rc[0], ch[..., 1] - rc[1]); L = lum(rgb); skin = np.clip((.062 - dist) / .02, 0, 1) * np.clip((L / lum(ref) - .38) / .1, 0, 1) * np.clip((1.75 - L / lum(ref)) / .2, 0, 1); skin = np.where(hand > .6, 1, skin); used = zmap >= 0
     top = used & (hand < .3) & ((zmap > .60 * H) & (zmap < .87 * H) | (arm > .35)); T = np.zeros((h, w)); med = .3
     if can(n, "T"):
-        core = used & (zmap > .64 * H) & (zmap < .78 * H) & (arm < .2) & (skin < .4) & (np.arange(h)[:, None] < body); c0 = np.median(rgb[core], 0); l0 = lum(c0); med = float(lum(np.median(rgb[core] ** 2.2, 0))); k0 = c0 / (c0.sum() + 1e-3); low = used & (zmap > (.585 if can(n, "I") else .47) * H) & (hand < .3)
-        near = np.clip((.075 - np.hypot(ch[..., 0] - k0[0], ch[..., 1] - k0[1])) / .025, 0, 1) if l0 > .12 else np.clip((3.2 - L / (l0 + .02)) / 1., 0, 1); T = near * (1 - skin * (dist < .035)) * np.where(top, 1, np.where(low & (np.abs(np.log((L + .02) / (l0 + .02))) < .45), near, 0)); T[np.arange(h) >= body] *= .0
+        core = used & (zmap > .64 * H) & (zmap < .78 * H) & (arm < .2) & (skin < .4) & (np.arange(h)[:, None] < body); c0 = np.median(rgb[core], 0); l0 = lum(c0); med = float(lum(np.median(rgb[core] ** 2.2, 0))); k0 = c0 / (c0.sum() + 1e-3); low = used & (zmap > .47 * H) & (hand < .3) & (legs_ < .5); wide = 1. if np.ptp(k0) < .22 else 2.4      # a strong colour shifts in its folds
+        near = np.clip((.075 * wide - np.hypot(ch[..., 0] - k0[0], ch[..., 1] - k0[1])) / .025, 0, 1) if l0 > .12 else np.clip((3.2 - L / (l0 + .02)) / 1., 0, 1); T = near * (1 - skin * (dist < .035)) * np.where(top, 1, np.where(low & (np.abs(np.log((L + .02) / (l0 + .02))) < .45), near, 0)); T[np.arange(h) >= body] *= .0; T *= legs_ < .5; T = nd.grey_closing(T, 5)
         T = np.asarray(Image.fromarray((T * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.BILINEAR), np.float32) / 255; T = np.clip(T * 1.6 - .3, 0, 1)
-    from scipy import ndimage as nd
     far, at = nd.distance_transform_edt(~used, return_indices=True); T, skin = (np.where(far < 10, v[at[0], at[1]], v) for v in (T, skin * used)); a = np.where(T > .3, .55 + .45 * T, .5 * skin);      # both run on past the seams of the sheet: no dark stitches
     a[body:, w // 2:] = A[body:, w // 2:, 3]; os.makedirs(os.path.join(F, "sheet"), exist_ok=True)
     c.convert("RGB").resize(SHEET, Image.LANCZOS).save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.fromarray(np.dstack([g, np.rint(a * 255).astype(np.uint8)])).resize((SHEET[0] // 2, SHEET[1] // 2), Image.BOX).save(os.path.join(F, "sheet", n + "_n.png"), compress_level=1)
-    low = used & (zmap > .10 * H) & (zmap < .42 * H) & (skin < .4) & (T < .3) & (np.arange(h)[:, None] < body); legs = float(lum(np.median(rgb[low] ** 2.2, 0))) if low.sum() > 500 else .1; bare = rgb[(hand > .6) & (np.arange(h)[:, None] < body)]
+    low = legs_ > .5; legs = float(lum(np.median(rgb[low] ** 2.2, 0))) if low.sum() > 500 else .1; bare = rgb[(hand > .6) & (np.arange(h)[:, None] < body)]
     return med, [float(x) for x in np.median(bare, 0)], legs
 
 
@@ -222,7 +226,7 @@ def bags():
 
 
 def pack(n, m, arrays, tris):
-    w = np.rint(m["w"] * 255).astype(int); w[:, 0] += 255 - w.sum(1); G = dict(p=(m["p"] @ C.T).astype(np.float32), n=(m["n"] @ C.T).astype(np.float32), uv=m["uv"].astype(np.float32), j=m["j"].astype(np.uint8), w=np.clip(w, 0, 255).astype(np.uint8), ao=np.rint(m["ao"] * 255).astype(np.uint8))
+    w = np.rint(m["w"] * 255).astype(int); w[:, 0] += 255 - w.sum(1); G = dict(p=(m["p"] @ C.T).astype(np.float32), n=(m["n"] @ C.T).astype(np.float32), uv=m["uv"].astype(np.float32), j=m["j"].astype(np.uint8), w=np.clip(w, 0, 255).astype(np.uint8), ao=np.rint(m["ao"] * 255).astype(np.uint8), leg=m["leg"].astype(np.uint8))
     for l in range(4):
         parts = level(m, l, n); tris.append(int(sum(len(x) for x in parts)))
         for h, I in enumerate(parts):
@@ -232,7 +236,7 @@ def pack(n, m, arrays, tris):
                 arrays[f"l{l}{'h' if h else ''}_i"] = J.reshape(-1, 3)[:, ::-1].astype(np.int32)
             else:                                                        # two pixels a corner: place + bones and weight in one whole number; sheet place + normal folded to two numbers
                 v = I[:, ::-1].ravel(); o = np.argsort(-m["w"][v], 1)[:, :2]; b = np.take_along_axis(m["j"][v], o, 1); g = np.take_along_axis(m["w"][v], o, 1); g = np.rint(g[:, 0] / np.maximum(g.sum(1), 1e-6) * 255).astype(int); d = G["n"][v]; f = d[:, :2] / np.maximum(np.abs(d).sum(1, keepdims=True), 1e-6); f = np.where(d[:, 2:] < 0, (1 - np.abs(f[:, ::-1])) * np.where(f >= 0, 1, -1), f)
-                arrays[f"l{l}_far"] = np.concatenate([G["p"][v], (b[:, :1] * 2 ** 18 + b[:, 1:] * 2 ** 13 + g[:, None] // 2 * 2 ** 6 + G["ao"][v][:, None] // 4).astype(np.float32), G["uv"][v], f.astype(np.float32)], 1).astype(np.float32)
+                arrays[f"l{l}_far"] = np.concatenate([G["p"][v], (G["leg"][v][:, None].astype(int) * 2 ** 23 + b[:, :1] * 2 ** 18 + b[:, 1:] * 2 ** 13 + g[:, None] // 2 * 2 ** 6 + G["ao"][v][:, None] // 4).astype(np.float32), G["uv"][v], f.astype(np.float32)], 1).astype(np.float32)
 
 
 def dog(n):
@@ -241,7 +245,7 @@ def dog(n):
         G = np.zeros((len(A) + 1, len(M.BONES), 3, 4)); A = np.concatenate([A, A[:1]]); G[:, :A.shape[1], :, :3] = C @ A[..., :3] @ C.T; G[:, :A.shape[1], :, 3] = A[..., 3] @ C.T; clips[k] = dict(row=at, frames=len(A) - 1, **more); at += len(A); rows.append(G)
     A = np.concatenate(rows); arrays["pose"] = A.reshape(len(A), -1, 4).astype(np.float16); pack(n, m, arrays, tris); import glob; from PIL import Image
     d = Image.open(glob.glob(os.path.join(F, "coat", n + ".png"))[0]).convert("RGB").resize((SHEET[0],) * 2, Image.LANCZOS); c = Image.new("RGB", SHEET); c.paste(d, (0, 0)); os.makedirs(os.path.join(F, "sheet"), exist_ok=True); c.save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.new("RGBA", (SHEET[0] // 2, SHEET[1] // 2), (128, 128, 36, 0)).save(os.path.join(F, "sheet", n + "_n.png"))
-    feet = [C @ (P[f"{d} Toe0"] * [1, 1, 0]) for d in M.SIDE]; info = dict(name=n, kind="dog", tags="k", height=H, female=False, tris=tris, rows=len(A), clips=clips, top_mean=.2, skin=[.5, .4, .3], legs_mean=.2, tops=[None] * COLOURS, trousers=[None] * COLOURS, cuts=[[0, 0, 0, 0]] * COLOURS, elbow=9., wrist=9., waist=0., back=0., neck=[float(x) for x in C @ (P["Neck1"] + [0, .02, .04 * H])], paws=[K9.IX["L Toe0"], K9.IX["R Toe0"]], feet=[[float(x) for x in f] for f in feet], hair=False)
+    feet = [C @ (P[f"{d} Toe0"] * [1, 1, 0]) for d in M.SIDE]; info = dict(name=n, kind="dog", tags="k", height=H, female=False, tris=tris, rows=len(A), clips=clips, top_mean=.2, skin=[.5, .4, .3], legs_mean=.2, tops=[None] * COLOURS, trousers=[None] * COLOURS, cuts=[[0, 0, 0, 0]] * COLOURS, elbow=9., wrist=9., ankle=[0., 0.], back=0., neck=[float(x) for x in C @ (P["Neck1"] + [0, .02, .04 * H])], paws=[K9.IX["L Toe0"], K9.IX["R Toe0"]], feet=[[float(x) for x in f] for f in feet], hair=False)
     return n, arrays, info, [], time.time() - t
 
 
@@ -253,10 +257,11 @@ def person(n):
     for c in range(COLOURS):                                             # sixteen outfits: top, trousers, cut, skin, hair
         o = TOPS[c] if can(n, "T") else None; o = None if o is not None and lum(np.array(o)) > .35 and med < .05 else o; T.append(o)      # what is black by its own weave cannot be made white
         l = LEGS[r.integers(len(LEGS))] if can(n, "L") and c % 4 else None; D.append(None if l is None or lum(np.array(l) ** 2.2) > 6 * legs else l)
-        hem = float(r.uniform(.270, .335) if q.g == "m" else r.uniform(.29, .40)) if can(n, "L") and warm and r.random() < (.62 if q.g == "m" else .5) else 0.; short = can(n, "S") and warm and r.random() < .75
-        tone = int(r.choice(5, p=[.34, .26, .18, .12, .10])) if dark > .16 else int(r.choice([0, 5], p=[.6, .4])); hair = int(r.choice(5, p=[.28, .27, .30, .11, .04])) if tone in (0, 5) else int(r.choice([1, 2], p=[.35, .65])); X.append([hem, float(short), tone, hair if can(n, "H") else 0])
+        hem = float(r.uniform(.270, .335) if q.g == "m" else r.uniform(.29, .40)) if can(n, "L") and warm and r.random() < (.62 if q.g == "m" else .5) else 0.; hem = 0. if n == "Sports_Female_02" else hem;      # her pockets sit on the shins
+        short = can(n, "S") and warm and r.random() < .75
+        tone = int(r.choice(5, p=[.34, .26, .18, .12, .10])) if dark > .16 else int(r.choice([0, 5], p=[.6, .4])); hair = int(r.choice(5, p=[.28, .27, .30, .11, .04] if not m["hair"].any() else [.30, .28, .31, .11, 0.])) if tone in (0, 5) else int(r.choice([1, 2], p=[.35, .65])); X.append([hem, float(short), tone, hair if can(n, "H") else 0])
     px = lambda b: abs(float(B["P"][b][0])) / H; back = m["p"][(m["p"][:, 2] > .70 * H) & (m["p"][:, 2] < .78 * H) & (np.abs(m["p"][:, 0]) < .05), 1].min()
-    info = dict(name=n, kind="child" if "c" in tags else "adult", tags=tags, height=H, female=q.g == "f", tris=tris, rows=len(A), clips=q.clips, top_mean=med, skin=skin, legs_mean=legs, tops=T, trousers=D, cuts=X, elbow=px("L Forearm"), wrist=px("L Hand"), waist=.62 if can(n, "T") else .505, back=float(back), feet=[[float(x) for x in C @ ((lambda a, b: (a + b) / 2)(*[B["P"][f"{d} {k}"] + B["R"][f"{d} {k}"] @ q.sole[d][z] for k, z in (("Foot", 0), ("Toe0", 2))]))] for d in M.SIDE], hair=bool(m["hair"].any())); return n, arrays, info, sorted(q.slip, key=lambda x: -x[1])[:2], time.time() - t
+    info = dict(name=n, kind="child" if "c" in tags else "adult", tags=tags, height=H, female=q.g == "f", tris=tris, rows=len(A), clips=q.clips, top_mean=med, skin=skin, legs_mean=legs, tops=T, trousers=D, cuts=X, elbow=px("L Forearm"), wrist=px("L Hand"), ankle=[abs(float(B["P"]["L Foot"][0])), -float(B["P"]["L Foot"][1])], back=float(back), feet=[[float(x) for x in C @ ((lambda a, b: (a + b) / 2)(*[B["P"][f"{d} {k}"] + B["R"][f"{d} {k}"] @ q.sole[d][z] for k, z in (("Foot", 0), ("Toe0", 2))]))] for d in M.SIDE], hair=bool(m["hair"].any())); return n, arrays, info, sorted(q.slip, key=lambda x: -x[1])[:2], time.time() - t
 
 
 if __name__ == "__main__":

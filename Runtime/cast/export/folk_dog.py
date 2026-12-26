@@ -16,7 +16,7 @@ def model(z):
     for i, b in enumerate(names): W[:, IX.get(b, IX["Head"] if b[:4] in ("Ear ", "EarR", "Xtra") else IX["Tail2"] if b == "Tail3" else IX["Head"])] += z["w"][:, i]
     lv, tri = z["lv"], z["tri"]; uv = z["uv"].copy(); uv[:, 1] = 1 - uv[:, 1]; uv *= [1, 2 / 3]; key = np.concatenate([lv[:, None], np.round(uv * 8192), np.round(z["no"] * 60)], 1); _, u, J = np.unique(key, axis=0, return_index=True, return_inverse=True)
     w = W[lv[u]]; o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); ww /= np.maximum(ww.sum(1, keepdims=True), 1e-9); I = J.ravel()[tri]
-    return P, dict(p=(z["co"] @ M.TURN.T)[lv[u]], n=z["no"][u] @ M.TURN.T, uv=uv[u], j=o, w=ww, i=I, hair=np.zeros(len(I), bool))
+    return P, dict(leg=np.zeros(len(u), bool), p=(z["co"] @ M.TURN.T)[lv[u]], n=z["no"][u] @ M.TURN.T, uv=uv[u], j=o, w=ww, i=I, hair=np.zeros(len(I), bool))
 
 
 def pose(P, m, n, lift, bob, pitch, look, wag, travel, duty, phase):

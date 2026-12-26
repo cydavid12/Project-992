@@ -36,7 +36,7 @@ func _people(d: Dictionary) -> Resource:
 			var v := g.randf_range(0.70, 1.12) if k > 0 else 1.0; t = b.trousers[k]; dress.set_pixel(16 + k, i, Color(v * g.randf_range(0.94, 1.08), v, v * g.randf_range(0.90, 1.08), 0.0) if t == null else _linear(Color(t[0], t[1], t[2]), float(b.legs_mean)))
 			t = b.cuts[k]; dress.set_pixel(36 + k, i, Color(t[0], t[1], t[2], t[3]))
 		for s in 2: var p: Array = b.feet[s]; dress.set_pixel(32 + s, i, Color(p[0], p[1], p[2], float(b.get("paws", info.feet)[s])))
-		dress.set_pixel(34, i, Color(float(b.height), float(b.waist), float(b.elbow), float(b.wrist))); dress.set_pixel(35, i, _linear(Color(b.skin[0], b.skin[1], b.skin[2]), float(b.back)))
+		dress.set_pixel(34, i, Color(float(b.height), float(b.ankle[0]), float(b.elbow), float(b.wrist))); dress.set_pixel(35, i, _linear(Color(b.skin[0], b.skin[1], b.skin[2]), float(b.back))); dress.set_pixel(52, i, Color(float(b.ankle[1]), 0, 0))
 		for w: Array in [["_c.png", colour, Image.COMPRESS_S3TC], ["_n.png", relief, Image.COMPRESS_BPTC]]:
 			var im := Image.load_from_file(sheets.path_join(b.name + w[0])); im.convert(Image.FORMAT_RGB8 if w[0] == "_c.png" else Image.FORMAT_RGBA8); im.generate_mipmaps(); im.compress(w[2], Image.COMPRESS_SOURCE_SRGB if w[0] == "_c.png" else Image.COMPRESS_SOURCE_GENERIC); (w[1] as Array).append(im)
 		print("person ", b.name)
@@ -59,7 +59,7 @@ static func _thing(d: Dictionary, k: String, behind: int) -> ArrayMesh:
 
 static func _skin(m: ArrayMesh, d: Dictionary, k: String) -> void:
 	var s := []; s.resize(Mesh.ARRAY_MAX); s[Mesh.ARRAY_VERTEX] = CastStore.vec3(d[k + "_p"]); s[Mesh.ARRAY_NORMAL] = CastStore.vec3(d[k + "_n"]); s[Mesh.ARRAY_INDEX] = d[k + "_i"]; s[Mesh.ARRAY_TEX_UV] = (d[k + "_uv"] as PackedFloat32Array).to_byte_array().to_vector2_array()
-	var a: PackedByteArray = d[k + "_ao"]; var col := PackedColorArray(); col.resize(a.size()); for i in a.size(): col[i] = Color8(a[i], a[i], a[i])
+	var a: PackedByteArray = d[k + "_ao"]; var leg: PackedByteArray = d[k + "_leg"]; var col := PackedColorArray(); col.resize(a.size()); for i in a.size(): col[i] = Color8(a[i], 255 * leg[i], 0)
 	s[Mesh.ARRAY_COLOR] = col; s[Mesh.ARRAY_CUSTOM0] = d[k + "_j"]; s[Mesh.ARRAY_CUSTOM1] = d[k + "_w"]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 
 func _actor(d: Dictionary) -> Resource:
