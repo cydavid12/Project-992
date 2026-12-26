@@ -22,6 +22,7 @@ const EGO_LEN := 4.57
 const TALL := {"suv_large": 1.86, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
+const VIEW := 4.2               # metres more that whoever follows the Porsche leaves: there the camera stands (chase_camera.gd: 7.2 m behind its middle)
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -689,6 +690,7 @@ func _drive(i: int, dt: float) -> void:
 	var gap := 1e9
 	var gv := 0.0
 	var foe_gap := 1e9
+	var behind_ego := false
 	var fj := -1
 	# --- the vehicle ahead, on this lane and further along the way
 	var m := k
@@ -708,6 +710,7 @@ func _drive(i: int, dt: float) -> void:
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
+					behind_ego = j == 0
 					fj = j
 		if p[m] >= g.nl and off < foe_gap:      # others leaving the same lane by another turn, still side by side
 			var c := p[m] - g.nl
@@ -747,7 +750,7 @@ func _drive(i: int, dt: float) -> void:
 	if foe_gap < 1e8:
 		gap = foe_gap
 		var T := (1.7 if ego else 1.25) / (0.4 + 0.6 * mu)
-		var ss := (2.6 if ego else 2.0) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
+		var ss := (2.6 if ego else 2.0 + (VIEW if behind_ego else 0.0)) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
 		var q := ss / maxf(gap, 0.3)
 		acc = am2 * (1.0 - q * q) if gap > 25.0 else am * (1.0 - q * q)
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go

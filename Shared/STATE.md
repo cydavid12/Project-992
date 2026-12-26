@@ -664,3 +664,27 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Mac round 4 is ordered** in `Runtime/mac/ORDERS.md` (build, causeway, speed, app with --install, 36 pictures r4_*). The owner gets the text to paste.
 - City build here: 419 tile files at 06:03; packs after the last shop room.
 - Running: traffic, lap, cars.
+
+### 26 Dec 2026, 06:15 UTC (night push)
+- **Owner's wish now:** "perfect, work all night, real insane photo realistic quality with good speed and it has to actually work ... a real app i can use in the morning"; "make this quality alottt better".
+- Merged into origin/main from worktrees, NOT into the main checkout: **fin/lap** (575fa29; `tests/lap.gd` after every merge; camera makes room for vans; `wg_check.read` reads house cells) and **fin/traffic** (430b57f; lanes, jams, step cost 12.7 to 3.4 ms). fin/traffic moves the drive by up to 3.5 m sideways, so the city must be built anew from it. run.gd 224, 0 failed.
+- **The main checkout `/home/user/Project-992` stays behind origin/main on purpose** until its city build (`/tmp/x/build4.sh`) has ended; merge and test in `/home/user/wt/merged`, push from there with `git push origin HEAD:main`. Afterwards `git merge --ff-only origin/main` in the main checkout and build again for the new drive.
+- Night workers (brief: `scratchpad/night_brief.txt`): wynwood, collins, grime, pavement, people, clouds, stutter, shops; cars still runs. Each hands in READY on its own branch.
+- Mac: round 4 ordered, with step 7: keep looking for newer rounds until 09:00 local. **Plan: Round 5 (FINAL for the morning) at about 09:00 to 10:00 UTC (4 to 5 am local) with everything merged by then.** The build on the Mac takes 60 to 80 minutes.
+- Open faults from lap: Porsche stands for good at km 4.53; parked SUV in the Porsche at km 10.77 (bay on the wrong road); cars queueing behind hide the Porsche (followers should stop 6 m back); eye at the parapet km 26.62; Porsche under the Brickell deck km 13.94 (check in the real city). Traffic: sedan and SUV exhausts stick out; default traffic often enters the camera's space.
+
+### 26 Dec 2026, 06:28 UTC
+- **`tests/lap.gd`: 4 of 4 parts good** (night, rain, day, dusk; whole lap, stand-in ground and cars) after two repairs: followers leave 4.2 m more behind the Porsche, where the camera stands (`VIEW` in traffic_sim.gd); `Runtime/director/bays.py` drops 537 of 37,050 parking bays that would be drawn elsewhere than they are, or in a lane (km 10.78). The road graph must be made again for it: build.sh does it.
+- lap.gd needs `cache/director/miami.*` in the worktree (hard links from wt/traffic) and `plug_in.sh`.
+
+### 26 Dec 2026, 06:35 UTC
+- **Owner:** quality of what they see, no lag, and "the events features weather environment and all those things to be added and working". Runtime/FEATURES.csv: 467 rows, 392 open, 52 built. `events` audits the Miami rows and makes every event play with a test (events_play.gd).
+- **Order of the next free places:** weather, skyshow, laps (weather over the year, no two laps alike), holiday, reflect, water, rooms. Never more than ten at once.
+
+### 26 Dec 2026, 07:55 UTC
+- Usage limit 06:55 to 07:40 UTC and a restart of the machine; nothing lost. All ten night workers were resumed at 07:50 with deadlines: cars and stutter 09:00; wynwood, collins, pavement 09:15 (the city is built with them); clouds, grime, shops 09:30; events, people 09:45.
+- **Tiles are finished in the main checkout** (1,059, built from 24ab2b4-time code with the old drive); now `/tmp/x/run_pack.sh` packs them (log `cache/log/pack.log`): it proves tonight's pack code and gives the first pictures of the city.
+- **Plan for the morning:** 09:45 merge everything READY, test (run, lap, steady, soak, first start, desktop), push, order **Round 5 (FINAL)** for the Mac at about 10:15 UTC; the build there takes 60 to 80 minutes.
+- Mac: no push since round 3 (c5b3227). Round 4 has probably not been started by the owner.
+- Disk: worktrees of merged jobs removed (branches stay). The shared road graph lies in `/home/user/share/director`, bays in `/home/user/share/worldgen_miami`.
+- A background command may run two hours at most here: long builds in steps.
