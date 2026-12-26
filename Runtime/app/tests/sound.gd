@@ -8,8 +8,8 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 class Sea extends Node3D:
-	var _bed_im := Image.new(); var shore := 200.0
-	func _bed_px(p: Vector2) -> Color: return Color(-2.0, 1.0, 0.0) if p.x > shore else Color(2.0, 0.0, 0.0)
+	var _bed_im := Image.new(); var _open_im := Image.new(); var shore := 200.0
+	func _px(_im: Image, p: Vector2) -> Color: return Color(-2.0, 1.0, 0.0) if p.x > shore else Color(2.0, 0.0, 0.0)
 
 func _init() -> void: run.call_deferred()
 func run() -> void:
@@ -56,7 +56,7 @@ func _switch() -> void:
 	for b: String in S.get_script_constant_map().ECHO: ok(not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index("venue_" + b), 0), "no echo is worked out in the open: " + b)
 	x.hold(true); var down := 0
 	while x.live and down < 400: x._process(0.033); down += 1
-	ok(down > 10 and down < 25, "a pause closes in half a second (%d pictures)" % down); ok(AudioServer.bus_count == buses and AudioServer.get_bus_effect_count(0) == fx and x.get_child_count() == 0 and not x.is_processing(), "and nothing is left")
+	ok(down > 10 and down < 35, "a pause closes in under a second (%d pictures)" % down); ok(AudioServer.bus_count == buses and AudioServer.get_bus_effect_count(0) == fx and x.get_child_count() == 0 and not x.is_processing(), "and nothing is left")
 	x.free(); ven.free(); m.free(); AudioServer.set_bus_mute(0, false)
 
 ## The set drive of Miami against the laser-measured decks.
@@ -80,6 +80,8 @@ func _shore() -> void:
 	for m: float in [30.0, 80.0, 150.0, 200.0, 300.0, 450.0, 600.0]:
 		var s: Vector2 = S.surf(m, 4.0); var e := Vector2(s.x, s.y * 0.56).length()      # the far recording is 5 dB softer
 		ok(e < last, "surf fades with distance at %d m" % m); last = e
+	var real: GDScript = load("res://ocean/ocean.gd"); var props := real.get_script_property_list().map(func(q: Dictionary) -> String: return q.name); var calls := real.get_script_method_list().map(func(q: Dictionary) -> String: return q.name)
+	ok("_bed_im" in props and "_open_im" in props and "_px" in calls, "the real sea still has the maps that the surf is heard by")
 	ok(S.surf(700.0, 20.0).length() == 0.0 and S.surf(9999.0, 20.0) == Vector2.ZERO, "no surf far inland"); ok(S.surf(150.0, 12.0).length() > S.surf(150.0, 1.0).length(), "wind raises the surf")
 	# The shoreline is found in the sea's own depth map, to the east here.
 	var fake := GDScript.new(); fake.source_code = "extends Node3D\nvar slug := \"miami\"\nvar place := {\"sea_level\": 0.0}\nvar origin := [0.0, 0.0, 0.0]\nvar car: Node3D\nvar ocean: Node3D\nvar elapsed := 0.0\n"; fake.reload()

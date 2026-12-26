@@ -1,13 +1,11 @@
 extends SceneTree
-## Plays the sound part through set situations without a city or a graphics chip and records what the loudspeaker would get, one WAV each. Exact on a busy machine too, because
-## Godot's movie mode mixes the sound picture by picture (it wants a window, 64 x 64 is enough):
-##   xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility --resolution 64x64 --fixed-fps 30 --write-movie /abs/folder/x.avi --path Runtime/app -s "$PWD/Runtime/venue/tests/listen.gd" -- --out=/abs/folder [--only=name]
-## In real time: godot --headless --path Runtime/app -s ... (as above, without the movie). Then: python3 Runtime/venue/tests/listen.py /abs/folder       Needs the sounds packed (Runtime/venue/install.sh --build sounds).
+## Plays the sound part through set situations without a city or a graphics chip and records what the loudspeaker would get, one WAV each:  Runtime/venue/tests/listen.sh /abs/folder [--only=name]
+## (needs the sounds packed: Runtime/venue/install.sh --build sounds). Exact on a busy machine too, because Godot's movie mode mixes the sound picture by picture.
 const FAKE := "extends Node3D\nvar slug := 'miami'\nvar place := {'sea_level': 0.0}\nvar origin := [0.0, 0.0, 0.0]\nvar car := Node3D.new()\nvar cam := Camera3D.new()\nvar ocean: Node3D\nvar elapsed := 0.0\nvar opt: Object\nvar rig := {'night': 0.0}\nvar director := Node.new()\nvar _traffic := {}\nvar hour := 12.0\nfunc _clock() -> Dictionary: return {'second_of_day': hour * 3600.0}\nfunc civil_unix() -> float: return 1798243200.0 + hour * 3600.0\n"
 const VENUE := "extends Node3D\nvar settings: Object = null\nvar journey := {'inside': -999.0, 'act': {}}\nfunc part(_n: String) -> Node: return null\n"
 class Sea extends Node3D:
-	var _bed_im := Image.new(); var shore := 9e9
-	func _bed_px(p: Vector2) -> Color: return Color(-2.0, 1.0, 0.0) if p.x > shore else Color(2.0, 0.0, 0.0)
+	var _bed_im := Image.new(); var _open_im := Image.new(); var shore := 9e9
+	func _px(_im: Image, p: Vector2) -> Color: return Color(-2.0, 1.0, 0.0) if p.x > shore else Color(2.0, 0.0, 0.0)
 ## name: seconds, start [x, y, z], heading (unit x, z), speed at start, acceleration, hour, night, weather, cars around, shore x
 const SCENES := [
 	["idle_noon_inland", 8, [-3700, 5, -1800], [0, 1], 0.0, 0.0, 10.0, 0.0, {}, 0, 9e9],
@@ -24,6 +22,7 @@ const SCENES := [
 	["supercar_overtakes", 14, [-900, 5, -700], [-1, 0], 12.0, 0.0, 15.0, 0.0, {"seen": ["hyper", false, "night_race", -34.0, 27.0, -3.4, 0.0]}, 0, 9e9],
 	["helicopter", 14, [-900, 5, -700], [-1, 0], 12.0, 0.0, 15.0, 0.0, {"seen": ["helicopter", false, "helicopter_bay", 260.0, -22.0, 120.0, 80.0]}, 0, 9e9],
 	["fireworks", 12, [3230, 2, -1100], [0, 1], 0.0, 0.0, 0.1, 1.0, {"bangs": true}, 0, 3330.0],
+	["club_and_dancers", 10, [3100, 2, -600], [0, 1], 3.0, 0.0, 22.0, 1.0, {"seen": ["speaker", false, "dancers", 25.0, 0.0, 8.0, 0.0]}, 0, 3340.0],
 	["switch_off_on", 12, [-900, 5, -700], [-1, 0], 20.0, 0.0, 15.0, 0.0, {"switch": true}, 0, 9e9],
 	["heavy_rain", 8, [-3700, 5, -1800], [0, 1], 9.0, 0.0, 17.0, 0.3, {"rain": 0.95, "wetness": 1.0}, 0, 9e9],
 	["thunder", 14, [-3700, 5, -1800], [0, 1], 0.0, 0.0, 17.0, 0.5, {"rain": 0.5, "wetness": 1.0, "strike": 2.2}, 0, 9e9],
@@ -38,7 +37,7 @@ func _make(code: String) -> Object:
 func run() -> void:
 	var movie := OS.has_feature("movie")
 	var opt := Options.new(); var out: String = opt.text("out"); DirAccess.make_dir_recursive_absolute(out); var volume := opt.num("sound", 0.5)
-	var S: GDScript = load(ProjectSettings.globalize_path("res://").path_join("../venue/godot/sound.gd").simplify_path()); var P := load("res://director/porsche.gd") as GDScript; var ratios: Array = Array(P.get_script_constant_map().RATIOS)
+	var S: GDScript = load("res://venue/sound.gd"); var P := load("res://director/porsche.gd") as GDScript; var ratios: Array = Array(P.get_script_constant_map().RATIOS)
 	var cap := AudioEffectCapture.new(); cap.buffer_length = 6.0; var sets := _make("extends RefCounted\nvar values := {'audio': true}\n")
 	var first := true
 	for q: Array in SCENES:

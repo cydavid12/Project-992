@@ -2,19 +2,21 @@
 """Numbers for the recordings of listen.gd: loudness (ITU-R BS.1770), true peak, loudest 0.4 s, colour. Not a listener.   listen.py <folder>"""
 import glob, os, sys
 import numpy as np
-from scipy import signal
+from scipy import ndimage, signal
 from scipy.io import wavfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import sounds
 
 
-def clicks(x, sr=48000, limit=7.0):
-    """Sample jumps: single samples of the part above 9 kHz that stand out `limit` times over the loudness of that part in the 4 ms around them. Returns [(second, times)].
-    A step of 1 % of full scale in quiet sound shows at once; drops of rain and the exhaust's own cracks are longer than that and mostly pass."""
-    b = signal.butter(6, 9000, "high", fs=sr, output="sos"); out = {}
+def clicks(x, sr=48000, limit=3.0):
+    """Sample jumps, the mark of a stream cut, swapped or looped badly: a step from one sample to the next, `limit` times larger than any other step in the 2 ms before and after.
+    Grit under a tyre and the pulses of an exhaust rise over several samples and pass. Returns [(second, times)]."""
+    out = {}
     for c in x.T:
-        h = signal.sosfiltfilt(b, c); k = np.ones(193) / 193; near = np.sqrt(np.maximum(signal.fftconvolve(h ** 2, k, "same") - h ** 2 * 5 / 193, 0) + 1e-13)
-        for i in np.flatnonzero(np.abs(h) > limit * near): out[int(i / sr * 100)] = max(out.get(int(i / sr * 100), 0), float(abs(h[i]) / near[i]))
+        d = np.abs(np.diff(c)); m = ndimage.maximum_filter1d(d, 97)
+        before, after = np.r_[np.zeros(51), m[:-51]], np.r_[m[51:], np.zeros(51)]              # the largest step 3 to 99 samples away on each side
+        q = d / (np.maximum(before, after) + 2e-5)
+        for i in np.flatnonzero(q > limit): out[int(i / sr * 100)] = max(out.get(int(i / sr * 100), 0), float(q[i]))
     return [(k / 100, round(v, 1)) for k, v in sorted(out.items())]
 
 

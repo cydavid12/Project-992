@@ -22,7 +22,7 @@ if wants sounds && [ "$(cat cache/audio/.stamp 2>/dev/null)" != "$want" ]; then
 fi
 for s in $build; do
   [ -f "Runtime/venue/$s.py" ] || { echo "venue: there is no part $s"; exit 1; }
-  "$PY" "Runtime/venue/$s.py" > "cache/log/venue_$s.log" 2>&1 || { echo "venue: FAILED $s.py: $(tail -1 "cache/log/venue_$s.log")"; bad=1; }
+  "$PY" "Runtime/venue/$s.py" > "cache/log/venue_$s.log" 2>&1 || { echo "venue: FAILED $s.py: $(tail -1 "cache/log/venue_$s.log")"; bad=1; build=$(printf " %s " "$build" | sed "s/ $s / /"); }      # nothing half made is packed
 done
 
 # ---- pack what was made (needs Godot); the packed files stay in the app's folder
@@ -35,5 +35,5 @@ if [ -n "$build" ]; then
   done
   if wants sounds && [ -f "$T/assets/sounds/list.json" ] && [ "$(cat cache/audio/.stamp 2>/dev/null)" = "$want" ]; then echo "$want" > "$T/assets/sounds/.stamp"; fi
 fi
-for s in tunnels stores landmarks sounds; do [ -d "$T/assets/$s" ] || echo "venue: $s not built yet, run Runtime/venue/install.sh --build $s"; done
+for s in tunnels stores landmarks sounds; do [ -n "$(ls "$T/assets/$s" 2>/dev/null)" ] || echo "venue: $s not built yet, run Runtime/venue/install.sh --build $s"; done
 exit $bad

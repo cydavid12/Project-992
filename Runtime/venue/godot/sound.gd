@@ -9,13 +9,13 @@ const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 
 const STREETS := [[Rect2(2930, -1260, 340, 1540), 1.0, 21.5, 1.0], [Rect2(-3860, -3450, 260, 1260), 0.7, 21.0, 0.6], [Rect2(-3260, 600, 460, 1550), 0.5, 18.5, 0.15], [Rect2(3300, -4100, 480, 2900), 0.35, 19.0, 0.2], [Rect2(-2800, -500, 330, 700), 0.4, 17.0, 0.0]]
 const TOWERS := Rect2(-3420, -1050, 960, 3150)          # downtown and Brickell: house fronts throw the sound back
 ## What moves and is heard from where it is: kind -> [loop, full loudness within so many metres, silent beyond, gain, speed of the loop]. Everything not named is an ordinary car.
-const MOTORS := {"car": ["veh_petrol", 4.0, 70.0, 1.0, 1.0], "city_bus": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "coach": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "box_truck": ["veh_diesel", 4.0, 80.0, 1.0, 1.0], "delivery_van": ["veh_diesel", 4.0, 70.0, 0.9, 1.1],
-	"motorcycle": ["veh_moto", 6.0, 160.0, 1.0, 1.0], "scooter": ["veh_moto", 3.0, 60.0, 0.7, 1.5], "exotic_mid": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "exotic_gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "exotic": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "wedge": ["veh_exotic", 7.0, 180.0, 1.0, 1.1], "hyper": ["veh_exotic", 7.0, 180.0, 1.0, 1.15],
+const MOTORS := {"car": ["veh_petrol", 5.0, 80.0, 1.8, 1.0], "city_bus": ["veh_diesel", 5.0, 90.0, 1.8, 1.0], "coach": ["veh_diesel", 5.0, 90.0, 1.8, 1.0], "box_truck": ["veh_diesel", 5.0, 90.0, 1.8, 1.0], "delivery_van": ["veh_diesel", 5.0, 80.0, 1.6, 1.1],
+	"motorcycle": ["veh_moto", 6.0, 160.0, 1.5, 1.0], "scooter": ["veh_moto", 3.0, 60.0, 0.7, 1.5], "exotic_mid": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "exotic_gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "exotic": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "wedge": ["veh_exotic", 7.0, 180.0, 1.0, 1.1], "hyper": ["veh_exotic", 7.0, 180.0, 1.0, 1.15],
 	"gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "roadster": ["veh_exotic", 6.0, 160.0, 0.9, 1.0], "classic": ["veh_petrol", 7.0, 120.0, 1.3, 0.8], "speaker": ["speaker_music", 7.0, 130.0, 0.8, 1.0],
-	"helicopter": ["heli_loop", 70.0, 1100.0, 0.7, 1.0], "seaplane": ["prop_loop", 55.0, 800.0, 0.6, 1.0], "airship": ["prop_loop", 30.0, 500.0, 0.4, 0.7], "airboat": ["prop_loop", 40.0, 600.0, 0.8, 1.15], "airliner": ["jet_loop", 170.0, 2600.0, 0.8, 1.0],
-	"boat_speed": ["boat_loop", 35.0, 600.0, 0.8, 1.0], "boat_yacht": ["veh_diesel", 14.0, 260.0, 0.6, 0.7], "boat_fishing": ["veh_diesel", 14.0, 260.0, 0.7, 0.8], "boat_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.6], "boat_big_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.5]}
+	"helicopter": ["heli_loop", 80.0, 1400.0, 1.9, 1.0], "seaplane": ["prop_loop", 70.0, 1000.0, 1.5, 1.0], "airship": ["prop_loop", 30.0, 500.0, 0.4, 0.7], "airboat": ["prop_loop", 45.0, 700.0, 1.5, 1.15], "airliner": ["jet_loop", 200.0, 3000.0, 1.6, 1.0],
+	"boat_speed": ["boat_loop", 40.0, 700.0, 1.6, 1.0], "boat_yacht": ["veh_diesel", 14.0, 260.0, 0.6, 0.7], "boat_fishing": ["veh_diesel", 14.0, 260.0, 0.7, 0.8], "boat_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.6], "boat_big_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.5]}
 const SILENT := ["drone", "balloon", "boat_longship"]
-const SIREN := [13.0, 480.0, 0.75]      # full within 13 m (never louder than that: this is a wallpaper), gone at 480 m
+const SIREN := [15.0, 480.0, 1.7]       # full within 15 m, gone at 480 m; a real one would be 30 dB over the engine, this one stays about 6
 const MOST := 12                         # moving things heard at once, the traffic's nearest five among them
 const LINING := {"tokyo": "ir_tiled", "new-york": "ir_tiled", "nocturne": "ir_brick", "norway": "ir_rock", "iceland": "ir_rock", "amalfi": "ir_rock", "elysium": "ir_rock", "dubai": "ir_steel"}
 ## Event id contains the word -> [sound, gain]. Only what would be heard from the road and does not move (cars, sirens, boats and aircraft: MOTORS); wrecks bang by themselves (cast/events.gd, bangs), fireworks and thunder come from cast/heavens.gd.
@@ -34,6 +34,7 @@ var engine_share := 1.0              # 0: the start show has not let the engine 
 var held := false                    # paused or covered
 var live := false                    # false: no player, no stream, no bus, no effect exists
 var _level := 0.0                    # the switch, 0..1, faded in _process
+var _rest := 0.0                     # seconds since it fell silent
 var _slow := true                    # opens over four seconds the first time
 var _amp := AudioEffectAmplify.new() # glides between two values inside the engine; a bus volume jumps
 var _lim := AudioEffectHardLimiter.new()
@@ -84,7 +85,7 @@ func _ready() -> void:
 
 ## Buses and effects exist only while something is heard. Off, the engine has nothing to mix.
 func _open() -> void:
-	live = true; _level = 0.0; _amp.volume_db = -80.0; _lim.ceiling_db = -3.0; _reverb.dry = 1.0; _reverb.wet = 0.0; _ring = 0.0; _ear = Vector3.INF; _wait.clear(); _heard.clear()
+	live = true; _level = 0.0; _rest = 0.0; _amp.volume_db = -80.0; _lim.ceiling_db = -3.0; _reverb.dry = 1.0; _reverb.wet = 0.0; _ring = 0.0; _ear = Vector3.INF; _wait.clear(); _heard.clear()
 	for b: String in LEVEL:
 		var i := AudioServer.bus_count; AudioServer.add_bus(i); AudioServer.set_bus_name(i, "venue_" + b); AudioServer.set_bus_volume_db(i, LEVEL[b]); AudioServer.set_bus_send(i, "Master")
 		if b in ECHO: AudioServer.add_bus_effect(i, _reverb); AudioServer.set_bus_effect_enabled(i, 0, false)
@@ -92,10 +93,11 @@ func _open() -> void:
 	var sky: Node = get_tree().get_first_node_in_group("heavens"); if sky: sky.due()      # thunder that nobody fetched while it was off
 	set_process(true)
 
-func _shut() -> void:
-	live = false; set_process(false); AudioServer.set_bus_mute(0, true)
+func _drop() -> void:
 	for n: Node in get_children(): n.queue_free()
-	_voice.clear(); _movers.clear(); _singles.clear(); _soon.clear(); _want.clear(); _stream.clear()
+	_voice.clear(); _movers.clear(); _singles.clear(); _soon.clear(); _want.clear()
+func _shut() -> void:
+	live = false; set_process(false); AudioServer.set_bus_mute(0, true); _drop(); _stream.clear()
 	for f: String in _asked: if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(f)
 	_asked.clear()
 	for k in range(AudioServer.get_bus_effect_count(0) - 1, -1, -1): if AudioServer.get_bus_effect(0, k) in [_amp, _lim]: AudioServer.remove_bus_effect(0, k)
@@ -108,8 +110,12 @@ func _process(delta: float) -> void:
 	_settings(); var on := wanted()
 	_level = move_toward(_level, 1.0 if on else 0.0, minf(delta, 0.25) / (4.0 if on and _slow else 1.2 if on else 0.5))
 	if _level >= 1.0: _slow = false
-	_amp.volume_db = linear_to_db(maxf(0.0001, volume * volume * 1.6 * _level * _level * quiet))
-	if not on and _level <= 0.0: _shut()
+	_amp.volume_db = linear_to_db(maxf(0.0001, volume * volume * 4.0 * _level * _level * quiet))
+	if on or _level > 0.0:
+		if _rest > 0.0: _rest = 0.0; AudioServer.set_bus_mute(0, false)      # wanted again at the last moment
+		return
+	if _rest == 0.0: AudioServer.set_bus_mute(0, true); _drop()      # the voices first; the amplifier that holds them down a quarter of a second later: together, the last bit of them came out at full strength
+	_rest += maxf(delta, 0.001); if _rest > 0.25: _shut()
 
 func has(id: String) -> bool: return list.has(id) and not String(list[id].kind).begins_with("impulse")
 ## Read in a thread, so that a new sound never holds up a picture. null: not there yet.
@@ -158,6 +164,7 @@ func frame(e: Dictionary, w: Dictionary, delta: float) -> void:
 	if not live:
 		_settings(); if not wanted(): return
 		_open()
+	if _rest > 0.0: return
 	_want = {}; var dt := minf(delta, 0.1)
 	var v := maxf(e.speed, 0.0); var a: float = e.get("accel", 0.0); var hour: float = main._clock().second_of_day / 3600.0
 	# ---- engine: the load needed to hold or gain this speed (rolling, air, mass), then layers by revolutions and load
@@ -264,19 +271,22 @@ func _surroundings(at: Vector3, dt: float, v: float) -> void:
 	_walls = move_toward(_walls, 1.0 if main.slug == "miami" and TOWERS.has_point(Vector2(at.x, at.z)) else 0.0, dt / 3.0)
 	# Water: the sea's own depth map, one direction per picture; a full turn takes half a second.
 	var sea: Object = main.ocean
-	if sea == null or sea.get("_bed_im") == null: _sea.sea = 9999.0; _sea.water = 9999.0; return
+	if sea == null or sea.get("_bed_im") == null or not sea.has_method("_px"): _sea.sea = 9999.0; _sea.water = 9999.0; return
 	if _sea.d.is_empty(): _sea.d.resize(16); _sea.d.fill(9999.0); _sea.bay = _sea.d.duplicate()
 	var k: int = _sea.dir; var u := Vector2.from_angle(k * TAU / 16.0); var p := Vector2(at.x, at.z); var level: float = main.place.get("sea_level", 0.0); _sea.d[k] = 9999.0; _sea.bay[k] = 9999.0
 	for m: float in [15.0, 30.0, 50.0, 75.0, 110.0, 150.0, 200.0, 260.0, 330.0, 420.0, 540.0]:
-		var c: Color = sea.call("_bed_px", p + u * m)
-		if c.r > level - 0.25: continue
+		var c := _water(sea, p + u * m)
+		if c.x > level - 0.25: continue
 		if _sea.bay[k] > 9000.0: _sea.bay[k] = m
-		if c.g > 0.5: _sea.d[k] = m; break
+		if c.y > 0.5: _sea.d[k] = m; break
 	_sea.dir = (k + 1) % 16
 	if k == 15:
 		_sea.sea = _sea.d.min(); _sea.water = _sea.bay.min(); var to := Vector2.ZERO
 		for i in 16: if _sea.d[i] < 9000.0: to += Vector2.from_angle(i * TAU / 16.0) / float(_sea.d[i])
 		_sea.to = to.normalized()
+
+## Height of the ground and share of open sea at a place, from the two maps of ocean.gd.
+static func _water(sea: Object, p: Vector2) -> Vector2: return Vector2((sea.call("_px", sea.get("_bed_im"), p) as Color).r, (sea.call("_px", sea.get("_open_im"), p) as Color).g if sea.get("_open_im") != null else 0.0)
 
 ## Loudness of the surf at a distance: the near recording fades into the far one. Returns [near, far].
 static func surf(metres: float, wind: float) -> Vector2:
@@ -342,7 +352,7 @@ class Mover extends RefCounted:
 	static func doppler(way: Vector3, vel_: Vector3, ear_v: Vector3) -> float: return 343.0 / (343.0 + clampf((vel_ - ear_v).dot(way.normalized()), -110.0, 110.0))
 
 func _player(id: String, near: float, far: float) -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new(); p.set_meta("id", id); p.bus = "venue_road"; p.unit_size = near; p.max_distance = far; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.max_db = 0.0; p.area_mask = 0; p.volume_linear = 0.0; add_child(p); return p
+	var p := AudioStreamPlayer3D.new(); p.set_meta("id", id); p.bus = "venue_road"; p.unit_size = near; p.max_distance = far; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.max_db = 6.0; p.area_mask = 0; p.volume_linear = 0.0; add_child(p); return p
 
 func _mover(key: Variant, kind: String, siren: bool, event: String) -> Mover:
 	var m := Mover.new(); var h := absi(hash(key)); var q: Array = MOTORS.get(kind, MOTORS.car); m.own = 0.92 + 0.16 * ((h / 8) % 100) / 100.0; var wheels: bool = event == "" or not (kind.begins_with("boat") or kind in ["helicopter", "seaplane", "airship", "airboat", "airliner", "speaker"])
