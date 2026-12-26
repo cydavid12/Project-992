@@ -90,9 +90,9 @@ func _lightning(t: float, c: Dictionary, _o: Vector3) -> bool:
 	for s: Array in strikes:
 		last = maxf(last, float(s[0])); var a: float = t - s[0]
 		if a > 0.0 and a < 0.9: var q: float = s[2] * (exp(-a * 9.0) + 0.7 * exp(-absf(a - 0.22) * 16.0)); if q > e: e = q; az = s[1]
-	flash.light_energy = 0.02 * e      # it is far away: the clouds light up, the street hardly
+	flash.light_energy = 0.01 * e      # it is far away: the clouds light up, the street hardly
 	var d := out.rotated(Vector3.UP, clampf(az, -0.2, 0.2)) ## keep the bolt inside the chase slot; height stays under about 11 deg
-	for k in 26: var h := 500.0 + 480.0 * fposmod(sin(k * 7.7) * 91.0, 1.0); pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 180.0) + Vector3(0, h, 0), 240.0, Color(0.66, 0.72, 1.0) * 0.55 * e * (0.5 + 0.5 * sin(k * 1.3)))
+	for k in 26: var h := 500.0 + 480.0 * fposmod(sin(k * 7.7) * 91.0, 1.0); pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 180.0) + Vector3(0, h, 0), 240.0, Color(0.66, 0.72, 1.0) * 1.6 * e * (0.5 + 0.5 * sin(k * 1.3)))
 	return t < last + 1.1
 
 func _moon(_t: float, c: Dictionary, _o: Vector3) -> bool: beams[0].position = Vector3(c.eye) + out.rotated(Vector3.UP, 0.12) * 8800.0 + Vector3(0, 1450.0, 0); return true

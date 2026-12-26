@@ -96,7 +96,7 @@ func can(id: String) -> bool:
 	if ctx.is_empty(): return true
 	var s: Dictionary = SCENES.get(id, {"do": "none"})
 	if s.do == "none" or s.has("off") or s.has("a") and not CastActor.exists(s.a) or s.has("f") and s.f != "rocket" and not s.get("day", false) and ctx.night < 0.3 or s.do == "neon" and ctx.night < 0.45: return false
-	if s.do in ["mover"] or s.do in ["sea", "boat"] and _water.is_empty() or s.do == "strings" and _ledges.is_empty(): return false
+	if s.do in ["mover"] or s.do in ["sea", "boat"] and _water.is_empty() or s.do in ["strings", "neon"] and roofs(ctx.x, ctx.z, 210.0).size() < 8: return false
 	if s.do == "ride" and not CastActor.exists("cyclist0"): return false
 	for n: String in s.get("cars", []) + ([s.car] if s.has("car") else []): if not CastEvents.has_car(n): return false
 	if s.do == "car" and _busy(s): return false
@@ -312,7 +312,10 @@ static func yaw_of(d: Vector3) -> float: return atan2(-d.x, -d.z)
 # ---------------------------------------------------------------- cars that visit
 ## Models come from a thread before the event starts, so that a visitor never costs a picture. Once loaded they stay (they are the traffic's own).
 static var _models := {}
-static func _files(n: String) -> Array: return ["wedge", "hyper", "gt", "roadster"] if n == "exotic" else [n]
+static func _files(n: String) -> Array:               # by the names the models have now (TrafficCar.GONE: one sports car took the place of four)
+	var out := []
+	for k: String in (["wedge", "hyper", "gt", "roadster"] if n == "exotic" else [n]): var f: String = TrafficCar.GONE.get(k, k); if not f in out: out.append(f)
+	return out
 static func has_car(n: String) -> bool: return CastEvents._files(n).all(func(k: String) -> bool: return ResourceLoader.exists(TrafficCar.DIR + k + ".glb"))
 static func car_ready(n: String) -> bool:
 	var all := true
