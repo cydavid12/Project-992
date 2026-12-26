@@ -31,7 +31,7 @@ func _go() -> void:
 	root.add_child(main); main.car = car; steady.main = main; main.add_child(car); plate = _plate(); plate.position = Vector3(0, 0.60, 2.31); car.add_child(plate); main.add_child(steady); steady.set_process(false)
 	litter = Node3D.new(); root.add_child(litter)
 	var still := await _drive("still", 0.0, false, false)
-	for c: Array in [["20", 20.0, false, false], ["30", 30.0, false, false], ["30_bumps", 30.0, true, false], ["30_freed", 30.0, false, true], ["30_unmended", 30.0, false, true]]:
+	for c: Array in [["30", 30.0, false, false], ["30_freed", 30.0, false, true], ["30_unmended", 30.0, false, true], ["20", 20.0, false, false], ["30_bumps", 30.0, true, false]]:
 		if a.only != "" and not c[0] in String(a.only).split(","): continue
 		steady.on = c[0] != "30_unmended"
 		var m := await _drive(c[0], c[1], c[2], c[3]); var keep: float = m.edge / still.edge
@@ -39,6 +39,7 @@ func _go() -> void:
 		if not steady.on: good = keep < 0.8
 		if not good: bad += 1
 		print("SHARP %-9s plate %.1f %% of standstill, road line %.2f m long (shutter says %.2f)  %s" % [c[0], keep * 100.0, m.line, want, "ok" if good else "FAIL"])
+	if a.out != "" and a.only == "": cam.distance = 6.6; cam.height = 1.75; await _drive("still_old_camera", 0.0, false, false)
 	print("P992 sharp: ", bad, " failed"); quit(1 if bad else 0)
 
 func _drive(name: String, v: float, bumps: bool, freed: bool) -> Dictionary:
