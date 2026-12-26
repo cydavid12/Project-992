@@ -553,3 +553,114 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - NEXT for the lead: merge branches with a READY line in this order: ship, governor/sharp/speed/plants (speed), metal/soak (crashes), look, traffic, wire, then the rest; tests after each; push main; then one Mac round: merge, rebuild what changed, package, 60 s self test, short check (install, start, drive, sleep, quit).
 - 25 Dec 21:25 UTC: network now allows Poly Haven, ambientCG (with acg-download.struffelproductions.com) and download.bbbike.org. Full city build runs here (/tmp/x/buildall.sh, logs cache/log): Blender is the bpy 5.1.2 wheel behind /opt/blender/blender, Godot from GitHub with the pinned checksums, 12 GB swap /swap992. Pictures to the owner every 3 hours (scheduled task, minute 23). Job inspect done (fin/inspect: Runtime/teamb/inspect.md, best 56, worst 19 of 85 on the r2 pictures); its faults were sent to bridges, street, porsche, traffic. Job lap started. Still waiting: the list above without lap.
 - 25 Dec: OWNER: big swarm only until 5 pm Eastern (22:00 UTC); after that normal work, at most about 4 to 6 workers at a time, app first. A scheduled message winds the swarm down.
+
+### 25 Dec 2026, 21:50 UTC: ten workers at a time (owner), swarm over
+- The owner cut the swarm to **ten at a time** to save usage (replaces "4 to 6 after 5 pm"). Kept: ship, speed, sharp, look, plants, traffic, governor, soak, lap, asphalt.
+- The other workers were stopped in mid-work. Their work is on `fin/<job>`, last commit "Unfinished ... (not reviewed)" where something was open. **Never merge those unread**: read, finish and test first. The save check refused `bay` (large .bin) and `shops` (.webp sources): their last changes are only on the cloud machine's disk, not pushed.
+- Done: `inspect` (report still to be merged), `licence` (merged). After the ten: porsche, street, bridges, cars, people, shops, fronts, wet, night, water, skyline, metal, wire first; then the rest of `teamb/jobs`.
+- Owner: **use ready-made free models, scans and map data first** (`SWARM.md`), to go faster.
+
+### 26 Dec 2026, 02:50 UTC: after the usage limit
+- The machine restarted at 02:45. Everything open is pushed. `rt/mac` round 3 merged into main: city built there (640 tiles), 148 tests 0 failed; **speed, drive and pictures of round 3 not done** (Mac on battery, usage limit).
+- The 8 failing checks on this machine are parse errors for parts that are built, not stored (`P992Light` and others): the first `plug_in.sh` has not run here yet.
+- Owner's new texts: `Runtime/ART.md` (look, and why no game files are used), `PROGRESS.md`, `ASSET_MANIFEST.md`. Three named faults first: km 2.2 white houses, km 6.5 box skyline, km 8.0 walls through the car.
+- Ten at work: ship, speed, sharp, look, plants, asphalt, fronts, skyline, bridges, porsche. Paused, saved, unfinished: governor, traffic, soak, lap. Folders of 23 jobs never started were removed for disk space (`git worktree add /home/user/wt/<job> fin/<job>` brings one back).
+- City build here goes on at "nature" (`/tmp/x/build2.sh`, logs in `cache/log`).
+
+### 26 Dec 2026, 03:10 UTC
+- Owner asked again to use leaked and ripped game files: **declined, stays declined** (not licensed; public repository). Everything else goes on until the app is ready for the Mac.
+- `World/geo_fetch.py`: when Overture's index site cannot be reached, the files are listed from its own public bucket (same release, tried on Miami).
+- Mac round 3: rebuild finished (c245b66); speed, drive and pictures start when the charger is in.
+- The 3-hourly task now also restarts work after a usage limit.
+
+### 26 Dec 2026, 03:30 UTC
+- Merged **fin/sharp** (6f3eaf5): the Porsche's smear had one cause, freed nodes while the city streams; cured in `core/steady_motion.gd`; new camera from the left rear quarter; lens cheaper. Tested merged and plugged in: 156 checks, 0 failed. **To check on the Mac:** km 6.5, 15.6 and 24.6 while driving, time of the post pass, camera beside walls and lorries.
+- To judge tests of merged code before the city build is plugged in here, use a worktree with the light parts plugged in (`wt/sharp`); the main folder shows 8 parse failures until `plug_in.sh` has run.
+- City build goes on (`/tmp/x/build2.sh`, bake limit 2700 s, higher priority). Map data ready.
+
+### 26 Dec 2026, 03:40 UTC
+- Merged **fin/asphalt** (2863f72): tyre paths, oil-dark centres, seams, slabs, wetting in steps. **No engine picture exists yet**; the city build here (P992_MATS=1) must show it first. Then judge: puddles streaky along the tyre paths, dark hard rectangles on the causeway. Off switch in `Runtime/teamb/asphalt.md`. Mac: Metal compile, GPU time, km 4.6 and 8.8 by day, low sun, night, rain.
+- `traffic` works again (tenth place).
+
+### 26 Dec 2026, 03:55 UTC
+- Merged **fin/look** (7170dac): exposure follows the light at the car, contrast by hour and weather, neutral dusk, readable night without lamps. Mac must check: km 28.2, 11.8, 4.6 by day, dusk, night, no pumping under trees, time in ms. Off: `rig.use_meter = false`, `rig.grade_on = false`.
+- **Correction:** the merge tests noted at 03:30 (sharp) had merged a stale local `main`, so they did not test the combined code. Repeated on the real combined code (sharp + asphalt + look, light plugged in): 156 checks, 0 failed. Test merges in the worktree `/home/user/wt/merged` (`git checkout --detach <commit>`, `Runtime/app/tools/plug_in.sh`, `tests/run.gd`); merge `origin/main`, never plain `main`.
+- Open: `check_eye.gd` and `sharp.gd` as real drawings on the combined code (queued; the machine is overloaded).
+- `governor` started. Running: ship, speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, governor.
+
+### 26 Dec 2026, 04:10 UTC
+- Merged **fin/governor** (786305e + my fix 0659654: the way back from a slow pace now has the even steps in between; before, 10 fps stayed until 30 was possible). steady.gd 100, run.gd 158 checks, 0 failed. Later: merge `fin/memory` (conflicts in presets.gd, streamer.gd; see Runtime/teamb/governor.md).
+- **Mac round 3 speed** (build 508d3e5, balanced, scale 0.67): Ocean day 28 to 31 fps, dusk 22, night 22 to 24, rain 20, Brickell 23 (round 2: 8 to 14). Plants cost most (7 to 13 ms). **Crash at the MacArthur Causeway** (`Failed to allocate IOGPUDeviceShmem`), hang on the retry, `timeout waiting for fence` with --gpu-profile. With job `memory`; must be cured and proven on the Mac before the app is handed over.
+- Next Mac round only when the crash fix, ship and the newest main are together: rebuild the city (asphalt changed tiles), causeway first, then speed, drive, pictures.
+- Disk here: under 6 GB free. City build is still at the plants (21 of 23).
+
+### 26 Dec 2026, 04:20 UTC
+- Merged **fin/ship** (feb3645 + my one line: light picture at once after two crashes). On the Mac: `Runtime/app/tools/make_app_mac.sh --install`, ends in READY (with fps, preset, scale) or STOP. Combined with governor here, 0 failed: run 160, first start 45, panel 46, steady 100, make_app 27, pack_check 20, skyline ok. `desktop.sh` (20 of 20) ran before the governor was in; repeat it later. Never run on a Mac; list for it: `Runtime/app/SHIP.md`.
+- **Next Mac round** = merge main, rebuild city (P992_MATS=1), causeway commands of job memory, then make_app_mac.sh --install, then drive, night, sleep. Wait for `fin/memory`.
+- `soak` started. Running: speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, memory, soak.
+
+### 26 Dec 2026, 04:30 UTC
+- Merged **fin/bridges** (c2475d3; conflicts in wg_decks.py, main.gd, run.gd settled by hand). Combined: run.gd 175 checks, 0 failed; four real bridge tiles (km 8.0, 11.0, 13.93, 26.55) build with lane coordinates and girders. Walls in the lanes gone in the bench; the full city must confirm (`wg_walls.py` runs inside `wg_check.py`), above all km 24.23. `test_check.py miami <tile>` still to run on the finished city.
+- Open from that job: edge lines slantwise across lanes at km 8.0 and 9.0 (job `street`, started), a car standing for ever on nocturne lane 1284 (job `traffic`), about 200 lane points with a parapet off the Porsche's path (I-395 ramps, 5th Street ramp), I-395 arches missing.
+- Running: speed, sharp, plants, fronts, skyline, porsche, traffic, memory, soak, street.
+
+### 26 Dec 2026, 04:10 UTC (clock time; the headings above dated 04:10 to 04:30 ran ahead)
+- **Stopped by the owner or the app: the city build here and the worker `traffic`. Do not start either again until the owner asks.**
+- City build: stopped in the plants step, one plant left (`heath`); finished steps are kept. Command to go on: `/tmp/x/build2.sh`. No engine picture of the new road, light and bridges exists until it is built, here or on the Mac.
+- `traffic`: last commit 7686f89 on fin/traffic; six small changes in the worktree are neither committed nor reviewed. Nothing of it is on main.
+- Still running: speed, sharp, plants, fronts, skyline, porsche, memory, soak, street.
+
+### 26 Dec 2026, 04:15 UTC
+- The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.
+
+### 26 Dec 2026, 04:50 UTC
+- Merged **fin/soak** (2721479 + repairs at the merge: stand-in city clears half-made tiles, indentation in sound.gd). Combined: run.gd 178, steady 100, first start 45, soak (1 h of drive, stand-in director) 13, 0 failed. `solids.gd` fails only its time limit (0.3 ms) on this overloaded machine, old code the same; repeat on a quiet machine or the Mac.
+- `check_eye.gd` drawn on the combined code: 13 ok. `sharp.gd` on the combined code still waits for a drawing slot.
+- For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
+- City build: all 23 plants baked, now their far pictures (impostors).
+- Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.
+
+### 26 Dec 2026, 04:55 UTC
+- Merged **fin/street** (7f4707d) while the city build here was still at the textures, so its tiles get the new lines. Lines across a lane 86 -> 0, under the car 49 -> 0, spray marks 1273 -> 34 (paint plan, not yet the built tiles). Combined: run.gd 185, street_life 658, 0 failed.
+- **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
+- Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
+- `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.
+
+### 26 Dec 2026, 05:07 UTC
+- Merged **fin/speed** (33a0bff) before the city build here reached the houses. Combined: run.gd 179, bench 10296 rays with 0 faults, all shaders compile. Test street: picture 1.00 M to 0.31 M triangles, shadows 2.62 M to 0.21 M. No time measured. Notes `Runtime/teamb/speed.md`, `Runtime/worldgen/CHEAP.md`.
+- **Mac:** fresh build with P992_MATS=1, then profile ocean-day, night, rain, Brickell with plants shown and hidden; light at wall feet in low sun; jumps at 45 m and 170 m; house memory (up by a third in the test).
+- `plants` and `palms` must merge `Runtime/nature/godot` with care (nature.gdshaderinc, leaf_body, bark_body, cover_body, impostor_body, nature_field.gd).
+- City build: shop rooms (Blender) since 04:47. The tenth worker's place stays empty until the city is built, because the machine is overloaded (load about 20 on 4 cores).
+- Running: plants, fronts, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:22 UTC
+- Merged **fin/fronts** (3006845): Art Deco houses km 0 to 3.5, new towers km 8.4 to 14.1. Combined: run.gd 179, test_deco 0 failed, test_towers 136016 corners 0 wrong, assets PASSED. New stone texture, so textures must be made again (P992_MATS=1). Never packed with the real city yet. Cost: beach nearest level about twice the triangles; judge with speed's cells on the Mac.
+- City build changed: `/tmp/x/build3.sh` (with `/tmp/x/build_side.sh`, a copy of build.sh) makes streets and houses while the shop rooms (Blender, 7 minutes each, 5 of 12 done at 05:14) go on beside it; it waits for the rooms before packing. If both are lost: plain `P992_MATS=1 Runtime/worldgen/build.sh miami all` does everything.
+- `fin/collins` (km 25 to 30) is unreviewed work for later.
+- Running: plants, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:40 UTC
+- Merged **fin/night** (76ae284; 195 checks, stucco shader compiles) and **fin/skyline** (93e3d72; 196 checks, 599 towers, pack_check 20), both before the tiles were built. Merge note: speed's `houses()` in wg_tiles.py now leaves out towers that Runtime/skyline draws at the far levels.
+- Repaired in fronts: styles held a function, the real city could not be cached; test added to test_deco.py.
+- City build runs as `/tmp/x/build4.sh` (no plants step: speed's shader change made all 23 bakes count as old although only wind in motion changed; the bake sets wind to 0). **On the Mac the plants will be baked again once** (about 8 s each there).
+- Mac must check: night, dusk, rain profiles, brake pool, neon jumps, stripes on paint; far towers handing over to near tiles; midday haze at km 6 too thin.
+- Running: plants, porsche, traffic, memory, lap, cars. Free places are kept empty until the city is built.
+- Freed 5 GB: removed the downloaded character set `scratchpad/rb/raw` (free set, `rb/get.sh` fetches it again; job `people` will need it) and the bridge bench cache.
+
+### 26 Dec 2026, 05:45 UTC
+- Merged **fin/porsche** (d061c51) with two changes at the merge: clear coat back to .36 (at .85 hardly better by day and the ragged reflection borders show more) and `no_ssr` off by default (no cure, never seen on Metal; try with `--no-ssr-on-car`). Combined: run.gd 208, habits ALL PASS. Car files packed again here; on the Mac: `python3 Runtime/vehicle/export/pack.py cache/rtvehicle/final cache/runtime/vehicle`, then `Runtime/vehicle/install.sh`.
+- **Open on the Porsche:** ragged reflection borders on the haunches and lid corners (cause unknown; first see on the Mac whether they show there), wing carbon reads as plain dark metal, drops flat close up.
+- `plug_in.sh` cut off by a time limit leaves classes unknown ("Could not resolve class"): run `godot --headless --path Runtime/app --import` once more.
+- Running: plants, traffic, memory, lap, cars, and the city build.
+
+### 26 Dec 2026, 05:52 UTC
+- Merged **fin/plants** (5749b01): trees thinned to a real street's spacing (35,883 to 22,449), nearer level changes, a fourth palm model, softer crowns. Combined: run.gd 199 in its worktree, test_thin ok. **The flashing is NOT proven gone** (the one film: 90 sudden changes before, 88 after). Mac: watch for flashing while driving, profile plants (before 6.7 / 8.4 / 12.6 ms).
+- Here the new plant models are made, but the far cards stay the ones baked before (stamps `cache/nature/steps/bake_*` touched by hand, because baking takes hours on this machine). **On the Mac bake them all anew.** Pictures from here can therefore show a slightly fuller tree beyond 66 to 82 m.
+- Watch: every changed set of plants now gets a NEW graphics buffer (Runtime/nature/FLASH.md, 1). Told to job `memory` because of the causeway crash.
+
+### 26 Dec 2026, 06:10 UTC
+- Merged **fin/memory** (7e8de3b). Likely cause of the causeway crash: macOS draws no covered window, Godot went on working, everything piled up in one frame. Now `core/draw_guard.gd` holds the drive while no picture is shown (also in --profile and --shot). NOT proven. Combined tests: run 212, first start 45, steady 100, panel 46, soak 13, make_app 27, **desktop.sh with 2 screens 20 of 20**, sea drawn without error. desktop.sh needs `native/build.sh` AND one `--import` in a fresh worktree, else every check fails for want of the helper.
+- **Mac round 3 finished** (rt/mac c5b3227): 10 minutes of driving, no crash, over the causeway too, but stutter towards it (43 ms, 95 % within 91). 30 pictures (r3_*), sent to the owner. km 8.0 is clear in the real city. Its mural repair must be kept (a world packed while the shader failed needs P992_MATS=1).
+- **Mac round 4 is ordered** in `Runtime/mac/ORDERS.md` (build, causeway, speed, app with --install, 36 pictures r4_*). The owner gets the text to paste.
+- City build here: 419 tile files at 06:03; packs after the last shop room.
+- Running: traffic, lap, cars.

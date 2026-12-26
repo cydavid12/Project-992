@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // bed through an analytic model, so the engine's screen-space reflections keep working. Colour model is the same as World/water_ocean_bpy.py.
 render_mode specular_schlick_ggx;
 uniform sampler2DArray disp : repeat_enable, filter_linear; uniform sampler2DArray slope : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear;
+uniform sampler2D shore : repeat_disable, filter_linear; uniform sampler2D foam : repeat_disable, filter_linear; uniform sampler2D drift : repeat_disable, filter_linear; uniform sampler2D wake : repeat_disable, filter_linear; uniform sampler2D bed : repeat_disable, filter_linear; uniform sampler2D open_map : repeat_disable, filter_linear;
 uniform vec4 bed_rect; uniform bool has_shore = false; uniform bool has_exposure = false; uniform vec2 shore_corner; uniform vec2 wake_corner; uniform vec2 eye; uniform vec2 draw_origin; uniform float now; uniform float level; uniform float wind_ms; uniform float sea_depth = 8.0; uniform float shore_depth = 8.0;
 uniform vec3 deep_c; uniform vec3 surf_c; uniform vec3 k_c; uniform vec3 bed_c; uniform vec3 sand_c; uniform float silt;
 uniform vec3 deep_in; uniform vec3 inlet_in; uniform vec3 surf_in; uniform vec3 k_in; uniform vec2 bay = vec2(1.0); uniform bool shore_on = true;       // sheltered water: its own colour, share of the wave height it has
@@ -18,7 +18,7 @@ varying vec2 rest; varying float cell; varying float crest; varying float vsim;
 vec2 suv(vec2 w) { return (w - shore_corner) / SW; }
 float in_box(vec2 u, float m) { vec2 e = min(u, 1.0 - u); return has_shore && shore_on ? smoothstep(0.0, m, min(e.x, e.y)) : 0.0; }
 float bed_at(vec2 w) { return textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).r - level; }
-float open_at(vec2 w) { return has_exposure && has_shore ? textureLod(bed, (w - bed_rect.xy) / bed_rect.zw, 0.0).g : 1.0; }
+float open_at(vec2 w) { return has_exposure && has_shore ? textureLod(open_map, (w - bed_rect.xy) / bed_rect.zw, 0.0).g : 1.0; }
 float bed_sim(vec2 w) { return max(bed_at(w), -1.25 * shore_depth); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -83,7 +83,7 @@ void fragment() {
 	vec2 w = rest; vec2 u = suv(w); float box = in_box(u, .06), zb = -50.0, h = sea_depth, dry = 0.0, edge = 400.0; vec4 s = vec4(0.0); vec2 f = vec2(0.0); float px = max(length(dFdx(w)), length(dFdy(w)));
 	if (has_shore) zb = bed_at(w); h = max(-zb, 0.0); if (box > 0.0) { s = texture(shore, u); h = mix(h, s.x + max(-1.25 * shore_depth - zb, 0.0), box); vec3 q = texture(foam, u).xyz; f = q.xy * box; vec2 j = (vec2(vn(w * .9), vn(w * .9 + 9.0)) - .5) * 1.2; vec2 e1 = vec2(1.3, .5) / SW, e2 = vec2(-.5, 1.3) / SW, uj = u + j / SW; dry = q.z; edge = .25 * (texture(foam, uj + e1).z + texture(foam, uj - e1).z + texture(foam, uj + e2).z + texture(foam, uj - e2).z); }
 	if (has_shore && zb > 0.0 && (box < .02 || (s.x < .004 && edge > mix(90.0, 210.0, h21(FRAGCOORD.xy + fract(TIME) * 61.0))))) discard;                                       // dry land belongs to the terrain
-	float shal = smoothstep(.12, 2.4, h), ex = open_at(w), keep = (1.0 - vsim) * ex, gust = clamp(.45 + 1.1 * fbm(w / 160.0 + now * .004), .4, 1.6);
+	float shal = smoothstep(.12, 2.4, h), ex = open_at(w), keep = (1.0 - vsim) * ex, gust = clamp(.45 + 1.1 * fbm(w / 160.0 + 1.037 * vec2(cos(now * .00545415), sin(now * .00545415))), .4, 1.6);
 	vec4 a = slopes(w, 0.0, LEN.x), b = slopes(w, 1.0, LEN.y), c = slopes(w, 2.0, LEN.z), e = slopes(w, 3.0, LEN.w), e2 = slopes(mat2(vec2(.9, .436), vec2(-.436, .9)) * w, 3.0, LEN.w * 1.618);
 	vec2 e2r = mat2(vec2(.9, -.436), vec2(.436, .9)) * e2.xy; b *= vec4(vec2(mix(bay.x, 1.0, ex)), mix(bay.x * bay.x, 1.0, ex), ex); c *= vec4(vec2(mix(bay.y, 1.0, ex)), mix(bay.y * bay.y, 1.0, ex), 1.0); vec2 sl = a.xy * keep + b.xy * shal + c.xy * shal * mix(1.0, gust, .4) + (e.xy + e2r) * .72 * gust * max(shal, .25 * smoothstep(.01, .2, h));
 	float var = max(a.z - dot(a.xy, a.xy), 0.0) * keep + max(b.z - dot(b.xy, b.xy), 0.0) * shal + max(c.z - dot(c.xy, c.xy), 0.0) * shal + (max(e.z - dot(e.xy, e.xy), 0.0) + max(e2.z - dot(e2.xy, e2.xy), 0.0)) * .52 * gust * gust * shal;

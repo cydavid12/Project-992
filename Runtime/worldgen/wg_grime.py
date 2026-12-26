@@ -2,7 +2,7 @@
 
 One quad each, 18 mm (kerbs 7 mm) in front of the surface, only in level 0. The picture is multiplied by the decal: no light is worked out again, one texture read, one draw call per tile.
 Nothing is evenly spaced: how badly a house leaks, which window columns are at fault and which wall is patched are drawn once per house and wall; about one house in five is freshly painted and stays clean.
-Off: P992_GRIME=0 while building.
+OFF unless P992_GRIME=1 while building: the walls draw their own water marks now (wallfn.inc: run_t) at no extra cost, and a multiplied quad a leak is drawn on top of the finished wall.
 """
 import math
 import os
@@ -13,7 +13,7 @@ from shapely.geometry import Point
 import wg_common as C
 from grime_tex import CELLS
 
-ON = os.environ.get("P992_GRIME", "1") != "0"
+ON = os.environ.get("P992_GRIME", "0") == "1"
 CELL = {n: i for i, n in enumerate(CELLS)}
 OUT = .018
 RENDER = np.array([.41, .38, .33])                                   # bare cement render, linear

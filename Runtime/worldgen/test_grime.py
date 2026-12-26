@@ -17,7 +17,9 @@ def quads(m):
 
 
 def main():
-    K, bad = B.city(), []
+    ok_default = not GR.ON                                                 # off unless asked for
+    GR.ON = True
+    K, bad = B.city(), [] if ok_default else ["decals are on by default"]
     ok = lambda t, w: bad.append(w) if not t else None
     n = {}
     for h in K.houses:

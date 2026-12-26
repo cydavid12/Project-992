@@ -17,7 +17,8 @@ varying vec3 lp; varying vec3 ln; varying vec3 wpos; varying flat vec4 cu;
 void vertex() { lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
 void fragment() {
 	float nt = max(night, p992_night); int k = int(COLOR.a * 255. + .5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float wr = cu.a, up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz).y; vec2 q = vec2(lp.x + lp.z, lp.y) + cu.g * 37.;
-	float n1 = vnoise(q * 3.), n2 = vnoise(q * 19.), n3 = vnoise(q * 90.), streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);
+	// each noise only for the classes that use it
+	float n2 = vnoise(q * 19.); float n1 = 0.; if (k != 6) n1 = vnoise(q * 3.); float n3 = 0.; if (k == 0) n3 = vnoise(q * 90.); float streak = 0.; if (k == 1 || k == 3 || k == 7 || k == 10) streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);
 	if (k == 0) { r = .38 + .22 * n1 + .1 * wr; float ch = smoothstep(1.02 - .32 * wr, 1.06 - .32 * wr, .5 * n2 + .3 * n3 + .25 * n1); c = mix(c * (.88 + .2 * n1), mix(vec3(.16, .07, .035), vec3(.10, .10, .11), step(.5, n1)), ch); r = mix(r, .85, ch); }
 	else if (k == 1) { m = .55; r = .46 + .2 * n2; c *= .80 + .12 * n2 + .12 * streak; c = mix(c, vec3(.17, .09, .05), smoothstep(.80 - .1 * wr, .98, streak * .75 + n2 * .3) * .45 * wr); }
 	else if (k == 2) { r = .42 + .25 * n1; c *= .86 + .2 * n1; }

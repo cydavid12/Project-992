@@ -4,6 +4,20 @@ import numpy as np
 from osm_prep import ROOT
 
 
+def stop_lines(J, slug):
+    """The stop lines the city paints (the rule of wg_ground.py, _markings: 2.4 m and the crossing's width before the junction, 1.2 m without a crossing). `at`: middle of the road on the edge an arriving car meets first; `h` its heading there; `u`: metres to the right of `at` of each lane that has to stop."""
+    f = os.path.join(ROOT, "Runtime", "worldgen", "districts", slug + ".json"); D = json.load(open(f)) if os.path.exists(f) else {}; wide = D.get("marks", {}).get("cross_len", 3.0); links = {l["id"]: l for l in J["links"]}; out = []
+    inner = {i for j in J.get("junctions", []) for i in j["inner"]} if D.get("marks", {}).get("clear_junctions") else set()
+    for j in J.get("junctions", []):
+        for a in j["arms"]:
+            l = links.get(a["link"])
+            if not l or l["kind"] == "service" or l["id"] in inner or not a["incoming"] or a["control"] == "none": continue
+            q = np.array(l["xyz"])[:, :2]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; w = 1 if a["end"] else -1; x = a["s_edge"] - w * (2.4 + wide if a["crossing"] else 1.2)
+            near = [r for r in l["lanes"] if r["dir"] == w and (abs(r["s1"] - max(m["s1"] for m in l["lanes"])) < .3 if a["end"] else r["s0"] < .3)]
+            if near and 0 < x < l["length"]: out.append(dict(at=[float(np.interp(x * s[-1] / l["length"], s, q[:, k])) for k in (0, 1)], h=a["heading"], u=[r["u"] * w for r in near], control=a["control"]))
+    return out
+
+
 class Built:
     def __init__(self, slug):
         from scipy.spatial import cKDTree
@@ -11,7 +25,8 @@ class Built:
         self.file = f
         if not self.ok: return
         P, H, Z, S, B, N = [], [], [], [], [], []; self.ways = []; self.sec = []
-        for l in json.load(open(f))["links"]:
+        J = json.load(open(f)); self.stops = stop_lines(J, slug); self.ST = cKDTree([q["at"] for q in self.stops] or [(1e9, 1e9)])
+        for l in J["links"]:
             if l["kind"] == "service": continue
             self.ways.append({int(str(w).lstrip("w")) for w in l["osm"]}); q = np.array(l["xyz"]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]; t = np.linspace(0, s[-1], max(int(s[-1] / 2), 1) + 1); p = np.stack([np.interp(t, s, q[:, k]) for k in range(3)], -1); sl = np.gradient(p[:, 2], t) if len(t) > 1 and s[-1] > 0.1 else np.zeros(len(t)); h = np.gradient(p[:, :2], axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]
             for w in (1, -1):                                 # one cross-section per direction of travel, lanes from the kerb inwards
@@ -39,6 +54,16 @@ class Built:
                 f = np.interp(np.arange(len(d)), np.flatnonzero(g), d[g]); k = min(7, len(f)) | 1; f = gaussian_filter1d(median_filter(f, k, mode="nearest"), 2.0, mode="nearest"); q = q + r * f[:, None]
             out.append(q)
         return out, hit / max(n, 1)
+
+    def stop(self, q):
+        """Metres from the end of a driving lane back to the painted line it has to stop at (negative: the lane ends that much before it), or None."""
+        t = q[-1] - q[max(len(q) - 3, 0)]; t = t / max(np.hypot(*t), 1e-9); best = None
+        for n in self.ST.query_ball_point(q[-1], 40.0):
+            S = self.stops[n]; h = np.array(S["h"]); d = q[-1] - np.array(S["at"]); x = float(d @ h)
+            if h @ t < 0.9 or not -8.0 < x < 25.0: continue
+            u = float((d - (t * x / max(h @ t, .5))) @ np.array([h[1], -h[0]]))          # where the lane passes the line
+            if min(abs(u - r) for r in S["u"]) < 2.2 and (best is None or x > best): best = x          # the first line on the way counts
+        return best
 
     def height(self, xy, bridge=False, ways=frozenset()):
         """Height of the built road that runs the same way on the same level (a road below or above it does not count)."""

@@ -390,6 +390,8 @@ class City:
                         c = self.ctree.query(ray, predicate="intersects")
                         w.shop = len(c) > 0
                         w.sname = self.com[c[0]][0] if len(c) else None
+            if h.st.get("faces"):                                     # a place may know better which sides face its streets
+                own(self.D["slug"]).faces(self, h, w)
             out.append(w)
         return out
 
@@ -496,7 +498,8 @@ class City:
                 uv = np.stack([np.stack(x, -1) for x in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], 1)
                 # UV2.y is the wall length (corner wear). CUSTOM0.z is the sill above this quad. Both stay 0 on any other material, and 0 meant "not set" on every older mesh.
                 span = L if wmat == "wall" else 0.0
-                m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=(seed * 97, h.base, ledge if wmat == "wall" else 0.0, 0.0), uv2=(top, span))
+                le = np.broadcast_to(np.asarray(ledge if wmat == "wall" else 0.0, float), k.shape)[k]
+                m.quads(wmat, w.rect(u0, u1, v0, v1, d), uv=uv, col=wc, c0=np.c_[0 * le + seed * 97, 0 * le + h.base, le, 0 * le], uv2=(top, span))
         limit = self.D.get("real_openings_to", 1e9)               # tall cities: real openings only near the street, the shader's windows above
         v, e = lo, None
         i = -1
@@ -521,15 +524,17 @@ class City:
                 if k > 1:
                     wallq(0, u0, v0 + fh, v0 + k * fh)
                     wallq(u1, L, v0 + fh, v0 + k * fh)
+                crown = top - v0 + f * fh                             # the coping in the shader's own metres (floors times height): water marks hang from it, the same as on the near wall
+                hang = round(crown * 10) * 100 if "far" not in h.st and crown < 40 and h.style != "glass" else 0
                 m.quads(h.st.get("far", "facade"), w.rect(u0, u1, s0, v0 + k * fh), uv=np.array([[[0, f + t0], [n, f + t0], [n, f + k], [0, f + k]]], float), uv2=(2 * hw / cw, (b - a) / fh), col=wc,
-                        c0=((a - v0) / fh, kd + (h.glass * .1), math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
+                        c0=((a - v0) / fh, kd + (h.glass * .1), hang + math.floor(seed * 97) + round(rk.random() * .99, 2), cw + math.floor(fh * 10) * 100))
                 v = v0 + k * fh
             else:
                 sill = float(a)
                 a = max(a, lo)
                 c = w.off + cw * (np.arange(n) + .5)
                 e = np.r_[0, np.sort(np.r_[c - hw, c + hw]), L]
-                wallq(e[:-1], e[1:], v, a, ledge=sill if a <= sill + 1e-3 else 0.0)   # only when this top is the real sill; a clipped neighbour is not a ledge
+                wallq(e[:-1], e[1:], v, a, ledge=np.where(np.arange(len(e) - 1) % 2 == 1, sill if a <= sill + 1e-3 else 0.0, 0.0))   # only under a window, and only when this top is the real sill
                 wallq(e[:-1:2], e[1::2], a, b)
                 v = b
                 self.openings(m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat)
@@ -538,7 +543,7 @@ class City:
         else:
             wallq(e[:-1], e[1:], v, top)
         if lod < 9:
-            self.dress(m, h, w, rows, lod, rk, wc, top)
+            self.dress(m, h, w, rows, lod, C.rng(self.D["seed"], h.id, "dress", round(float(w.a[0]), 1), round(float(w.a[1]), 1)), wc, top)      # its own numbers: the windows of each level use up a different many, and signs would change with distance
         if lod == 0 and wmat in ("wall", "concrete"):
             wg_grime.wall(self, m, h, w, rows, top)               # leaks, rust, peeled paint
 
@@ -558,7 +563,7 @@ class City:
     # ---------------------------------------------------------------- openings
     def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
         n = len(c)
-        d = {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
+        d = h.st.get("reveal") or {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
         if kind in ("shopfront", "lobby"):
             d = .22
         u0, u1 = c - hw, c + hw
