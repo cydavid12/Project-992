@@ -80,7 +80,7 @@ RARE = {"S:Vinyl": ((.52, .47, .38), .48, 0, .15), "S:Vinyl2": ((.22, .03, .025)
 def far_lamps(r, whole, idx, high):
     """Plates in place of lamps that have lost more than half their surface."""
     P, N, I, M = r; V, _, F, m = whole; size = lambda T: np.abs(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1]).sum()
-    for names, out, y in ((("S:TailLens", "S:BrakeEmit"), "T:TailFar", -1.), (("S:HeadEmit", "S:DRLEmit"), "T:HeadFar", 1.)):
+    for names, out, y in ((("S:TailLens", "S:BrakeEmit"), "T:TailFar", -1.), (("S:HeadEmit", "S:DRLEmit", "T:Head", "T:Head2"), "T:HeadFar", 1.)):
         q = V[F[np.isin(m, [idx[n] for n in names])].ravel()]
         here = [idx[n] for n in names]
         if size(P[I[np.isin(M[I[:, 0]], here)]]) > .5 * size(q.reshape(-1, 3, 3)):
@@ -286,7 +286,7 @@ def make(kind):
                 h = hit(r); a, b = mesh.compact(*r[:2], r[2][~h], r[3]) if (~h).any() else None, whole_triangles(*mesh.sloppy((mesh.compact(*r[:2], r[2][h], r[3]), share))) if h.any() else None
                 R[q] = a if b is None else b if a is None else tuple(np.concatenate([x, y + len(a[0]) if c == 2 else y]).astype(x.dtype) for c, (x, y) in enumerate(zip(a, b)))
             tris = count()
-        if lod > 1 and kind in rare.KINDS and kind in SUPER:      # their lamps are thin rods and go first: a plate each keeps them lit at night
+        if lod > 1 and kind in rare.KINDS:                        # their lamps are thin rods and go first: a plate each keeps them lit at night
             R["body"] = far_lamps(R["body"], W["body"], idx, .020 if lod == 2 else .065); tris = count()
         info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in nodes:
