@@ -296,8 +296,10 @@ func nodes(part: String) -> Array:
 		"porsche": return [main.car]
 	return []
 
-## The app on a rung of the governor, at once.
-func _to_rung(r: int) -> void: main._climb(r); main.quality.hidden = true; main.quality.covered = r < 0
+## The app on a rung of the governor, at once. The tiles stay: loading them again would spoil the next baseline.
+func _to_rung(r: int) -> void:
+	var t: Streamer = main.tiles; var kept := [t.radius, t.budget_mb, t.engine_mb]; main._climb(r); main.quality.hidden = true; main.quality.covered = r < 0
+	main.quality.goal.radius = kept[0]; t.budget_mb = kept[1]; t.engine_mb = kept[2]
 
 func _sets(objects: Array, prop: String, want: Variant) -> Array:
 	var out := []

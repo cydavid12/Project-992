@@ -53,6 +53,10 @@ var dark_plain := false
 var dark_leaves := false
 var bare := 0.0                      # the last rung of the governor (Presets.LOWEST), slid by core/quality.gd: 1 = no_prepass whatever hour and weather
 var occlusion := 1.0                 # strength of the ambient occlusion now, 0..1
+## The first pictures, which nobody sees yet, are drawn with everything on. Only once a picture has used them does the engine build the programs of the depth pre-pass, then for all that is loaded later
+## too (render_forward_clustered.cpp, global_pipeline_data_required, never taken back). Without this an app started on a dry night would build hundreds at once with the first rain, in front of the owner.
+const FIRST := 12
+var _n := 0
 var _resumes := -1; var _near_water := false; var _reach := 1.0      # share of the reflections' steps: they draw in and out over seconds, wetness and water come and go while one looks
 var _for := ""; var _is := {}; var _spare: Array[SpotLight3D] = []
 
@@ -74,7 +78,7 @@ func _new(key: String, v: Variant) -> bool:
 	_is[key] = v; return true
 
 func apply() -> void:
-	var rig: Node3D = main.rig; var rs := RenderingServer; var none := no_prepass or bare >= 1.0
+	var rig: Node3D = main.rig; var rs := RenderingServer; var none := (no_prepass or bare >= 1.0) and _n > FIRST
 	if _new("dof", no_dof):
 		rig.attributes.frustum_focus_distance = rig.attributes.frustum_focus_distance      # writes the engine's own depth of field again
 		if no_dof: rs.camera_attributes_set_dof_blur(rig.attributes.get_rid(), false, 10.0, -1.0, false, 10.0, -1.0, 0.0)
@@ -115,8 +119,10 @@ func _slide(d: float) -> void:
 	var near: Variant = main.ocean.get("near_wet") if main.get("ocean") else null
 	if near is float: _near_water = near < (110.0 if _near_water else 70.0)
 	var want := 1.0 if not dry_ssr or wet() > (0.03 if _reach > 0.5 else 0.05) or main.rig._w.get("rain", 0.0) > 0.0 or _near_water else 0.0
+	if P992Presets.TABLE[main.preset.light].ssr <= 0: want = 0.0      # they draw in before the light rig switches them off
 	var dark: float = 1.0 - (main.rig.lamp_level if dark_plain else 0.0) * smoothstep(-0.05, -0.12, main.rig.sun_dir.y)
 	var at_once: bool = _resumes != main.resumes or main.quality.covered; _resumes = main.resumes      # after a start or a jump nobody has seen it otherwise
+	_n += 1; if _n <= FIRST: _reach = 1.0; occlusion = 1.0; _resumes = -1; return
 	_reach = want if at_once else move_toward(_reach, want, d / 3.0)
 	occlusion = minf(dark, 1.0 - bare) if at_once else move_toward(occlusion, minf(dark, 1.0 - bare), d / 3.0)
 

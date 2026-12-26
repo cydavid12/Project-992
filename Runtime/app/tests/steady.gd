@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_ladder(); _lap(); _hitches(); _heat(); _even(); _memory(); _slides(); _settle(); _steps(); _entering(); _feet()
+	_ladder(); _lap(); _hitches(); _heat(); _even(); _memory(); _slides(); _settle(); _apart(); _steps(); _entering(); _feet()
 	print("P992 steady: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _ladder() -> void:
@@ -161,6 +161,12 @@ func _settle() -> void:
 	# Into a dear street, out of it and in again every two minutes; and a dry day after a night of rain.
 	var swing := _drive_real(SPOTS["ocean-rain"], 1.0, 1800.0, 0.0, func(t: float) -> float: return 1.0 if fposmod(t, 240.0) < 120.0 else 0.62); print("dear and cheap streets by turns: %s" % swing); ok(swing.turns <= 14 and swing.sizes <= 14, "no pumping between streets %s" % swing)
 	var day := _drive_real(SPOTS["ocean-day"], 1.0, 1500.0, 0.0, func(t: float) -> float: return 1.35 if t < 200.0 else 0.80); print("a dear hour, then a cheap one: %s" % day); ok(day.rung >= 0 and day.end < 33.0, "the last rung is not kept for ever %s" % day)
+
+## A street probe (six pictures of the street in one frame) never starts in the frame of a tile that comes in or of the sea's mirror picture.
+func _apart() -> void:
+	var p := P992StreetProbes.new(); p.mirror = false; root.add_child(p); var way := PackedVector3Array(); for i in range(1, 27): way.append(Vector3(0, 0, -10.0 * i))
+	for i in 12: p.later = true; p.update(Vector3.ZERO, way, 0.03); ok(not p.just and p._cook.is_empty() and p._job.is_empty(), "waits") if i == 11 else null
+	p.later = false; p.update(Vector3.ZERO, way, 0.03); ok(p.just and not p._cook.is_empty(), "and starts in the next free frame"); p.update(Vector3.ZERO, way, 0.03); ok(not p.just, "says so for one frame only"); p.free()
 
 func _steps() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
