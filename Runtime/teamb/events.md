@@ -1,4 +1,4 @@
-READY <commit>
+READY 65bc54b
 # Job events (branch fin/events, origin/main of 26 December 09:09 merged in)
 **Missing or not connected in Miami, by how much the owner would notice**
 1. The morning app needs `Runtime/cast/install.sh miami` AFTER the city is built: it makes people, boats, aircraft, wrecks and `cast.p9ca` (roofs, water, pavements). Without it no pedestrians, no parked cars, no street shows and about half of the moments; the scheduler leaves those out by itself, nothing breaks. New in the list: `boat_yacht boat_fishing airship pigeon_flock`. Wrecks used to fail without a word where python has no openvdb: cured.
@@ -18,7 +18,7 @@ READY <commit>
 - 30 new moments, among them police chase, motorcade, night race, underglow, bikers, cyclists, banner plane, airship, helicopter with a search light, powerboats, fireworks (Friday, Saturday, feast days), drone show, searchlights.
 
 **Tests** (roads and roofs of the real city, no drawing)
-- `Runtime/app/tests/events_play.gd`: 61 of 61 begin, are seen, end, are cleared away; nearest to the Porsche 1.2 m. That run was on the code before the cars merge; after it 15 of 15 (all kinds of car scenes, wrecks, dolphins) ran again.
+- `Runtime/app/tests/events_play.gd`: 61 of 61 begin, are seen, end, are cleared away; nearest to the Porsche 1.2 m. That run was on the code before the cars merge; after the merges 15 of 15 (all kinds of car scenes, wrecks, dolphins) and again 10 (boats, plane, feast lights) passed.
 - `Runtime/director/tests/events_rate.gd`, 100 laps: one every 141 s on average, 86 % within three minutes, nothing twice within an hour, big ones 0.7 a lap, 24 wrecks in all; 6 of 1294 waits over ten minutes, the longest 21 (rain).
 - `street_shows.gd -- --real` (14 laps, places of the real city, new people): all passed, nine kinds of show play, 213 in all, four sleep. `tests/crowd.gd` 8, 0 failed. `tests/run.gd` 231 checks, 1 failed: skyline is not plugged in here. `miami_show.gd` has the same 27 failures before and after: it still expects the life that is switched off.
 - After a new drive or city: `events_play.gd -- --scan=Runtime/cast/godot/spots/miami.json`.
