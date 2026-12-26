@@ -1,8 +1,8 @@
 """catalog.py find [WORDS...] [--kind K] [--place P] [--max-size M]   search the library (also imported by build.py catalog)"""
-import csv, json, os, sys
+import json, os, sys
 from common import HERE, ROOT
-CAT, CSV = os.path.join(HERE, "catalog.json"), os.path.join(ROOT, "Runtime", "ASSETS.csv")
-HEAD = ["id", "track", "source", "creator", "licence", "attribution", "changes", "texture_px", "triangles", "lods", "size_mb"]
+sys.path.append(os.path.join(ROOT, "Runtime", "tech")); import assets
+CAT = os.path.join(HERE, "catalog.json")
 
 
 def reviews():
@@ -19,12 +19,8 @@ def write(P, OUT, RAW, attribution):
                     open_back=bool(p.get("open") or p.get("wall")), scale="estimated" if p["dim"][0] != "unit" else "as authored", licence=s["licence"], author=s["author"], source=s["page"], raw_sha256=s["sha256"], attribution=attribution(p, s), note=R[i][1], checks=r["flags"])
     A = sorted(E.values(), key=lambda e: (e["type"], e["kind"], e["id"]))
     open(CAT, "w").write('{"note": "Files: cache/scans/out/<id>/ (objects) and cache/scans/surfaces/<id>/ ; see API.md. size_m is x, y (up), z.",\n"assets": [\n' + ",\n".join(json.dumps(e, ensure_ascii=False) for e in A) + "\n]}\n")
-    rows = [r for r in csv.DictReader(open(CSV)) if r.get("track") != "scans"] if os.path.exists(CSV) else []; head = list(rows[0]) if rows else HEAD
-    M = dict(source="source", creator="author", licence="licence", attribution="attribution", texture_px="texture_px", size_mb="mb")
-    with open(CSV, "w", newline="") as f:
-        w = csv.DictWriter(f, head, extrasaction="ignore", restval=""); w.writeheader(); w.writerows(rows)
-        for e in A:
-            w.writerow(dict(id=e["id"], track="scans", changes="cleaned, rescaled, reduced, re-textured, compressed" if e["type"] == "object" else "packed, resized, compressed", triangles="/".join(map(str, e.get("triangles", []))), lods=len(e.get("triangles", [])) or "", **{k: e.get(v, "") for k, v in M.items()}))
+    M = dict(asset="id", source="source", creator="author", licence="licence", attribution="attribution", texture_size="texture_px", size_mb="mb")
+    assets.put("scans", [dict(changes="cleaned, rescaled, reduced, re-textured, compressed" if e["type"] == "object" else "packed, resized, compressed", triangles="/".join(map(str, e.get("triangles", []))), lods=len(e.get("triangles", [])) or "", **{k: e.get(v, "") for k, v in M.items()}) for e in A])
     print(len(A), "assets in the catalogue;", sum(e["type"] == "object" for e in A), "objects")
 
 
