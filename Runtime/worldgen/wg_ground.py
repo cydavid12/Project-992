@@ -1221,6 +1221,8 @@ class Ground:
             else:
                 by.setdefault((c, w), []).append(g)
         lim = self.car.intersection(B.buffer(1))
+        if self.deck and self.low.intersects(B):                 # the ground is lowered under and just beside a deck that lies on it: its lines hung 36 cm over the gap
+            lim = lim.difference(self.low)
         for (c, w), gs in sorted(by.items(), key=lambda q: not street_paint.under(q[0][0])):     # wide coloured areas first: lines lie on them
             self.paint(m, B, MultiPolygon([q for g in gs for q in polys(g)]).buffer(0).intersection(lim), c, w)
 
