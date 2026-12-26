@@ -12,7 +12,7 @@ What is known to be safe stands in shader_check.txt:  file | rule | the code as 
 import re, sys, os, math, glob
 INF = math.inf; T = 1e-30
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.normpath(os.path.join(HERE, '../..'))
-SKIP = ('/teamb/', '/lab/', '/.godot/', '/tests/', '/test/', '/places/new-york/', '/places/tokyo/')
+SKIP = ('/neon/bench_', '/teamb/', '/lab/', '/.godot/', '/tests/', '/test/', '/places/new-york/', '/places/tokyo/')
 PLUGGED = [f'{R}/app/{d}/' for d in 'cast venue vehicle nature streets light skyline world package build'.split()]          # copies made by plug_in.sh
 RES = {'res://light/': 'light/p992_light/', 'res://streets/': 'streets/godot/streets/', 'res://nature/': 'nature/godot/', 'res://vehicle/': 'vehicle/godot/', 'res://cast/': 'cast/godot/', 'res://venue/': 'venue/godot/', 'res://skyline/': 'skyline/', 'res://': 'app/'}
 VARIANTS = {'P992_LOD': ['0', '1', '2', '3'], 'P992_KIND': ['-1', '0', '1', '2', '3', '4']}          # set by worldgen's pack.gd

@@ -57,6 +57,11 @@ varying flat vec4 legs;
 varying flat vec4 cut;
 varying flat vec4 bare;         // colour of the skin; layer of the sheet
 varying flat vec3 size;         // of this person: -, end of a short sleeve, wrist, as shares of the height
+#ifndef CAST
+#include "neon_light.gdshaderinc"
+global uniform vec3 p992_origin;
+varying vec3 v_neon;             // colour of the signs of the street on this person
+#endif
 varying vec4 how;               // out along the arm (-1: trousers), open to the sky, height, hair of the head
 const vec3 TONE[6] = {vec3(1.0), vec3(0.80, 0.69, 0.60), vec3(0.58, 0.45, 0.36), vec3(0.36, 0.255, 0.19), vec3(0.23, 0.155, 0.115), vec3(1.55, 1.45, 1.38)};
 const vec3 HAIR_TINT[5] = {vec3(1.0), vec3(0.46, 0.36, 0.29), vec3(0.17, 0.14, 0.13), vec3(0.70, 0.55, 0.42), vec3(1.0)};
@@ -81,6 +86,7 @@ void vertex() {
 #ifdef CAST
 	VERTEX -= NORMAL * 0.012;
 #else
+	vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_neon = p992_neon_matt(nc, nd, normalize(mat3(MODEL_MATRIX) * NORMAL));
 	if (fract(INSTANCE_CUSTOM.w) > 0.25) VERTEX -= NORMAL * 0.015;      // crowd.gd, HIDE: waits inside the body of the other level for one frame
 #endif
 	top = texelFetch(dress, ivec2(set, who), 0); legs = texelFetch(dress, ivec2(16 + set, who), 0); int tone = int(cut.z + 0.5); bare = vec4(texelFetch(dress, ivec2(35, who), 0).rgb * TONE[tone], float(who));
@@ -110,6 +116,7 @@ void fragment() {
 	BACKLIGHT = mix(c * 0.06, vec3(0.20, 0.055, 0.03) * (0.4 + c.r), skin);             // light that wanders under the skin: a warm edge where the shade begins
 	AO = mix(0.35, 1.0, how.y); AO_LIGHT_AFFECT = 0.3;
 #endif
+	EMISSION = ALBEDO * v_neon * mix(0.5, 1.0, how.y);
 }
 #endif
 #endif
