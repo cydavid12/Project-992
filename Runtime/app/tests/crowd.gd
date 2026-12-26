@@ -4,6 +4,22 @@ var bad := 0; var n := 0
 func ok(c: bool, what: String) -> void:
 	n += 1
 	if not c: bad += 1; print("FAIL ", what)
+class Rig extends Node3D:
+	var lamp_level := 1.0; var sun := DirectionalLight3D.new(); var moon := DirectionalLight3D.new()
+class Main extends Node3D:
+	var rig := Rig.new(); var cam := Camera3D.new(); var car := Node3D.new(); var origin := [0.0, 0.0, 0.0]
+class Holder extends Node3D:
+	var people: Node3D
+
+## core/shadow_plan.gd reads the crowd's rows: everybody's shadow in one draw call, for the sun and for the lamps.
+func _shadow(p: Node3D) -> void:
+	if not ResourceLoader.exists("res://light/contact.gd"): print("P992 crowd: the light is not plugged in, shadows NOT tested"); return
+	var m := Main.new(); root.add_child(m); for q: Node in [m.rig, m.cam, m.car]: m.add_child(q)
+	m.rig.add_child(m.rig.sun); m.rig.add_child(m.rig.moon); m.rig.sun.shadow_enabled = true; m.rig.sun.rotation.x = -0.9; root.remove_child(p); var h := Holder.new(); h.name = "Cast"; h.people = p; h.add_child(p); m.add_child(h)
+	var S: GDScript = load("res://cast/street_sample.gd"); m.cam.position = Vector3(0, 1.9, 5.0); m.cam.current = true; p.step(0.033, S.ctx(0.0, m.cam.position, 16.0, true)); p.step(0.033, S.ctx(0.0, m.cam.position, 16.0))
+	var s: Node = load("res://core/shadow_plan.gd").new(); s.set_process(false); s.main = m; s._people(s.TABLE.high); var sun: MultiMeshInstance3D = s._sun_mm[0]; var lamp: MultiMeshInstance3D = s._lamp_mm[0]
+	ok(s._sun_mm.size() == 1 and sun.multimesh.visible_instance_count > 5 and lamp.multimesh.visible_instance_count > 1, "one shadow mesh each for sun (%d people) and lamps (%d)" % [sun.multimesh.visible_instance_count, lamp.multimesh.visible_instance_count]); s.free(); m.queue_free()
+
 func _init() -> void: _run.call_deferred()
 
 func _run() -> void:
@@ -37,4 +53,5 @@ func _run() -> void:
 	for i in c.bodies.size():                                          # the step fits the way: a paw or sole on the ground moves back as fast as the person moves on
 		var b: Dictionary = c.bodies[i]; var k: Dictionary = b.clips.walk_walk; walk = maxf(walk, float(k.stride) / float(b.height)); slide = maxf(slide, 1.0 / maxf(float(k.stride), 0.01))
 	ok(walk < 2.0 and slide < 2.0, "strides are believable (%.2f of the height at most)" % walk)
+	_shadow(p)
 	print("P992 crowd: %d checks, %d failed; at most %d people, now %d walkers (%d with a dog, %d with a bag, %d children) and %d standing or sitting; %.2f ms a frame headless" % [n, bad, most, p.walkers.size(), dogs, bags, kids, p.still.size(), spent / 900000.0]); quit(1 if bad else 0)
