@@ -57,7 +57,7 @@
 {"id":"lowrider","place":"miami","rarity":"uncommon","seconds":15,"near":8,"far":60,"road":"downtown","metres":[[0,2200],[8900,13000]],"group":"road"},
 {"id":"neon_wave","place":"miami","rarity":"uncommon","seconds":12,"near":10,"far":200,"hours":[20,5],"metres":[[0,1240],[26500,29916]],"group":"street"},
 {"id":"heat_lightning","place":"miami","rarity":"uncommon","seconds":60,"near":2000,"far":6500,"hours":[20,5],"months":[5,6,7,8,9,10],"group":"sky"},
-{"id":"black_car_again","place":"miami","rarity":"uncommon","seconds":10,"near":5,"far":200,"requires":"armoured-car","group":"road"},
+{"id":"black_car_again","place":"miami","rarity":"uncommon","seconds":10,"near":5,"far":200,"group":"road"},
 {"id":"partial_rainbow","place":"miami","rarity":"uncommon","seconds":90,"near":800,"far":4000,"hours":[7,19],"after_rain":true,"sun":[4,38],"group":"sky","rest":10800,"first":true},
 {"id":"dolphins","place":"miami","rarity":"rare","seconds":25,"near":60,"far":300,"hours":[7,19],"metres":[[3400,6660],[7460,8400],[20200,24640]],"group":"water","weight":3},
 {"id":"waterspout","place":"miami","rarity":"rare","seconds":120,"near":1600,"far":4200,"hours":[7,19],"weather":["storm","rain","heavy-rain","broken-cloud"],"months":[5,6,7,8,9],"group":"sky","weight":3},

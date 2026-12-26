@@ -47,15 +47,16 @@ func step(delta: float, clock: Dictionary) -> void:
 	if core == null:
 		return
 	var t: float = clock.get("civil_unix", core.local)
-	if absf(t - core.local) > 5.0:
-		core.resync(t)
+	core.follow(t, delta)
 	now = core.frame(delta, false)
 	if core.wants != "":
 		place_due.emit(core.wants)
 		core.wants = ""
 
 
-## Poses are given for the point on the road half way between the axles, as the app expects.
+const SHARE := 0.56
+## Poses are given for the point on the road half way between the axles, as the app expects. SHARE of the length, not 0.58: then a body is drawn exactly where
+## the traffic counts with it (_box in traffic_sim.gd); a bus stood 12 cm too far forward, against whoever it queued behind.
 static func _mid(pose: Transform3D, wheelbase: float) -> Dictionary:
 	var e := pose.basis.get_euler()
 	var p := pose.origin - pose.basis.z * wheelbase * 0.5
@@ -75,7 +76,7 @@ func ego() -> Dictionary:
 func traffic() -> Array:
 	var out := []
 	for t in now.get("traffic", []):
-		var r := _mid(t.pose, World.Sim.KINDS[t.kind][0] * 0.58)
+		var r := _mid(t.pose, World.Sim.KINDS[t.kind][0] * SHARE)
 		r.merge({"id": t.seed, "kind": t.kind, "seed": t.seed, "speed": t.speed, "steer": 0.0, "brake": 1.0 if t.brake else 0.0, "indicator": t.indicator, "lamps": t.lights, "crumple": t.get("crumple", 0.0)})
 		out.append(r)
 	return out
@@ -88,7 +89,7 @@ func parked(radius: float) -> Array:
 	var p: Vector3 = now.car.pose.origin
 	var out := []
 	for q in core.sim.parked_near(Vector2(p.x, p.z), radius):
-		var r := _mid(q[3], World.Sim.KINDS[q[1]][0] * 0.58)
+		var r := _mid(q[3], World.Sim.KINDS[q[1]][0] * SHARE)
 		r.merge({"id": "p%d" % q[0], "kind": q[1], "seed": q[2], "speed": 0.0, "steer": 0.0, "brake": 0.0})
 		out.append(r)
 	return out

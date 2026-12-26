@@ -46,14 +46,14 @@ vec3 film(vec3 x) {      // what light/shaders/lens.glsl did to the picture this
 	return hi > 3.0 ? x * (3.0 + 9.0 * (1.0 - exp((3.0 - hi) / 9.0))) / hi : x;
 }
 // Light of the lamps on water in the air at p (from the camera). A drop is clear: nearly all the light goes on through it, bent by a few degrees. A lamp behind the rain makes it blaze, a lamp beside it or
-// behind the camera (our own beams) shows next to nothing: a tenth of a white card.
+// behind the camera (our own beams) shows little: a fifth of a white card.
 vec3 lamps(vec3 p, float onward) {
 	vec3 sum = vec3(0.0); vec3 see = normalize(p);
 	for (int i = 0; i < int(u.light_n.x); i++) {
 		vec3 d = p - u.lamp[i].at.xyz; float r2 = max(dot(d, d), 0.04); vec3 L = d / sqrt(r2); float c = dot(L, u.lamp[i].dir.xyz), cone = u.lamp[i].at.w, shape = 1.0;
-		if (cone > -1.5) { if (c <= cone) continue; float rim = (1.0 - c) / max(1.0 - cone, 1e-4); shape = u.lamp[i].dir.w < 0.0 ? exp(-rim * 6.0) : 1.0 - pow(rim, u.lamp[i].dir.w); }
+		if (cone > -1.5) { if (c <= cone) continue; float rim = max(1.0 - c, 0.0) / max(1.0 - cone, 1e-4); shape = u.lamp[i].dir.w < 0.0 ? exp(-rim * 6.0) : 1.0 - pow(rim, u.lamp[i].dir.w); }
 		float f = max(dot(-L, see), 0.0); f *= f; f *= f; float g = f * f; g *= g;
-		sum += u.lamp[i].col.rgb * shape / r2 * mix(1.0, 0.10 + 1.3 * f + 3.0 * g, onward);
+		sum += u.lamp[i].col.rgb * shape / r2 * mix(1.0, 0.20 + 1.6 * f + 3.0 * g, onward);
 	}
 	return sum / 3.14159;
 }
@@ -75,7 +75,7 @@ void streak(uint id, bool far) {
 	float d = length(p); vec4 ca = u.proj * A, cb = u.proj * B; vec2 sa = ca.xy / ca.w * u.size.xy * 0.5, sb = cb.xy / cb.w * u.size.xy * 0.5, line = sb - sa; float len = max(length(line), 1e-3); vec2 along = line / len, across = vec2(-along.y, along.x);
 	if (min(ca.x / ca.w, cb.x / cb.w) > 1.02 || max(ca.x / ca.w, cb.x / cb.w) < -1.02 || min(ca.y / ca.w, cb.y / cb.w) > 1.02 || max(ca.y / ca.w, cb.y / cb.w) < -1.02) { hide(); return; }      // most of the box lies beside the picture: no lamp is asked for it
 	float f = abs(u.proj[1][1]) * u.size.y * 0.5; float px = mix(mm, 5.0 + 6.0 * b.x, snow) * 0.001 * f / -A.z; float wide = clamp(px, 1.15, snow > 0.5 ? 40.0 : 2.4);      // never thinner than the picture can hold: thinner lines break into dots, so they get fainter instead
-	float bundle = far ? 9.0 : 1.35; float cover_ = snow > 0.5 ? 0.85 : clamp(6.0 * mm * 0.001 / max(length(rel) * shut, 0.02), 0.05, 0.42); float alpha = cover_ * min(px / wide, 1.0) * bundle;
+	float bundle = far ? 9.0 : 1.35; float cover_ = snow > 0.5 ? 0.85 : clamp(6.0 * mm * 0.001 / max(length(rel) * shut, 0.02), 0.05, 0.42); float alpha = cover_ * min(px / wide, 1.0) * bundle * (snow > 0.5 ? 1.0 : 1.35);
 	alpha *= far ? smoothstep(24.0, 15.0, d) * smoothstep(5.0, 9.0, d) : smoothstep(7.5, 4.5, d) * smoothstep(0.9, 2.8, d); alpha = min(alpha, far ? 0.22 : snow > 0.5 ? 0.9 : 0.30);      // a drop right before the lens is far out of focus: no line at all
 	if (snow > 0.5) { along = vec2(1.0, 0.0); across = vec2(0.0, 1.0); sb = sa; len = 0.0; }
 	vec2 c = CORNER[gl_VertexIndex]; float half_ = wide * (snow > 0.5 ? 0.9 : 1.25); vec2 s = mix(sa, sb, c.x) + along * (c.x * 2.0 - 1.0) * half_ + across * (c.y * 2.0 - 1.0) * half_;
@@ -99,8 +99,8 @@ void splash(uint id) {
 	p = h; float d = length(p), big = (on_car ? 0.0020 + 0.0030 * r.z * r.z : 0.0035 + 0.0085 * r.z * r.z * r.z) * (0.7 + 0.6 * u.wind.w), f = abs(u.proj[1][1]) * u.size.y * 0.5, hpx = big * f / d, show = max(hpx, 0.85);
 	vec2 c = CORNER[gl_VertexIndex]; V = u.view * vec4(p, 1.0); c4 = u.proj * V; vec2 at = c4.xy / c4.w; float up = sign(u.proj[1][1]); vec2 ext = dust ? vec2(0.10 + 0.10 * r.z, 0.016 + 0.016 * age) * f / d : vec2(show * 1.25, show); at += vec2((c.x * 2.0 - 1.0) * ext.x, up * (c.y * 2.6 - 0.25) * ext.y) / (u.size.xy * 0.5);
 	uv = vec2(c.x * 2.0 - 1.0, c.y * 1.3 - 0.125); more = vec4(r.w, age, d - 0.03, dust ? -1.0 : hpx); vec3 lit = u.amb.rgb + lamps(p, 0.92) * 1.2;
-	float thin = min(hpx / show, 1.0), glint = s.y > 0.93 ? 2.2 : 0.8;      // few stand so that a lamp shines through them to the eye
-	tone = vec4(film(lit), (dust ? 0.050 : min(0.34 * thin * glint, 0.6)) * smoothstep(17.0, 9.0, d) * smoothstep(0.02, 0.3, u.cam_v.w)); put(vec4(at, 0.0, 1.0));
+	float thin = min(hpx / show, 1.0), glint = s.y > 0.90 ? 2.4 : 0.8;      // few stand so that a lamp shines through them to the eye
+	tone = vec4(film(lit), (dust ? 0.085 : min((on_car ? 0.75 : 0.45) * thin * glint, 0.7)) * smoothstep(17.0, 9.0, d) * smoothstep(0.02, 0.3, u.cam_v.w)); put(vec4(at, 0.0, 1.0));
 }
 
 // Water a tyre throws up: heavy drops fall back at once, the fine rest hangs in the slipstream, is lit by the tail lamps and drifts off with the wind.

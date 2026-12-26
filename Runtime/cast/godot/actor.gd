@@ -13,14 +13,14 @@ static func exists(n: String) -> bool: return ResourceLoader.exists("res://cast/
 
 ## From a thread if wanted: prepare() reads the file, open() then costs little.
 static func prepare(n: String) -> void:
-	if not _kept.has(n) and exists(n): ResourceLoader.load_threaded_request("res://cast/assets/%s.res" % n)
+	if not _kept.has(n) and exists(n): Loads.ask("res://cast/assets/%s.res" % n)
 static func ready_to_open(n: String) -> bool:
-	return _kept.has(n) or ResourceLoader.load_threaded_get_status("res://cast/assets/%s.res" % n) == ResourceLoader.THREAD_LOAD_LOADED
+	return _kept.has(n) or Loads.here("res://cast/assets/%s.res" % n)
 
 func open(n: String, hologram := false) -> bool:
 	if not _kept.has(n):
 		if not exists(n): return false
-		var p := "res://cast/assets/%s.res" % n; var got: Resource = ResourceLoader.load_threaded_get(p) if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED else load(p); var tex: Dictionary = got.get_meta("tex", {})
+		var got := Loads.take("res://cast/assets/%s.res" % n); var tex: Dictionary = got.get_meta("tex", {})
 		if tex.is_empty():
 			for k in ["tracks", "look", "vat_p", "vat_n"]:
 				if not got.has_meta(k): continue

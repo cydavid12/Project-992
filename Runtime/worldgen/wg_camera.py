@@ -30,6 +30,7 @@ def camera():
     """distance, height, side and lag of chase_camera.gd"""
     t = open(os.path.join(C.ROOT, "Runtime", "app", "core", "chase_camera.gd")).read()
     n = {k: float(re.search(r"^var %s := (-?[\d.]+)" % k, t, re.M).group(1)) for k in ("distance", "height", "side")}
+    n["lane"] = float(re.search(r"^const LANE := ([\d.]+)", t, re.M).group(1))
     n["lag"] = float(re.search(r"_yaw = lerp_angle\(_yaw, yaw, 1\.0 - exp\(-delta \* ([\d.]+)\)\)", t).group(1))
     return n
 
@@ -46,7 +47,16 @@ def eyes(p, h, c, ds=.5):
         late[i] = y
     f = np.stack([np.cos(late), np.sin(late)], 1)
     right = np.stack([f[:, 1], -f[:, 0]], 1)
-    return np.c_[p[:, :2] - f * c["distance"] + right * c["side"], p[:, 2] + c["height"]]
+    e = p[:, :2] - f * c["distance"] + right * c["side"]
+    back, n = int(14 / ds), len(p)                                         # _back_in_lane() there: never more than `lane` to the left of the line driven
+    best, side, to = np.full(n, np.inf), np.zeros(n), np.zeros((n, 2))
+    for k in range(back):
+        q = np.roll(p[:, :2], k, 0)
+        d, r = np.hypot(*(e - q).T), np.stack([np.roll(h, k, 0)[:, 1], -np.roll(h, k, 0)[:, 0]], 1)
+        w = (d < best) & (np.arange(n) >= k)
+        best[w], side[w], to[w] = d[w], ((e - q) * r).sum(1)[w], r[w]
+    e = e + to * (.04 * np.log1p(np.exp(np.clip((-c["lane"] - side) / .04, -20, 80))))[:, None]
+    return np.c_[e, p[:, 2] + c["height"]]
 
 
 class Sight(W.Way):
@@ -140,12 +150,12 @@ def run(slug, jobs=2):
 
 
 def test():
-    c = dict(distance=7.2, height=1.6, side=-1.7, lag=3.2)
+    c = dict(distance=7.2, height=1.6, side=-1.7, lag=3.2, lane=1.75)
     y = np.arange(0, 200, .5)
     p, h = np.c_[0 * y, y, y * .05], np.c_[0 * y, 0 * y + 1]
     e = eyes(p, h, c)
     S = Sight(y, e, p)
-    ok = [np.allclose(e[100], [-1.7, y[100] - 7.2, p[100, 2] + 1.6])]
+    ok = [np.allclose(e[100], [-1.7, y[100] - 7.2, p[100, 2] + 1.6], atol=.011)]  # 1 cm: the soft edge of the lane
     a = np.linspace(0, np.pi / 2, 40)                                      # eye 0.36 m higher over the road there: it is 7.2 m further down the slope
     # a bend to the left: the late camera swings out to the right, never more than half the angle
     q = np.c_[-12 + 12 * np.cos(a), 12 * np.sin(a), 0 * a]

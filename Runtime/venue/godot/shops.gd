@@ -31,9 +31,9 @@ func _list() -> void:
 func _want(n: String) -> Mesh:
 	if _mesh.has(n): return _mesh[n]
 	var p := DIR + n + ".res"
-	if not _asked.has(n): _asked[n] = true; if ResourceLoader.exists(p): ResourceLoader.load_threaded_request(p) 
+	if not _asked.has(n): _asked[n] = true; if ResourceLoader.exists(p): Loads.ask(p)
 	else: _mesh[n] = null
-	if ResourceLoader.exists(p) and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED: _mesh[n] = ResourceLoader.load_threaded_get(p); return _mesh[n]
+	if Loads.here(p): _mesh[n] = Loads.take(p); return _mesh[n]
 	return null
 
 func _drop(s: Dictionary) -> void:

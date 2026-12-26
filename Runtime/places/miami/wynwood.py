@@ -106,6 +106,8 @@ def finish(city, h):
     else:
         y["core"] = KM_CORE[0] <= h.km <= KM_CORE[1]
         y["kit"] = str(r.choice(["warehouse", "gallery", "workshop", "metal", "shops"], p=[.33, .25, .15, .05, .22] if y["core"] else [.16, .20, .08, .02, .54]))
+        if y["kit"] == "metal" and max(np.hypot(*np.diff(np.asarray(h.poly.exterior.coords)[:, :2], axis=0).T)) > 11:
+            y["kit"] = "workshop"                                  # a long sheet wall is a bare wall
         y["mas"] = str(r.choice(["plaster", "block", "brick", "panel"], p=[.44, .33, .12, .11]))
         k = PAINT[int(r.integers(len(PAINT)))]
         if y["mas"] == "brick":
@@ -144,6 +146,26 @@ def crop(m, pw, ph, r):
     return u0, vb, u1, vt
 
 
+def fill(ops, zones, L, body, seed, bent=False):
+    """Windows for what is still blank: no stretch of a storey stays without opening or paint for more than 5.5 m.
+    bent: a short side of a curved front; it takes its piece of a window band."""
+    ops, n = list(ops), max(1, int(round((body + .7) / 3.6)))
+    for f in range(n):
+        lo, hi = f * body / n, (f + 1) * body / n
+        v1 = min(hi - .4, lo + 2.75) if f == 0 else hi - .55
+        v0 = v1 - (1.15 if n == 1 or f else 1.05)
+        e = sorted([(o[0], o[1]) for o in ops if o[2] < v1 + .3 and o[3] > v0 - .3] + [(z[0], z[1]) for z in zones if z[5] is not None and z[3] > v1])
+        at = 0.0
+        for a, b in e + [(L, L)]:
+            g = a - at
+            if g > (1.25 if bent else 5.4) and v0 > lo + .5:
+                k = max(1, int(g / 4.4))
+                hw = g / k / 2 - .17 if bent else min(1.15, g / k * .28)
+                ops += [(float(x - hw), float(x + hw), float(v0), float(v1), "high" if f == 0 or n == 1 else "upper", {"flat": 1}) for x in at + (np.arange(k) + .5) * g / k]
+            at = max(at, b)
+    return ops
+
+
 def onstreet(w):
     """The wall shows its face to the street: doors and shop fronts belong here."""
     pts, _ = path()
@@ -179,14 +201,16 @@ def plan(city):
         flat = h.wyn["flat"]
         street = face > .5
         core = KM_CORE[0] <= km <= KM_CORE[1]
+        if not core:                                               # Midtown and Edgewater: windows instead (fill)
+            continue
         if flat:
-            p = .0 if street or w.front else .55 if core else .3
+            p = .0 if street or w.front else .55
         elif h.wyn.get("upper"):
             p = .0                                                 # upper floors keep their wall and their windows
         elif street or w.front:
-            p = {"warehouse": .85, "gallery": .42, "workshop": .55, "shops": .22}[h.wyn["kit"]] * (1 if core else .3)
+            p = {"warehouse": .85, "gallery": .42, "workshop": .55, "shops": .22}[h.wyn["kit"]]
         else:                                                      # sides and backs have few openings: a long one is never left bare
-            p = (1.0 if w.L > 12 else .7) if core else (.75 if w.L > 12 else .3)
+            p = 1.0 if w.L > 12 else .7
         if r.random() > p and (flat or w.L < 7.5 or len(low_ops(city, h, w, C.rng(city.D["seed"], h.id, "low", w.k), h.roof_z - h.base + h.par, onstreet(w))) > (w.L >= 12)):
             continue                                               # a long wall without openings is always painted
         top = h.roof_z - h.base + (h.par if not h.pitched else 0)
@@ -354,9 +378,9 @@ def low_ops(city, h, w, r, top, street):
     body = h.roof_z - h.base
     two = body > 6.4
     if h.wyn.get("upper"):                                         # rows of steel windows, most of them in line with each other
-        n, k = max(1, int(body / 3.6)), max(0, int((L - .6) / (2.7 + 1.6 * h.seed)))
+        n, k = max(1, int(round(body / 3.6))), max(0, int((L - .6) / (2.7 + 1.6 * h.seed)))
         c = (np.arange(k) + .5) * L / max(k, 1)
-        hw = min(L / max(k, 1) * .33, .6 + .55 * h.seed)
+        hw = min(L / max(k, 1) * .33, .85 + .45 * h.seed)
         return [(float(x - hw), float(x + hw), f * body / n + .85, min((f + 1) * body / n - .5, f * body / n + 2.5), "upper", {}) for f in range(n) for x in c] if body > 2.3 else []
     if not street or L < 3.2:                                      # side towards a yard: a door, a barred window, vents
         x = 1.0
@@ -468,7 +492,14 @@ def low(city, m, h, w, lod, top, foot, seed):
     zones = [(q[0], q[1], q[2], q[3], None, q[4], q[5]) for q in plan(city).get((h.id, int(w.k)), [])]
     lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
     ops = low_ops(city, h, w, r, top, street) if w.hide <= 0 and lod < 2 else []
+    bent = w.L <= 5.4 and not corner(h, w) and not ops
+    if w.hide <= 0 and lod < 2 and (bent or not y.get("upper")):
+        ops = fill(ops, zones, w.L, h.roof_z - h.base, h.seed, bent)
     band = (.7 + .6 * (h.seed * 7 % 1), S(y["band"])) if y["band"] and not zones else None
+    if lod:                                                        # from 170 m the added windows lie flat on the wall: 2 triangles instead of a hole with its reveal
+        for u0, u1, v0, v1, *_ in (o for o in ops if o[5].get("flat")):
+            glass(m, w, u0, u1, v0, v1, -.02, v0 - .9, 3.4, 4, r, ((u1 - u0) / 2, (v1 - v0) / 2))
+        ops = [o for o in ops if not o[5].get("flat")]
     compose(m, h, w, lo, top, [o[:4] for o in ops], zones, lod, seed, band)
     if w.hide > 0 or lod > 2:
         return
@@ -532,7 +563,7 @@ def low(city, m, h, w, lod, top, foot, seed):
         glass(m, w, u0, u1, v0, v1, d, 0.0 if not two else v0 - .9, 3.4 if two else max(v1 + .4, 3.4), k, r, (0, 0) if fine else (W / nx, H / (len(ys) + 1)), room=room)
         if fine:
             bars(m, w, u0, u1, v0, v1, d, nx, ys, dark)
-            if kind == "barred" or kind == "high" and seed > .6:   # burglar bars
+            if kind == "barred" or kind == "high" and seed > .6 and not x.get("flat"):   # burglar bars
                 x = np.arange(u0 + .07, u1 - .03, .125)
                 g = rgba("2a2a2a" if seed > .4 else "dcdad4", .6)
                 bits(m, w, x - .008, x + .008, v0 + .02, v1 - .02, -.05, -.034, g, "flr", rust=.8)
@@ -724,7 +755,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
                 ops.append((x(i) + .18, x(i + 1) - .18, v + .06, v + h.fh - .32, "loggia", f))
             elif c == "F":
                 e = x(i) + cw / 2
-                ops += [(e - 1.25, e - .35, v + .1, v + h.fh - .45, "tall", f), (e + .35, e + 1.25, v + .1, v + h.fh - .45, "tall", f)] if cw > 3.2 else [(e - .6, e + .6, v + .1, v + h.fh - .45, "tall", f)]
+                ops += [(e - 1.36, e - .3, v + .1, v + h.fh - .45, "tall", f), (e + .3, e + 1.36, v + .1, v + h.fh - .45, "tall", f)] if cw > 3.2 else [(e - .6, e + .6, v + .1, v + h.fh - .45, "tall", f)]
             else:
                 e = x(i) + cw / 2
                 hw = min(1.15, cw / 2 - .5)

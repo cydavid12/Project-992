@@ -646,6 +646,8 @@ class Ground:
                 if not len(f):
                     continue
                 z = self.H(xy) + self.offset(k, xy) + dip
+                if dip and self.deck:                            # 35 cm are not enough where the ground rises beside the road: the deck wins
+                    z = np.minimum(z, self.deck.lowest(xy) - .2)
                 if k == "pave" and not lod:
                     self.paving(m, xy, f, z)
                     continue
@@ -930,7 +932,19 @@ class Ground:
                     m.quads("kerb", np.stack(q[::-1], 1), uv=np.array([[0, .05]] * 4), uv2=dk)
             # concrete gutter pan, 45 cm, on the road side; its inner edge follows the road's cross fall, or the asphalt comes through where it rises towards the middle
             w = -out * .45
-            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, self.H(b + w) + .004), P(a + w, self.H(a + w) + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45), uv2=at[:, [0, 1, 1, 0]])
+            q = np.stack([P(a, za), P(b, zb), P(b + w, self.H(b + w)), P(a + w, self.H(a + w))], 1)
+            t = np.array([[.5, 0, .5, 0], [.75, 0, .25, 0], [.25, 0, .75, 0], [.3, .4, .3, 0], [.3, 0, .3, .4], [0, .5, .5, 0], [.5, 0, 0, .5]])      # points in both triangles
+            r = np.einsum("pc,qcx->qpx", t, q)
+            bent = np.abs(self.H(r[..., :2]) - r[..., 2]).max(1) > .0008
+            G1, G2 = uv(0, .45), at[:, [0, 1, 1, 0]]
+            m.quads("gutter", (q + [0, 0, .004])[~bent], n=np.tile([0, 0, 1.], ((~bent).sum(), 1)), uv=G1[~bent], uv2=G2[~bent])
+            for c, g1, g2 in zip(q[bent], G1[bent], G2[bent]):               # it runs over a crease of the road: cut there, or the asphalt comes through
+                e, f = c[1, :2] - c[0, :2], c[3, :2] - c[0, :2]
+                for p in polys(shapely.GeometryCollection(list(shapely.intersection(Polygon(c[:, :2]), lattice(Polygon(c[:, :2]).bounds))))):
+                    v, k = ear(p)
+                    if len(k):
+                        x, y = ((v - c[0, :2]) @ e / (e @ e))[:, None], ((v - c[0, :2]) @ f / (f @ f))[:, None]
+                        m.add("gutter", np.c_[v, self.H(v) + .004], k, n=np.tile([0, 0, 1.], (len(v), 1)), uv=g1[0] + (g1[1] - g1[0]) * x + (g1[3] - g1[0]) * y, uv2=g2[0] + (g2[1] - g2[0]) * x)
 
     def barriers(self, m, cl, B, lod):
         """Chest-high concrete barrier along the outer edges of the causeway (Runtime/recon/FACTS_miami.md), 35 cm outside the carriageway."""
@@ -1013,7 +1027,7 @@ class Ground:
         else:
             n = np.arange(math.ceil(s0 / dash[1]) * dash[1], s1, dash[1])
             seg = [(x, min(x + dash[0], s1)) for x in n if s1 - x > .6]
-        if l.bridge:                                             # follow the hump
+        if l.bridge and not self.deck:                           # follow the hump; on measured decks the paint is cut from the deck's triangles
             seg = [(p, min(p + 4, b)) for a, b in seg for p in np.arange(a, b, 4.0)]
         return [l.strip(u - w / 2, u + w / 2, a, b) for a, b in seg]
 
@@ -1061,10 +1075,17 @@ class Ground:
                 if len(l.prof) > 1:                              # keep clear of the widening
                     same = lambda q: q is not None and q[2]["n"] == p["n"]
                     i = [q[0] for q in l.prof].index(a)
-                    x0 += 0 if a <= 0 or same(l.prof[i - 1]) else steady.pad(l.prof, i - 1)
-                    x1 -= 0 if b >= l.length - .1 or same(l.prof[i + 1] if i + 1 < len(l.prof) else None) else steady.pad(l.prof, i)
-                    if x1 - x0 < 3:
+                    still = lambda k: abs(steady.fixed_line(l.prof[k][2], l.prof[k][3]) - steady.fixed_line(l.prof[k + 1][2], l.prof[k + 1][3])) < .05      # three lanes stay three, but the turning lane changes sides: _across() draws the bend, a second straight line lay over it
+                    y0, y1 = x0, x1
+                    x0 += 0 if a <= 0 or same(l.prof[i - 1]) and still(i - 1) else steady.pad(l.prof, i - 1)
+                    x1 -= 0 if b >= l.length - .1 or same(l.prof[i + 1] if i + 1 < len(l.prof) else None) and still(i) else steady.pad(l.prof, i)
+                    y0 += 0 if a <= 0 or same(l.prof[i - 1]) else steady.pad(l.prof, i - 1)      # the parking bays stay where the director has them
+                    y1 -= 0 if b >= l.length - .1 or same(l.prof[i + 1] if i + 1 < len(l.prof) else None) else steady.pad(l.prof, i)
+                    if y1 - y0 < 3:
                         continue
+                    x1 = x1 if x1 - x0 > 3 else x0                       # too short for a line of its own
+                else:
+                    y0, y1 = x0, x1
                 ln = sorted([(-u if rev else u, w, -d if rev else d) for u, w, d in p["lanes"]])
                 for (u, w, d), (u2, w2, d2) in zip(ln, ln[1:]):
                     e = u + w / 2
@@ -1099,12 +1120,12 @@ class Ground:
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
                     if on:
                         e = ln[0][0] - ln[0][1] / 2 if side < 0 else ln[-1][0] + ln[-1][1] / 2
-                        p0, p1 = x0 + 7, x1 - 7
+                        p0, p1 = y0 + 7, y1 - 7
                         n = int((p1 - p0) / 6.7)
                         for q in p0 + 6.7 * np.arange(n + 1) if n > 0 else []:
                             R.append((l.strip(min(e, e + side * 2.1), max(e, e + side * 2.1), q - .05, q + .05), W, .25, l))
                             R.append((l.strip(e - .05, e + .05, q - .45, q + .45), W, .25, l))
-                            if q < p1 - 6.7 and abs(q - x0) > 8:
+                            if q < p1 - 6.7 and abs(q - y0) > 8:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
             street_paint.along(self, R, l, lo, hi, W)            # rt/streets: cycle tracks, survey marks
@@ -1200,6 +1221,8 @@ class Ground:
             else:
                 by.setdefault((c, w), []).append(g)
         lim = self.car.intersection(B.buffer(1))
+        if self.deck and self.low.intersects(B):                 # the ground is lowered under and just beside a deck that lies on it: its lines hung 36 cm over the gap
+            lim = lim.difference(self.low)
         for (c, w), gs in sorted(by.items(), key=lambda q: not street_paint.under(q[0][0])):     # wide coloured areas first: lines lie on them
             self.paint(m, B, MultiPolygon([q for g in gs for q in polys(g)]).buffer(0).intersection(lim), c, w)
 
