@@ -56,7 +56,7 @@ void fragment() {
 	if (p992_night > 0.0) {      // offices keep whole floors and groups of bays on, flats single rooms of their own colour
 		vec3 g = use == 1 ? h3(vec2(floor(gid.x / 5.0 + n_floor * 3.0), gid.y) + seed) : h3(vec2(floor(gid.x / 2.0), gid.y) + seed * 1.3); float share = use == 1 ? p992_lit_office : use == 0 ? p992_lit_home : use == 3 ? 1.0 : p992_lit_shop;
 		float on = use == 1 ? step(g.x * 0.65 + n_floor * 0.35, share) : step(g.x, share); lit = mix(share, on, 1.0 - smoothstep(0.35, 1.0, max(fw.x * 0.5, fw.y)));
-		lamp = use == 1 ? mix(vec3(1.0, 0.93, 0.82), vec3(0.86, 0.95, 1.0), step(0.6, n_floor)) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.84, 0.64), g.y); if (use == 0 && g.z > 0.9) lamp = vec3(0.5, 0.66, 1.0);
+		lamp = use == 1 ? mix(vec3(1.0, 0.80, 0.56), vec3(1.0, 0.90, 0.74), step(0.6, n_floor)) : mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.84, 0.64), g.y); if (use == 0 && g.z > 0.96) lamp = vec3(0.72, 0.80, 1.0);
 		power = lit * (use == 1 ? 13.0 : use == 0 ? mix(4.0, 17.0, g.z * g.z) : use == 3 ? 7.0 : 20.0) * mix(0.55 + 0.9 * ceilv, 0.62, bl);
 	}
 	if (use >= 2 && use != 4) {      // shop, lobby and parking deck: a real box behind the glass, so it shifts as the car passes
@@ -67,7 +67,11 @@ void fragment() {
 		else if (t == tt.y) c = use == 3 ? vec3(0.2) : mix(vec3(0.42, 0.38, 0.33), vec3(0.25), step(0.5, k.x)) * (0.92 + 0.08 * step(0.03, fract(q.x))) ;
 		else if (t == tt.z) c = use == 3 ? vec3(0.12) : mix(mix(vec3(0.5, 0.44, 0.36), vec3(0.24, 0.17, 0.11), step(0.5, k.y)), vec3(0.75, 0.73, 0.7), step(q.y, 1.1) * step(abs(q.x - wd * 0.5), wd * 0.28));      // a desk before a panelled wall
 		else c = mix(vec3(0.6, 0.57, 0.52), vec3(0.35, 0.28, 0.22), k.z);
-		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : vec3(1.0, 0.82, 0.6); c = mix(vec3(0.33), c, see); glow *= see;
+		if (use == 2 && t != tt.y && k.y < 0.75) {      // shelves with goods on the walls, up to head height
+			vec2 g = vec2((t == tt.z ? q.x : q.z) / mix(0.16, 0.5, k.x), q.y / 0.42); vec3 it = h3(floor(g) + seed + k.z * 31.0); vec2 u = fract(g); float gy = q.y / 0.42;
+			float box = step(u.x, 0.55 + 0.4 * it.x) * step(u.y, 0.35 + 0.5 * it.y) * step(0.12, it.z); float shelf = step(0.92, u.y);
+			vec3 goods = mix(vec3(dot(it.zxy, vec3(0.34))), it.zxy, 0.3) * mix(vec3(1.0, 0.9, 0.78), vec3(0.8, 0.95, 1.0), k.z); c = mix(c, mix(mix(c * 0.45, goods, box), vec3(0.55, 0.5, 0.42), shelf), step(0.6, gy) * step(gy, 5.0) * see); }
+		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : vec3(1.0, 0.76, 0.5); c = mix(vec3(0.33), c, see); glow *= see;
 		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 20.0); bl = 0.0;
 	}
 	// what the pane mirrors: open sky, dark under the balcony above, darker where a neighbour stands against the sky
@@ -79,7 +83,9 @@ void fragment() {
 		float ns = i == 0 ? 11.0 : 19.0; float a = (az / 6.28318 + 0.5) * ns + dot(at.xz, vec2(0.011, 0.007)) * (i == 0 ? 1.0 : 0.4); vec3 g = h3(vec2(floor(a), float(i) * 7.0 + 2.0)); float gap = smoothstep(0.0, 0.02, min(fract(a), 1.0 - fract(a)) - 0.06 * g.z);
 		float top = (mix(14.0, i == 0 ? 95.0 : 190.0, g.x * g.x) - at.y) / mix(26.0, 45.0, g.y) / (i == 0 ? 1.0 : 3.5); city = max(city, smoothstep(top + 0.02, top - 0.02, rise) * gap * (i == 0 ? 0.62 : 0.42) * (0.8 + 0.4 * g.z)); }
 	vec3 F = r3.rgb * shade * (1.0 - city * (use == 4 ? 0.0 : 1.0)); vec3 through = (vec3(1.0) - r3.rgb) * vec3(0.72, 0.86, 0.85);
-	vec3 dif = day * through; float rough = mix(r3.w, 0.16, big.y);
+	F = mix(vec3(dot(F, vec3(0.3, 0.55, 0.15))), F, 0.6) * vec3(1.06, 1.0, 0.80);      // the zenith alone would make every pane electric blue; a real coating greys it
+	float mc = use == 4 ? 0.0 : city * shade;                                         // and the mirrored neighbours are sunlit walls, not black
+	vec3 dif = day * through + r3.rgb * mc * vec3(0.30, 0.285, 0.26); float rough = mix(r3.w, 0.16, big.y);
 	// spandrel: glass with nothing behind it, a shade off the panes above
 	vec3 spf = F * 0.8; vec3 spd = r7.rgb * 0.55; float spk = r7.w > 0.5 ? 1.0 : 0.0; if (spk > 0.5) { spf = vec3(0.04); spd = r7.rgb; }
 	F = mix(F, spf, sp); dif = mix(dif, spd, sp); vec3 glowc = lamp * power * (1.0 - sp);

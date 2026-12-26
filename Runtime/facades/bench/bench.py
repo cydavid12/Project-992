@@ -52,9 +52,9 @@ def textures(d):
 
 
 def main():
-    old = "--old" in sys.argv; os.makedirs(OUT, exist_ok=True); textures(OUT) if not os.path.exists(OUT + "/noise_a.png") else None
+    old = "--old" in sys.argv; os.makedirs(OUT, exist_ok=True); textures(OUT)
     for d in ("shared", "miami"):      # the baked scans, where they exist (Runtime/worldgen/wg_textures.py)
-        for f in gl.glob(os.path.join(ROOT, "cache/worldgen", d, "tex", "*.png")): shutil.copy(f, OUT)
+        for f in gl.glob(os.path.join(ROOT, "cache/worldgen", d, "tex", "*.png")): shutil.copy(f, OUT) if not re.match("shops|signs", os.path.basename(f)) else None      # rooms and names stay drawn stand-ins
     if old: WB.OWN["miami"] = None
     city = WB.City(ground()); tri = {}
     for lod in range(3):
@@ -66,9 +66,13 @@ def main():
     for n in ("wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "ground", "keystone"): open(os.path.join(OUT, n + ".gdshader"), "w").write(shader(n))
     shutil.copy(os.path.join(HERE, "shot.gd"), OUT)
     names = sorted(set(re.findall(r"global uniform (\w+) (\w+)", "".join(open(os.path.join(OUT, f)).read() for f in os.listdir(OUT) if f.endswith(".gdshader")))))
-    val = {"p992_lit_home": ".5", "p992_lit_office": ".4", "p992_lit_shop": ".95", "p992_once": "1.0"}
+    val = {"p992_lit_home": "0.5", "p992_lit_office": "0.4", "p992_lit_shop": "0.95", "p992_once": "1.0"}
     glob = "".join('%s={\n"type": "%s",\n"value": %s\n}\n' % (n, t, {"float": val.get(n, "0.0"), "vec2": "Vector2(1, 0)", "vec3": "Vector3(0, 0, 0)", "vec4": "Vector4(0, 0, 0, 0)"}.get(t, "0")) for t, n in names)
     open(OUT + "/project.godot", "w").write('config_version=5\n[application]\nconfig/name="deco bench"\n[rendering]\nrendering_device/driver.linuxbsd="vulkan"\nanti_aliasing/quality/msaa_3d=2\nlights_and_shadows/directional_shadow/size=4096\n[shader_globals]\n' + glob)
+    real = os.path.join(ROOT, "cache/facades/bench_project")      # the project of bench_towers.py has the sky and light of rt/light: draw there with --path cache/facades/bench_project -s $PWD/cache/bench/deco/shot.gd
+    if os.path.isdir(real):
+        for f in os.listdir(OUT):
+            if f.endswith((".gdshader", ".png", ".glb", ".json")) and not os.path.lexists(os.path.join(real, f)): os.symlink(os.path.join(OUT, f), os.path.join(real, f))
     json.dump(path(1565, 2600).round(2).tolist() , open(OUT + "/road.json", "w"))
 
 

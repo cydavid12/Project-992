@@ -53,6 +53,10 @@ func _run() -> void:
 				var pts := PackedVector2Array(); for q: Array in h.ring: pts.append(Vector2(q[0], q[1]))
 				var c := CSGPolygon3D.new(); c.polygon = pts; c.depth = h.h; c.rotation.x = -PI / 2.0; c.position.y = o.y + 0.1; c.material = ground; world.add_child(c)
 		rig.set_time({"year": 2026, "month": 12, "day": 25}, float(p[1])); rig.utc = -1.0; rig.set_weather("broken" if p.size() > 5 else "fair" if false else "clear", 0.0); rig.snap()
+		if rig.lamp_level > 0.5:      # the street lamps the city would have
+			for k in range(-4, 24, 6):
+				var l := OmniLight3D.new(); l.omni_range = 26.0; l.light_color = Color(1.0, 0.72, 0.42); l.light_energy = 1.0; l.light_intensity_lumens = 9000.0; world.add_child(l)
+				var c0 := Vector3(line[i + k][0], line[i + k][1] + 7.5, line[i + k][2]); l.position = c0 + f.cross(Vector3.UP) * (9.0 if (k / 6) % 2 == 0 else -9.0)
 		for k in int(OS.get_environment("WARM") if OS.has_environment("WARM") else "14"):
 			RenderingServer.global_shader_parameter_set("p992_night", rig.lamp_level); RenderingServer.global_shader_parameter_set("p992_lit_home", 0.42); RenderingServer.global_shader_parameter_set("p992_lit_office", 0.32); RenderingServer.global_shader_parameter_set("p992_lit_shop", 1.0); await process_frame
 		await RenderingServer.frame_post_draw; var f2 := a[0] + "km%s_%s.png" % [p[0].replace(".", "_"), p[1].replace(".", "_") + ("_s" + p[2] if p.size() > 2 else "")]; root.get_texture().get_image().save_png(f2)

@@ -34,6 +34,8 @@ func run() -> void:
 	var rm := MeshInstance3D.new(); rm.mesh = sf.commit(); rm.material_override = plain(Color(0.4, 0.39, 0.38)); (rm.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED; w.add_child(rm)
 	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_max_distance = 220.0; sun.light_angular_distance = 0.5; w.add_child(sun)
 	var we := WorldEnvironment.new(); var e := Environment.new(); var sky := Sky.new(); var ps := ProceduralSkyMaterial.new(); sky.sky_material = ps; e.sky = sky; e.background_mode = Environment.BG_SKY; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.ssao_enabled = true; e.glow_enabled = true; we.environment = e; w.add_child(we)
+	var rig: Node3D = null      # the real sky and light, when the project has rt/light beside the houses
+	if ResourceLoader.exists("res://light/light_rig.gd"): we.queue_free(); sun.queue_free(); rig = load("res://light/light_rig.gd").new(); rig.set("quality", "test"); root.add_child(rig)
 	var cam := Camera3D.new(); cam.fov = 48.0; cam.far = 1500.0; w.add_child(cam); cam.make_current(); ps.ground_horizon_color = Color(0.6, 0.6, 0.6)
 	var i := 1
 	while i + 4 < a.size():
@@ -41,6 +43,10 @@ func run() -> void:
 			for g: Node in now: g.free()
 			now = houses(w, o, a[i - 1]); shown = a[i - 1]
 		var eye := v3(a[i]) - o; var at := v3(a[i + 1]) - o; var h := float(a[i + 2]); cam.look_at_from_position(eye, at)
+		if rig:      # <sun height> is then the hour of the day
+			rig.set_time({"year": 2026, "month": 12, "day": 25}, h); rig.utc = -1.0; rig.set_weather("clear", 0.0); rig.snap()
+			for f in 16: RenderingServer.global_shader_parameter_set("p992_night", rig.lamp_level); await process_frame
+			await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png(a[i + 4]); i += 6; print("saved ", a[i - 2]); continue
 		sun.visible = h > 0.0; sun.rotation_degrees = Vector3(-h, float(a[i + 3]), 0.0); sun.light_energy = 2.6; sun.light_color = Color(1, 0.95, 0.87) if h > 20.0 else Color(1, 0.75, 0.5); e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_sky_contribution = 1.0
 		ps.sky_top_color = Color(0.2, 0.4, 0.75) if h > 0.0 else Color(0.01, 0.012, 0.03); ps.sky_horizon_color = Color(0.62, 0.72, 0.82) if h > 0.0 else Color(0.03, 0.03, 0.05); e.background_energy_multiplier = 1.0 if h > 0.0 else 0.6; e.tonemap_exposure = 1.0 if h > 0.0 else 0.4
 		RenderingServer.global_shader_parameter_set("p992_night", 0.0 if h > 0.0 else 1.0)

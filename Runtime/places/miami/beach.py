@@ -131,7 +131,7 @@ def finish(city, h):
     n = sum(map(ord, h.id.split("#")[0]))
     q = SETS[PALE[n % len(PALE)] if h.style == "condo" else LOOK.get(h.id[:8], zlib.crc32(h.id.split("#")[0].encode()) % len(SETS))]
     if h.style != "condo":
-        h.wall = srgb(q[0]) * .9
+        h.wall = (srgb(q[0]) * .72 + np.array([.80, .77, .70]) * .28) * .92      # bleached by the sun: a quarter chalk
     h.accent = srgb(q[1]) * .95
     if h.st.get("shops") and h.n == 1 and h.gh < 3.2:                     # a shop floor is higher than the flats above it
         g = min(3.3, h.gh + h.fh - 2.6)
@@ -311,10 +311,10 @@ def base(m, h, w, e, rows, lod, c0, tc):
         f, a, b, n, cw, hw, kind, v0, fh = r
         c = w.off + cw * (np.arange(n + 1))
         g = max((cw - 2 * hw) / 2 - .02, .08)
-        w.box(m, "keystone", np.maximum(c - g, .02), np.minimum(c + g, w.L - .02), 0, b + .05, 0, .13, sc, "flr", c0=c0)
+        w.box(m, "keystone", np.maximum(c - g, .02), np.minimum(c + g, w.L - .02), min(0.0, h.foot - h.base), b + .05, 0, .13, sc, "flr", c0=c0)
         return
     v = max(.42, (r[1] - .12) if r else .9)
-    ledge(m, w, e, 0.0, v, .055, sc, c0, under=False, mat="keystone")
+    ledge(m, w, e, min(0.0, h.foot - h.base), v, .055, sc, c0, under=False, mat="keystone")
     if lod == 0:
         ledge(m, w, e, v, v + .06, .085, tc, c0)
     if not r or not w.front or w.L < 9:
