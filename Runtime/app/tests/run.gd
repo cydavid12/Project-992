@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule(); _night()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -44,6 +44,32 @@ func _skyline() -> void:
 class FarWorld extends Node:
 	class Src: func lods(_t: Vector2i) -> Array: return [{}, {"far_towers": true}]
 	var tiles := {"source": Src.new()}
+
+## Lamp light: things as low as a kerbstone keep their shadow, few lamps a pixel, one light with a shadow for the beams. tests/night.gd draws and counts it.
+func _night() -> void:
+	if not ResourceLoader.exists("res://light/street_lamps.gd"): return
+	var L: GDScript = load("res://light/street_lamps.gd"); var flat := 0
+	for kind: String in L.KIND:
+		var k: Dictionary = L.KIND[kind]; ok(k.reach <= 34.0 and k.reach >= 3.0 * k.height, "reach of a %s lamp %s" % [kind, k.reach])
+		for px: int in [512, 1024, 2048]: for q: int in [1, 2, 3, 4]:
+			var h: float = k.height; var soft := maxf(1.4 * float(L._FILTER_R[q]), 1.0); var add: float = L.shadow_fit(k.cone, h, px, 1.4, q).x / 100.0 * soft
+			var low := h - 1.0 / (1.0 / h + add / 0.025)      # lowest thing over the ground that still darkens it: near / z is compared
+			if low > 0.36 or low < 0.01: flat += 1
+	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
+	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
+	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	if ResourceLoader.exists("res://light/neon.gd"):
+		var N: Node3D = load("res://light/neon.gd").new(); var tile := Node3D.new()
+		for lod in 2:
+			for i in 2:
+				var fx := Node3D.new(); fx.name = "fx_%d_%d" % [lod, i]; tile.add_child(fx); var b := MeshInstance3D.new(); b.name = "b"; b.mesh = BoxMesh.new(); fx.add_child(b); b.set_instance_shader_parameter("flood", Vector4(0.2, 0.1, 0.4, float(i)))
+		N.adopt(tile); ok(N._fronts.size() == 2 and is_equal_approx(N._fronts[0][2].b, 1.0) and N._fronts[0][1].z > 0.4, "coloured fronts are found, dark ones left out, the lamp stands before them"); N.free(); tile.free()
+	var path := ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/headlamps.gd")
+	var H := GDScript.new(); H.source_code = FileAccess.get_file_as_string(path); ok(H.reload() == OK, "headlamps parse")
+	ok(H.candela(0.0, -1.5) > 0.9 and H.candela(0.0, 1.0) < 0.02 and H.candela(0.0, -10.0) > 0.03 and H.candela(4.0, 0.0) > H.candela(-4.0, 0.0), "dipped beam: bright under the line, dark above it, lifted to the kerb")
+	var b: SpotLight3D = H.spot(2, true); ok(b.shadow_enabled and b.light_projector != null and b.light_cull_mask & 2 == 0, "the beam has the shadow its picture needs and spares the car"); b.free()
+	ok(H.patch_energy(1.0, 1.0) < 0.2 * H.patch_energy(1.0, 0.0), "a wet road throws little of the beam back")
+	var o: SpotLight3D = H.plain(0.2, true); ok(rad_to_deg(o.rotation.x) + o.spot_angle < 2.5 and o.light_color.b < 0.8, "other cars light the road, not the crowns; old lamps are warm"); o.free()
 
 ## Two straight roads over a bridge, one each way, and a car that is somewhere on them.
 class BridgeRoads:
@@ -209,9 +235,9 @@ func _shadows() -> void:
 	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
 	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
 	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
-	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
+	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["houses_7_body", tile, 60.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
 		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
-	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
+	ok(groups == [S.SUN_ONLY, S.CITY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
 	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
 	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 

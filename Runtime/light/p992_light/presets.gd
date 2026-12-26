@@ -53,6 +53,9 @@ static func shadows(rig, far: float) -> void:
 		s.shadow_blur = 0.42
 		s.shadow_normal_bias = 0.8
 		s.shadow_bias = 0.05
+	# Moonlight is a tenth to a hundredth of the lamps' light: two maps over 110 m instead of four over the whole distance.
+	rig.moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	rig.moon.directional_shadow_max_distance = minf(far, 110.0); rig.moon.directional_shadow_split_1 = 0.22
 
 ## A foot and a tyre, not a facade. light_affect stays 0 so this does not darken a real shadow a second time.
 ## Does not touch ssao_enabled: apply() turns it on, and a profile run must be able to turn it off for one measurement.

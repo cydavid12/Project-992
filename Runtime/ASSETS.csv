@@ -11,6 +11,7 @@ rectangular_paving,https://polyhaven.com/a/rectangular_paving,Dimitrios Savva,CC
 sparse_grass,https://polyhaven.com/a/sparse_grass,Amal Kumar,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
 tarred_gravel,https://polyhaven.com/a/tarred_gravel,Dimitrios Savva,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
 white_plaster_02,https://polyhaven.com/a/white_plaster_02,Rob Tuytel,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
+coral_stone_wall,https://polyhaven.com/a/coral_stone_wall,Dimitrios Savva,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen (keystone)
 OpenStreetMap extract,https://www.openstreetmap.org/copyright,OpenStreetMap contributors,ODbL 1.0,© OpenStreetMap contributors,converted to local geometry,-,-,-,-,worldgen
 Overture buildings,https://docs.overturemaps.org/attribution/,Overture Maps Foundation and its sources,ODbL 1.0,"© OpenStreetMap contributors, Overture Maps Foundation, Microsoft, Google, Esri Community Maps contributors",converted to local geometry,-,-,-,-,worldgen
 USGS 1 m terrain,https://www.usgs.gov/,U.S. Geological Survey,US public domain,"Map services and data available from U.S. Geological Survey, National Geospatial Program",converted to local geometry,-,-,-,-,worldgen

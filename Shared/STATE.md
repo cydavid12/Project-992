@@ -625,3 +625,16 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
 - Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
 - `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.
+
+### 26 Dec 2026, 05:07 UTC
+- Merged **fin/speed** (33a0bff) before the city build here reached the houses. Combined: run.gd 179, bench 10296 rays with 0 faults, all shaders compile. Test street: picture 1.00 M to 0.31 M triangles, shadows 2.62 M to 0.21 M. No time measured. Notes `Runtime/teamb/speed.md`, `Runtime/worldgen/CHEAP.md`.
+- **Mac:** fresh build with P992_MATS=1, then profile ocean-day, night, rain, Brickell with plants shown and hidden; light at wall feet in low sun; jumps at 45 m and 170 m; house memory (up by a third in the test).
+- `plants` and `palms` must merge `Runtime/nature/godot` with care (nature.gdshaderinc, leaf_body, bark_body, cover_body, impostor_body, nature_field.gd).
+- City build: shop rooms (Blender) since 04:47. The tenth worker's place stays empty until the city is built, because the machine is overloaded (load about 20 on 4 cores).
+- Running: plants, fronts, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:22 UTC
+- Merged **fin/fronts** (3006845): Art Deco houses km 0 to 3.5, new towers km 8.4 to 14.1. Combined: run.gd 179, test_deco 0 failed, test_towers 136016 corners 0 wrong, assets PASSED. New stone texture, so textures must be made again (P992_MATS=1). Never packed with the real city yet. Cost: beach nearest level about twice the triangles; judge with speed's cells on the Mac.
+- City build changed: `/tmp/x/build3.sh` (with `/tmp/x/build_side.sh`, a copy of build.sh) makes streets and houses while the shop rooms (Blender, 7 minutes each, 5 of 12 done at 05:14) go on beside it; it waits for the rooms before packing. If both are lost: plain `P992_MATS=1 Runtime/worldgen/build.sh miami all` does everything.
+- `fin/collins` (km 25 to 30) is unreviewed work for later.
+- Running: plants, skyline, porsche, traffic, memory, night, lap, cars.
