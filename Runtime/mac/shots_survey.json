@@ -1,0 +1,602 @@
+[
+{
+"id": "sv_km00_25",
+"world": "miami",
+"km": "0.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km00_75",
+"world": "miami",
+"km": "0.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km01_25",
+"world": "miami",
+"km": "1.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km01_75",
+"world": "miami",
+"km": "1.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km02_25",
+"world": "miami",
+"km": "2.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km02_75",
+"world": "miami",
+"km": "2.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km03_25",
+"world": "miami",
+"km": "3.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km03_75",
+"world": "miami",
+"km": "3.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km04_25",
+"world": "miami",
+"km": "4.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km04_75",
+"world": "miami",
+"km": "4.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km05_25",
+"world": "miami",
+"km": "5.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km05_75",
+"world": "miami",
+"km": "5.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km06_25",
+"world": "miami",
+"km": "6.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km06_75",
+"world": "miami",
+"km": "6.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km07_25",
+"world": "miami",
+"km": "7.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km07_75",
+"world": "miami",
+"km": "7.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km08_25",
+"world": "miami",
+"km": "8.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km08_75",
+"world": "miami",
+"km": "8.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km09_25",
+"world": "miami",
+"km": "9.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km09_75",
+"world": "miami",
+"km": "9.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km10_25",
+"world": "miami",
+"km": "10.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km10_75",
+"world": "miami",
+"km": "10.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km11_25",
+"world": "miami",
+"km": "11.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km11_75",
+"world": "miami",
+"km": "11.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km12_25",
+"world": "miami",
+"km": "12.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km12_75",
+"world": "miami",
+"km": "12.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km13_25",
+"world": "miami",
+"km": "13.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km13_75",
+"world": "miami",
+"km": "13.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km14_25",
+"world": "miami",
+"km": "14.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km14_75",
+"world": "miami",
+"km": "14.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km15_25",
+"world": "miami",
+"km": "15.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km15_75",
+"world": "miami",
+"km": "15.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km16_25",
+"world": "miami",
+"km": "16.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km16_75",
+"world": "miami",
+"km": "16.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km17_25",
+"world": "miami",
+"km": "17.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km17_75",
+"world": "miami",
+"km": "17.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km18_25",
+"world": "miami",
+"km": "18.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km18_75",
+"world": "miami",
+"km": "18.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km19_25",
+"world": "miami",
+"km": "19.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km19_75",
+"world": "miami",
+"km": "19.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km20_25",
+"world": "miami",
+"km": "20.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km20_75",
+"world": "miami",
+"km": "20.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km21_25",
+"world": "miami",
+"km": "21.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km21_75",
+"world": "miami",
+"km": "21.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km22_25",
+"world": "miami",
+"km": "22.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km22_75",
+"world": "miami",
+"km": "22.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km23_25",
+"world": "miami",
+"km": "23.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km23_75",
+"world": "miami",
+"km": "23.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km24_25",
+"world": "miami",
+"km": "24.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km24_75",
+"world": "miami",
+"km": "24.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km25_25",
+"world": "miami",
+"km": "25.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km25_75",
+"world": "miami",
+"km": "25.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km26_25",
+"world": "miami",
+"km": "26.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km26_75",
+"world": "miami",
+"km": "26.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km27_25",
+"world": "miami",
+"km": "27.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km27_75",
+"world": "miami",
+"km": "27.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km28_25",
+"world": "miami",
+"km": "28.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km28_75",
+"world": "miami",
+"km": "28.75",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km29_25",
+"world": "miami",
+"km": "29.25",
+"time": "10:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+},
+{
+"id": "sv_km29_75",
+"world": "miami",
+"km": "29.75",
+"time": "20:30",
+"weather": "clear",
+"size": "1920x1080",
+"preset": "ultra",
+"frames": 45
+}
+]
