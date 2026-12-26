@@ -1,5 +1,5 @@
 # night: hand-in (branch fin/night)
-READY @@
+READY 8115fb5
 
 **Changed**
 - Earlier version (c7172b5) read line by line and kept: shorter reach of every lamp, lamps chosen only where their light reaches the picture, pools unshaded, lamp shadow bias in metres with a 32-bit atlas (stripes), one projector beam with shadow for the Porsche instead of two, a patch of backscatter on the road.
