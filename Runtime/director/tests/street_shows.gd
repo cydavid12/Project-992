@@ -35,7 +35,7 @@ func run() -> void:
 		print("lap %2d  %05.2f h  day %d%s%s  " % [lap + 1, hour, day, "  rain" if rain > 0.0 else "", "  wind" if wind.x > 9.0 else ""], seen)
 		for id: String in seen: hours[id] = int(hours.get(id, 0)) + seen[id]
 	st.clear(); ends = parked.held.size() + people.shut.size()
-	print("in all ", hours); ok("every show ran", hours.size() == CastStreet.SHOWS.size(), str(CastStreet.SHOWS.keys().filter(func(x: String) -> bool: return not hours.has(x))))
+	print("in all ", hours); var asleep: Array = CastStreet.SHOWS.keys().filter(func(x: String) -> bool: return not st.able(x)); print("asleep, the cast has not learnt their motions: ", asleep); ok("every show the cast can play ran", CastStreet.SHOWS.keys().all(func(x: String) -> bool: return hours.has(x) != (x in asleep)), str(CastStreet.SHOWS.keys().filter(func(x: String) -> bool: return not hours.has(x))))
 	ok("nothing set up in view", early == 0); ok("hour, day, weather kept", gate == 0); ok("never two on one spot", close == 0); ok("at most %d at once" % CastStreet.LIVE, most <= CastStreet.LIVE, str(most)); ok("nobody and nothing in our lane", lane == 0); ok("everything is taken away again", ends == 0); print("most people at one show ", heads)
 	rally(); print("street_shows.gd: ", "all passed" if bad == 0 else "%d FAILED" % bad); quit(1 if bad else 0)
 

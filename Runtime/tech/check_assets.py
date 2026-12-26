@@ -250,7 +250,7 @@ HOTEL = re.compile(r"\b(Hilton|Marriott|Fontainebleau|Delano|Setai|Faena|Biltmor
 HOUSE = re.compile(r"(THE |HOTEL )?(ROYAL PALM|TIDES|NATIONAL|RALEIGH|SAGAMORE|SHELBORNE|CADILLAC|CARDOZO|CARLYLE|CAVALIER|LESLIE|BREAKWATER|COLONY|AVALON|BEACON|CLEVELANDER|PARK CENTRAL|ESSEX HOUSE|IMPERIAL|MAJESTIC|EDISON|ADRIAN|CRESCENT|MCALPIN|NETHERLAND|WINTER HAVEN|BETSY|CONGRESS|VICTOR|MARLIN|WEBSTER|TIFFANY|FRANKLIN|KENT|NASH|WHITELAW|CHESTERFIELD|TROPICS|SURFCOMBER|MARSEILLES|CLAREMONT|CATALINA|RIVIERA|ALBION|PLYMOUTH|SEACREST|CARILLON|DEAUVILLE|CASABLANCA|SAXONY|SEVILLE|SHORE CLUB|VERSAILLES|SEA GULL|VAGABOND|SHALIMAR|SINBAD|NEW YORKER|DELANO|SETAI|FAENA|LOEWS|EDEN ROC)( HOTEL)?")
 BRAND = re.compile(r"\b(coca.?cola|pepsi|starbucks|mcdonald|burger king|subway|7.?eleven|walgreens|cvs|publix|bacardi|corona|heineken|budweiser|nike|adidas|puma|gucci|prada|chanel|versace|rolex|apple store|samsung|sony|netflix|red bull|shell oil|chevron gas|exxon|texaco|mobil|uber|lyft|fedex|ups store|dhl|ferrari|lamborghini|bentley motors|mercedes|bmw|audi|toyota|honda|tesla|chevrolet|cadillac motor|nobu|joe'?s stone crab|news cafe|walmart|costco|home depot|best buy)\b", re.I)
 SIGNS = ("Runtime/worldgen/wg_textures.py", "Runtime/worldgen/bake_shops.py", "Runtime/facades/places/miami.py", "Runtime/facades/places/deco.py", "Runtime/facades/places/mimo.py", "Runtime/facades/fx/street.py", "Runtime/facades/murals.py",
-         "Runtime/venue/stores.py", "Runtime/venue/shops.py", "Runtime/venue/landmarks.py", "Runtime/streets/signs.py", "Runtime/cast/export/actors.py", "Runtime/vehicle/export/vehicles.py", "Runtime/vehicle/export/atlas.py", "World/stores_tex.py")
+         "Runtime/venue/stores.py", "Runtime/venue/shops.py", "Runtime/venue/front_data.py", "Runtime/venue/front_art.py", "Runtime/venue/landmarks.py", "Runtime/streets/signs.py", "Runtime/cast/export/actors.py", "Runtime/vehicle/export/vehicles.py", "Runtime/vehicle/export/atlas.py", "World/stores_tex.py")
 CHAR = re.compile(r"(?<![A-Za-z])(batman|spider-?man|superman|mickey|pikachu|pokemon|super mario|hello kitty|spongebob|harry potter|star wars|ghibli|totoro)(?![A-Za-z])", re.I)
 
 
@@ -397,6 +397,11 @@ def sharealike():
 ELSEWHERE = re.compile(r"new-york|NewYork|NYC|_NY_|NY_CMPG|tokyo|dubai|amalfi|norway|iceland|swiss|large_sandstone_blocks_01", re.I)
 
 
+MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+
+
 def credits(rows):
     """Short enough to show, complete for CC BY because that licence requires each attribution. Made from the table only."""
     rows = [r for r in rows if IDLE not in r["changes"]]
@@ -416,6 +421,8 @@ def credits(rows):
     lines += once(re.sub(r"\s+", " ", re.sub(r", licensed under CC BY 4\.0 \(\S+\); simplified, rescaled and re-textured$", "", cell(r))) for r in sorted(by(("scans", "vehicle"), "by"), key=lambda r: cell(r).lower().lstrip('"([')))
     cc0 = sorted({a.strip() for r in rows if kind(r)[1] == "free" and "cc0" in r["licence"].lower() for a in r["author"].split(",") if a.strip()})
     lines += ["", "TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)", "Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: " + ", ".join(cc0) + "."]
+    mit = [r for r in rows if r["track"] == "cast" and r["licence"] == "MIT"]
+    if mit: lines += ["", "PEOPLE AND DOGS UNDER THE MIT LICENCE"] + ["%s. %s" % (cell(r).rstrip("."), r["source"]) for r in mit] + [MIT]
     lines += ["", "LETTERING (letters drawn into pictures; no font file is in the app)"] + ["%s: %s. %s. %s" % (r["name"].split(" (")[0], r["author"].rstrip("."), r["licence"], cell(r)) for r in rows if r["track"] in ("fonts", "streets") and kind(r)[1] == "permissive"]
     lines += ["", "OWN WORK, PROJECT 992", "; ".join(once(r["name"].split(" (")[0].split(",")[0] for r in rows if kind(r)[1] == "own" and r["track"] != "nature")) + "; plants (leaves and bark from the CC0 surfaces above). Shop, hotel and brand names on signs are invented."]
     lines += ["", "ONLY IN BUILDS WITH OTHER PLACES"] + once("%s (%s)" % (cell(r).rstrip("."), r["licence"].split(" (")[0]) for r in by(maps, None, False) if "cc0" not in r["licence"].lower()) + ["Terrain Tiles outside the United States: see https://github.com/tilezen/joerd/blob/master/docs/attribution.md", ""]

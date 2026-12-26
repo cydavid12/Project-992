@@ -7,20 +7,24 @@ const PLACES := ["miami"]
 const APART := 150.0                     # metres of road between two of them
 const LIVE := 2                          # at once
 const AHEAD := [115.0, 185.0]
+enum {POLICE, BRIDE, SUIT, CREW, COOK}      # who somebody is: ROLE says which bodies of the cast wear that
+const ROLE := {POLICE: "police", BRIDE: "evening", SUIT: "office"}
+## What the recorded cast (export/folk.py) does in place of motions it has not learnt. Shows that cannot do without theirs name them in "acts" and stay away until the cast has them.
+const INSTEAD := {"act_film": "photo", "act_clap": "laugh", "act_write": "phone", "act_camera": "crossed", "act_boom": "crossed", "act_serve": "chat", "act_dance": "dance", "act_run": "jog", "act_ready": "wait", "hips": "crossed"}
 enum {SAND, GRASS, PLAZA, SHOULDER, BAY, WALL}
 # at: kinds of place, first choice first; r: free radius it needs; hours; wet: also in rain; wind: most m/s; warm: least degrees; w: weight; every: metres of driving before the same comes again; days: weight by weekday, Sunday first; dark: weight at night
 const SHOWS := {
 	"police_stop": {"at": [SHOULDER, BAY], "r": 0.0, "n": 3, "hours": [[0.0, 24.0]], "wet": true, "wind": 20.0, "warm": 0.0, "w": 0.8, "every": 7000.0},
-	"busker": {"at": [PLAZA, WALL], "r": 3.0, "hours": [[10.5, 14.0], [15.5, 23.9]], "wind": 11.0, "warm": 15.0, "w": 1.5, "every": 1800.0, "days": [1.4, 0.7, 0.7, 0.8, 1.0, 1.5, 1.6]},
+	"busker": {"acts": "act_guitar", "at": [PLAZA, WALL], "r": 3.0, "hours": [[10.5, 14.0], [15.5, 23.9]], "wind": 11.0, "warm": 15.0, "w": 1.5, "every": 1800.0, "days": [1.4, 0.7, 0.7, 0.8, 1.0, 1.5, 1.6]},
 	"dancers": {"at": [PLAZA, GRASS, WALL], "r": 3.6, "hours": [[16.0, 23.9]], "wind": 11.0, "warm": 17.0, "w": 0.8, "every": 5000.0, "days": [1.2, 0.5, 0.5, 0.7, 1.0, 1.6, 1.7]},
-	"volleyball": {"at": [SAND], "r": 9.0, "hours": [[8.0, 20.3]], "wind": 10.0, "warm": 18.0, "w": 2.2, "every": 1500.0, "days": [1.6, 0.8, 0.8, 0.8, 0.9, 1.1, 1.6], "light": 0.75},
+	"volleyball": {"acts": "act_dig", "at": [SAND], "r": 9.0, "hours": [[8.0, 20.3]], "wind": 10.0, "warm": 18.0, "w": 2.2, "every": 1500.0, "days": [1.6, 0.8, 0.8, 0.8, 0.9, 1.1, 1.6], "light": 0.75},
 	"film_shoot": {"at": [PLAZA, GRASS, SAND, WALL], "r": 4.6, "hours": [[6.5, 23.9]], "wind": 9.0, "warm": 12.0, "w": 0.7, "every": 9000.0, "days": [0.3, 1.2, 1.2, 1.2, 1.2, 1.0, 0.5]},
 	"photo_shoot": {"at": [SAND, GRASS, PLAZA, WALL], "r": 3.0, "hours": [[7.0, 10.5], [16.0, 20.2]], "wind": 9.0, "warm": 17.0, "w": 0.9, "every": 4500.0, "light": 0.8},
-	"wedding": {"at": [SAND, GRASS], "r": 8.5, "hours": [[10.0, 11.5], [16.5, 19.6]], "wind": 8.0, "warm": 18.0, "w": 1.0, "every": 27000.0, "days": [1.2, 0.2, 0.2, 0.3, 0.5, 1.2, 2.2], "light": 0.8},
+	"wedding": {"acts": "act_vows", "at": [SAND, GRASS], "r": 8.5, "hours": [[10.0, 11.5], [16.5, 19.6]], "wind": 8.0, "warm": 18.0, "w": 1.0, "every": 27000.0, "days": [1.2, 0.2, 0.2, 0.3, 0.5, 1.2, 2.2], "light": 0.8},
 	"food_truck": {"at": [PLAZA, GRASS, BAY], "r": 5.0, "n": 2, "hours": [[11.0, 15.0], [17.5, 24.0], [0.0, 2.5]], "wet": true, "wind": 13.0, "warm": 10.0, "w": 1.5, "every": 3200.0, "days": [1.0, 0.8, 0.8, 0.9, 1.0, 1.4, 1.5]},
 	"exotics": {"at": [BAY], "r": 0.0, "n": 3, "hours": [[11.0, 24.0], [0.0, 3.0]], "wind": 14.0, "warm": 12.0, "w": 1.2, "every": 5000.0, "days": [1.2, 0.6, 0.6, 0.7, 1.0, 1.6, 1.7]},
 	"classics": {"at": [BAY], "r": 0.0, "n": 3, "hours": [[10.0, 19.0]], "wind": 11.0, "warm": 15.0, "w": 0.6, "every": 14000.0, "days": [1.8, 0.2, 0.2, 0.2, 0.3, 0.8, 1.8]},
-	"yoga": {"at": [SAND, GRASS], "r": 6.0, "hours": [[6.5, 9.5], [17.5, 19.2]], "wind": 7.0, "warm": 17.0, "w": 1.3, "every": 6000.0, "light": 0.9},
+	"yoga": {"acts": "act_yoga", "at": [SAND, GRASS], "r": 6.0, "hours": [[6.5, 9.5], [17.5, 19.2]], "wind": 7.0, "warm": 17.0, "w": 1.3, "every": 6000.0, "light": 0.9},
 	"market": {"at": [PLAZA, GRASS], "r": 9.2, "hours": [[8.5, 14.5]], "wind": 9.0, "warm": 14.0, "w": 1.3, "every": 13000.0, "days": [2.0, 0.0, 0.0, 0.3, 0.3, 0.6, 1.8]},
 	"beach_party": {"at": [SAND, GRASS], "r": 6.5, "hours": [[17.0, 23.9]], "wind": 9.0, "warm": 19.0, "w": 0.9, "every": 9000.0, "days": [1.2, 0.3, 0.3, 0.4, 0.8, 1.8, 2.0]},
 }
@@ -122,6 +126,7 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 	var list := []; var sum := 0.0
 	for id: String in SHOWS:
 		var w := weight(id, ctx) if forced == "" else float(id == forced)
+		if not able(id): continue
 		if w <= 0.0 or forced == "" and _last.has(id) and _odo - _last[id] < SHOWS[id].every: continue
 		for kind: int in SHOWS[id].at:
 			var fit := (near.get(kind, []) as Array).filter(func(i: int) -> bool: return _pa[i].y >= (float(SHOWS[id].get("n", 1)) if kind == BAY else 2.4 if kind == WALL else float(SHOWS[id].r)))
@@ -140,10 +145,18 @@ func _bays_clear(i: int, ahead: PackedVector3Array) -> bool:
 		for k in range(1, ahead.size()): if Geometry2D.get_closest_point_to_segment(p, Vector2(ahead[k - 1].x, ahead[k - 1].z), Vector2(ahead[k].x, ahead[k].z)).distance_to(p) < 2.75: return false
 	return true
 
+## The cast knows the motions this show lives on.
+func able(id: String) -> bool:
+	if not SHOWS[id].has("acts"): return true
+	if not _able.has(id): var b := people.crowd.bodies; if b.is_empty(): return false
+	else: _able[id] = b.any(func(q: Dictionary) -> bool: return q.clips.has(SHOWS[id].acts))
+	return _able[id]
+var _able := {}
+
 func _begin(id: String, i: int) -> void:
 	var a := _pa[i]; var s := {"id": id, "p": _place[i], "yaw": a.z, "kind": int(a.x), "bay": int(a.w), "seed": _r.randi() & 0xffffff, "t": 0.0, "nodes": [], "men": [], "cars": [], "held": []}
 	s.b = Basis(Vector3.UP, s.yaw); s.r = RandomNumberGenerator.new(); s.r.seed = s.seed; s.shut = [s.p, maxf(float(SHOWS[id].r), 3.0) + 0.6]; call("_open_" + id, s); live.append(s); _last[id] = _odo; _want = false; played[id] = int(played.get(id, 0)) + 1; _tell()
-	for m: Dictionary in s.men: if m.clip != "" and not people.crowd.info.is_empty() and not people.crowd.has_clip(m.body, m.clip): m.clip = "sit_sit" if m.clip == "act_drum" else "chat"
+	for m: Dictionary in s.men: if m.clip != "" and not people.crowd.info.is_empty(): m.clip = _can(m.body, m.clip)
 	_run(s, 0.0)
 
 func _end(s: Dictionary) -> void:
@@ -175,13 +188,21 @@ static func matter() -> ShaderMaterial:
 func _lamp(s: Dictionary, at: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = energy; l.omni_range = reach; l.shadow_enabled = false; l.light_specular = 0.5; l.distance_fade_enabled = true; l.distance_fade_begin = 90.0; l.distance_fade_length = 40.0; add_child(l); s.nodes.append(l); l.set_meta("at", Transform3D(Basis.IDENTITY, at)); return l
 
-## Bodies fit for a part: no bag, grown up. who: "trousers", "skirt", "shorts", "" any.
-func _who(s: Dictionary, who := "") -> int:
-	var l := []; var b := people.crowd.bodies
-	for i in b.size(): if b[i].kind == "adult" and (who == "" or b[i].bottom == who) and (b[i].bag == "none" or who == ""): l.append(i)
+func _can(body: int, clip: String) -> String:
+	var c := people.crowd
+	if c.has_clip(body, clip): return clip
+	clip = INSTEAD.get(clip, "chat"); return clip if c.has_clip(body, clip) else "wait"
+## Bodies fit for a part, grown up. who: "skirt" a woman, "trousers" a man, "shorts" somebody of the beach, "" any; dress: a role; clip: must know it if anybody does.
+func _who(s: Dictionary, who := "", dress := -1, clip := "") -> int:
+	var c := people.crowd; var b := c.bodies; var l := []; var act: String = clip if b.any(func(q: Dictionary) -> bool: return q.clips.has(clip)) else INSTEAD.get(clip, "")
+	if ROLE.has(dress): l = (c.roles.get(ROLE[dress], []) as Array).filter(func(i: int) -> bool: return dress != BRIDE or b[i].female)
+	if l.is_empty(): l = range(b.size()).filter(func(i: int) -> bool: return b[i].kind == "adult" and not i in c.roles.get("police", []) and not i in c.roles.get("guard", []) and (who == "" or (b[i].female == true if who == "skirt" else b[i].female == false if who == "trousers" else "s" in String(b[i].tags) or "b" in String(b[i].tags))))
+	var know := l.filter(func(i: int) -> bool: return b[i].clips.has(act)) if act != "" else l
+	if know.is_empty() and act == "dance": know = range(b.size()).filter(func(i: int) -> bool: return b[i].clips.has("dance"))
+	if not know.is_empty(): l = know
 	return l[s.r.randi() % l.size()] if not l.is_empty() else 0
 func _man(s: Dictionary, at: Vector3, yaw: float, clip: String, who := "", dress := -1) -> Dictionary:
-	var c := people.crowd; var m := {"at": at, "yaw": yaw, "clip": clip, "body": _who(s, who) if not c.info.is_empty() else 0, "col": c.dress(dress) if dress >= 0 and not c.info.is_empty() else s.r.randi() % 16, "phase": s.r.randf() * 15.0}; s.men.append(m); return m
+	var c := people.crowd; var m := {"at": at, "yaw": yaw, "clip": clip, "body": _who(s, who, dress, clip) if not c.info.is_empty() else 0, "col": 0 if ROLE.has(dress) else s.r.randi() % maxi(int(c.info.get("colours", 16)), 1), "phase": s.r.randf() * 15.0}; s.men.append(m); return m
 static func _to(a: Vector3, b: Vector3) -> float: return atan2(a.x - b.x, a.z - b.z)          # the yaw in which a looks at b
 ## Lookers-on in a bow round a point, open towards the road so that the car sees what they see.
 func _ring(s: Dictionary, mid: Vector3, r: float, n: int, clips: Array, open_ := 0.75) -> void:
@@ -199,15 +220,18 @@ func add_people(crowd: CastCrowd) -> void:
 	var eye: Vector3 = ctx.eye; var wet: bool = ctx.rain > 0.12
 	for s: Dictionary in live:
 		if not s.has("f"): continue
+		var who := 0
 		for m: Dictionary in s.men:
+			who += 1
 			if m.body >= crowd.bodies.size(): continue
 			var p: Vector3 = s.f * (m.at as Vector3); var clip: String = m.clip; if wet and clip in ["wait", "look", "chat", "act_film", "act_clap"] and crowd.has_clip(m.body, "umbrella"): clip = "umbrella"
-			crowd.add(m.body, m.col, p, s.yaw + m.yaw, crowd.row(m.body, clip, m.get("when", _t + m.phase)), 0.0, 0.0, p.distance_to(eye), clip == "umbrella")
+			crowd.add(m.body, m.col, p, s.yaw + m.yaw, crowd.row(m.body, clip, m.get("when", _t + m.phase), m.col), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", 0x40000000 + (int(s.seed) & 0xfffff) * 64 + who)
 ## A thing in somebody's hands: f(left, right) -> Transform3D in the person's frame.
 func _held(s: Dictionary, n: Node3D, m: Dictionary, f: Callable) -> void:
-	var c := people.crowd; if c.bodies.is_empty(): n.hide(); return
-	var g := c.grip(m.body, m.clip, m.get("when", _t + m.phase)); n.visible = not g.is_empty()
-	if n.visible: n.transform = (s.f as Transform3D) * Transform3D(Basis(Vector3.UP, m.yaw), m.at) * (f.call(g[0], g[1]) as Transform3D)
+	var c := people.crowd; var clip: Dictionary = c.bodies[m.body].clips.get(m.clip, {}) if m.body < c.bodies.size() else {}; n.visible = clip.has("grip") and (clip.grip[0] as Array).size() >= 6      # both hands known: only in motions made for holding things
+	if not n.visible: return
+	var at: float = fposmod(m.get("when", _t + m.phase) * float(clip.fps), float(clip.frames)); var a: Array = clip.grip[int(at)]
+	n.transform = (s.f as Transform3D) * Transform3D(Basis(Vector3.UP, m.yaw), m.at) * (f.call(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5])) as Transform3D)
 
 class NoCar extends Node3D:             # where the vehicles are not built (tests)
 	func drive(_s: Dictionary, _d: float) -> void: pass
@@ -227,11 +251,11 @@ func _open_police_stop(s: Dictionary) -> void:                  # frame: forward
 	s.shut = [s.p, 2.2]; var kinds := ["roadster", "gt", "sedan", "suv", "wedge"]; _car(s, kinds[s.r.randi() % 5], at[1], 0.0, null, {"night": ctx.night, "hazard": true, "indicator": 2})
 	var c := _car(s, "suv", at[0], 0.0, Vector4(0.010, 0.011, 0.013, 0.1), {"night": ctx.night, "lights": true}); s.police = c
 	CastStreet.police_sides(c)
-	var side: Vector3 = at[1] + Vector3(1.42, 0, 0.35); s.officer = _man(s, side, _to(side, at[1] + Vector3(0, 0, 0.1)), "act_write", "trousers", CastCrowd.POLICE)
-	if s.r.randf() < 0.6: var q: Vector3 = at[0] + Vector3(1.55, 0, -2.6); _man(s, q, _to(q, side) + 0.2, "hips", "trousers", CastCrowd.POLICE)
+	var side: Vector3 = at[1] + Vector3(1.42, 0, 0.35); s.officer = _man(s, side, _to(side, at[1] + Vector3(0, 0, 0.1)), "act_write", "trousers", POLICE)
+	if s.r.randf() < 0.6: var q: Vector3 = at[0] + Vector3(1.55, 0, -2.6); _man(s, q, _to(q, side) + 0.2, "hips", "trousers", POLICE)
 	# caps
 	s.caps = []; for m: Dictionary in s.men: s.caps.append(_cap(s))
-func _cap(s: Dictionary) -> MeshInstance3D: return _thing(s, "cap", Vector3.ZERO, 0.0, false)
+func _cap(s: Dictionary) -> MeshInstance3D: var m := _thing(s, "cap", Vector3.ZERO, 0.0, false); m.visible = people.crowd.roles.get("police", []).is_empty(); return m      # the officer of the cast wears his own
 func _run_police_stop(s: Dictionary, _d: float) -> void:
 	var c: Node3D = s.police
 	if not s.has("bar"):
@@ -311,11 +335,11 @@ func _run_volleyball(s: Dictionary, _d: float) -> void:
 func _open_film_shoot(s: Dictionary) -> void:                   # the camera looks along the front of the place, so both sides are seen from the road
 	var wall: bool = s.kind == WALL; var z := -0.55 if wall else 0.0; var k := 0.7 if wall else 1.0; var star := Vector3(1.9 * k, 0, z)
 	s.a = _man(s, star + Vector3(0.0, 0, -0.35 * k), PI / 2 + 0.5, "chat", "trousers"); s.b2 = _man(s, star + Vector3(0.1, 0, 0.55 * k), PI / 2 - 0.4, "chat", "skirt")
-	var cam := Vector3(-1.3, 0, z); _thing(s, "camera", cam, -PI / 2); _man(s, cam + Vector3(-0.62, 0, 0.05), -PI / 2, "act_camera", "trousers", CastCrowd.CREW)
-	var bm := Vector3(0.45, 0, z + (0.35 if wall else 1.5)); s.boom_man = _man(s, bm, _to(bm, star), "act_boom", "trousers", CastCrowd.CREW); s.hand = _thing(s, "boom"); s.hand.remove_meta("at")
+	var cam := Vector3(-1.3, 0, z); _thing(s, "camera", cam, -PI / 2); _man(s, cam + Vector3(-0.62, 0, 0.05), -PI / 2, "act_camera", "trousers", CREW)
+	var bm := Vector3(0.45, 0, z + (0.35 if wall else 1.5)); s.boom_man = _man(s, bm, _to(bm, star), "act_boom", "trousers", CREW); s.hand = _thing(s, "boom"); s.hand.remove_meta("at")
 	var sb := Vector3(0.6, 0, z - 1.25 * k); _thing(s, "softbox", sb, _to(sb, star)); var hm := Vector3(3.9 * k, 0, z + (0.2 if wall else 1.8)); _thing(s, "lamp", hm, _to(hm, star))
-	if not wall: _thing(s, "chair_dir", Vector3(-2.6, 0, 1.2), -PI / 2); _man(s, Vector3(-2.6, 0.02, 1.2), -PI / 2, "sit_sit", "shorts"); _thing(s, "cart", Vector3(-1.9, 0, 1.75), -PI / 2); _thing(s, "cases", Vector3(-3.6, 0, -0.9), 0.3); for q in 3: _man(s, Vector3(-3.4 + q * 0.8, 0, 2.6 + s.r.randf() * 0.5), _to(Vector3(-3.4 + q * 0.8, 0, 2.6), star), ["crossed", "phone", "hips"][q], "", CastCrowd.CREW if q else -1)
-	else: _thing(s, "cases", Vector3(-3.2, 0, z + 0.15), 0.0); _man(s, Vector3(-2.4, 0, z - 0.7), _to(Vector3(-2.4, 0, z - 0.7), star), "crossed", "", CastCrowd.CREW)
+	if not wall: _thing(s, "chair_dir", Vector3(-2.6, 0, 1.2), -PI / 2); _man(s, Vector3(-2.6, 0.02, 1.2), -PI / 2, "sit_sit", "shorts"); _thing(s, "cart", Vector3(-1.9, 0, 1.75), -PI / 2); _thing(s, "cases", Vector3(-3.6, 0, -0.9), 0.3); for q in 3: _man(s, Vector3(-3.4 + q * 0.8, 0, 2.6 + s.r.randf() * 0.5), _to(Vector3(-3.4 + q * 0.8, 0, 2.6), star), ["crossed", "phone", "hips"][q], "", CREW if q else -1)
+	else: _thing(s, "cases", Vector3(-3.2, 0, z + 0.15), 0.0); _man(s, Vector3(-2.4, 0, z - 0.7), _to(Vector3(-2.4, 0, z - 0.7), star), "crossed", "", CREW)
 	_thing(s, "cones", Vector3(3.6 * k, 0, z - 2.0 * k))
 	if not wall: _thing(s, "cones", Vector3(-3.6, 0, -2.0))
 	s.key = _lamp(s, star + Vector3(-0.8, 2.3, -0.7), Color(1.0, 0.92, 0.82), 0.0, 9.0); s.shut[1] = 4.6
@@ -327,26 +351,26 @@ static func _as_boom(l: Vector3, r: Vector3) -> Transform3D: var z := r - l; z =
 
 func _open_photo_shoot(s: Dictionary) -> void:
 	var m := Vector3(0, 0, -0.3 if s.kind == WALL else 0.4); var star := _man(s, m, -0.4, "hips" if s.r.randf() < 0.5 else "act_dance", "skirt"); star.phase = 0.0; var c := m + Vector3(-1.7 if s.kind == WALL else -1.5, 0, 0.0 if s.kind == WALL else -1.7); _man(s, c, _to(c, m), "act_film", "shorts"); star.yaw = _to(m, c) + 0.3
-	var q := m + Vector3(1.15, 0, -0.55); s.hold = _man(s, q, _to(q, m), "act_boom", "trousers", CastCrowd.CREW); s.hand = _thing(s, "reflector"); s.hand.remove_meta("at"); _thing(s, "stool", m + Vector3(-2.4, 0, 0.1), 0.4); _man(s, m + Vector3(-2.5, 0, -0.6), _to(m + Vector3(-2.5, 0, -0.6), m), "phone")
+	var q := m + Vector3(1.15, 0, -0.55); s.hold = _man(s, q, _to(q, m), "act_boom", "trousers", CREW); s.hand = _thing(s, "reflector"); s.hand.remove_meta("at"); _thing(s, "stool", m + Vector3(-2.4, 0, 0.1), 0.4); _man(s, m + Vector3(-2.5, 0, -0.6), _to(m + Vector3(-2.5, 0, -0.6), m), "phone")
 	if s.kind != WALL: _thing(s, "softbox", m + Vector3(1.6, 0, 1.0), _to(m + Vector3(1.6, 0, 1.0), m))
 func _run_photo_shoot(s: Dictionary, _d: float) -> void: _held(s, s.hand, s.hold, func(l: Vector3, r: Vector3) -> Transform3D: return Transform3D(Basis(Vector3.RIGHT, 0.35), (l + r) * 0.5 + Vector3(0, 0.05, -0.05)))
 
 func _open_wedding(s: Dictionary) -> void:                      # the sea behind the arch: the arch stands on the far side, guests with their backs to the road
 	_thing(s, "arch", Vector3(0, 0, 4.0), PI); _thing(s, "chairs", Vector3(0, 0, 4.0), PI); var k := 0
-	for x: float in [-0.42, 0.42]: _man(s, Vector3(x, 0.02, 3.35), PI / 2 * signf(x), "act_vows", "skirt" if x < 0.0 else "trousers", CastCrowd.BRIDE if x < 0.0 else CastCrowd.SUIT)
-	_man(s, Vector3(0, 0.02, 4.15), 0.0, "act_write", "trousers", CastCrowd.SUIT); _thing(s, "dress", Vector3(-0.42, 0.02, 3.35), -PI / 2)
+	for x: float in [-0.42, 0.42]: _man(s, Vector3(x, 0.02, 3.35), PI / 2 * signf(x), "act_vows", "skirt" if x < 0.0 else "trousers", BRIDE if x < 0.0 else SUIT)
+	_man(s, Vector3(0, 0.02, 4.15), 0.0, "act_write", "trousers", SUIT); _thing(s, "dress", Vector3(-0.42, 0.02, 3.35), -PI / 2)
 	for q: Vector2 in CastProps.wedding_seats():
 		k += 1; if s.r.randf() > 0.86: continue
-		var m := _man(s, Vector3(-q.x, 0.03, 4.0 - q.y), PI, "sit_sit", "skirt" if s.r.randf() < 0.45 else "trousers"); if s.r.randf() < 0.45 and people.crowd.bodies.size() > 0 and people.crowd.bodies[m.body].bottom == "trousers": m.col = people.crowd.dress(CastCrowd.SUIT)
-	for x: float in [-1.7, 1.7, 2.3]: _man(s, Vector3(x, 0.0, 3.6 + absf(x) * 0.12), _to(Vector3(x, 0, 3.6), Vector3(0, 0, 3.4)), "wait", "skirt" if x < 0.0 else "trousers", -1 if x < 0.0 else CastCrowd.SUIT)
-	_man(s, Vector3(-3.6, 0, 0.6), _to(Vector3(-3.6, 0, 0.6), Vector3(0, 0, 3.4)), "act_film", "trousers", CastCrowd.CREW)
+		var m := _man(s, Vector3(-q.x, 0.03, 4.0 - q.y), PI, "sit_sit", "skirt" if s.r.randf() < 0.45 else "trousers"); if s.r.randf() < 0.45 and people.crowd.bodies.size() > 0 and not people.crowd.bodies[m.body].female: m.body = _who(s, "trousers", SUIT)
+	for x: float in [-1.7, 1.7, 2.3]: _man(s, Vector3(x, 0.0, 3.6 + absf(x) * 0.12), _to(Vector3(x, 0, 3.6), Vector3(0, 0, 3.4)), "wait", "skirt" if x < 0.0 else "trousers", -1 if x < 0.0 else SUIT)
+	_man(s, Vector3(-3.6, 0, 0.6), _to(Vector3(-3.6, 0, 0.6), Vector3(0, 0, 3.4)), "act_film", "trousers", CREW)
 
 func _open_food_truck(s: Dictionary) -> void:
 	var look: int = s.seed % 3; var b := Vector3.ZERO; var yaw := PI / 2       # beside the road: the hatch (+x of the van) faces it
 	if s.kind == BAY: var at := _hold(s, 2); b = (at[0] + at[1]) * 0.5; yaw = 0.0
 	var fr := Transform3D(Basis(Vector3.UP, yaw), b if s.kind == BAY else Vector3(0, 0, 1.4)); _thing(s, "truck%d" % look, fr.origin, yaw); s.shut = [s.p, 2.0 if s.kind == BAY else 5.6]
 	var put := func(p: Vector3, ry: float, clip: String, who := "", dress := -1) -> Dictionary: return _man(s, fr * p, yaw + ry, clip, who, dress)
-	s.cook = put.call(Vector3(0.62, 0.76, 0.35), -PI / 2, "act_serve", "trousers", CastCrowd.COOK); put.call(Vector3(-0.15, 0.76, -0.75), PI / 2 + 0.3, "act_serve", "trousers", CastCrowd.COOK)
+	s.cook = put.call(Vector3(0.62, 0.76, 0.35), -PI / 2, "act_serve", "trousers", COOK); put.call(Vector3(-0.15, 0.76, -0.75), PI / 2 + 0.3, "act_serve", "trousers", COOK)
 	for k in 3 + s.r.randi() % 5: put.call(Vector3(1.95 + 0.12 * sin(k * 2.1), 0, 0.5 + k * 0.78 + s.r.randf() * 0.2), (0.0 if k else PI / 2) + s.r.randf_range(-0.25, 0.25), ["phone", "wait", "pockets", "chat", "look"][s.r.randi() % 5] if k else "coffee")
 	if s.kind != BAY:
 		for k in 2: var c := Vector3(3.6, 0, -2.0 - k * 1.9); var g: Vector3 = fr * c; _thing(s, "table", g); for j in 2 + s.r.randi() % 2: var a: float = j * 2.1 + s.r.randf(); var e := g + Vector3(cos(a), 0, sin(a)) * 0.72; _man(s, e, _to(e, g), "chat")
@@ -362,7 +386,7 @@ func _row_of_cars(s: Dictionary, kinds: Array, folk: int) -> void:
 	s.shut = [s.p + (s.b as Basis) * (at[-1] * 0.5 + Vector3(1.6, 0, 0)), 1.4]
 func _open_exotics(s: Dictionary) -> void:
 	_row_of_cars(s, ["hyper", "wedge", "gt", "roadster"], 4 + s.r.randi() % 4)
-	if ctx.night > 0.3: var p: Vector3 = Vector3(2.9, 0, 3.2); _thing(s, "podium", p, -PI / 2); _man(s, p + Vector3(0.75, 0, 0), PI / 2, "wait", "trousers", CastCrowd.SUIT)      # hotel drive: the car keepers' desk
+	if ctx.night > 0.3: var p: Vector3 = Vector3(2.9, 0, 3.2); _thing(s, "podium", p, -PI / 2); _man(s, p + Vector3(0.75, 0, 0), PI / 2, "wait", "trousers", SUIT)      # hotel drive: the car keepers' desk
 func _open_classics(s: Dictionary) -> void: _row_of_cars(s, ["classic", "roadster", "classic", "wedge"], 3 + s.r.randi() % 4)
 
 func _open_yoga(s: Dictionary) -> void:
@@ -373,13 +397,13 @@ func _open_yoga(s: Dictionary) -> void:
 func _open_market(s: Dictionary) -> void:                       # front tables towards the road
 	_thing(s, "market", Vector3(0, 0, 0.8), PI)
 	for t in 5:
-		var x := (t - 2) * 3.35; _man(s, Vector3(x + s.r.randf_range(-0.5, 0.5), 0, 0.6), 0.0, "act_serve" if t % 2 else "wait", "", CastCrowd.COOK if t % 2 else -1)
+		var x := (t - 2) * 3.35; _man(s, Vector3(x + s.r.randf_range(-0.5, 0.5), 0, 0.6), 0.0, "act_serve" if t % 2 else "wait", "", COOK if t % 2 else -1)
 		for k in 1 + s.r.randi() % 3: var p := Vector3(x + s.r.randf_range(-1.2, 1.2), 0, -1.35 - s.r.randf() * 0.7); _man(s, p, PI + s.r.randf_range(-0.5, 0.5) if s.r.randf() < 0.7 else s.r.randf_range(-1.4, 1.4), ["look", "chat", "wait", "phone", "coffee"][s.r.randi() % 5])
 	s.shut[1] = 8.8
 
 func _open_beach_party(s: Dictionary) -> void:
 	_thing(s, "decks", Vector3(0, 0, 2.6), PI); for x: float in [-2.9, 2.9]: _thing(s, "speaker", Vector3(x, 0, 2.2), PI)
-	_man(s, Vector3(0, 0, 3.4), 0.0, "act_serve", "", CastCrowd.CREW); for k in 2: _thing(s, "bulbs", Vector3(-3.0 + k * 6.0, 3.0, 1.2), 0.0, false)
+	_man(s, Vector3(0, 0, 3.4), 0.0, "act_serve", "", CREW); for k in 2: _thing(s, "bulbs", Vector3(-3.0 + k * 6.0, 3.0, 1.2), 0.0, false)
 	for x: float in [-6.0, 0.0, 6.0]: _thing(s, "pole", Vector3(x, 0, 1.2))
 	for k in 20 + s.r.randi() % 10: var p := Vector3(s.r.randf_range(-4.4, 4.4), 0, s.r.randf_range(-3.6, 1.2)); var m := _man(s, p, _to(p, Vector3(0, 0, 2.6)) + s.r.randf_range(-0.9, 0.9), ["act_dance", "act_dance", "act_dance", "act_clap", "act_film", "chat"][s.r.randi() % 6]); if m.clip == "act_dance": m.phase = s.r.randi() % 3 * 0.667
 	s.lamp = _lamp(s, Vector3(0, 2.6, 1.0), Color(1.0, 0.45, 0.6), 0.0, 10.0)
