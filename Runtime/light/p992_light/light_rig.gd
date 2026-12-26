@@ -397,7 +397,7 @@ func _update(dt: float) -> void:
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	var dark := lamp_level * smoothstep(-2.0, -7.0, alt)      # not at sunset: that blue is the hour's own
 	_set_light(moon, md, unlit(tm, lens.balance, unlit_grey) * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
-	var low := unlit(Vector3.ONE, lens.balance, 1.0) * Vector3(1.06, 1.0, 0.90); var high := unlit(Vector3.ONE, lens.balance, unlit_grey)      # by the horizon the city's lamps, a warm grey; above it a trace of blue
+	var low := unlit(Vector3.ONE, lens.balance, 1.0) * Vector3(1.03, 1.02, 0.90); var high := unlit(Vector3.ONE, lens.balance, unlit_grey) * Vector3(0.96, 1.01, 1.0)      # by the horizon the city's lamps, a warm grey; above it a trace of blue
 	low /= low.dot(LUMA)
 	sky_mat.set_shader_parameter("unlit_low", Vector4(low.x, low.y, low.z, dark * minf(unlit_grey * 1.1, 1.0))); sky_mat.set_shader_parameter("unlit_high", high)
 	var g := grade(alt, closed, w.rain, vis, eye) if grade_on else {"contrast": 1.25, "veil": 0.035, "colour": 1.25}
