@@ -367,8 +367,9 @@ var _heat_in := 0.0
 func _govern(delta: float) -> void:
 	_heat_in -= delta
 	if _heat_in <= 0.0: _heat_in = 10.0; governor.heat = int(maxf(0.0, Mac.ask(Mac.THERMAL))); if resumes > 0 or elapsed > 60.0: governor.remember(GOVERNOR_FILE)
-	governor.waiting = quality.waiting()
+	governor.waiting = quality.waiting(); governor.arriving = quality.late and not quality.settled()
 	var scale := get_viewport().scaling_3d_scale; var r := governor.observe(governor.cost(gpu_ms(), cpu_ms(), delta * 1000.0), delta, scale, Presets.FLOOR, 1.0)
+	quality.late = governor.pressed
 	if r.has("scale"): quality.resize(r.scale, r.scale < scale)
 	if r.has("rung"): _climb(r.rung)
 	if r.has("pace"): Engine.max_fps = Pace.limit(governor.pace())

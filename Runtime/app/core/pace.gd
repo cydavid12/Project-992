@@ -15,4 +15,4 @@ func step(real: float) -> float:
 
 ## The engine's limit for a time per picture. One more than wanted: the engine's timer is then a little early and the display's own beat decides (its Metal
 ## driver also asks for each picture to stay at least 1 / max_fps). With exactly 30 the two clocks drift apart, and each time they cross pictures stay 1 or 3 refreshes.
-static func limit(ms: float) -> int: return roundi(1000.0 / ms) + 1
+static func limit(ms: float) -> int: return floori(1000.0 / ms + 0.01) + 1

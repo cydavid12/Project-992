@@ -6,6 +6,7 @@ class_name Quality extends RefCounted
 const RATE := {"lod": 0.1, "sun": 8.0, "radius": 25.0, "ssr": 3.0, "leaves": 0.015, "crowd": 0.02}      # per second
 const GRAIN := {"lod": 0.05, "sun": 4.0, "radius": 25.0, "ssr": 1.0, "leaves": 0.02, "crowd": 0.05}      # smallest change worth writing: each costs the owner of the setting a refit
 const SWITCHED := ["atlas", "ssao", "contact", "fall", "soft", "light", "cover"]
+const HURRY := 3.0                   # while pictures come late the slides down go so much faster: still seconds each, but the ladder has to arrive
 const GAP_S := 2.0; const DOWN_S := 4.0; const UP_S := 60.0; const SIZE_S := 60.0
 var main: Node3D
 var view: Viewport                   # whose picture it is
@@ -14,6 +15,7 @@ var now := {}                        # as they are, written or not
 var size_goal := 0.0                 # 0: leave the render size alone
 var hidden := false                  # the next step cannot be seen
 var _set := {}                       # what was written last
+var late := false                    # the governor says pictures come late
 var _share := 1.0; var _queue: Array[String] = []; var _is := {}; var _gap := 0.0; var _size_in := 0.0
 
 ## A preset at once: start, pictures, tests, a choice by hand.
@@ -25,6 +27,7 @@ func jump(name: String, upscale := "auto") -> void:
 func glide(rung: int) -> void:
 	var name: String = Presets.ORDER[Presets.tier_of(rung)]; var richer := Presets.ORDER.find(name) > Presets.ORDER.find(_is.get("light", name)); var was := _queue.size()
 	_aim(name, Presets.values(rung))
+	if late and _size_in == INF: size_goal = 0.0      # a larger picture asked for in better times is off
 	if not richer: _gap = clampf(_gap, 0.0, DOWN_S)
 	elif _queue.size() > was: _gap = UP_S
 
@@ -34,9 +37,13 @@ func renew() -> void: _set.clear()
 ## speed_plan.gd's own cut comes on top.
 func set_leaf_share(s: float) -> void: _share = s; _set.erase("leaves")
 
-func resize(scale: float, smaller: bool) -> void: size_goal = scale; _size_in = SIZE_S if smaller else INF
+func resize(scale: float, smaller: bool) -> void:
+	_size_in = minf(_size_in, SIZE_S) if smaller and size_goal > 0.0 else SIZE_S if smaller else INF      # asked again: the minute goes on, it does not begin anew
+	size_goal = scale
 func waiting() -> bool: return size_goal > 0.0 or not _queue.is_empty()
-func settled() -> bool: return not waiting() and goal.keys().all(func(k: String) -> bool: return is_equal_approx(goal[k], now.get(k, INF)))
+## Slides still under way: what they save is not in the measured time yet.
+func sliding() -> bool: return not goal.keys().all(func(k: String) -> bool: return is_equal_approx(goal[k], now.get(k, INF)))
+func settled() -> bool: return not waiting() and not sliding()
 
 func _aim(name: String, values: Dictionary) -> void:
 	goal = values; _queue.clear()
@@ -49,7 +56,7 @@ static func _value(k: String, name: String) -> Variant:
 	return {"atlas": p.shadow, "ssao": p.ssao, "contact": p.contact, "fall": name == "battery", "soft": p.soft, "light": name, "cover": p.leaves}[k]
 
 func step(delta: float) -> void:
-	for k: String in goal: now[k] = goal[k] if hidden or not now.has(k) else move_toward(now[k], goal[k], RATE[k] * delta)
+	for k: String in goal: now[k] = goal[k] if hidden or not now.has(k) else move_toward(now[k], goal[k], RATE[k] * delta * (HURRY if late else 1.0))
 	_gap -= delta
 	if hidden:
 		while not _queue.is_empty(): _switch(_queue.pop_front())

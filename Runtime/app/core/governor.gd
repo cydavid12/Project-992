@@ -16,6 +16,8 @@ var ceiling := 3
 var changes := 0
 var heat := 0                        # the Mac's own word: from 1 on nothing gets richer
 var waiting := false                 # a switch or a new size has been decided but waits for a hidden moment
+var arriving := false                # the last cut is still sliding in: its saving is not in the clock yet
+var pressed := false                 # the last look found the frame too long
 var pace_ms := 0.0                   # 0: the target; else the longer, even time per picture
 var refresh_hz := 60.0
 var extra_ms := 0.0                  # work of the graphics chip outside the main picture (sky, sea, probes), seen only while frames are late
@@ -48,7 +50,8 @@ func observe(work_ms: float, delta: float, scale: float, lo: float, hi: float) -
 	_good = _good + WINDOW * target_ms / 1000.0 if load_ < ROOM and missed < 0.05 and heat < 1 else 0.0
 	if _hold > 0.0: return {}
 	# The median, so one long frame (a tile, another app) changes nothing. Late frames count only when our own work could be the reason.
-	if load_ > LATE or missed > 0.08 and load_ > 0.85: return _less(load_, mid, scale, lo)
+	pressed = load_ > LATE or missed > 0.08 and load_ > 0.85
+	if pressed: return {} if arriving and (load_ < 1.2 or rung == 0) else _less(load_, mid, scale, lo)      # a little late: first see what the last cut brings
 	_stuck = 0
 	if _good > 12.0 and _no_climb <= 0.0:
 		_good = 0.0; var next := rung + 1; var slide := Presets.tier_of(next) == tier
@@ -65,8 +68,9 @@ func _less(load_: float, mid: float, scale: float, lo: float) -> Dictionary:
 	_no_climb = _wait; _good = 0.0
 	if rung > 0:
 		rung = maxi(0, rung - (Presets.STEPS.size() + 1 if load_ > 1.5 else 3 if load_ > 1.2 else 1)); return _changed({"rung": rung, "tier": _tier()}, 3.0 if load_ > 1.2 else 6.0)
-	if scale > lo + 0.005: return _changed({"scale": maxf(lo, scale * clampf(sqrt(0.85 / load_), 0.8, 0.95))}, 4.0)
-	_stuck = _stuck + 1 if load_ > UNEVEN else 0
+	if scale > lo + 0.005: return _changed({"scale": maxf(lo, scale * minf(sqrt(0.85 / load_), 0.95))}, 4.0)      # all of it at once: each new size shows
+	# Slower and even also when it costs little: a 120 Hz display has 24 steady pictures between 30 and 20.
+	_stuck = _stuck + 1 if load_ > UNEVEN or load_ > 1.06 and even(mid, refresh_hz, target_ms) < mid * 1.2 else 0
 	if _stuck >= 4: _stuck = 0; pace_ms = even(mid, refresh_hz, target_ms); return _changed({"pace": pace_ms}, 10.0) if pace_ms > target_ms * 1.1 else _changed({}, 10.0)
 	return {}
 

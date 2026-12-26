@@ -160,7 +160,7 @@ func _send(n: MultiMeshInstance3D, q: PackedFloat32Array) -> void:
 static func group(n: GeometryInstance3D, small: float) -> int:
 	var s := String(n.name)
 	if s == "ground": return SUN_ONLY
-	if s.begins_with("houses") or s == "b": return CITY      # also houses_0 ..., once a tile's houses come in cells
+	if s.begins_with("houses") or s == "b": return CITY
 	if "lamp_" in s or s.begins_with("bridge"): return 0
 	if String(n.get_parent().name).begins_with("fx_"): return SUN_ONLY
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0

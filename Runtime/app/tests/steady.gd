@@ -20,16 +20,19 @@ func _ladder() -> void:
 		var low := Presets.values(Presets.rung_of(t)); var last := Presets.values(Presets.rung_of(t) + 1); ok(low == last, "when the preset changes all slides have already arrived"); ok(Presets.tier_of(Presets.rung_of(t) + 1) == t + 1, "and that rung is still the richer preset")
 
 ## A scripted machine: `base(t)` ms at balanced and 0.67, each rung between two presets worth 4 percent, the switched settings 12, a chip that wavers by 4 percent. `hi`: 0.67 as long as no hidden moment allows a new size.
-func _drive(base: Callable, seconds: float, start := 1, hitch_every := 0.0, heat := 0, ceiling := 2, extra := 0.0, hi := 0.67) -> Dictionary:
-	var g := Governor.new(); g.ceiling = ceiling; g.tier = start; g.heat = heat; var scale := 0.67; var t := 0.0; var late := 0.0; var worst := 0.0; var run := 0.0; var rng := RandomNumberGenerator.new(); rng.seed = 7; var low := 1.0; var next_hitch := hitch_every
+func _drive(base: Callable, seconds: float, start := 1, hitch_every := 0.0, heat := 0, ceiling := 2, extra := 0.0, hi := 0.67, hz := 60.0) -> Dictionary:
+	var g := Governor.new(); g.refresh_hz = hz; g.ceiling = ceiling; g.tier = start; g.heat = heat; var scale := 0.67; var t := 0.0; var late := 0.0; var worst := 0.0; var run := 0.0; var rng := RandomNumberGenerator.new(); rng.seed = 7; var low := 1.0; var next_hitch := hitch_every
 	var ups := 0; var last := g.rung; var paces := []; var most := g.rung; var quick := 1e9; var changed := 0.0
+	# As in the app a rung is not there at once: its slide takes about 20 s, 7 when pictures come late.
+	var there := float(g.rung)
 	while t < seconds:
-		var share := pow(1.04, g.rung - Presets.rung_of(1)) * pow(1.12, g.tier - 1)
+		var share := pow(1.04, there - Presets.rung_of(1)) * pow(1.12, Presets.tier_of(ceili(there - 0.001)) - 1)
 		var gpu: float = base.call(t) * share * pow(scale / 0.67, 1.6) * rng.randf_range(0.96, 1.04); var whole := gpu + extra
 		var dt := maxf(whole, g.pace()) / 1000.0
 		if hitch_every > 0.0 and t > next_hitch: next_hitch += hitch_every; dt = 0.12; gpu = 90.0
 		t += dt; if t > 60.0 and whole > g.pace() * 1.02: late += dt; run += dt; worst = maxf(worst, run)
 		else: run = 0.0
+		there = move_toward(there, g.rung, dt / (7.0 if g.pressed else 20.0)); g.arriving = g.pressed and there != g.rung
 		var r := g.observe(g.cost(gpu, 6.0, dt * 1000.0), dt, scale, Presets.FLOOR, hi)
 		if r.has("scale"): scale = r.scale; low = minf(low, scale)
 		if r.has("pace"): paces.append(snappedf(r.pace, 0.1))
@@ -61,11 +64,12 @@ func _heat() -> void:
 func _even() -> void:
 	ok(is_equal_approx(Governor.even(30.0, 60.0, 33.333), 33.333) or absf(Governor.even(30.0, 60.0, 33.333) - 33.333) < 0.01, "fits: the target"); ok(absf(Governor.even(41.0, 60.0, 33.333) - 50.0) < 0.01 and absf(Governor.even(41.0, 120.0, 33.333) - 50.0) < 0.01 and absf(Governor.even(39.0, 120.0, 33.333) - 41.667) < 0.01, "too slow: whole refreshes")
 	ok(Pace.limit(33.333) == 31 and Pace.limit(50.0) == 21, "the engine's timer stays ahead of the display")
-	for hz: float in [60.0, 120.0]: for ms: float in [33.333, 50.0]:
-		var one := 1000.0 / hz; var shown := ceilf(1000.0 / Pace.limit(ms) / one - 1e-6) * one; ok(absf(shown - ms) < 0.01, "shown for exactly %s ms at %s Hz (%s)" % [ms, hz, shown])
+	for hz: float in [60.0, 120.0]: for k in range(roundi(hz / 30.0), roundi(hz / 11.0) + 1):
+		var one := 1000.0 / hz; var ms := one * k; var shown := ceilf(1000.0 / Pace.limit(ms) / one - 1e-6) * one; ok(absf(shown - ms) < 0.01, "shown for exactly %s ms at %s Hz (%s)" % [ms, hz, shown])
 	var r := _drive(func(_t: float) -> float: return 80.0, 600.0); ok(r.rung == 0 and is_equal_approx(r.scale, Presets.FLOOR) and r.paces.size() >= 1 and r.late < 0.1, "far too slow: everything given, then an even slower pace, never fewer pixels %s" % r)
 	r = _drive(func(t: float) -> float: return 80.0 if t < 300.0 else 20.0, 900.0); ok(absf(r.paces[-1] - 33.3) < 0.1 and r.late < 0.1, "and back to 30 when it fits again %s" % r)
 	r = _drive(func(_t: float) -> float: return 58.0, 600.0); ok(r.paces.is_empty(), "slightly too slow: no lower pace %s" % r)
+	r = _drive(func(_t: float) -> float: return 58.0, 600.0, 1, 0.0, 0, 2, 0.0, 0.67, 120.0); ok(r.paces.size() == 1 and absf(r.paces[0] - 41.7) < 0.1, "at 120 Hz there is an even 24 in between %s" % r)
 
 func _memory() -> void:
 	var file := OS.get_cache_dir().path_join("p992-governor.cfg"); DirAccess.remove_absolute(file); var g := Governor.new(); g.recall(file); ok(g.rung == Presets.rung_of(1), "no file: balanced")
@@ -105,6 +109,10 @@ func _slides() -> void:
 	m.preset_name = "balanced"; q.glide(g); switches.clear(); walk.call(20.0); ok(switches.is_empty() and q.waiting(), "richer: waits for a hidden moment"); q.hidden = true; walk.call(0.05); ok(q.settled() and m.rig.q == "medium" and m.rig.far == 220.0, "and then does all at once")
 	q.resize(0.8, false); walk.call(300.0); ok(q.waiting(), "a richer render size never comes while the picture is seen")
 	q.hidden = true; q.step(0.0); ok(is_equal_approx(q.view.scaling_3d_scale, 0.8), "but in a hidden moment"); q.resize(0.7, true); walk.call(50.0); ok(is_equal_approx(q.view.scaling_3d_scale, 0.8), "a smaller one waits a minute for such a moment"); walk.call(12.0); ok(is_equal_approx(q.view.scaling_3d_scale, 0.7), "and then comes anyway")
+	q.resize(0.8, false); q.hidden = true; q.step(0.0); for i in 13: q.resize(0.7, true); walk.call(5.0)
+	ok(is_equal_approx(q.view.scaling_3d_scale, 0.7), "asked for again and again a smaller size still comes after a minute")
+	q.resize(0.8, false); q.late = true; q.glide(g - 6); var took := 0.0; while q.sliding() and took < 60.0: took += 1.0 / 30.0; q.step(1.0 / 30.0)
+	ok(q.size_goal == 0.0 and took < 13.0 and took > 5.0, "pictures late: a larger size is off, all slides are there in %.1f s" % (took))
 	q.view.free(); m.free()
 
 func _steps() -> void:
