@@ -278,8 +278,8 @@ def exhausts(sh, xs, z, r=.032, y=None):
     if sh.lod == 2:
         return
     p = sh.front(abs(xs[0]), z + .07, "tail")[0][0] if hasattr(sh, "front") else surf_point(sh, xs[0], z + .06, "tail")[0]
-    y = p[1] - .005 if y is None else y
-    t = lathe([(.16, r * .9), (0, r), (-.003, r * .97), (0, r * .9), (.14, r * .85)], "Chrome", 24 if sh.lod == 0 else 10, "y")
+    y = p[1] + .07 if y is None else y                           # the bumper draws in below: the tip ends under it, not behind it
+    t = lathe([(.16, r * .9), (0, r), (-.003, r * .97), (0, r * .9), (.14, r * .85)], "Chrome2", 24 if sh.lod == 0 else 10, "y")
     a = fix_out(t)
     c = _disc(0, r, "Gap", 20).moved((0, .06, 0), rot("z", -np.pi / 2))
     for x in xs:

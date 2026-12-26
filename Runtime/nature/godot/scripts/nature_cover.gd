@@ -18,7 +18,7 @@ func set_quality(d: float, r: float) -> void:
 	density = d; _want = r; if pool.is_empty(): _set_reach(r)
 func _set_reach(r: float) -> void: reach = r; last = Vector2i(1 << 30, 0); RenderingServer.global_shader_parameter_set("nature_reach", r)
 ## key: any id. corner: world position of the tile's corner (doubles in GDScript floats). mask: RGBA8 image texture, height: RF texture with one texel every height_step metres, relative to corner.y
-func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1., im: Image = null) -> void:
+func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1., im: Image = null, read := {}) -> void:
 	var mats := []; for L in LAYERS:
 		var sp: String = L[0].replace("{wild}", wild); var d: Dictionary = Nature.info()["_materials"]["leaf." + sp].p; var pair := []
 		for whole in [false, true]:
@@ -26,10 +26,12 @@ func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: floa
 			for k in d: if k != "card": m.set_shader_parameter(k, Color(d[k]) if d[k] is String else d[k])
 			for q in [["mask", mask], ["height_map", height], ["height_step", height_step], ["tile_rect", Vector4(corner_x, corner_z, size, size)], ["tile_y", corner_y], ["want", L[5]], ["lod_range", Vector2(L[2], L[3])], ["ends", L[7]], ["lawn_wear", wear]]: m.set_shader_parameter(q[0], q[1])
 		mats.append(pair)
-	if im == null: im = mask.get_image()          # reading a texture back waits for the graphics chip: give the picture itself while driving
+	if read.is_empty(): read = digest(im if im else mask.get_image())          # reading a texture back waits for the graphics chip: give the picture itself while driving, or better its digest
+	tiles[key] = {occ = read.occ, px = read.px, full = read.full, r = Rect2(corner_x, corner_z, size, size), m = mats, wild = wild, y = corner_y}; last = Vector2i(1 << 30, 0)
+## What the cells ask of a mask picture. Some milliseconds for one of 1024 x 1024, so nature_world.gd has a worker thread do it.
+static func digest(im: Image) -> Dictionary:
 	im = im.duplicate(); im.convert(Image.FORMAT_RGBA8); if im.has_mipmaps(): im.clear_mipmaps()
-	var full := im.get_data(); var px := im.get_width(); im.resize(64, 64, Image.INTERPOLATE_TRILINEAR); var occ := im.get_data()          # 4 m cells: which channels are used at all
-	tiles[key] = {occ = occ, px = px, full = full, r = Rect2(corner_x, corner_z, size, size), m = mats, wild = wild, y = corner_y}; last = Vector2i(1 << 30, 0)
+	var full := im.get_data(); var px := im.get_width(); im.resize(64, 64, Image.INTERPOLATE_TRILINEAR); return {full = full, px = px, occ = im.get_data()}          # occ: 4 m cells, which channels are used at all
 func remove_tile(key) -> void: tiles.erase(key); last = Vector2i(1 << 30, 0)
 static func cell_mesh(sp: String, lod: int, per_m2: float, seed: int, CELL: float) -> MultiMesh:
 	var key := "%s%d_%.1f_%d_%d" % [sp, lod, per_m2, seed, CELL]

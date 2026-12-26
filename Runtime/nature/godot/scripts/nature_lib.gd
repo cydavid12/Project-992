@@ -48,11 +48,31 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = kind
 	_mats[key] = m; return m
 
+## Another copy of a mesh, for another material. Read from the file again and never `duplicate()`: the engine keeps a mesh on the graphics chip only, and a copy fetched it back buffer by
+## buffer, each time after everything in flight was drawn: a palm has nine buffers and five copies, and a new kind on the way stopped the picture that often.
+static var _spare := {}; static var _lock := Mutex.new()          # "liveoak_0_2" -> copies a worker thread has read already
+static func _own(key: String) -> ArrayMesh:
+	_lock.lock(); var l: Array = _spare.get(key, []); var m: ArrayMesh = l.pop_back() if not l.is_empty() else null; _lock.unlock()
+	return m if m else ResourceLoader.load(HOME + "mesh/%s.res" % key, "ArrayMesh", ResourceLoader.CACHE_MODE_IGNORE) as ArrayMesh
+## Reads the copies all sets of a kind ("liveoak|0") will ask for (NatureField._node). May run on a worker thread; does a kind once.
+static var _read := {}; static var _hold := {}
+static func prepare(k: String) -> void:
+	_lock.lock(); var done := _read.has(k); _read[k] = true; _lock.unlock()
+	if done or not info().has(k.get_slice("|", 0)): return
+	var I: Dictionary = info()[k.get_slice("|", 0)]; var want := [0, 1, 2] + ([4] if I.has("mid") else []) + ([2] if I.height > .3 else []) + ([int(I.get("shade", 2))] if I.height > .3 and int(I.get("shade", 2)) != 2 else [])
+	for l: int in want:
+		var key := k.replace("|", "_") + "_%d" % l; if not ResourceLoader.exists(HOME + "mesh/%s.res" % key): continue
+		var m := ResourceLoader.load(HOME + "mesh/%s.res" % key, "ArrayMesh", ResourceLoader.CACHE_MODE_IGNORE)
+		var look := []          # the pictures and programs its materials will ask for, so that the main thread finds them in memory
+		for i in m.get_surface_count(): var d: Dictionary = info()["_materials"].get(m.surface_get_name(i), {}); for t: String in d.get("t", {}).values(): look.append(load(HOME + "tex/%s.res" % t))
+		_lock.lock(); _hold[key] = look; if not _spare.has(key): _spare[key] = []
+		_spare[key].append(m); _lock.unlock()
+	if I.has("imp"): var l := []; for q in ["a", "n", "s"]: l.append(load(HOME + "tex/imp_%s_%s.res" % [k.replace("|", "_"), q])); _lock.lock(); _hold[k] = l; _lock.unlock()
+
 static func mesh(sp: String, variant: int, lod: int, bake := 0, shadow := false, fade := true) -> Mesh:
 	var key := "%s_%d_%d" % [sp, variant, lod]; var k2 := key + ("b%d" % bake if bake else "") + ("s" if shadow else "") + ("" if fade else "w")
 	if not _mesh.has(k2):
-		var m: ArrayMesh = load(HOME + "mesh/%s.res" % key)
-		if bake or shadow or not fade: m = m.duplicate()
+		var m: ArrayMesh = _own(key) if bake or shadow or not fade else load(HOME + "mesh/%s.res" % key)
 		for s in m.get_surface_count(): m.surface_set_material(s, material(m.surface_get_name(s), sp, lod, bake, shadow, fade))
 		_mesh[k2] = m
 	return _mesh[k2]

@@ -64,7 +64,10 @@ OVER = {"e5edafa1": dict(style="deco", body="#f3f1ea", accent="#b9c7cc", accent2
 def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
-    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); out.update(_downtown(B, set(taken) | set(out))); return out
+    from . import collins      # 41st Street, Indian Creek Drive, Collins Avenue, km 25.3 to 29.7
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); mid = collins.auto(B, street_of, set(taken) | set(out)); out.update(mid)
+    if mid: out.update(collins.behind(B, set(taken) | set(out)))
+    out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); out.update(collins.grouped(_downtown(B, set(taken) | set(out)))); return out
 
 
 def mass(b, parts, front, np):
