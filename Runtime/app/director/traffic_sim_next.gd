@@ -3,15 +3,17 @@ extends RefCounted
 ## Nobody enters a junction without holding a reservation for the turn: free of crossing vehicles, right of way respected, and room to leave.
 const Graph := preload("road_graph.gd")
 const Seeds := preload("seeds.gd")
+const Rare := preload("rare.gd")
 const DT := 0.1
 const CAP := 128
 const GUESTS := 16                       # places for vehicles and obstacles that others draw (slots CAP and up)
 const KINDS := {   # length, width, acceleration
 	"compact": [4.0, 1.75, 1.5], "hatch": [4.3, 1.8, 1.5], "sedan": [4.8, 1.85, 1.5], "estate": [4.8, 1.85, 1.4], "suv": [4.7, 1.9, 1.4], "suv_large": [5.1, 2.0, 1.4], "kei": [3.4, 1.48, 1.3], "kei_van": [3.4, 1.48, 1.2],
 	"taxi_yellow": [4.9, 1.85, 1.6], "taxi_suv": [4.8, 1.9, 1.6], "taxi_black": [4.5, 1.8, 1.4], "taxi_cream": [4.8, 1.85, 1.5], "van": [5.3, 2.0, 1.2], "delivery_van": [6.6, 2.2, 1.1], "box_truck": [8.0, 2.4, 0.9],
-	"city_bus": [12.0, 2.55, 0.9], "coach": [12.0, 2.55, 0.8], "scooter": [1.9, 0.75, 1.8], "motorcycle": [2.2, 0.8, 2.2], "exotic_mid": [4.5, 1.95, 2.5], "exotic_gt": [4.7, 1.95, 2.5]}
+	"city_bus": [12.0, 2.55, 0.9], "coach": [12.0, 2.55, 0.8], "scooter": [1.9, 0.75, 1.8], "motorcycle": [2.2, 0.8, 2.2], "exotic_mid": [4.6, 2.0, 2.5], "exotic_gt": [4.8, 2.0, 2.5],
+	"exotic_open": [5.45, 2.0, 1.8], "classic": [5.65, 2.0, 1.2], "offroad": [5.4, 2.15, 1.3], "limo": [8.0, 1.95, 1.0]}      # the rare six: numbers of rare.gd
 const REGION := {
-	"miami": {"sedan": 20, "suv": 26, "suv_large": 14, "compact": 7, "hatch": 5, "van": 6, "delivery_van": 5, "box_truck": 3, "city_bus": 3, "motorcycle": 3, "scooter": 3, "exotic_mid": 1, "exotic_gt": 1},
+	"miami": {"sedan": 20, "suv": 26, "suv_large": 14, "compact": 7, "hatch": 5, "van": 6, "delivery_van": 5, "box_truck": 3, "city_bus": 3, "motorcycle": 3, "scooter": 3, "exotic_mid": 0.72, "exotic_gt": 0.72, "exotic_open": 0.66, "classic": 0.46, "offroad": 0.52, "limo": 0.2},      # rare ones together 1 in 30, see rare.gd
 	"new-york": {"taxi_yellow": 14, "taxi_suv": 12, "sedan": 18, "suv": 22, "suv_large": 9, "compact": 3, "van": 6, "delivery_van": 7, "box_truck": 5, "city_bus": 4, "motorcycle": 1, "scooter": 2, "exotic_mid": 0.5},
 	"tokyo": {"kei": 18, "kei_van": 12, "taxi_black": 16, "compact": 16, "sedan": 10, "van": 9, "delivery_van": 7, "box_truck": 5, "city_bus": 3, "scooter": 5, "motorcycle": 2, "exotic_mid": 0.5},
 	"dubai": {"suv_large": 26, "suv": 20, "sedan": 24, "taxi_cream": 10, "van": 5, "delivery_van": 4, "box_truck": 3, "city_bus": 3, "exotic_mid": 3, "exotic_gt": 3},
@@ -19,7 +21,7 @@ const REGION := {
 	"norway": {"estate": 26, "suv": 28, "hatch": 16, "van": 10, "sedan": 10, "box_truck": 5, "coach": 4, "exotic_mid": 1, "exotic_gt": 1}, "iceland": {"suv_large": 32, "suv": 28, "hatch": 14, "van": 12, "coach": 6, "box_truck": 6, "exotic_mid": 1, "exotic_gt": 1},
 	"swiss-alps": {"estate": 24, "suv": 22, "hatch": 22, "sedan": 12, "coach": 7, "van": 7, "motorcycle": 4, "exotic_mid": 2, "exotic_gt": 2}}
 const EGO_LEN := 4.57
-const TALL := {"suv_large": 1.86, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
+const TALL := {"suv_large": 1.86, "offroad": 2.12, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
 const VIEW := 4.2               # metres more that whoever follows the Porsche leaves: there the camera stands (chase_camera.gd: 7.2 m behind its middle)
@@ -1900,8 +1902,12 @@ func parked_look(e: int, n: int) -> Array:
 	if k != null and k[0] and now - k[3] < 7200.0:
 		return [k[1], k[2]]
 	var t: Dictionary = REGION.get(g.slug, REGION["miami"])
+	if g.slug == "miami":                                     # rare ones by the street, everyday ones by the table
+		var slot := int(hour / 3.0); var odd := Rare.parked(_klass(e), slot * 3.0 + 1.5, Seeds.at(e, n, 101 + slot), Seeds.at(e, n, 121 + slot))
+		if odd != "": return [odd, int(Seeds.at(e, n, 60 + slot) * 2147483000.0)]
 	var small := ["compact", "hatch", "sedan", "estate", "suv", "suv_large", "kei", "kei_van", "van", "exotic_gt"]
 	var x := 0.0
+	if g.slug == "miami": small.erase("exotic_gt")
 	for q in small:
 		x += t.get(q, 0.0)
 	var u := Seeds.at(e, n, 33 + int(hour / 3.0)) * x
@@ -2214,12 +2220,22 @@ func _draw_kind(e: int) -> String:
 	var w := PackedFloat32Array()
 	for k in t:
 		var x: float = t[k]
-		if (k == "city_bus" or k == "coach" or k == "box_truck") and (g.edge_class[e] >= 10 or g.edge_speed[e] > 25.0):
+		if (k == "city_bus" or k == "coach" or k == "box_truck" or k == "limo") and (g.edge_class[e] >= 10 or g.edge_speed[e] > 25.0):
 			x *= 0.1
 		if k == "scooter" and g.edge_speed[e] > 17.0:
 			x = 0.0
+		if g.slug == "miami" and Rare.KINDS.has(k):
+			x *= Rare.times(_klass(e), hour)
 		w.append(x)
 	return t.keys()[Seeds.pick(rng, w)]
+
+
+var _klass_of := {}
+func _klass(e: int) -> String:                                # kind of street, looked up once per road name
+	var n: int = g.edge_name[e]
+	if not _klass_of.has(n):
+		_klass_of[n] = Rare.Busy.street_class(g.names[n])
+	return _klass_of[n]
 
 
 ## Pose for drawing at `u` (0..1) between the last two ticks: position of the middle of the rear axle on the road, and yaw (Godot, -Z forward).

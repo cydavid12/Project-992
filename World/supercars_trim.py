@@ -269,6 +269,8 @@ def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
               (lambda Q: rbox(Q, hd + [0, .128, .056], (.066, .055, .006), .005, G.rot("x", -.16)), "Cap")]
     else:
         f.append((lambda Q: np.maximum(ell(Q, hd + [0, -.018, .040], (.086, .104, .098)), (Q[:, 1] - hd[1] - .055) * .6 - (Q[:, 2] - hd[2] - .06) * .6), "Hair"))
+    if look == "long":                          # to the shoulders, blown back a little by the wind
+        f += [(lambda Q: ell(Q, hd + [0, -.070, -.045], (.094, .062, .125), G.rot("x", .30)), "Hair"), (lambda Q: ell(Q, hd + [0, -.105, -.135], (.082, .050, .085), G.rot("x", .55)), "Hair")]
     g = _sculpt(f, hd - .20, hd + .22, .0085 if lod == 0 else .02, k=.012, refine=False)
     if lod == 0:   # sunglasses
         for s in (-1, 1):
@@ -276,6 +278,23 @@ def figure(x, ys, zs, hands, look="cap", lod=0, lean=.40):
             g.add(G.tube([hd + [s * .062, .076, .028], hd + [s * .079, .0, .024]], .003, "Visor", n=5))
         g.add(G.tube([hd + [-.012, .098, .028], hd + [.012, .098, .028]], .003, "Visor", n=5))
     return m.add(g)
+
+
+def dressed(m, zs, top="Shirt"):
+    """Driver or passenger of an open car in summer clothes: bare hands, a light top, dark trousers."""
+    z = m.V[m.F].mean(1)[:, 2]
+    m.M[m.M == mid("Glove")] = mid("Skin")
+    m.M[(m.M == mid("Suit")) & (z > zs + .06)] = mid(top)
+    return m
+
+
+def passenger(x, ys, zs, look="long", top="Shirt2", lod=0, arm=None, lean=.40):
+    """Somebody who does not drive: hands in the lap, or one arm on the door (arm = the point it rests on)."""
+    s = np.sign(x)
+    lap = [(x - .085, ys + .30, zs + .155), (x + .085, ys + .31, zs + .155)]
+    if arm is not None:
+        lap[1 if s > 0 else 0] = arm
+    return dressed(figure(x, ys, zs, lap, look, lod, lean), zs, top)
 
 
 def cabin(sx, ys, zs, yd, zd, wd, driver="cap", lod=0, passenger=None, sofas=()):

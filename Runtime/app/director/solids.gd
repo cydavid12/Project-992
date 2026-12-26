@@ -8,7 +8,7 @@ const CELL := 8.0
 const _KEY := 200003
 ## mass, bounce (share of the closing speed), friction. A post is light so a side tap keeps its speed; a wall does not.
 const BODY := {"tree": Vector3(8000, 0.05, 0.50), "post": Vector3(80, 0.16, 0.18), "rail": Vector3(500, 0.10, 0.32), "wall": Vector3(100000, 0.07, 0.55), "parked": Vector3(1500, 0.12, 0.40)}
-const VEHICLE := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate": 1650.0, "suv": 1900.0, "suv_large": 2300.0, "kei": 850.0, "kei_van": 950.0, "taxi_yellow": 1650.0, "taxi_suv": 1900.0, "taxi_black": 1500.0, "taxi_cream": 1600.0, "van": 2200.0, "delivery_van": 3200.0, "box_truck": 7500.0, "city_bus": 13000.0, "coach": 15000.0, "scooter": 160.0, "motorcycle": 220.0, "exotic_mid": 1550.0, "exotic_gt": 1650.0, "classic": 1950.0}
+const VEHICLE := {"compact": 1200.0, "hatch": 1300.0, "sedan": 1550.0, "estate": 1650.0, "suv": 1900.0, "suv_large": 2300.0, "kei": 850.0, "kei_van": 950.0, "taxi_yellow": 1650.0, "taxi_suv": 1900.0, "taxi_black": 1500.0, "taxi_cream": 1600.0, "van": 2200.0, "delivery_van": 3200.0, "box_truck": 7500.0, "city_bus": 13000.0, "coach": 15000.0, "scooter": 160.0, "motorcycle": 220.0, "exotic_mid": 1550.0, "exotic_gt": 1650.0, "exotic_open": 2500.0, "classic": 1950.0, "offroad": 2600.0, "limo": 2900.0}
 
 var notes := PackedStringArray()   # one line per solid the guard moved or dropped, for the log and the tests
 var guest := {}                     # crash-guest id -> last corrected {pose, crumple, speed}; cast does not read this yet

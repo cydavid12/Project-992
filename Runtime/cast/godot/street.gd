@@ -385,9 +385,9 @@ func _row_of_cars(s: Dictionary, kinds: Array, folk: int) -> void:
 	for j in folk: var p: Vector3 = at[s.r.randi() % at.size()] + Vector3(1.55 + s.r.randf() * 0.5, 0, s.r.randf_range(-2.4, 2.4)); _man(s, p, _to(p, p + Vector3(-1, 0, s.r.randf_range(-0.5, 0.5))), ["act_film", "act_film", "look", "chat", "crossed", "hips"][s.r.randi() % 6])
 	s.shut = [s.p + (s.b as Basis) * (at[-1] * 0.5 + Vector3(1.6, 0, 0)), 1.4]
 func _open_exotics(s: Dictionary) -> void:
-	_row_of_cars(s, ["hyper", "wedge", "gt", "roadster"], 4 + s.r.randi() % 4)
+	_row_of_cars(s, ["concept", "wedge", "gt", "tourer"], 4 + s.r.randi() % 4)
 	if ctx.night > 0.3: var p: Vector3 = Vector3(2.9, 0, 3.2); _thing(s, "podium", p, -PI / 2); _man(s, p + Vector3(0.75, 0, 0), PI / 2, "wait", "trousers", SUIT)      # hotel drive: the car keepers' desk
-func _open_classics(s: Dictionary) -> void: _row_of_cars(s, ["classic", "roadster", "classic", "wedge"], 3 + s.r.randi() % 4)
+func _open_classics(s: Dictionary) -> void: _row_of_cars(s, ["cruiser", "classic", "cruiser", "cruiser"], 3 + s.r.randi() % 4)
 
 func _open_yoga(s: Dictionary) -> void:
 	_thing(s, "mats", Vector3.ZERO, 0.0, false); var ph: float = s.r.randf() * 10.0

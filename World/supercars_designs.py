@@ -355,7 +355,7 @@ def classic(lod):
     return b.finish("wire", "Chrome", dish=(.02, .03))
 
 
-DESIGNS = dict(wedge=None, gt=None, roadster=None, hyper=None, cruiser=None, classic=classic)     # None: see supercars_modern.MODERN
+DESIGNS = dict(wedge=None, gt=None, roadster=None, hyper=None, cruiser=None, tourer=None, classic=classic)     # None: see supercars_modern.MODERN
 
 
 def _stamp():

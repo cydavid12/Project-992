@@ -9,7 +9,7 @@ var _pull := 0.0
 var _fresh := true
 ## Calm room: a van or SUV at the left kerb or in the next lane would meet the eye (1.7 m left is 0.75 m beside the Porsche's flank). The eye glides towards the middle long before, stays there while the row
 ## lasts and goes back slowly. Only sideways, never faster than about 0.6 m/s, and the Porsche stays in the middle of the picture. Off: make_room := false
-const TALL := {"suv": 1.68, "suv_large": 1.86, "taxi_suv": 1.68, "taxi_black": 1.75, "van": 2.52, "delivery_van": 2.52, "box_truck": 3.4, "city_bus": 3.05, "coach": 3.62, "ski_bus": 3.62, "kei": 1.78, "kei_van": 1.78, "snowplough": 2.8,
+const TALL := {"suv": 1.68, "suv_large": 1.86, "offroad": 2.12, "taxi_suv": 1.68, "taxi_black": 1.75, "van": 2.52, "delivery_van": 2.52, "box_truck": 3.4, "city_bus": 3.05, "coach": 3.62, "ski_bus": 3.62, "kei": 1.78, "kei_van": 1.78, "snowplough": 2.8,
 	"scooter_box": 1.75, "motorcycle": 1.72}      # roofs above the lower edge of the lens, metres as built; lower cars pass under it
 const AIR := 0.45             # metres kept between the eye and their flank
 const NARROW := -0.2         # never nearer to the middle than this

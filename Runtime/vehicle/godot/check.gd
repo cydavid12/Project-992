@@ -41,4 +41,4 @@ func _run() -> void:
 		# the sheet of the snowplough leaves out its blade (0.81 m)
 		if absf(box.size.z - float(i.L) - (0.81 if f.begins_with("snowplough") else 0.0)) > 0.45 or absf(box.position.y) > 0.03: ok(f, false, "size %s low %.3f, sheet %.2f x %.2f x %.2f" % [box.size, box.position.y, i.L, i.W, i.H])
 		n += 1; t.free()
-	ok("traffic kinds built and driven", n == 28, str(n)); print("FAILED %d" % bad if bad else "ALL PASS"); quit(1 if bad else 0)
+	ok("traffic kinds built and driven", n == 32, str(n)); print("FAILED %d" % bad if bad else "ALL PASS"); quit(1 if bad else 0)
