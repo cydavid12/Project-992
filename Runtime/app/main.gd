@@ -36,6 +36,7 @@ var signals := StreetSignals.new()
 var bridges := BridgeShow.new()      # bascule bridges: leaves, gates, red lamps
 var _label: Label
 var fall := Fall.new()
+var wipers := Wipers.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
 var resumes := 0
 var off_map := 0
@@ -74,11 +75,12 @@ func _ready() -> void:
 	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
 	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
 	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
-	for n: Node in [rig, tiles, cam, fall, bridges]: add_child(n)
+	for n: Node in [rig, tiles, cam, fall, wipers, bridges]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
 	cam.current = true
+	fall.on = not opt.has("no-fall")
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
 	if ResourceLoader.exists("res://venue/venue.gd") and not opt.has("no-venue"): venue = load("res://venue/venue.gd").new(); venue.main = self
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -107,6 +109,7 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
+	if not opt.has("no-holiday"): var days := Holiday.new(); days.main = self; add_child(days)      # the season's lights, by the date
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
 	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
@@ -275,6 +278,7 @@ func _rebase(e: Dictionary, force := false) -> void:
 ## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
 static func weather_on(e: Dictionary, w: Dictionary) -> void:
 	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.wipers = maxf(float(e.get("wipers", 0.0)), clampf(float(e.rain), 0.25, 1.0) if float(e.rain) > 0.1 else 0.0)      # the lab's weather has no driver to switch them on
 	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
 
 func pose(p: Dictionary) -> Transform3D:
@@ -313,6 +317,7 @@ func _frame(delta: float, eager: bool) -> void:
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
+	wipers.follow(self, cam, w, delta)
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
@@ -323,7 +328,7 @@ func _frame(delta: float, eager: bool) -> void:
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
 		_guard_sea()
-		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
+		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "wetness": w.get("wetness", 0.0), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
 	shown_time = fmod(shown_time + delta, TIME_LAST); flap = fposmod(flap + delta * (1.5 + 0.9 * Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length()), TAU)
 	drift = Vector2.ZERO if shown_time < delta else drift + (rig._wind as Vector2) * delta * 0.9; RenderingServer.global_shader_parameter_set("p992_drift", drift)

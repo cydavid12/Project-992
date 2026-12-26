@@ -24,6 +24,9 @@ for lod in (0, 1, 2, 3):
     m = C.Mesh(); [m.merge(city.build(h, lod)) for h in city.houses]; J = m.joined()
     ok(all(np.isfinite(p[0]).all() and np.isfinite(p[2]).all() for p in J.values()), "level %d: finite, %d triangles" % (lod, m.tris()))
     z = {h.id: h for h in city.houses}; ok(J["wall"][0][:, 2].max() < max(h.roof_z + h.par for h in city.houses) + 3, "level %d: nothing above the roofs" % lod)
+import pickle
+m0 = city.build(h, 0); h.st = pickle.loads(pickle.dumps(h.st)); m1 = city.build(h, 0)      # what wg_tiles.py builds is the city read back from its file
+ok(m0.tris() == m1.tris() and set(m0.parts) == set(m1.parts), "a city read back from its file is built the same: %d and %d triangles" % (m0.tris(), m1.tris()))
 a, b = C.Mesh(), C.Mesh(); a.merge(city.build(h, 0)); b.merge(city.build(h, 0))
 ok(all(np.array_equal(a.joined()[k][0], b.joined()[k][0]) for k in a.parts), "a second build is the same")
 ok(set(city.build(h, 0).parts) <= {"wall", "trim", "pane", "roof", "roof_unit", "rail_glass", "facade", "sign", "awning", "keystone"}, "one new surface (keystone), the rest the city already has")
