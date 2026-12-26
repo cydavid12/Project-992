@@ -577,3 +577,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **fin/sharp** (6f3eaf5): the Porsche's smear had one cause, freed nodes while the city streams; cured in `core/steady_motion.gd`; new camera from the left rear quarter; lens cheaper. Tested merged and plugged in: 156 checks, 0 failed. **To check on the Mac:** km 6.5, 15.6 and 24.6 while driving, time of the post pass, camera beside walls and lorries.
 - To judge tests of merged code before the city build is plugged in here, use a worktree with the light parts plugged in (`wt/sharp`); the main folder shows 8 parse failures until `plug_in.sh` has run.
 - City build goes on (`/tmp/x/build2.sh`, bake limit 2700 s, higher priority). Map data ready.
+
+### 26 Dec 2026, 03:40 UTC
+- Merged **fin/asphalt** (2863f72): tyre paths, oil-dark centres, seams, slabs, wetting in steps. **No engine picture exists yet**; the city build here (P992_MATS=1) must show it first. Then judge: puddles streaky along the tyre paths, dark hard rectangles on the causeway. Off switch in `Runtime/teamb/asphalt.md`. Mac: Metal compile, GPU time, km 4.6 and 8.8 by day, low sun, night, rain.
+- `traffic` works again (tenth place).
