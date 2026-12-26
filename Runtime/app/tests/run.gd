@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _lists(); _stutter(); _sea()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -362,6 +362,34 @@ func _stream_disk() -> void:
 	while not t.jobs.is_empty(): t._collect(8); OS.delay_msec(1)
 	t.free()
 
+## Rain: gusts stay within their mean and peak, umbrellas do not all open at once, wipers rest between strokes, the shader compiles, and a windscreen is found on a car but not on a box.
+func _rain() -> void:
+	var lo := 9.0; var hi := 0.0; var step_ := 0.0; var last := Fall.gust_at(0.0, 1.8)
+	for i in 6000: var g := Fall.gust_at(i * 0.1, 1.8); lo = minf(lo, g); hi = maxf(hi, g); step_ = maxf(step_, absf(g - last)); last = g
+	ok(lo >= 0.33 and hi <= 1.81 and hi > 1.5 and step_ < 0.05, "gusts swell softly between lull and peak %s" % [[lo, hi, step_]])
+	var up := func(share: float) -> int: return range(1000).filter(func(k: int) -> bool: return Fall.umbrella_up(share, k)).size()
+	ok(up.call(0.0) == 0 and up.call(1.0) == 1000 and up.call(0.5) > 400 and up.call(0.5) < 600 and range(1000).all(func(k: int) -> bool: return not Fall.umbrella_up(0.3, k) or Fall.umbrella_up(0.6, k)), "umbrellas open one after another")
+	var rest := 0; for i in 600: rest += int(Wipers.swing(i * 0.01, 0.1) < 0.001)
+	ok(rest > 300 and Wipers.swing(0.675, 0.3) > 0.9 and Wipers.swing(0.4, 1.0) > 0.99, "wipers rest in drizzle and hurry in a cloudburst")
+	var code: RDShaderFile = load("res://shaders/fall.glsl"); var spv := code.get_spirv(); ok(spv.compile_error_vertex + spv.compile_error_fragment == "" and spv.bytecode_vertex.size() > 1000, "rain shader compiles " + spv.compile_error_vertex + spv.compile_error_fragment)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var m := StandardMaterial3D.new(); m.resource_name = "glass"; st.set_material(m)
+	for v: Vector3 in [Vector3(-0.7, 0.95, -1.2), Vector3(0.6, 1.40, -0.5), Vector3(0.7, 0.95, -1.2), Vector3(-0.7, 0.95, -1.2), Vector3(-0.6, 1.40, -0.5), Vector3(0.6, 1.40, -0.5), Vector3(0.0, 0.95, -1.2), Vector3(0.0, 1.40, -0.5), Vector3(0.1, 0.95, -1.2)]: st.add_vertex(v)
+	st.index(); var s := Wipers.find(st.commit()); ok(not s.is_empty() and absf(s.half - 0.7) < 0.01 and s.up.y > 0.4 and s.up.z > 0.4 and s.out.y > 0.4 and s.out.z < -0.3, "windscreen found: %s" % s)
+	var box := BoxMesh.new(); box.material = m; box.size = Vector3(1.0, 0.4, 1.0); ok(Wipers.find(box).is_empty(), "no windscreen on a low box")
+
+## Awnings drip: the loose rim of a sloping cloth with a scalloped valance is found once, as one run, and an app that opens that file lets the nearest one drip.
+func _drips() -> void:
+	var D: GDScript = load("res://tools/drips.gd"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		var x0 := i * 0.3; var x1 := x0 + 0.3; var y0 := 2.5 - 0.05 * (i % 2); var y1 := 2.45 + 0.05 * (i % 2)
+		for v: Vector3 in [Vector3(x0, 3.4, 0), Vector3(x1, 3.4, 0), Vector3(x1, 2.7, 1.5), Vector3(x0, 3.4, 0), Vector3(x1, 2.7, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x1, 2.7, 1.5), Vector3(x1, y1, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x1, y1, 1.5), Vector3(x0, y0, 1.5)]: st.add_vertex(v)
+	st.index(); var m := st.commit(); var mat := StandardMaterial3D.new(); mat.resource_name = "awning"; m.surface_set_material(0, mat); var tile := Node3D.new(); var n := MeshInstance3D.new(); n.mesh = m; n.position = Vector3(5, 0, -20); tile.add_child(n)
+	var got: Array = D.of(tile); ok(got.size() == 1 and absf(got[0][0].distance_to(got[0][1]) - 3.0) < 0.05 and absf(got[0][0].z + 18.5) < 0.01, "one rim, 3 m long, at its place %s" % [got]); tile.free()
+	var dir := "user://test-rims"; DirAccess.make_dir_recursive_absolute(dir); var f := FileAccess.open(dir.path_join("drips.bin"), FileAccess.WRITE); f.store_32(0x31445039); f.store_32(1); var e := PackedFloat32Array()
+	if got.size(): for p: Vector3 in got[0]: e.append_array([p.x, p.y, p.z])
+	f.store_buffer(e.to_byte_array()); f.close(); var fall := Fall.new(); fall.open_rims(dir); fall._rims_of = ""
+	var rows: PackedFloat32Array = fall._drips(self.root, Vector3(6, 1.5, 0), Vector3(0, 0, -1), 0.8, 1.0, 0.0); ok(fall._dripping == 1 and absf(rows[3] - 3.0) < 0.05 and rows[7] > 0.9 and rows.size() == Fall.RIMS * 8, "the nearest rim drips"); fall._drips(self.root, Vector3(6, 1.5, -40), Vector3(0, 0, -1), 0.8, 1.0, 0.0); ok(fall._dripping == 0, "a rim behind the camera does not"); fall.free()
+
 ## While a compute list is open nobody may ask the RenderingServer anything: every question first carries out what the loading threads have ordered, and inside a list
 ## the engine refuses those uploads and forgets them (the instances of a tile that is just being loaded; tried: 22 of 200 lost).
 func _lists() -> void:
@@ -394,4 +422,4 @@ func _stutter() -> void:
 	var b := a.duplicate(); ok(H.reasons(a, b) == ["nothing of ours changed, 2 tiles loading"], "a late frame without cause of ours says so"); b.draw = 2; b.tile = "(5, 3) step 2"; b.tex = 122.0; b.gone = 0
 	ok(H.reasons(a, b) == ["pipelines while drawing 2", "tile (5, 3) step 2", "a tile freed", "+22 MB textures, +0 MB buffers"], "reasons %s" % [H.reasons(a, b)])
 	var P: GDScript = load("res://core/profile.gd"); ok(P.FRESH.all(func(k: String) -> bool: return P.LABEL.has(k)), "--switches=new knows its switches")
-	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(l.has("res://shaders/fall.gdshader") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())
+	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(not l.is_empty() and FileAccess.get_file_as_string("res://core/fall.gd").contains("_first") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())

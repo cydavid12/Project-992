@@ -269,7 +269,7 @@ func _shine(l: Light3D, energy: float, lumens: float, level: float) -> void:
 	else: l.light_energy = energy * level * lamp_gain
 
 func _emit(s: Dictionary) -> void:
-	var fast := smoothstep(6.0, 28.0, _speed); var loose := float(s.get("loose", 0.0)); var kinds := [wet * fast, snow * smoothstep(3.0, 15.0, _speed), loose * smoothstep(3.0, 15.0, _speed)]; var n := kinds.find(kinds.max()); var v: float = kinds[n]
+	var fast := smoothstep(6.0, 28.0, _speed); var loose := float(s.get("loose", 0.0)); var kinds := [0.0 if has_meta("spray_elsewhere") else wet * fast, snow * smoothstep(3.0, 15.0, _speed), loose * smoothstep(3.0, 15.0, _speed)]; var n := kinds.find(kinds.max()); var v: float = kinds[n]
 	for p in _spray:
 		p.emitting = v > 0.03; p.amount_ratio = clampf(v, 0.02, 1.0)
 		if v > 0.03:
