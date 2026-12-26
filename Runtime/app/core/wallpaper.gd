@@ -215,7 +215,7 @@ func _signals(delta := 0.0) -> void:
 		if mode == PowerPolicy.Mode.PAUSED: _keep_picture()
 		main.set_running(mode != PowerPolicy.Mode.PAUSED)
 		Mac.ask(Mac.ACTIVITY_END if mode == PowerPolicy.Mode.PAUSED else Mac.ACTIVITY_BEGIN)
-		if not main.opt.has("sound"): AudioServer.set_bus_mute(0, muted(settings.values.audio, mode == PowerPolicy.Mode.PAUSED))
+		_hush(mode == PowerPolicy.Mode.PAUSED)
 		if mode == PowerPolicy.Mode.PAUSED: save(); _end_show(); _draw_for_panel()
 		elif was == PowerPolicy.Mode.PAUSED and why.contains("display off") and revealed: _start_show(true)
 		if was == PowerPolicy.Mode.REDUCED or mode == PowerPolicy.Mode.REDUCED: _apply_preset()
@@ -241,11 +241,14 @@ func _sound() -> Node: return main.venue.part("sound") if main.venue else null
 
 func _mix() -> void:
 	var s := _sound()
-	if not s: return
-	var level: Dictionary = (s.get_script() as Script).get_script_constant_map().get("LEVEL", {})
-	for b: String in level:
-		var i := AudioServer.get_bus_index("venue_" + b)
-		if i >= 0: AudioServer.set_bus_volume_db(i, level[b] + linear_to_db(maxf(0.001, _quiet * (_engine if b == "engine" else 1.0))))
+	if s: s.set("quiet", _quiet); s.set("engine_share", _engine)
+
+## Off and on without a click: the sound part fades and then lets go of everything; without it the master bus is switched.
+func _hush(held: bool) -> void:
+	if main.opt.has("sound"): return
+	var s := _sound()
+	if s and s.has_method("hold"): s.hold(held)
+	else: AudioServer.set_bus_mute(0, muted(settings.values.audio, held))
 
 # ---- start show (core/start_show.gd) ------------------------------------------------------------------------------------------
 ## At the first reveal: black cover, tail and head lamps, engine start, car held. After sleep (wake): the tail lamps dip once.
@@ -342,5 +345,5 @@ func _exit_tree() -> void:
 
 func _choose(k: String, v: Variant) -> void:
 	settings.values[k] = v; save()
-	if k == "audio" and not main.opt.has("sound"): AudioServer.set_bus_mute(0, muted(v, mode == PowerPolicy.Mode.PAUSED))
+	if k == "audio": _hush(mode == PowerPolicy.Mode.PAUSED)
 	if k == "paused": _signals()

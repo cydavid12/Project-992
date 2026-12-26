@@ -66,7 +66,7 @@ const SPOTS := {
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
-func _init() -> void: add_to_group("event_player")
+func _init() -> void: add_to_group("event_player"); add_to_group("sounding")
 
 ## What stands in the picture now: [{id, t0}]. For the collection and the sound.
 func showing() -> Array:
@@ -77,6 +77,31 @@ func showing() -> Array:
 		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.first}); continue
 		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
 		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.first})
+	return out
+
+## For the sound (venue/sound.gd): everything of ours with an engine or a siren: [key, place in world metres, kind, siren, event id]. And what bangs in this picture: [sound, gain, place].
+const LEADS := {"motorcade": [0]}          # of several patrol cars only these have the siren on
+const BANGS := {"merge_touch": [[1.73, "crash_metal", 0.5]], "spin_wet": [[0.75, "tyre_screech", 0.45], [3.04, "crash_metal", 0.6]]}      # seconds of the contacts in World/incidents.py
+var bangs: Array = []
+func _struck(place: Vector3, change: float, _kind: String) -> void: bangs.append(["crash_metal", clampf(change / 6.0, 0.15, 1.3), place + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])])
+func heard() -> Array:
+	var out := []; if ctx.is_empty(): return out
+	var o := Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])
+	for s: Dictionary in _on.values():
+		match s.do:
+			"car":
+				var k := 0; for c: Dictionary in s.cars: out.append([(c.n as Node).get_instance_id(), (c.n as Node3D).position + o, SCENES[s.id].cars[k], bool(c.look.get("siren", false)) and (not LEADS.has(s.id) or k in LEADS[s.id]), s.id]); k += 1
+			"cross": if s.get("car") is Node3D: out.append([(s.car as Node).get_instance_id(), (s.car as Node3D).position + o, SCENES[s.id].get("car", "suv"), true, s.id])
+			"wreck":                                                      # accidents worked out live (crash.gd): its bodies slide and strike
+				var c: Object = s.get("scene")
+				if c and c.has_signal("struck") and not c.is_connected("struck", _struck): c.connect("struck", _struck)
+				if c and c.get("plan") != null and float(c.get("t")) > 0.0:
+					for i: int in c.cars.size():
+						var q: Variant = c.plan.at(i, c.t)
+						if q is Array or q is PackedFloat32Array or q is PackedFloat64Array: if q.size() > 9 and maxf(q[8], q[9]) > 2.5 and ctx.wetness < 0.4: out.append(["skid%d" % (c.cars[i] as Node).get_instance_id(), (c.cars[i] as Node3D).global_position + o, "skid", false, s.id])
+			"meet": for c: Array in s.cars: out.append([(c[0] as Node).get_instance_id(), c[1], "exotic", false, s.id])
+			"boat": if float(s.v) > 0.0: for b: Array in s.boats: out.append([(b[0] as Node).get_instance_id(), b[1], s.a, false, s.id])
+			"fly": if not s.get("drift", false): for q: Array in s.fleet: out.append([(q[0] as Node).get_instance_id(), q[1], s.a, false, s.id])
 	return out
 
 func open(dir: String) -> void:
@@ -124,7 +149,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
 	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
-	guests = also; also = []; var here := Vector3(c.x, c.y, c.z)
+	guests = also; also = []; bangs = []; var here := Vector3(c.x, c.y, c.z)
 	if _trail.is_empty() or _trail[-1].distance_to(here) > 60.0: _trail = [here]
 	elif _trail[-1].distance_to(here) > 2.0: _trail.append(here)
 	if _trail.size() > 90: _trail = _trail.slice(-80)
@@ -526,6 +551,7 @@ func _run_crash(s: Dictionary, delta: float, traffic: Array) -> bool:
 			s.off = c.v < 17.0 or along(s.p) < 105.0                  # too slow or too near: nothing happens, it was just a passing car
 			if not s.off: s.wait = false; a.visible = true; n.visible = false
 		return c.s < 235.0 and c.s > -60.0 if s.get("off", false) else float(ctx.now) < float(s.e.t0) + 60.0
+	for b: Array in BANGS.get(s.a, []): if s.t >= b[0] and s.t - delta < b[0]: bangs.append([b[1], b[2], s.p])
 	var t: float = fmod(s.t, a.seconds) if s.get("loop", false) else s.t; a.at(t); var over: bool = s.t >= a.seconds
 	if over and not s.get("loop", false): a.set_look("lamp", 1.0 if fmod(s.t, 0.7) < 0.35 else 0.15)                     # hazards go on blinking
 	if not s.has("smoke") and s.t > 1.2 and s.a in ["spin_wet"]: s.smoke = CastFx.cloud({"color": Color(0.72, 0.73, 0.74), "size": 3.6, "grow": 4.0, "life": 2.8, "n": 60, "speed": Vector3(0, 0.8, 0), "spread": 60.0, "box": Vector3(0.9, 0.1, 1.6), "alpha": 0.34, "drag": 0.5}); add_child(s.smoke); s.nodes.append(s.smoke)

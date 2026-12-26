@@ -28,6 +28,7 @@ const SHOWS := {
 	"market": {"at": [PLAZA, GRASS], "r": 9.2, "hours": [[8.5, 14.5]], "wind": 9.0, "warm": 14.0, "w": 1.3, "every": 13000.0, "days": [2.0, 0.0, 0.0, 0.3, 0.3, 0.6, 1.8]},
 	"beach_party": {"at": [SAND, GRASS], "r": 6.5, "hours": [[17.0, 23.9]], "wind": 9.0, "warm": 19.0, "w": 0.9, "every": 9000.0, "days": [1.2, 0.3, 0.3, 0.4, 0.8, 1.8, 2.0]},
 }
+const LONG_WALL := {"busker": 3.6, "dancers": 3.8, "film_shoot": 4.1, "photo_shoot": 2.7}      # metres of free pavement to either side when it stands before a wall
 # how full the street is, hour by hour: the chance that a stretch of APART metres holds something
 const RATE := [.34, .24, .14, .07, .05, .08, .26, .40, .46, .50, .54, .56, .58, .56, .52, .54, .60, .64, .66, .66, .64, .60, .52, .42]
 var ctx := {}; var live: Array = []; var played := {}; var missed := {}; var forced := ""       # forced: tests and pictures, this one next, whatever the hour
@@ -37,6 +38,7 @@ var _r := RandomNumberGenerator.new(); var _odo := 0.0; var _next := 60.0; var _
 static var _mesh := {}; static var _task := -1; static var _lock := Mutex.new(); static var _livery: Texture2D
 
 # ---------------------------------------------------------------- places
+func _init() -> void: add_to_group("sounding")
 static func _cell(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
 func clear() -> void:
 	for s: Dictionary in live: _end(s)
@@ -54,7 +56,8 @@ func take(d: Dictionary) -> void:
 		var p := CastStore.vec3(d.stage_p); var a: PackedFloat32Array = d.stage_a
 		for i in p.size(): _add(p[i], int(a[i * 4]), a[i * 4 + 1], a[i * 4 + 2], -1)
 	var sp := CastStore.vec3(d.get("spot_p", PackedFloat32Array())); var sa: PackedFloat32Array = d.get("spot_a", PackedFloat32Array())
-	for i in sp.size(): if sa[i * 3 + 1] > 0.0 and sa[i * 3 + 2] < 0.25: _add(sp[i], WALL, 2.4, sa[i * 3], -1)
+	var sw: PackedInt32Array = d.get("spot_wide", PackedInt32Array())
+	for i in sp.size(): if sa[i * 3 + 1] > 0.0 and sa[i * 3 + 2] < 0.25: var r := sw[i] * 0.01 if i < sw.size() else 4.2; if r >= 2.7: _add(sp[i], WALL, r, sa[i * 3], -1)
 	# rows of parallel bays: bay_n free ones nose to tail; the kerb is on the side where the walks are
 	var b := CastStore.vec3(d.get("bay_p", PackedFloat32Array())); var by: PackedFloat32Array = d.get("bay_yaw", PackedFloat32Array()); var near := {}
 	for i in b.size(): near.get_or_add(_cell(b[i]), []).append(i)
@@ -107,6 +110,9 @@ func step(delta: float, c: Dictionary, ahead: PackedVector3Array) -> void:
 		if _want and live.size() < LIVE and ahead.size() > 8 and _things_ready(): _look_for(ahead, c.cut)
 	for s: Dictionary in live: _run(s, delta)
 
+## For the sound (venue/sound.gd), as events.gd heard(): the loudspeaker of the dancers and of a party on the beach.
+func heard() -> Array: return live.filter(func(s: Dictionary) -> bool: return s.id in ["dancers", "beach_party"]).map(func(s: Dictionary) -> Array: return ["show%d" % s.seed, s.p, "speaker", false, s.id])
+
 func far(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).length()
 func along(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd)
 
@@ -129,7 +135,7 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 		if not able(id): continue
 		if w <= 0.0 or forced == "" and _last.has(id) and _odo - _last[id] < SHOWS[id].every: continue
 		for kind: int in SHOWS[id].at:
-			var fit := (near.get(kind, []) as Array).filter(func(i: int) -> bool: return _pa[i].y >= (float(SHOWS[id].get("n", 1)) if kind == BAY else 2.4 if kind == WALL else float(SHOWS[id].r)))
+			var fit := (near.get(kind, []) as Array).filter(func(i: int) -> bool: return _pa[i].y >= (float(SHOWS[id].get("n", 1)) if kind == BAY else float(LONG_WALL.get(id, 3.0)) if kind == WALL else float(SHOWS[id].r)))
 			if not fit.is_empty(): list.append([id, fit[_r.randi() % fit.size()], w]); sum += w; break
 	if list.is_empty(): return
 	var u := _r.randf() * sum
@@ -156,8 +162,18 @@ var _able := {}
 func _begin(id: String, i: int) -> void:
 	var a := _pa[i]; var s := {"id": id, "p": _place[i], "yaw": a.z, "kind": int(a.x), "bay": int(a.w), "seed": _r.randi() & 0xffffff, "t": 0.0, "nodes": [], "men": [], "cars": [], "held": []}
 	s.b = Basis(Vector3.UP, s.yaw); s.r = RandomNumberGenerator.new(); s.r.seed = s.seed; s.shut = [s.p, maxf(float(SHOWS[id].r), 3.0) + 0.6]; call("_open_" + id, s); live.append(s); _last[id] = _odo; _want = false; played[id] = int(played.get(id, 0)) + 1; _tell()
+	if people: for m: Dictionary in s.men: _foot(s, m)
 	for m: Dictionary in s.men: if m.clip != "" and not people.crowd.info.is_empty(): m.clip = _can(m.body, m.clip)
 	_run(s, 0.0)
+
+## Everybody of a show stands on the ground that is drawn there and clear of walls, posts and trees: half a step aside, or he is not there. Not those in a van.
+func _foot(s: Dictionary, m: Dictionary) -> void:
+	if m.at.y > 0.3: return
+	for k in 25:
+		var a := k * TAU / 8.0; var q: Vector3 = m.at + (Vector3(cos(a), 0, sin(a)) * (0.3 * ceilf(k / 8.0)) if k > 0 else Vector3.ZERO); var y := people.foot(s.p + (s.b as Basis) * q)
+		if y == -INF and k == 0: return                                      # nobody has measured there: a stage, free as a whole
+		if is_finite(y): m.at = Vector3(q.x, y - s.p.y, q.z); return
+	m.gone = true
 
 func _end(s: Dictionary) -> void:
 	for n: Node in s.nodes: n.queue_free()
@@ -223,7 +239,7 @@ func add_people(crowd: CastCrowd) -> void:
 		var who := 0
 		for m: Dictionary in s.men:
 			who += 1
-			if m.body >= crowd.bodies.size(): continue
+			if m.body >= crowd.bodies.size() or m.has("gone"): continue
 			var p: Vector3 = s.f * (m.at as Vector3); var clip: String = m.clip; if wet and clip in ["wait", "look", "chat", "act_film", "act_clap"] and crowd.has_clip(m.body, "umbrella"): clip = "umbrella"
 			crowd.add(m.body, m.col, p, s.yaw + m.yaw, crowd.row(m.body, clip, m.get("when", _t + m.phase), m.col), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", 0x40000000 + (int(s.seed) & 0xfffff) * 64 + who)
 ## A thing in somebody's hands: f(left, right) -> Transform3D in the person's frame.
@@ -263,6 +279,7 @@ func _run_police_stop(s: Dictionary, _d: float) -> void:
 	var a := fmod(_t * 1.7, 1.0); var red := a < 0.5; var on := fmod(a * 6.0, 1.0) < 0.55; var k: float = 1.0 + 1.5 * ctx.night
 	for i in 12: s.glow.put(i, Vector3((i % 6 - 2.5) * 0.2, s.y, 0.15 + (0.19 if i < 6 else -0.19)), 0.38 if on and (i % 6 < 3) == red else 0.0001, (Color(5, 0.16, 0.10) if i % 6 < 3 else Color(0.14, 0.4, 6)) * k)
 	s.lamp.light_color = Color(1, 0.08, 0.05) if red else Color(0.1, 0.3, 1.0); s.lamp.light_energy = (0.15 + 2.0 * ctx.night) if on else 0.0
+	for i in s.men.size(): if s.men[i].has("gone"): s.caps[i].visible = false; continue
 	for i in s.men.size(): var m: Dictionary = s.men[i]; var tall: float = people.crowd.bodies[m.body].height if not people.crowd.bodies.is_empty() else 1.75; s.caps[i].transform = (s.f as Transform3D) * Transform3D(Basis(Vector3.UP, m.yaw) * Basis(Vector3.RIGHT, -0.22 if m.clip == "act_write" else 0.0), m.at + Vector3(0, tall - 0.075, 0) + Basis(Vector3.UP, m.yaw) * Vector3(0, 0, -0.045 if m.clip == "act_write" else -0.01))
 
 func _open_busker(s: Dictionary) -> void:

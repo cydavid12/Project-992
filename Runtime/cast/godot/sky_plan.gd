@@ -69,7 +69,7 @@ static func glow(s: Array, a: float) -> float:
 	return e
 
 ## Seconds a flash is heard after it is seen, and which of the two recordings. 343 m/s; beyond about 16 km thunder is not heard.
-static func thunder(km: float) -> Array: return [] if km > 16.0 else [km / 0.343, "thunder_near" if km < 2.6 else "thunder_far", clampf(1.15 - km / 15.0, 0.12, 1.0)]
+static func thunder(km: float) -> Array: return [] if km > 16.0 else [km / 0.343, "thunder_near" if km < 1.2 else "thunder_mid" if km < 1.9 else "thunder_mid_b" if km < 3.3 else "thunder_far" if km < 6.0 else "thunder_roll", clampf(1.15 - km / 15.0, 0.12, 1.0)]      # the recordings are of 0.2, 1.5, 2.4, 4.5 and 8 km: farther is softer, duller and longer
 
 ## Heat lightning: on about half the evenings from May to October a storm stands far out over the Atlantic or, less often, over the Everglades, from dusk until past midnight. {} or {to: direction}. It drifts a few degrees in an hour.
 static func heat(local: float) -> Dictionary:
