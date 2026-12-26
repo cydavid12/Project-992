@@ -581,3 +581,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 03:40 UTC
 - Merged **fin/asphalt** (2863f72): tyre paths, oil-dark centres, seams, slabs, wetting in steps. **No engine picture exists yet**; the city build here (P992_MATS=1) must show it first. Then judge: puddles streaky along the tyre paths, dark hard rectangles on the causeway. Off switch in `Runtime/teamb/asphalt.md`. Mac: Metal compile, GPU time, km 4.6 and 8.8 by day, low sun, night, rain.
 - `traffic` works again (tenth place).
+
+### 26 Dec 2026, 03:55 UTC
+- Merged **fin/look** (7170dac): exposure follows the light at the car, contrast by hour and weather, neutral dusk, readable night without lamps. Mac must check: km 28.2, 11.8, 4.6 by day, dusk, night, no pumping under trees, time in ms. Off: `rig.use_meter = false`, `rig.grade_on = false`.
+- **Correction:** the merge tests noted at 03:30 (sharp) had merged a stale local `main`, so they did not test the combined code. Repeated on the real combined code (sharp + asphalt + look, light plugged in): 156 checks, 0 failed. Test merges in the worktree `/home/user/wt/merged` (`git checkout --detach <commit>`, `Runtime/app/tools/plug_in.sh`, `tests/run.gd`); merge `origin/main`, never plain `main`.
+- Open: `check_eye.gd` and `sharp.gd` as real drawings on the combined code (queued; the machine is overloaded).
+- `governor` started. Running: ship, speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, governor.
