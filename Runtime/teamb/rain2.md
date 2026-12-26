@@ -1,3 +1,4 @@
+READY 9ca1153
 # rain2: rain at night (branch fin/rain2, origin/main of 26 December evening merged)
 
 **Causes**
