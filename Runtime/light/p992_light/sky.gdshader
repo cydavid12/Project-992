@@ -21,6 +21,8 @@ uniform float has_clouds = 1.0;
 uniform vec4 glow[4];             // azimuth, half width, strength kcd/m2, unused
 uniform vec3 glow_color[4];
 uniform vec4 night_blue = vec4(0.36, 0.50, 0.92, 0.17);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
+uniform vec4 unlit_low = vec4(1.0, 1.0, 1.0, 0.0);    // the sky as light on things after dark: colour of its light from near the horizon, w = how far it takes that colour (0 = the sky's own)
+uniform vec3 unlit_high = vec3(1.0);
 uniform vec3 flash = vec3(0.0);   // lightning inside the cloud, kcd/m2
 uniform vec4 flash_dir;           // direction, width
 
@@ -89,12 +91,14 @@ void sky() {
 	vec3 d = EYEDIR;
 	float el = asin(clamp(d.y, -1.0, 1.0)), az = atan(d.x, -d.z);
 	vec3 L = sky_at(az, el);
+	bool lights = AT_CUBEMAP_PASS;   // drawn as light on things (ambient, reflection probes), not to be looked at
 	if (!AT_CUBEMAP_PASS) {
 		vec3 T = to_space(d.y) * vec3(1.1084, 0.9762, 0.9174);
 		float r = acos(clamp(dot(d, sun_dir), -1.0, 1.0)) / 0.00465;
 		// Reflection probes draw this sky as a plain background. Their pixels are wider than the disc: leave it out there, or the sun lamp counts twice.
 		float px = length(vec2(length(dFdx(d)), length(dFdy(d)))) * 0.6;
 		bool coarse = px > 0.0025;
+		lights = coarse;
 		if (r < 1.1 && sun_klux > 0.0 && !coarse) {
 			float mu = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)));
 			vec3 limb = vec3(1.0) - vec3(0.42, 0.55, 0.72) * (1.0 - mu);
@@ -128,5 +132,8 @@ void sky() {
 		L = L * c.a + c.rgb + (night_blue.w > 0.0 ? under * 0.12 + city * (0.10 + 0.80 * exp(-max(el, 0.0) * 6.0)) : under * 0.35) * (1.0 - c.a);   // the lit haze between the street and the clouds stays in front of them: nearly all of the glow at the horizon, little of it high up
 		if (!AT_CUBEMAP_PASS && flash.g > 0.0) L += flashed(d, c.a);
 	}
+	// The camera is balanced for the lamps, so all light that is not lamp light turns blue. In the sky that is right. On asphalt, walls and paint it made cobalt:
+	// there the sky lights with its own strength, but nearly in the grey of the camera's balance.
+	if (lights && unlit_low.w > 0.0) L = mix(L, dot(L, vec3(0.2126, 0.7152, 0.0722)) * mix(unlit_high, unlit_low.rgb, exp(-max(el, 0.0) * 4.0)), unlit_low.w);
 	COLOR = min(L * exposure, vec3(30000.0));
 }

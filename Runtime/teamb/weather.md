@@ -9,7 +9,9 @@ READY c513e5e (branch fin/weather, origin/main merged)
 
 **Cost**, counted, not measured on a Mac. Full storm: 1 pass, at most 7 draw calls, no vertex buffer. 13,200 streaks (most outside the picture and dropped early), 5,200 splashes, 420 swathes, up to 512 puffs, all quads. Overdraw estimated at 1970 x 1281: streaks 0.1 to 0.2 M pixels, swathes 4 M, spray 7 M, mist 2.5 M: about five thin layers, 2 to 4 reads each. Script 0.17 ms here. Gone: up to 9,000 quads in the transparent pass and the Porsche's particle systems in rain. Dry weather without cumulus: pass off. Whether it is cheaper than before only the Mac can say (`--profile`, spot ocean-rain, switch "rain").
 
-**Tests.** `tests/weather_play.gd` (new, real app, headless): 9 kinds, 0 faults. `tests/run.gd`: 247 checks, 0 failed. `tests/weather_view.gd` draws several weathers in one start.
+**Seen.** Only two software pictures, on the stand-in street, of the state BEFORE c513e5e (`Handoff/renders/weather/first_look_*.jpg`): splashes were far too large and white (like snowflakes, thick on the Porsche), far rain too broad and blue, spray like lace, day rain almost invisible. c513e5e changes all four; **nobody has seen the result**. Never seen: storm, dusk, mist, showers over the sea, drips, awnings in the wind, wipers, anything in the real city or on Metal.
+
+**Tests.** `tests/weather_play.gd` (new, real app, headless, stand-in ground): 9 kinds, 0 faults on c513e5e's code. `tests/run.gd` after the merge of origin/main: 260 checks, 0 failed. If weather_play ends with code 2: it needs `director/graphs/miami.p9g` and an imported project, and until this commit it could not run twice at the same time (both runs shared one user folder; the app's lock against a second start made one quit). The folder per run is new and not yet run. `tests/weather_view.gd` draws several weathers in one start.
 
 **Files of others:** main.gd, core/lab.gd, core/profile.gd (switch "rain"), tests/run.gd, cast/godot/cast.gd and people.gd (4 lines), vehicle/godot/car.gd (1), facades cloth.gdshader, worldgen awning.gdshader (seen after the next pack; never compiled in a picture).
 
