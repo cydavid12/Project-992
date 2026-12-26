@@ -43,6 +43,11 @@ func _city_tile() -> void:
 			for k in n.multimesh.instance_count: plan._put_foot(n.global_transform * Rows.at(n.multimesh.buffer, k * 12), n.multimesh.mesh.get_aabb(), m.cam.global_position, m.rig.lamps, n)
 		note.call("(all instances, as before)", a)
 	print("%d tiles, %d shades near the camera, %d when every instance is asked" % [plan._feet.size(), now, plan._pad.count()])
+	var must := 0
+	for f: Dictionary in plan._feet: for n: Node in f.root.find_children("*", "GeometryInstance3D", true, false):
+		var mm: MultiMesh = n.multimesh if n is MultiMeshInstance3D else null; var mesh: Mesh = mm.mesh if mm else n.mesh; if not plan._foot_ok(n, mesh): continue
+		for k in mm.instance_count if mm else 1: var q: Vector3 = (n.global_transform * Rows.at(mm.buffer, k * 12) if mm else n.global_transform) * mesh.get_aabb().get_center() - m.cam.global_position; must += int(Vector2(q.x, q.z).length() <= plan.REACH)
+	print("found %d of the %d that belong there" % [now, must])
 	for k: String in worst: var v: Array = worst[k]; v.sort(); print("%-28s median %.2f ms  worst %.2f ms" % [k, v[v.size() / 2], v[-1]])
 	for f: Dictionary in plan._feet: f.root.free()
 	plan._pad.free(); plan.free(); m.rig.lamps.free(); m.rig.free(); m.tiles.free(); m.cam.free(); m.free()

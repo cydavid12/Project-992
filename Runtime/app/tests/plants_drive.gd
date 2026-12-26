@@ -1,7 +1,7 @@
 extends SceneTree
 ## What the plants of the built city cost the main thread while the set drive passes, frame by frame, without a picture:
 ##   godot --headless --path Runtime/app -s tests/plants_drive.gd -- <world folder> [from km] [to km] [m/s]
-## Times are this machine's; what counts is the longest frame beside the usual one, and which work it held.
+## Processor time of the main thread on Linux (a busy machine changes little), else the clock's. Times are this machine's; what counts is the longest frame beside the usual one, and which work it held.
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); await process_frame
 	var line: Array = JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/miami.json")).line; var n: Node3D = load("res://nature/nature_world.gd").new(); root.add_child(n)
@@ -10,8 +10,8 @@ func _init() -> void:
 	n.set_quality(1.0); var o := Vector3(snappedf(line[0][0], 256.0), 0, snappedf(line[0][2], 256.0)); var all := PackedFloat64Array(); var worst := []; var first := true
 	while s < to:
 		var i := int(s / 5.0); var p := Vector3(line[i][0], line[i][1], line[i][2]).lerp(Vector3(line[i + 1][0], line[i + 1][1], line[i + 1][2]), fmod(s, 5.0) / 5.0); var q := Vector3(line[i + 3][0], line[i + 3][1], line[i + 3][2])
-		cam.look_at_from_position(p - o + Vector3.UP * 1.5, q - o + Vector3.UP * 1.3); var t := Time.get_ticks_usec(); var tiles: int = n.field.tiles.size(); var sets: int = n.field.sets.size(); var up: int = n.field.uploads; var cells: int = n.cover.get_child_count()
-		n.follow(cam, o, first); var ms := (Time.get_ticks_usec() - t) / 1000.0
+		cam.look_at_from_position(p - o + Vector3.UP * 1.5, q - o + Vector3.UP * 1.3); var t := _cpu(); var tiles: int = n.field.tiles.size(); var sets: int = n.field.sets.size(); var up: int = n.field.uploads; var cells: int = n.cover.get_child_count()
+		n.follow(cam, o, first); var ms := (_cpu() - t) / 1000.0
 		if first: print("start %.0f ms, %d tiles, %d sets" % [ms, n.on.size(), n.field.sets.size()]); first = false
 		else: all.append(ms); worst.append([ms, "km %.3f tiles %+d sets %+d uploads %d grass cells %+d" % [s / 1000.0, n.field.tiles.size() - tiles, n.field.sets.size() - sets, n.field.uploads - up, n.cover.get_child_count() - cells]])
 		s += v / 30.0; await process_frame; OS.delay_usec(4000)
@@ -28,3 +28,6 @@ func _init() -> void:
 		if got.size() != want.size() or not want.keys().all(func(q: Vector3) -> bool: return got.has(q) and absf(got[q] - want[q]) < .01): wrong += 1
 	print("far pictures of %d kinds: %d wrong" % [kinds, wrong])
 	n.free(); quit(1 if wrong else 0)
+
+func _cpu() -> int:
+	var f := FileAccess.open("/proc/self/schedstat", FileAccess.READ); return int(f.get_line().get_slice(" ", 0)) / 1000 if f else Time.get_ticks_usec()
