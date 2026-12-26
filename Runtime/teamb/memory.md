@@ -14,7 +14,7 @@ Files of others: main.gd, profile.gd, streamer.gd, nature_field.gd, ocean/*, str
 
 **Tests**
 - `tests/run.gd` 212 checks, 0 failed (6 parts missing here). One test now waits 1400 looks, not 400: main's new rule keeps a thrown-out tile away for 900.
-- `tests/covered.gd`, software renderer, 10 s with drawing off: without the guard 5 turns, all 5 drawn unseen, 4 steps; with it 47275 idle turns, 0 steps, next picture normal. Run before the last merge.
+- `tests/covered.gd`, software renderer, 10 s with drawing off: without the guard 5 turns, all 5 drawn unseen, 4 steps; with it 47275 idle turns, 0 steps, next picture normal. Repeated with the guard after the last merge: the same.
 - `nature/tools/calm_test.gd` all good. `nature/tools/buffers.gd`, made-up street, 8 kinds: 14 m/s 371 uploads a second, 221 into new buffers; 31 m/s 894 and 530, at most 31 new in a frame; a jump 48. Before, every upload was a new buffer.
 
 **Graphics memory: not solved.** Mac, ocean-day: 2192 MB = textures 1290 + buffers 224 + 677 held by the driver. Counted parts make about 660 of the 1514; about 850 are screen buffers, shadows, probes, sky and unknown. `--profile` now names the largest textures.
