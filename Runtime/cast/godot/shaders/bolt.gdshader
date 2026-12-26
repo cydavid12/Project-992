@@ -7,7 +7,7 @@ varying float side; varying float power;
 void vertex() {
 	vec4 p = PROJECTION_MATRIX * (VIEW_MATRIX * (MODEL_MATRIX * vec4(VERTEX, 1.0))), q = PROJECTION_MATRIX * (VIEW_MATRIX * (MODEL_MATRIX * vec4(VERTEX + NORMAL * 4.0, 1.0)));
 	vec2 px = VIEWPORT_SIZE * 0.5, a = (q.xy / q.w - p.xy / p.w) * px; a = length(a) > 1e-4 ? normalize(a) : vec2(0.0, 1.0); side = UV.x * 2.0 - 1.0;
-	float real = mix(0.5, 2.6, UV.y) * PROJECTION_MATRIX[0][0] / p.w * px.x, w = max(real, 1.0 + 0.7 * UV.y);
+	float real = mix(0.35, 1.3, UV.y) * PROJECTION_MATRIX[0][0] / p.w * px.x, w = max(real, 0.75 + 0.35 * UV.y);
 	p.xy += vec2(-a.y, a.x) * side * w / px * p.w; POSITION = p;
 	power = mix(1.0, branches * (0.05 + 0.5 * UV.y), UV2.x) * UV2.y;
 }

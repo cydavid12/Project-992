@@ -19,6 +19,7 @@ const SHOWS := [
 const STARTS := {"07-04": 21.0 * 3600.0, "01-01": 0.0}; const LENGTH := {"07-04": 1200.0, "01-01": 900.0}
 const SLOT := 1.1                                            # seconds of one beat of the display
 enum {PEONY, CHRYSANTHEMUM, WILLOW, RING, PALM, GLITTER, SALUTE}
+const MIX := [PEONY, CHRYSANTHEMUM, WILLOW, PALM, GLITTER, CHRYSANTHEMUM, PEONY, WILLOW, PEONY, CHRYSANTHEMUM, PALM, RING]     # rings are the rare ones
 
 static func day_key(local: float) -> String: var d := Time.get_datetime_dict_from_unix_time(int(floorf(local))); return "%02d-%02d" % [d.month, d.day]
 
@@ -45,10 +46,10 @@ static func beat(i: int, length: float, which: int) -> Array:
 	if t < minf(12.0, length * 0.06): n = 3                                          # opening
 	elif left < last: n = 5                                     # finale
 	elif fposmod(t, 61.0) < 3.0: n = 0                          # a breath of dark between two pictures
-	var scene := int(t / 23.0); var hue := int(dice(scene, which, 2) * 6.0); var type := int(dice(scene, which, 3) * 6.0)
+	var scene := int(t / 23.0); var hue := int(dice(scene, which, 2) * 6.0); var type: int = MIX[int(dice(scene, which, 3) * 12.0)]
 	for k in n:
 		var own := dice(i, which, 10 + k) < 0.55                  # most shells of one picture are alike
-		var y := type if own else int(dice(i, which, 20 + k) * 6.0)
+		var y: int = type if own else MIX[int(dice(i, which, 20 + k) * 12.0)]
 		if left < last: y = [CHRYSANTHEMUM, WILLOW, PEONY, SALUTE, GLITTER][int(dice(i, which, 30 + k) * 5.0)]
 		if left < 9.0: y = WILLOW
 		out.append({"t": t + dice(i, which, 40 + k) * SLOT, "side": dice(i, which, 50 + k) * 2.0 - 1.0, "up": dice(i, which, 60 + k), "type": y, "hue": (hue + int(dice(i, which, 70 + k) * 2.3)) % 6, "size": 0.55 + 0.45 * dice(i, which, 80 + k)})

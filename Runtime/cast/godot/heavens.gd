@@ -104,9 +104,9 @@ class Storm extends Node3D:
 		var st := {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "i": PackedInt32Array()}
 		var trunk := _crooked(r, Vector3(r.randf_range(-380, 380), 1000.0, r.randf_range(-300, 300)), Vector3.ZERO, 7) if not lying else _crooked(r, Vector3(-2600.0, 1010.0, r.randf_range(-500, 500)), Vector3(2600.0, 960.0, r.randf_range(-500, 500)), 7)
 		_ribbon(st, trunk, 1.0, 1.0, 0.0 if not lying else 1.0, lying)
-		for k in (r.randi_range(6, 10) if not lying else 13):
-			var i := r.randi_range(4, 84 if not lying else 122); var p := trunk[i]; var d := (trunk[mini(i + 6, trunk.size() - 1)] - trunk[i]).normalized(); var away := Vector3(r.randf_range(-1, 1), r.randf_range(-0.35, 0.15) if not lying else r.randf_range(-0.10, 0.16), r.randf_range(-1, 1)).normalized()
-			var l := r.randf_range(110.0, 420.0) * (1.0 if not lying else 3.0); var q := p + (d * 0.75 + away * 0.8).normalized() * l; if not lying: q.y = maxf(q.y, 40.0)
+		for k in (r.randi_range(9, 14) if not lying else 13):
+			var i := r.randi_range(4, 108 if not lying else 122); var p := trunk[i]; var d := (trunk[mini(i + 6, trunk.size() - 1)] - trunk[i]).normalized(); var away := Vector3(r.randf_range(-1, 1), r.randf_range(-0.35, 0.15) if not lying else r.randf_range(-0.10, 0.16), r.randf_range(-1, 1)).normalized()
+			var l := r.randf_range(90.0, 380.0) * (1.15 - i / 128.0 if not lying else 3.0); var q := p + (d * 0.75 + away * 0.8).normalized() * l; if not lying: q.y = maxf(q.y, 40.0)
 			var arm := _crooked(r, p, q, 5); _ribbon(st, arm, 0.55, 0.0, 1.0, lying)
 			for j in r.randi_range(0, 2): var o := r.randi_range(6, 24); _ribbon(st, _crooked(r, arm[o], arm[o] + ((arm[mini(o + 4, 32)] - arm[o]).normalized() + away * r.randf_range(-0.9, 0.9)) * l * 0.35, 3), 0.25, 0.0, 1.0, lying)
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = st.v; a[Mesh.ARRAY_NORMAL] = st.n; a[Mesh.ARRAY_TEX_UV] = st.uv; a[Mesh.ARRAY_TEX_UV2] = st.uv2; a[Mesh.ARRAY_INDEX] = st.i
@@ -193,7 +193,7 @@ class Fireworks extends Node3D:
 		for q: Dictionary in puffs:                                                       # smoke is seen only as far as the next shells light it
 			var a: float = _clock - q.born; var rel: Vector3 = q.p + Vector3(w.x, -0.4, w.y) * a - c.origin; var near := Vector3.ZERO
 			for l: Dictionary in live: var b: float = _clock - l.born; if b > 0.0 and b < 2.0: near += (l.hue as Vector3).lerp(Vector3(1, 0.85, 0.7), 0.4) * exp(-b * 2.2) * l.r * l.r / (l.r * l.r + 0.35 * (l.p as Vector3).distance_squared_to(q.p))
-			var v := near * minf(0.09 * base, 0.9) * smoothstep(0.2, 2.0, a) * smoothstep(26.0, 8.0, a) * exp(-rel.distance_to(c.eye) * c.haze); smoke.put(k, rel, q.r * (0.9 + 1.5 * (1.0 - exp(-a * 0.16))), Color(v.x, v.y, v.z)); k += 1
+			var v := near * minf(0.022 * base, 0.22) * smoothstep(0.4, 3.5, a) * smoothstep(26.0, 8.0, a) * exp(-rel.distance_to(c.eye) * c.haze); smoke.put(k, rel, q.r * (0.9 + 1.5 * (1.0 - exp(-a * 0.16))), Color(v.x, v.y, v.z)); k += 1
 		smoke.multimesh.visible_instance_count = k
 
 # ---------------------------------------------------------------- rainbow
