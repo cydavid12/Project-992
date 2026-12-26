@@ -982,8 +982,7 @@ class City:
                 v, f = ear(r)
                 if not len(f):
                     continue
-                d = shapely.distance(shapely.points(v), eave.exterior)
-                d = np.minimum(d, s * (i + 1))
+                d = s * i + np.minimum(shapely.distance(shapely.points(v), q.boundary), s)      # from this ring's own edge: measured from the eaves, the two sides of a ring's edge lay at two heights wherever the outline turns inwards, and the roof stood open there
                 P = np.c_[v, z0 + d * pit]
                 t = P[f]
                 n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
