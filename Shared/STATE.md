@@ -577,3 +577,38 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **fin/sharp** (6f3eaf5): the Porsche's smear had one cause, freed nodes while the city streams; cured in `core/steady_motion.gd`; new camera from the left rear quarter; lens cheaper. Tested merged and plugged in: 156 checks, 0 failed. **To check on the Mac:** km 6.5, 15.6 and 24.6 while driving, time of the post pass, camera beside walls and lorries.
 - To judge tests of merged code before the city build is plugged in here, use a worktree with the light parts plugged in (`wt/sharp`); the main folder shows 8 parse failures until `plug_in.sh` has run.
 - City build goes on (`/tmp/x/build2.sh`, bake limit 2700 s, higher priority). Map data ready.
+
+### 26 Dec 2026, 03:40 UTC
+- Merged **fin/asphalt** (2863f72): tyre paths, oil-dark centres, seams, slabs, wetting in steps. **No engine picture exists yet**; the city build here (P992_MATS=1) must show it first. Then judge: puddles streaky along the tyre paths, dark hard rectangles on the causeway. Off switch in `Runtime/teamb/asphalt.md`. Mac: Metal compile, GPU time, km 4.6 and 8.8 by day, low sun, night, rain.
+- `traffic` works again (tenth place).
+
+### 26 Dec 2026, 03:55 UTC
+- Merged **fin/look** (7170dac): exposure follows the light at the car, contrast by hour and weather, neutral dusk, readable night without lamps. Mac must check: km 28.2, 11.8, 4.6 by day, dusk, night, no pumping under trees, time in ms. Off: `rig.use_meter = false`, `rig.grade_on = false`.
+- **Correction:** the merge tests noted at 03:30 (sharp) had merged a stale local `main`, so they did not test the combined code. Repeated on the real combined code (sharp + asphalt + look, light plugged in): 156 checks, 0 failed. Test merges in the worktree `/home/user/wt/merged` (`git checkout --detach <commit>`, `Runtime/app/tools/plug_in.sh`, `tests/run.gd`); merge `origin/main`, never plain `main`.
+- Open: `check_eye.gd` and `sharp.gd` as real drawings on the combined code (queued; the machine is overloaded).
+- `governor` started. Running: ship, speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, governor.
+
+### 26 Dec 2026, 04:10 UTC
+- Merged **fin/governor** (786305e + my fix 0659654: the way back from a slow pace now has the even steps in between; before, 10 fps stayed until 30 was possible). steady.gd 100, run.gd 158 checks, 0 failed. Later: merge `fin/memory` (conflicts in presets.gd, streamer.gd; see Runtime/teamb/governor.md).
+- **Mac round 3 speed** (build 508d3e5, balanced, scale 0.67): Ocean day 28 to 31 fps, dusk 22, night 22 to 24, rain 20, Brickell 23 (round 2: 8 to 14). Plants cost most (7 to 13 ms). **Crash at the MacArthur Causeway** (`Failed to allocate IOGPUDeviceShmem`), hang on the retry, `timeout waiting for fence` with --gpu-profile. With job `memory`; must be cured and proven on the Mac before the app is handed over.
+- Next Mac round only when the crash fix, ship and the newest main are together: rebuild the city (asphalt changed tiles), causeway first, then speed, drive, pictures.
+- Disk here: under 6 GB free. City build is still at the plants (21 of 23).
+
+### 26 Dec 2026, 04:20 UTC
+- Merged **fin/ship** (feb3645 + my one line: light picture at once after two crashes). On the Mac: `Runtime/app/tools/make_app_mac.sh --install`, ends in READY (with fps, preset, scale) or STOP. Combined with governor here, 0 failed: run 160, first start 45, panel 46, steady 100, make_app 27, pack_check 20, skyline ok. `desktop.sh` (20 of 20) ran before the governor was in; repeat it later. Never run on a Mac; list for it: `Runtime/app/SHIP.md`.
+- **Next Mac round** = merge main, rebuild city (P992_MATS=1), causeway commands of job memory, then make_app_mac.sh --install, then drive, night, sleep. Wait for `fin/memory`.
+- `soak` started. Running: speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, memory, soak.
+
+### 26 Dec 2026, 04:30 UTC
+- Merged **fin/bridges** (c2475d3; conflicts in wg_decks.py, main.gd, run.gd settled by hand). Combined: run.gd 175 checks, 0 failed; four real bridge tiles (km 8.0, 11.0, 13.93, 26.55) build with lane coordinates and girders. Walls in the lanes gone in the bench; the full city must confirm (`wg_walls.py` runs inside `wg_check.py`), above all km 24.23. `test_check.py miami <tile>` still to run on the finished city.
+- Open from that job: edge lines slantwise across lanes at km 8.0 and 9.0 (job `street`, started), a car standing for ever on nocturne lane 1284 (job `traffic`), about 200 lane points with a parapet off the Porsche's path (I-395 ramps, 5th Street ramp), I-395 arches missing.
+- Running: speed, sharp, plants, fronts, skyline, porsche, traffic, memory, soak, street.
+
+### 26 Dec 2026, 04:10 UTC (clock time; the headings above dated 04:10 to 04:30 ran ahead)
+- **Stopped by the owner or the app: the city build here and the worker `traffic`. Do not start either again until the owner asks.**
+- City build: stopped in the plants step, one plant left (`heath`); finished steps are kept. Command to go on: `/tmp/x/build2.sh`. No engine picture of the new road, light and bridges exists until it is built, here or on the Mac.
+- `traffic`: last commit 7686f89 on fin/traffic; six small changes in the worktree are neither committed nor reviewed. Nothing of it is on main.
+- Still running: speed, sharp, plants, fronts, skyline, porsche, memory, soak, street.
+
+### 26 Dec 2026, 04:15 UTC
+- The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.

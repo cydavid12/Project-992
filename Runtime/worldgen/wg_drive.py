@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 
 T = 256
-ROAD = {"asphalt", "road_concrete", "asphalt_lot"}                          # the car may drive on these
+ROAD = {"asphalt", "road_concrete", "asphalt_lot", "grating"}                          # the car may drive on these
 FLAT = ROAD | {"pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast", "gutter", "kerb", "seawall"}
 RAIL = {"concrete", "barrier"}
 STEP = .04                                                                 # metres of height change between two samples 0.5 m apart beyond the slope around them
@@ -46,10 +46,12 @@ class Faces:
             if not os.path.exists(f):
                 continue
             for (node, mat), (v, f, _, _) in read(f)[0].items():
-                if node in ("ground", "bridges") and mat in FLAT | RAIL and len(f):
+                leaf = node.startswith("bridge_leaf_")                     # the steel railing of a bascule leaf is its parapet
+                mat = "barrier" if leaf and mat == "trim" else mat
+                if (leaf or node in ("ground", "bridges")) and mat in FLAT | RAIL and len(f):
                     V.append(v[f].astype(float) + [i * T, 0, j * T])
                     M.append(np.full(len(f), mat, object))
-                    N.append(np.full(len(f), node == "bridges"))
+                    N.append(np.full(len(f), leaf or node == "bridges"))
         q = np.concatenate(V) if V else np.zeros((0, 3, 3))
         self.x, self.y, self.z, self.m = q[..., 0], -q[..., 2], q[..., 1], np.concatenate(M) if M else np.zeros(0, object)
         self.deck = np.concatenate(N) if N else np.zeros(0, bool)

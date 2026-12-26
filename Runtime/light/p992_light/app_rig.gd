@@ -24,6 +24,7 @@ const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share
 func _init() -> void:
 	super()
 	manual = true
+	use_meter = true
 	for g in GLOBALS:
 		if not ProjectSettings.has_setting("shader_globals/" + g): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
