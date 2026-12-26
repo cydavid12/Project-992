@@ -18,7 +18,7 @@ def ok(c, what):
 
 
 city, *_ = T.city()
-W = B.own("miami").W
+W = B.own("miami").wynwood()
 plan = W.plan(city)
 real, seen = W.compose, []
 
@@ -33,7 +33,7 @@ def spy(m, h, w, lo, top, ops, zones, lod, seed, band=None):
             a += float(np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1).sum() / 2)
     want = w.L * (top - lo) - sum((min(o[1], w.L) - max(o[0], 0)) * (min(o[3], top) - max(o[2], lo)) for o in ops)
     ok(abs(a - want) < 1e-2 * max(want, 1), "wall of %s side %d: %.2f m2 of wall instead of %.2f" % (h.id, w.k, a, want))
-    ok(all(o[0] > -1e-6 and o[1] < w.L + 1e-6 and o[3] < top and o[1] > o[0] and o[3] > o[2] for o in ops), "opening outside its wall: %s side %d" % (h.id, w.k))
+    ok(all(o[0] > -1e-6 and o[1] < w.L + 1e-6 and o[3] < top + 1e-6 and o[1] > o[0] and o[3] > o[2] for o in ops), "opening outside its wall: %s side %d" % (h.id, w.k))
     ok(not any(a[0] < b[1] - 1e-6 and a[1] > b[0] + 1e-6 and a[2] < b[3] - 1e-6 and a[3] > b[2] + 1e-6 for i, a in enumerate(ops) for b in ops[:i]), "two openings in each other: %s side %d" % (h.id, w.k))
     seen.append((lod, len(ops), len(zones)))
     real(m, h, w, lo, top, ops, zones, lod, seed, band)
@@ -54,6 +54,15 @@ ok(len(plan) > 5, "too few painted walls")
 ok(any(s[1] for s in seen) and any(s[2] for s in seen), "no openings or no paint")
 for q in plan.values():
     ok(all(0 <= min(z[4]) and max(z[4]) <= 1 and z[1] > z[0] for z in q), "picture outside its sheet")
+import pickle                                                             # noqa: E402
+ok(len(pickle.dumps(city.houses)) > 0, "the houses cannot be kept")       # the prepared city is pickled: a style must not hold a function
+for h in city.houses:
+    if not getattr(h, "wyn", None) or h.wyn["flat"] or h.wyn["kit"] == "metal":
+        continue
+    for w in city.walls(h):                                               # no long wall that the drive can see stays bare
+        if w.L > 12 and w.hide <= 0 and w.n @ (W.path()[0][np.argmin(np.hypot(*(W.path()[0] - (w.a + w.t * w.L / 2)).T))] - (w.a + w.t * w.L / 2)) > 0:
+            r = C.rng(city.D["seed"], h.id, "low", w.k)
+            ok((h.id, w.k) in plan or len(W.low_ops(city, h, w, r, h.roof_z - h.base + h.par, w.front)) > 1, "bare wall of %.0f m: %s side %d" % (w.L, h.id, w.k))
 print("triangles per house, median and most:", {l: (int(np.median(t)), max(t)) for l, t in tri.items()})
 print("%d checks passed, %d failed" % tuple(n))
 sys.exit(n[1] > 0)

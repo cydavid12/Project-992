@@ -1,6 +1,6 @@
 """Test street for Runtime/places/miami/wynwood.py where the city itself cannot be built: invented lots on both sides of the real drive (km 17.72 to 18.28, NW 2nd Avenue), the real house factory, the real pack and shaders.
 
-    python3 Runtime/facades/wynwood_bench.py [out: cache/wynbench]     then godot pack.gd and shot.gd, see wynwood_bench.sh
+    python3 Runtime/facades/wynwood_bench.py [out: cache/wynbench]     then godot pack.gd and shot.gd, as bench/slice.sh does
 Stand-ins, only for this test: ground, plaster, asphalt and shop-room textures are drawn by numpy (the scans of Poly Haven are not reachable everywhere); lots and heights are invented.
 """
 import json
@@ -175,7 +175,7 @@ def main():
         os.makedirs(os.path.join(out, "miami", "tex"), exist_ok=True)
         os.symlink(os.path.join(ROOT, "cache", "facades", "murals", "murals_a.png"), os.path.join(out, "miami", "tex", "murals_a.png"))
     c, P, long, mid, cross = city()
-    W = B.own("miami").W
+    W = B.own("miami").wynwood()
     pr = Props(c.g)
     sys.modules[__name__].INFO = {"utility_pole": 1}
     W.props(c.g, c, pr)

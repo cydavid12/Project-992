@@ -1,12 +1,14 @@
 """Wynwood and Midtown, km 14 to 21 of the set path: painted warehouses, galleries and workshops, new flats, yards behind fences, overhead wires.
 
 Plugged in by style.py. A house gets a kit (`finish`), then `facade` draws its walls at levels 0 and 1 instead of the window grid of wg_buildings: openings of any size and place are real holes,
-and a painted wall IS the mural (same quads, other material), so paint costs no second layer and can never cross a window. Levels 2 and 3 keep the plain shell with the murals on it.
+and a painted wall IS the mural (same quads), so paint costs no second layer and can never cross a window. Levels 2 and 3 keep the plain shell with the murals on it.
+All walls, bare or painted, are one material, "mural": the shader works out concrete block, brick and panel joints and reads the picture only where there is one.
 Everything is drawn by rng(place, house id, purpose): a rebuild is identical.
 """
 import json
 import math
 import os
+import types
 
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
@@ -15,7 +17,8 @@ import wg_common as C
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = C.srgb
-KM_LOW, KM_MURAL, KM_HIGH, KM_WIRE = (16.6, 19.6), (16.9, 19.6), (14.0, 21.0), (16.3, 19.0)
+KM, KM_CORE, KM_WIRE = (14.0, 21.0), (16.5, 19.7), (16.3, 19.0)      # the whole piece; the streets of the painted warehouses; wooden poles
+MASONRY = dict(plaster=0.0, block=.3, brick=.6, panel=.8)
 
 STYLES = {
     # low: levels 2 and 3 only see a blank wall (windows under 0.25 m are skipped by the grid)
@@ -24,7 +27,10 @@ STYLES = {
     "midtown": dict(fh=3.15, gh=4.9, bay=3.9, w=2.3, h=2.2, sill=.25, par=1.1, frame="slider3", shops=False, mat="wall", age=(.03, .3), pitched=0, wall=["f0eeea", "e6e4df", "dcdad4", "c9c9c6", "f4f3f0"]),
 }
 #        painted fronts of the district: body, base band
-PAINT = [("ece8df", "8f8c86"), ("e9e6de", "2b2c2e"), ("2a2b2d", "2a2b2d"), ("3b3f42", "232527"), ("d98f9b", "c97b88"), ("1f7f86", "17626a"), ("d9a441", "b98630"), ("b9b5ac", "8d8a83"), ("27468f", "1d3569"), ("c4543c", "9c3f2c"), ("9fb9a6", "7c9884"), ("f1efe9", "e2dfd7")]
+PAINT = [("ece8df", "8f8c86"), ("e9e6de", "2b2c2e"), ("2a2b2d", "2a2b2d"), ("3b3f42", "232527"), ("d98f9b", "c97b88"), ("1f7f86", "17626a"), ("d9a441", "b98630"), ("b9b5ac", "8d8a83"), ("27468f", "1d3569"), ("c4543c", "9c3f2c"), ("9fb9a6", "7c9884"), ("f1efe9", "e2dfd7"),
+         ("e7c9a9", "b97f5a"), ("a9c4cf", "6f8f9d"), ("5b6b52", "3f4b39"), ("8c3f33", "6e2f27"), ("d8d2c4", "57544d"), ("c9cdc6", "7f8a80")]
+BRICK = ["8a4a35", "7a4232", "96573c", "a06a4a", "e4ddd0", "d5d0c4"]
+CANVAS = ["2e4a3f", "b5432f", "1f3f5c", "c9a24a", "2b2c2e", "d8d2c4", "8f2f3a", "4f7d78"]
 METAL = ["b9bcbb", "8f979a", "d8d6ce", "55595b", "2f3234", "74807a"]
 FLAT_ACC = ["2e3134", "4a4d4f", "8a5a3a", "a8582f", "1f6f78", "b98b2f", "7b8b8f", "5d3f33"]
 
@@ -42,7 +48,7 @@ def path():
     global _line
     if _line is None:
         L = json.load(open(os.path.join(C.ROOT, "Runtime", "director", "paths", "miami.json")))["line"]
-        i = np.arange(int(KM_HIGH[0] * 200), int(KM_HIGH[1] * 200) + 1)
+        i = np.arange(int(KM[0] * 200), int(KM[1] * 200) + 1)
         _line = np.array([(L[k][0], -L[k][2]) for k in i]), i / 200.0
     return _line
 
@@ -69,9 +75,10 @@ def classify(city, h):
         return None
     d, km = near(np.vstack([c, (c + np.roll(c, -1, 0)) / 2]))
     h.km = km
-    if 3.2 < h.H < 11 and d < 34 and KM_LOW[0] <= km <= KM_LOW[1]:
+    if 3.2 < h.H < 11 and (d < 34 or d < 110 and h.area > 170) and KM[0] <= km <= KM[1]:
+        h.far = d
         return "masonry", "warehouse"
-    if 11 <= h.H < 46 and d < 70 and h.area > 160 and KM_HIGH[0] <= km <= KM_HIGH[1]:
+    if 11 <= h.H < 46 and d < 70 and h.area > 160 and KM[0] <= km <= KM[1]:
         return "masonry", "midtown"
     return None
 
@@ -90,8 +97,12 @@ def finish(city, h):
         y["pat"] = ["LWL", "LLF", "WLLW", "LFLW", "FLLF", "LWWL"][int(r.integers(6))]
         y["frame"], y["rail"], y["solid"] = r.random() < .6, int(r.integers(3)), r.random() < .35
     else:
-        y["kit"] = str(r.choice(["warehouse", "gallery", "workshop", "metal"], p=[.40, .34, .19, .07]))
+        y["core"] = KM_CORE[0] <= h.km <= KM_CORE[1]
+        y["kit"] = str(r.choice(["warehouse", "gallery", "workshop", "metal", "shops"], p=[.33, .25, .15, .05, .22] if y["core"] else [.16, .20, .08, .02, .54]))
+        y["mas"] = str(r.choice(["plaster", "block", "brick", "panel"], p=[.44, .33, .12, .11]))
         k = PAINT[int(r.integers(len(PAINT)))]
+        if y["mas"] == "brick":
+            k = (BRICK[int(r.integers(len(BRICK)))], "2b2c2e")
         y["band"] = k[1] if r.random() < .55 else None
         h.wall = np.clip(S(k[0]) * r.uniform(.88, 1.02), .015, .86)
         y["crown"] = str(r.choice(["flat", "step", "steps", "raise", "gable"], p=[.42, .2, .12, .16, .10]))
@@ -126,6 +137,15 @@ def crop(m, pw, ph, r):
     return u0, vb, u1, vt
 
 
+def onstreet(w):
+    """The wall shows its face to the street: doors and shop fronts belong here."""
+    pts, _ = path()
+    mid = w.a + w.t * w.L / 2
+    d = np.hypot(*(pts - mid).T)
+    j = int(np.argmin(d))
+    return w.hide <= 0 and (w.front or float(w.n @ (pts[j] - mid)) / max(d[j], .1) > .75 and d[j] < 40)
+
+
 def plan(city):
     """Which walls are painted: {(house id, side): [(u0, u1, v0, v1, crop, night cd/m2)]}. In the order of the drive, so that the same picture never comes twice within 300 m."""
     if getattr(city, "_wyn_plan", None) is not None:
@@ -135,7 +155,7 @@ def plan(city):
     pts, kms = path()
     seen = getattr(city, "seen", None)
     for h in city.houses:
-        if not getattr(h, "wyn", None) or getattr(h, "km", 0) < KM_MURAL[0] or h.km > KM_MURAL[1] or h.wyn.get("kit") == "metal":
+        if not getattr(h, "wyn", None) or getattr(h, "km", 0) < KM[0] or h.km > KM[1] or h.wyn.get("kit") == "metal":
             continue
         for w in city.walls(h):
             if w.L < 5 or w.hide > 1.5 or seen is not None and str(w.k) not in seen.get(h.id, {}):
@@ -143,7 +163,7 @@ def plan(city):
             m = w.a + w.t * w.L / 2
             d = np.hypot(*(pts - m).T)
             j = int(np.argmin(d))
-            if d[j] > 60 or w.n @ (pts[j] - m) < -4:
+            if d[j] > 75 or w.n @ (pts[j] - m) < -4:
                 continue
             rows.append((float(kms[j]), h, w, float(w.n @ (pts[j] - m) / max(d[j], .1))))
     rows.sort(key=lambda q: (q[0], q[1].id, q[2].k))
@@ -151,9 +171,15 @@ def plan(city):
         r = C.rng(city.D["seed"], h.id, "paint", w.k)
         flat = h.wyn["flat"]
         street = face > .5
-        p = (.0 if street or w.front else .55) if flat else {"warehouse": .85, "gallery": .42, "workshop": .55}[h.wyn["kit"]] * (1 if street else .9)
-        if r.random() > p:
-            continue
+        core = KM_CORE[0] <= km <= KM_CORE[1]
+        if flat:
+            p = .0 if street or w.front else .55 if core else .3
+        elif street or w.front:
+            p = {"warehouse": .85, "gallery": .42, "workshop": .55, "shops": .22}[h.wyn["kit"]] * (1 if core else .3)
+        else:                                                      # sides and backs have few openings: a long one is never left bare
+            p = (1.0 if w.L > 12 else .7) if core else (.75 if w.L > 12 else .3)
+        if r.random() > p and (flat or w.L < 12 or len(low_ops(city, h, w, C.rng(city.D["seed"], h.id, "low", w.k), h.roof_z - h.base + h.par, onstreet(w))) > 1):
+            continue                                               # a long wall without openings is always painted
         top = h.roof_z - h.base + (h.par if not h.pitched else 0)
         lo, hi = (max(h.gh, .3), top - 1.2) if flat else (0.0, top)      # a blank party wall of the flats is painted above the ground floor
         ph = hi - lo
@@ -169,7 +195,8 @@ def plan(city):
             if n > 2 and r.random() < .12:
                 continue
             asp = (u1 - u0) / ph
-            free = sorted((abs(math.log(m["m"][0] / m["m"][1] / asp)) + 1.6 * max(0, .3 - (km - used[m["id"]])) / .3 * 3 + .35 * r.random(), m["id"]) for m in big)
+            fits = lambda m: not m["id"].startswith("word") or 1 < asp / (m["m"][0] / m["m"][1]) < 1.3      # lettering is never cut
+            free = sorted((abs(math.log(m["m"][0] / m["m"][1] / asp)) + 1.6 * max(0, .3 - (km - used[m["id"]])) / .3 * 3 + .35 * r.random(), m["id"]) for m in big if fits(m))
             if not free:
                 break
             m = next(m for m in big if m["id"] == free[0][1])
@@ -227,17 +254,29 @@ def compose(m, h, w, lo, top, ops, zones, lod, seed, band=None):
         if Z is not None and Z[5] is not None:
             q = Z[5]
             f = lambda u, v: np.stack([q[0] + (u - Z[0]) / (Z[1] - Z[0]) * (q[2] - q[0]), q[1] + (v - Z[2]) / (Z[3] - Z[2]) * (q[3] - q[1])], -1)
-            m.quads("mural", P, uv=np.stack([f(uv[:, i, 0], uv[:, i, 1]) for i in range(4)], 1), uv2=uv, col=np.array([*h.wall, age]), c0=(seed * 97, h.base, top, Z[6]))
+            m.quads("mural", P, uv=np.stack([f(uv[:, i, 0], uv[:, i, 1]) for i in range(4)], 1), uv2=uv, col=np.array([*h.wall, age]), c0=(house(h, seed), h.base, top, Z[6]))
             continue
         col = Z[4] if Z is not None and Z[4] is not None else band[1] if band and v1 <= band[0] + 1e-3 else h.wall
-        m.quads("wall", P, uv=uv, col=np.array([*col[:3], age]), c0=(seed * 97, h.base, sill, 0.0), uv2=(top, L))
+        plain(m, h, P, uv, [*col[:3], age], seed, top, L, sill)
+
+
+def house(h, seed):
+    """CUSTOM0.x of a wall: the house's number, and in its fraction what the house is built of."""
+    y = getattr(h, "wyn", None) or {}
+    return math.floor(seed * 97) + MASONRY[y.get("mas", "plaster")]
+
+
+def plain(m, h, P, uv, col, seed, top, L=0.0, sill=0.0, mas=None):
+    """Bare wall: P (k, 4, 3), uv metres along and up. L: length of the wall, for its worn corners (0: none)."""
+    x = house(h, seed) if mas is None else math.floor(seed * 97) + MASONRY[mas]
+    m.quads("mural", P, uv=np.broadcast_to([L / 128, 0.0], (4, 2)), uv2=np.broadcast_to(np.asarray(uv, float).reshape(-1, 4, 2), (len(np.asarray(P).reshape(-1, 4, 3)), 4, 2)), col=np.asarray(col, float), c0=(x, h.base, top, -8.0 - sill))
 
 
 def bits(m, w, u0, u1, v0, v1, w0, w1, col, faces="flrtb", nits=0.0, metal=0.0, rust=.3):
     w.box(m, "wyn_bits", u0, u1, v0, v1, w0, w1, col, faces, c0=(nits, metal, rust, 0))
 
 
-def reveal(m, h, w, u0, u1, v0, v1, d, col, seed, floor=True, mat="wall"):
+def reveal(m, h, w, u0, u1, v0, v1, d, col, seed, floor=True):
     P, o = w.p, np.ones(1)
     a, b, y0, y1 = u0 * o, u1 * o, v0 * o, v1 * o
     z = 0 * o
@@ -245,7 +284,7 @@ def reveal(m, h, w, u0, u1, v0, v1, d, col, seed, floor=True, mat="wall"):
     if floor:
         Q.append(([P(a, y0, z), P(b, y0, z), P(b, y0, z - d), P(a, y0, z - d)], .95))
     for q, k in Q:
-        m.quads("wall", np.stack(q, 1), uv=np.array([[0, 0], [d, 0], [d, 1], [0, 1]]), col=np.array([*np.asarray(col)[:3] * k, .5]), c0=(seed * 97, h.base, 0, 0), uv2=(v1 + 9, 0))
+        plain(m, h, np.stack(q, 1), [[0, v0], [d, v0], [d, v1], [0, v1]], [*np.asarray(col)[:3] * k, .5], seed, v1 + 9, mas="plaster")
 
 
 def glass(m, w, u0, u1, v0, v1, d, floor, height, kind, r, grid=(0, 0), curtain=None, room=0):
@@ -275,7 +314,7 @@ def painted(m, w, rect, d, uv, h, top, seed, night, col, ribs=False):
     u0, u1, v0, v1 = rect
     a, vb, b, vt = uv
     n = (max(abs(night), .02) + (100 if ribs else 0)) * (-1 if not ribs else 1)      # over 100: metal slats; below zero: cut out along the picture's alpha
-    m.quads("mural", w.rect(u0, u1, v0, v1, d), uv=np.array([[[a, vb], [b, vb], [b, vt], [a, vt]]]), uv2=np.array([[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]]), col=col, c0=(seed * 97, h.base, top, n))
+    m.quads("mural", w.rect(u0, u1, v0, v1, d), uv=np.array([[[a, vb], [b, vb], [b, vt], [a, vt]]]), uv2=np.array([[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]]), col=col, c0=(math.floor(seed * 97), h.base, top, n))
 
 
 def small_uv(q):
@@ -299,7 +338,18 @@ def low_ops(city, h, w, r, top, street):
                 ops.append((x, x + r.uniform(1.0, 1.9), 1.5, 2.5, "barred", {}))
             x += r.uniform(3.4, 7.0)
         return ops
-    x = r.uniform(.5, 1.1)
+    if k == "shops":                                               # shops and cafes side by side, one or two shut for good
+        n = max(1, int(round((L - .5) / r.uniform(4.0, 6.2))))
+        c = (L - .5) / n
+        hh = min(body - .95, r.uniform(2.9, 3.35))
+        for i in range(n):
+            a, b, q = .25 + i * c + .22, .25 + (i + 1) * c - .22, r.random()
+            if q < .14:
+                e = a + min(b - a, 3.4)
+                ops.append((a, e, .02, hh, "roll", {}))
+            elif b - a > 1.2:
+                ops.append((a, b, .02, hh, "front", dict(room=int(r.choice([0, 1, 4, 6, 7, 8, 9])), awn=r.random() < .55, col=CANVAS[int(r.integers(len(CANVAS)))], stripe=r.random() < .25, name=int(r.integers(32)), door=int(r.integers(2)), D=float(r.uniform(.9, 1.5)))))
+    x = r.uniform(.5, 1.1) if k != "shops" else L
     first = True
     while x < L - 1.7:
         left = L - x - .5
@@ -331,7 +381,7 @@ def low_ops(city, h, w, r, top, street):
         n = max(1, int(L / r.uniform(2.6, 3.6)))
         c = (np.arange(n) + .5) * L / n
         hw = min(L / n - .7, r.uniform(1.4, 2.4)) / 2
-        v0 = max(4.3, body - 2.7)
+        v0 = max(4.3 if k != "shops" else 4.5, body - 2.7)
         if hw > .4 and body - .5 - v0 > .9 and r.random() < .75:
             ops += [(float(x - hw), float(x + hw), v0, min(v0 + 1.6, body - .45), "upper", {}) for x in c]
     return ops
@@ -364,26 +414,21 @@ def crown(m, h, w, r, top, zones, lod, seed):
         if z is not None:                                          # the painter went on over the step: last row of the picture's crop, stretched by the same scale
             s = (z[5][3] - z[5][1]) / (z[3] - z[2])
             uv = np.stack([z[5][0] + (f[:, 0].clip(z[0], z[1]) - z[0]) / (z[1] - z[0]) * (z[5][2] - z[5][0]), z[5][3] - s * (f[:, 1] - top) * .5], -1)
-            m.quads("mural", w.rect(a, b, top, t), uv=uv[None], uv2=f[None], col=col, c0=(seed * 97, h.base, t, z[6]))
+            m.quads("mural", w.rect(a, b, top, t), uv=uv[None], uv2=f[None], col=col, c0=(house(h, seed), h.base, t, z[6]))
         else:
-            m.quads("wall", w.rect(a, b, top, t), uv=f[None], col=col, c0=(seed * 97, h.base, 0, 0), uv2=(t, L))
-        m.quads("wall", np.stack([P(b, top, -.22), P(a, top, -.22), P(a, t, -.22), P(b, t, -.22)])[None], uv=f[None], col=col, c0=(seed * 97, h.base, 0, 0), uv2=(t, 0))
+            plain(m, h, w.rect(a, b, top, t), f, col, seed, t, L)
+        plain(m, h, np.stack([P(b, top, -.22), P(a, top, -.22), P(a, t, -.22), P(b, t, -.22)])[None], f, col, seed, t)
         for u, o in ((a, q[i - 1][2] if i else top), (b, q[i + 1][2] if i + 1 < len(q) else top)):
             if t - o > .02:
                 g = [P(u, o, -.22), P(u, o, 0), P(u, t, 0), P(u, t, -.22)]
-                m.quads("wall", np.stack(g if u == a else g[::-1])[None], uv=np.array([[0, 0], [.22, 0], [.22, t - o], [0, t - o]])[None], col=col, c0=(seed * 97, h.base, 0, 0), uv2=(t, 0))
+                plain(m, h, np.stack(g if u == a else g[::-1])[None], [[0, o], [.22, o], [.22, t], [0, t]], col, seed, t)
     return q
 
 
 def low(city, m, h, w, lod, top, foot, seed):
     y = h.wyn
     r = C.rng(city.D["seed"], h.id, "low", w.k)
-    pts, _ = path()
-    mid = w.a + w.t * w.L / 2
-    j = int(np.argmin(np.hypot(*(pts - mid).T)))
-    rel = pts[j] - mid
-    face = float(w.n @ rel / max(np.hypot(*rel), .1))
-    street = w.hide <= 0 and (w.front or face > .75 and np.hypot(*rel) < 40)
+    street = onstreet(w)
     if y["kit"] == "metal" and lod < 2:
         return metal_shed(city, m, h, w, lod, top, foot, seed, r, street)
     zones = [(q[0], q[1], q[2], q[3], None, q[4], q[5]) for q in plan(city).get((h.id, int(w.k)), [])]
@@ -402,8 +447,11 @@ def low(city, m, h, w, lod, top, foot, seed):
     wc = np.array([*h.wall, .25 + .7 * h.age])
     dark = rgba(["1c1d1f", "26282a", "33302b", "e4e2dc"][int(r.integers(4))], .45)
     rooms = [0, 1, 4, 6, 7, 8, 9]
-    for u0, u1, v0, v1, kind, _ in ops:
+    for u0, u1, v0, v1, kind, x in ops:
         W, H = u1 - u0, v1 - v0
+        if kind == "front":
+            front(city, m, h, w, lod, (u0, u1, v0, v1), x, h.wall * .95, dark, seed, r, (h.gh if h.n else top) - .1)
+            continue
         c = (u0 + u1) / 2
         z = next((z for z in zones if z[5] is not None and z[0] < c < z[1]), None)
         rc = h.wall * .95
@@ -456,7 +504,7 @@ def low(city, m, h, w, lod, top, foot, seed):
                 bits(m, w, x - .008, x + .008, v0 + .02, v1 - .02, -.05, -.034, g, "flr", rust=.8)
                 bits(m, w, u0, u1, [v0 + .12, v1 - .15], [v0 + .15, v1 - .12], -.05, -.03, g, "ftb", rust=.8)
             if not two and v0 > .3:
-                w.box(m, "wall", u0 - .05, u1 + .05, v0 - .07, v0, 0, .06, np.array([*rc, .5]), "flrtb", c0=(seed * 97, h.base, 0, 0))
+                bits(m, w, u0 - .05, u1 + .05, v0 - .07, v0, 0, .06, np.array([*rc, .85]), rust=0)
         if kind == "steel" and W > 2.6 and seed * 7 % 1 < .5:      # flat steel canopy on two rods
             t = v1 + .12
             bits(m, w, u0 - .25, u1 + .25, t, t + .12, 0, 1.25, dark, "flrtb")
@@ -473,6 +521,42 @@ def low(city, m, h, w, lod, top, foot, seed):
         return
     services(m, h, w, r, top, foot, ops, y, seed, street)
     clutter(m, h, w, r, top, ops, zones, seed, wc)
+
+
+def front(city, m, h, w, lod, q, x, rc, dark, seed, r, over):
+    """Shop front: one photographed room behind a frame with a door, a stall riser, a board with an invented name, often an awning. over: height up to which board and awning may reach."""
+    u0, u1, v0, v1 = q
+    W, d = u1 - u0, .24
+    reveal(m, h, w, u0, u1, v0, v1, d, rc, seed)
+    glass(m, w, u0, u1, v0, v1, d, 0.0, max(3.2, v1 + .3), 2, r, (0, 0) if lod == 0 else (W / max(1, round(W / 1.4)), 0), room=x["room"])
+    e = (u0, u0 + 1.0) if x["door"] == 0 else (u1 - 1.0, u1)       # the door
+    g = (e[1], u1) if x["door"] == 0 else (u0, e[0])               # the window beside it
+    acc = rgba(x["col"], .6, .8)
+    if W > 1.9:
+        bits(m, w, g[0], g[1], v0, .46, -d, -d + .07, acc, "flrt", rust=.15)
+    if lod == 0:
+        n = max(1, int(round((g[1] - g[0]) / 1.5)))
+        bars(m, w, *g, .46, v1, d, n, [2.45] if v1 > 2.9 else [], dark, .06, .07)
+        bars(m, w, *e, v0, v1, d, 1, [2.2], dark, .075, .08)
+        k = e[1] - .17 if x["door"] == 0 else e[0] + .14
+        bits(m, w, k, k + .03, .9, 1.25, -d + .08, -d + .12, rgba("c8c8c4", .3), "flrtb", metal=.8)
+    H0 = v1 - .12
+    if x["awn"]:
+        H1, D, P = min(v1 + .55, over), x["D"], w.p
+        c = np.array([*S(x["col"]) * .9, 1.0 if x["stripe"] else .3])
+        uv = np.array([[0, 0], [W, 0], [W, 1], [0, 1]])
+        m.quads("awning", np.stack([P(u0, H0, D), P(u1, H0, D), P(u1, H1, .02), P(u0, H1, .02)])[None], uv=uv, col=c)
+        m.quads("awning", np.stack([P(u0, H0 - .24, D), P(u1, H0 - .24, D), P(u1, H0, D), P(u0, H0, D)])[None], uv=uv * [1, .24], col=c)
+        for u, a in ((u0, 1), (u1, -1)):
+            m.add("awning", np.stack([P(u, H0, D), P(u, H1, .02), P(u, H0, .02)]), [[0, 1, 2]] if a < 0 else [[0, 2, 1]], uv=[[0, 0], [1, 1], [1, 0]], col=c)
+        z = H1 + .08
+    else:
+        z = v1 + .14
+    sh = min(W * .86 / 6, over - z, .62)
+    if sh > .24:
+        c = (u0 + u1) / 2
+        bits(m, w, c - sh * 3, c + sh * 3, z, z + sh, 0, .10, dark, "lrtb")
+        city.sign(m, w, c - sh * 3, c + sh * 3, z, z + sh, .102, x["name"])
 
 
 def services(m, h, w, r, top, foot, ops, y, seed, street):
@@ -547,7 +631,7 @@ def metal_shed(city, m, h, w, lod, top, foot, seed, r, street):
         c, hw = r.uniform(.35, .65) * L, min(2.1, L * .3)
         door = (c - hw, c + hw, 0.02, min(3.8, top - 1.0))
     ops = [door] if door else []
-    compose(m, h, w, foot, b, ops, [], lod, seed)
+    compose(m, h, w, foot, b, [(*o[:3], min(o[3], b)) for o in ops], [], lod, seed)
     col = np.array([*S(["8d979a", "a9adab", "5f7f8c", "9c4b36", "c3c0b4"][int(seed * 5)]), .6])
     for u0, u1, v0 in ([(0, L, b)] if not door else [(0, door[0], b), (door[1], L, b), (door[0], door[1], door[3])]):
         if u1 - u0 > .02 and top > v0:
@@ -614,7 +698,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
     if w.hide > 0 and not ops:
         return
     fr = rgba("222426" if y["acc"] != "7b8b8f" else "8a8f90", .4)
-    white = np.array([*np.clip(h.wall * 1.02, 0, .86), .4])
+    white = np.array([*np.clip(h.wall * 1.02, 0, .86), .75])
     zone = lambda u, v: next((z[4] for z in zones if z[4] is not None and z[0] < u < z[1] and z[2] < v < z[3]), h.wall)
     for u0, u1, v0, v1, kind, f in ops:
         W, H = u1 - u0, v1 - v0
@@ -668,7 +752,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
             if cols[i] == "L" and f1 - f0 >= 2 and rh.random() < .75:
                 u0, u1, v0, v1 = x(i) - .02, x(j) + .02, gh + f0 * h.fh, gh + f1 * h.fh - .12
                 for q in ((u0, u0 + a, v0, v1), (u1 - a, u1, v0, v1), (u0 + a, u1 - a, v0 - .0, v0 + .1), (u0 + a, u1 - a, v1 - .2, v1)):
-                    w.box(m, "wall", *q, 0, .42, white, "flrtb", c0=(seed * 97, h.base, 0, 0))
+                    bits(m, w, *q, 0, .42, white, rust=0)
             i = j
     bits(m, w, 0, L, top, top + .06, -.27, .05, fr, "flrtbk", rust=.1)
 
@@ -696,7 +780,7 @@ def yards(city):
     for side in (1, -1):
         row = []
         for i in range(len(pts) - 1):
-            if not KM_LOW[0] <= km[i] <= KM_LOW[1]:
+            if not KM_CORE[0] <= km[i] <= KM_CORE[1]:
                 continue
             for f in (0, .5):
                 p = pts[i] + (pts[i + 1] - pts[i]) * f
@@ -764,14 +848,16 @@ def tile(city, m, i, j, lod):
             pic = big[int(r.integers(len(big)))] if big and r.random() < .75 else None
             c = np.array([*S(["2a2b2d", "d9d4c8", "1f7f86", "d98f9b"][int(r.integers(4))]), .6])
             f = np.array([[[0, 0], [L, 0], [L, top], [0, top]]], float)
+            o, no = types.SimpleNamespace(base=w.z0, wyn=dict(mas="block" if kind == "block" else "plaster")), float(sd % 97) / 97
             if pic:
                 q = crop(pic, L, top, r)
-                m.quads("mural", w.rect(0, L, 0, top), uv=np.array([[[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]]), uv2=f, col=c, c0=(float(sd % 97), w.z0, top, 0))
+                m.quads("mural", w.rect(0, L, 0, top), uv=np.array([[[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]]), uv2=f, col=c, c0=(house(o, no), w.z0, top, 0))
             else:
-                m.quads("wall", w.rect(0, L, 0, top), uv=f, col=c, c0=(float(sd % 97), w.z0, 0, 0), uv2=(top, L))
-            w.box(m, "wall", 0, L, -.5, 0, -t, 0, c, "fk", c0=(float(sd % 97), w.z0, 0, 0))
-            w.box(m, "wall", 0, L, 0, top, -t, 0, c, "lrk", c0=(float(sd % 97), w.z0, 0, 0))
-            w.box(m, "wall", -.02, L + .02, top, top + .06, -t - .03, .03, c, "flrtbk", c0=(float(sd % 97), w.z0, 0, 0))
+                plain(m, o, w.rect(0, L, 0, top), f, c, no, top, L)
+            plain(m, o, w.rect(0, L, -.5, 0), f - [0, .5], c, no, top)
+            plain(m, o, np.stack([w.p(L, -.5, -t), w.p(0, -.5, -t), w.p(0, top, -t), w.p(L, top, -t)])[None], f, c, no, top)
+            bits(m, w, -.02, L + .02, top, top + .06, -t - .03, .03, c, "flrtbk", rust=0)
+            bits(m, w, 0, L, 0, top, -t, 0, c, "lr", rust=0)
             if kind == "ply" and lod == 0:
                 x = np.arange(1.22, L, 1.22)
                 bits(m, w, x - .006, x + .006, 0, top, 0, .003, rgba("17181a", .9), "f")

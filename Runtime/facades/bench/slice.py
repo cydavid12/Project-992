@@ -16,7 +16,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
-OUT = os.path.join(ROOT, "cache", "slice")
+OUT = os.path.join(ROOT, "cache", os.environ.get("SLICE", "slice"))
 os.environ["P992_WORLDGEN"] = OUT
 sys.path[:0] = [os.path.join(ROOT, "Runtime", "worldgen"), os.path.join(ROOT, "Runtime", "streets")]
 import numpy as np                                                         # noqa: E402
@@ -36,6 +36,8 @@ def again(K, near):
             q.r = C.rng(K.D["seed"], h.id, "house")
             for a in ("seed", "wyn", "km", "under"):
                 q.__dict__.pop(a, None)
+            if q.z_min:
+                q.base -= q.z_min                                  # classify() lifts it once more
             K.classify(q)
             if q is not h:
                 if not hasattr(h, "seed"):
