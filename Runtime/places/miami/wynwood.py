@@ -481,7 +481,7 @@ def low(city, m, h, w, lod, top, foot, seed):
                 bits(m, w, u0 + .1, u1 - .1, v0, v0 + .09, -d, -d + .05, rgba("2b2b2b", .8), "ft")
                 bits(m, w, c - .16, c + .16, v0 + .75, v0 + .8, -d, -d + .05, rgba("202020", .5), "ftb")
                 for u in (u0 - .32, u1 + .32):                     # guard posts, safety yellow long ago
-                    if r.random() < .5:
+                    if r.random() < .5 and y["kit"] != "shops":
                         bits(m, w, u - .07, u + .07, foot, 1.0, .42, .56, rgba("c9a02a", .6), "flrt", rust=.9)
             if fine and kind == "door":
                 bits(m, w, [u0 - .05, u1, u0 - .05], [u0, u1 + .05, u1 + .05], [v0, v0, v1], [v1, v1, v1 + .05], -.03, .015, dark, "flrt")
@@ -694,6 +694,14 @@ def flats(city, m, h, w, lod, top, foot, seed):
         s = (L - .8) / k
         g = int(r.integers(k)) if k > 2 and r.random() < .5 else -1
         ops += [(.4 + i * s + .25, .4 + (i + 1) * s - .25, .06, gh - 1.05, "garage" if i == g else "retail", i) for i in range(k)]
+    elif gh > 3 and w.hide <= 0 and L > 7:                         # the side towards the lane: garage, bin room, bike room, louvres
+        e = r.uniform(.9, 2.2)
+        while e < L - 3.4:
+            q = r.random()
+            b, v0, v1, kind = (min(r.uniform(3.4, 5.6), L - e - .5), .05, min(gh - 1.2, 3.1), "garage") if q < .38 else (1.9, .05, 2.3, "steel") if q < .62 else (min(r.uniform(2.2, 5.0), L - e - .5), max(1.6, gh - 2.6), gh - 1.1, "louvre")
+            if v1 - v0 > .6:
+                ops.append((e, e + b, v0, v1, kind, 0))
+            e += b + r.uniform(1.1, 3.2)
     compose(m, h, w, lo, top, [o[:4] for o in ops], zones, lod, seed)
     if w.hide > 0 and not ops:
         return
@@ -705,7 +713,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
         rc = zone((u0 + u1) / 2, (v0 + v1) / 2)
         if kind == "loggia":
             d = 1.45
-            reveal(m, h, w, u0, u1, v0, v1, d, rc, seed)
+            reveal(m, h, w, u0, u1, v0, v1, d, rc, seed, floor=lod == 0)
             glass(m, w, u0, u1, v0, v1, d, v0, h.fh - .3, 1, r, (0, 0) if lod == 0 else (W / 3, 0))
             if lod == 0:
                 bars(m, w, u0, u1, v0, v1, d, 3, [], fr)
@@ -717,11 +725,24 @@ def flats(city, m, h, w, lod, top, foot, seed):
                 bits(m, w, q - .006, q + .006, v0 + .08, v0 + 1.02, .0, .04, fr, "flr", rust=.1)
             elif rl == 2:                                          # perforated sheet, light shows at its edges only
                 bits(m, w, u0 + .02, u1 - .02, v0 + .06, v0 + 1.0, .02, .04, np.array([*A * .9, .5]), "fk", rust=.1)
-            bits(m, w, u0, u1, v0 + 1.02, v0 + 1.07, -.0, .05, fr, "ftb", rust=.1)
+            if lod == 0:
+                bits(m, w, u0, u1, v0 + 1.02, v0 + 1.07, -.0, .05, fr, "ftb", rust=.1)
             if lod == 0 and r.random() < .45:                      # somebody lives here
                 a = r.uniform(u0 + .3, u1 - .9)
                 bits(m, w, a, a + .5, v0 + .02, v0 + .46, -1.0, -.5, rgba(["7a5a40", "d8d4c8", "33373a", "4d6b55"][int(r.integers(4))], .7), "flrt")
                 bits(m, w, a, a + .5, v0 + .46, v0 + .9, -1.0, -.94, rgba(["7a5a40", "d8d4c8", "33373a", "4d6b55"][int(r.integers(4))], .7), "flrt")
+        elif kind == "steel":                                      # double door
+            reveal(m, h, w, u0, u1, v0, v1, .14, rc, seed, floor=False)
+            bits(m, w, u0, u1, v0, v1, -.18, -.14, rgba("5d6365", .5), "f", rust=.3)
+            if lod == 0:
+                bits(m, w, (u0 + u1) / 2 - .012, (u0 + u1) / 2 + .012, v0, v1, -.14, -.136, rgba("151617", .7), "f")
+                bits(m, w, [(u0 + u1) / 2 - .14, (u0 + u1) / 2 + .1], [(u0 + u1) / 2 - .1, (u0 + u1) / 2 + .14], .95, 1.2, -.14, -.08, rgba("c8c8c4", .3), "flrtb", metal=.8)
+        elif kind == "louvre":
+            reveal(m, h, w, u0, u1, v0, v1, .12, rc, seed)
+            bits(m, w, u0, u1, v0, v1, -.16, -.12, rgba("17181a", .8), "f")
+            if lod == 0:
+                q = np.arange(v0 + .02, v1 - .06, .11)
+                bits(m, w, u0, u1, q, q + .06, -.12, -.03, rgba("8b9092", .5), "ftb", rust=.2)
         elif kind == "garage":
             reveal(m, h, w, u0, u1, v0, v1, .5, rc, seed, floor=False)
             m.quads("roller", w.rect(u0, u1, v0, v1, -.5), uv=np.array([[0, 0], [W, 0], [W, H], [0, H]]), col=rgba("5b5f60", 1))
