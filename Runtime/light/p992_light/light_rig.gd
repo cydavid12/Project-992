@@ -43,6 +43,7 @@ var _split_tex: ImageTexture
 var _eye_soft := 0.0                 # the wish, smoothed once more: trees passing twice a second must not make the picture breathe
 var ev_bias := 0.0                   ## stops, plus = brighter picture
 var day_lift := 1.0                   ## stops, by day only
+var unlit_grey := 0.78               ## after dark: how far moon and sky, as light on things, follow the camera's balance; 0 = off (cobalt roads), 1 = quite grey
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
 var moon_picture := 3.0              ## the moon on clouds and in the air, times nature: a long exposure shows them so. The light on the ground stays 1
@@ -358,7 +359,6 @@ func _update(dt: float) -> void:
 	_set_light(sun_for_probes, sd, esun * maxf(shade, 0.02), alt > -1.0)
 	if cam: cam.cull_mask &= ~LAYER_PROBE
 	var tm := _to_space(height, md.y, a, fog, w.fog_h)
-	_set_light(moon, md, tm * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
 	sun_klux = esun * shade
 	var esky_lum := clear * lerpf(1.0, w.trans, closed)
 	var sky_tone := Vector3(0.94, 1.0, 1.22).lerp(tone, closed)   # open sky as integrated from the table; under a deck the light of the deck
@@ -394,6 +394,11 @@ func _update(dt: float) -> void:
 	day.y *= 1.0 - (0.085 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * (smoothstep(-4.0, 3.0, alt) if grade_on else smoothstep(-8.0, -2.0, alt))   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
+	var dark := lamp_level * smoothstep(-2.0, -7.0, alt)      # not at sunset: that blue is the hour's own
+	_set_light(moon, md, unlit(tm, lens.balance, unlit_grey) * moon_top * shade, alt < -6.0 and moon_top > 1e-6)
+	var low := unlit(Vector3.ONE, lens.balance, 1.0) * Vector3(1.06, 1.0, 0.90); var high := unlit(Vector3.ONE, lens.balance, unlit_grey)      # by the horizon the city's lamps, a warm grey; above it a trace of blue
+	low /= low.dot(LUMA)
+	sky_mat.set_shader_parameter("unlit_low", Vector4(low.x, low.y, low.z, dark * minf(unlit_grey * 1.1, 1.0))); sky_mat.set_shader_parameter("unlit_high", high)
 	var g := grade(alt, closed, w.rain, vis, eye) if grade_on else {"contrast": 1.25, "veil": 0.035, "colour": 1.25}
 	env.tonemap_agx_contrast = lerpf(g.contrast, 1.25, lamp_level)   # inside the engine's own tone curve, so it costs nothing; night stays as it was measured
 	_tint(split(alt, closed) if grade_on else PackedFloat32Array([0, 0, 0, 0, 0, 0]))
@@ -497,6 +502,11 @@ static func white_gains(k: float) -> Vector3:
 	var v := Vector3(x / y, 1.0, (1.0 - x - y) / y)
 	var g := Vector3(1.0 / Vector3(3.2406, -1.5372, -0.4986).dot(v), 1.0 / Vector3(-0.9689, 1.8758, 0.0415).dot(v), 1.0 / Vector3(0.0557, -0.2040, 1.0570).dot(v))
 	return g / g.dot(LUMA)
+
+## Light `c` as it must fall on things so that the camera's balance leaves only (1 - share) of its cast. Strength stays.
+static func unlit(c: Vector3, balance: Vector3, share: float) -> Vector3:
+	var o := Vector3(c.x * pow(balance.x, -share), c.y * pow(balance.y, -share), c.z * pow(balance.z, -share))
+	return o * (c.dot(LUMA) / maxf(o.dot(LUMA), 1e-9))
 
 ## Multiply kcd/m2 by this to get the value stored in the picture before tone mapping.
 func kcd_to_picture() -> float:
