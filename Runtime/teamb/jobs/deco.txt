@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `deco`, worktree /home/user/wt/deco, branch fin/deco. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Ocean Drive and 5th Street (km 0 to 3): stepped Art Deco hotels with eyebrows, bands, terraces, true pastel colours; plain slab at the south end (worldgen/NEXT.md item 4). Owns those streets' facade files.

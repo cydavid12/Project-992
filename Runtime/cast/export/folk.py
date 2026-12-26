@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 import folk_move as M  # noqa: E402
 import store  # noqa: E402
 F = os.path.join(ROOT, "cache", "runtime", "cast", "folk"); OUT = os.path.join(ROOT, "cache", "runtime", "cast", "raw"); C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
-FPS = 8; LONG = 8.5; COLOURS = 16; TRIS = (7400, 2700, 900, 260)
+FPS = 8; LONG = 8.5; COLOURS = 16; TRIS = (7400, 2700, 900, 260); SHEET = (1024, 1536)
 # name: where they belong (s summer street, a cooler days, e evening, b beach, j jogs, c child, p police, g guard, w works, o office), colour of the top may change, colour of the trousers may change
 CAST = {"Female_Adult_01": "sa T", "Female_Adult_02": "a T", "Female_Adult_03": "se T", "Female_Adult_05": "a", "Female_Adult_08": "sa T", "Female_Adult_11": "ae", "Female_Adult_12": "sa", "Female_Adult_13": "sa", "Female_Adult_14": "a", "Female_Adult_15": "sa T",
         "Female_Adult_17": "s T", "Female_Party_01": "se", "Female_Party_02": "se", "Business_Female_01": "ao", "Sports_Female_01": "b", "Sports_Female_02": "sj T",
@@ -21,7 +21,10 @@ TOPS = [None, None, None, None, (.90, .90, .88), (.62, .76, .90), (.93, .62, .52
 lum = lambda c: c @ np.array([.2126, .7152, .0722])
 
 
-def load(n): return np.load(os.path.join(F, "npz", n + ".npz"))
+def load(n):
+    z = dict(np.load(os.path.join(F, "npz", n + ".npz"))); z["bones"] = np.array([str(b).replace("Bip02", "Bip01") for b in z["bones"]])      # the children's skeleton has its own number
+    if "w" in z and (z["w"].sum(1) < .5).any(): k = z["w"].sum(1) < .5; c = z["co"]; z["w"][k] = z["w"][~k][np.argmin(((c[k][:, None] - c[~k][None]) ** 2).sum(2), 1)]      # a point nobody holds goes with its neighbour
+    return z
 
 
 def collapse(names):
@@ -74,12 +77,13 @@ def paint(n, m, H):
         near = np.clip((.075 - np.hypot(ch[..., 0] - k0[0], ch[..., 1] - k0[1])) / .025, 0, 1) if l0 > .12 else np.clip((3.2 - L / (l0 + .02)) / 1., 0, 1); T = near * (1 - skin * (dist < .035)) * np.where(top, 1, np.where(low & (np.abs(np.log((L + .02) / (l0 + .02))) < .45), near, 0)); T[np.arange(h) >= body] *= .0
         T = np.asarray(Image.fromarray((T * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.BILINEAR), np.float32) / 255; T = np.clip(T * 1.6 - .3, 0, 1)
     a = np.where(T > .3, .55 + .45 * T, .5 * skin * used); a[body:, w // 2:] = A[body:, w // 2:, 3]; os.makedirs(os.path.join(F, "sheet"), exist_ok=True)
-    c.convert("RGB").save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.fromarray(np.dstack([g, np.rint(a * 255).astype(np.uint8)])).save(os.path.join(F, "sheet", n + "_n.png"), compress_level=1)
+    c.convert("RGB").resize(SHEET, Image.LANCZOS).save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.fromarray(np.dstack([g, np.rint(a * 255).astype(np.uint8)])).resize((SHEET[0] // 2, SHEET[1] // 2), Image.BOX).save(os.path.join(F, "sheet", n + "_n.png"), compress_level=1)
     return med, [float(x) for x in ref]
 
 
 def level(m, lod, n):
-    import meshoptimizer as mo
+    import ctypes, meshoptimizer as mo, meshoptimizer.simplifier as ms; _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
+    ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ctypes.POINTER(ctypes.c_ubyte), _z, ctypes.c_float, ctypes.c_uint, _f]      # the wheel forgets to say so
     I = m["i"]; parts = []
     for h in (False, True):
         J = I[m["hair"] == h]

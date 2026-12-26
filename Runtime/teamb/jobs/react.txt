@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `react`, worktree /home/user/wt/react, branch fin/react. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Open runtime rows of Miami version one (features.py open runtime): start show, birthday, holidays, reactions to battery, heat, Low Power Mode, sleep, Focus, music, second screen. Owns mac.gd and reaction files; packaging belongs to ship.

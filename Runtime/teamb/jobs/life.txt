@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `life`, worktree /home/user/wt/life, branch fin/life. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Branch from gk/life. Brief: briefs/life.txt. Look at every model close up and at true distance, rebuild weak ones, switch ON in miami.gd only when good. Owns miami.gd and its new files.

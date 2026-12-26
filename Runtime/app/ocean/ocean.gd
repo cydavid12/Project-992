@@ -20,11 +20,14 @@ const PLACES := {
 	"amalfi": {"look": "amalfi", "fetch": 90000.0, "depth": 14.0, "swell": Vector4(.45, 6, -1.4, .35)},
 	"norway": {"look": "fjord", "fetch": 5000.0, "depth": 40.0, "swell": Vector4(0, 10, 0, .2)},
 	"new-york": {"look": "fjord", "fetch": 3000.0, "depth": 12.0, "swell": Vector4(0, 10, 0, .2)}}
+## The waves repeat after so many seconds (the same number in fft.glsl). A clock that only grows makes them tremble after some hours: 29 rad/s times 36000 s has no exact sine in 32 bits.
+## A multiple of 72 keeps the foam's own cycles (8 s, nine places) whole.
+const LOOP := 1152.0
 var place := ""; var wind := Vector2(6, 0); var level := 0.0; var clock := 0.0; var origin := Vector3.ZERO; var eye := Vector2.ZERO
-var bed_rect := Rect2(); var bed_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
+var bed_rect := Rect2(); var bed_tex: Texture2D; var open_tex: Texture2D; var boats: Array = []            ## each: {x, z, yaw, speed, length, beam, draught}
 var mesh_node := MeshInstance3D.new(); var mat := ShaderMaterial.new()
 var _gpu: OceanGpu992; var _disp := Texture2DArrayRD.new(); var _slope := Texture2DArrayRD.new(); var _state := Texture2DRD.new(); var _foam := Texture2DRD.new(); var _drift := Texture2DRD.new(); var _wake := Texture2DRD.new()
-var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _bed_im: Image; var _read_wait := 0; var _asked := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
+var _spec_wind := Vector2(1e9, 0); var _last := -1.0; var _corner := Vector2(1e9, 0); var _wcorner := Vector2(1e9, 0); var _bed_im: Image; var _open_im: Image; var _read_wait := 0; var _asked := 0; var _shore_on := true; var _surf := true; var _bound := false; var bay := Vector2.ONE; var _shore_at := Vector2(1e9, 0)
 
 func _ready() -> void:
 	var dir := (get_script() as Script).resource_path.get_base_dir(); mat.shader = load(dir + "/ocean.gdshader"); mesh_node.mesh = _clipmap(64, 10, .5); mesh_node.material_override = mat; mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -41,25 +44,28 @@ func configure(d: Dictionary) -> void:
 	mat.set_shader_parameter("shore_depth", minf(sea.depth, 14.0)); mat.set_shader_parameter("wake_sim", sea.wake_sim); _spec_wind = Vector2(1e9, 0)
 
 ## Depth map: heights in metres (one float channel) over a world rectangle, x east, y = world z. Without it there is open sea everywhere and no shore.
+## A second channel is the exposure to the open sea. It is smooth over tens of metres, so it gets a texture of its own at a quarter of the size: for Miami 41 MB instead of 72.
 func set_bed(img: Image, rect: Rect2) -> void:
-	var i := img.duplicate() as Image; var two := i.get_format() in [Image.FORMAT_RGF, Image.FORMAT_RGH]; i.convert(Image.FORMAT_RGH if two else Image.FORMAT_RH)
+	var i := img.duplicate() as Image; var two := i.get_format() in [Image.FORMAT_RGF, Image.FORMAT_RGH]; _open_im = null; open_tex = null
+	if two: _open_im = i.duplicate(); _open_im.resize(maxi(1, i.get_width() / 4), maxi(1, i.get_height() / 4), Image.INTERPOLATE_BILINEAR); _open_im.convert(Image.FORMAT_RGH); open_tex = ImageTexture.create_from_image(_open_im)
+	i.convert(Image.FORMAT_RH)
 	_bed_im = i; bed_tex = ImageTexture.create_from_image(i); bed_rect = rect; _corner = Vector2(1e9, 0)
-	for q in [["has_exposure", two], ["bed", bed_tex], ["bed_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)], ["has_shore", true]]: mat.set_shader_parameter(q[0], q[1])
+	for q in [["has_exposure", two], ["bed", bed_tex], ["open_map", open_tex], ["bed_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)], ["has_shore", true]]: mat.set_shader_parameter(q[0], q[1])
 
 func set_state(s: Dictionary) -> void:
 	_find_place(s); level = s.get("level", 0.0); origin = Vector3(s.get("origin_x", 0.0), s.get("origin_y", 0.0), s.get("origin_z", 0.0)); var c: Vector3 = s.get("camera", Vector3.ZERO); eye = Vector2(c.x + origin.x, c.z + origin.z); var t: float = s.get("time", 0.0)
-	var dt := clampf(t - _last, 0.0, .1) if _last >= 0.0 else .033; _last = t; clock += dt; var w: Vector2 = s.get("wind", wind); wind = w if _spec_wind.x > 1e8 else wind.lerp(w, 1.0 - exp(-dt / 40.0))
+	var dt := clampf(t - _last, 0.0, .1) if _last >= 0.0 else .033; _last = t; clock = fposmod(clock + dt, LOOP); var w: Vector2 = s.get("wind", wind); wind = w if _spec_wind.x > 1e8 else wind.lerp(w, 1.0 - exp(-dt / 40.0))
 	# the mesh stays near the drawing origin; the shader snaps every ring to the world grid
 	mesh_node.position = Vector3(c.x, level - origin.y, c.z)
 	for k in {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}.keys(): mat.set_shader_parameter(k, {"eye": eye, "draw_origin": Vector2(origin.x, origin.z), "now": clock, "wind_ms": wind.length() * sea.wind_scale, "sea_depth": sea.depth, "level": level}[k])
 	var all := _all_boats(s); _tell_boats(all)
 	if _gpu == null: return
 	_look_far(c)
-	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": [] if not sea.wake_sim else all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if bed_tex and bed_tex.get_format() == Image.FORMAT_RGH else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
+	var job := {"t": clock, "dt": dt, "wind": wind * float(sea.wind_scale), "sea": sea, "spectrum": false, "level": level, "shore": bed_tex != null and _near_surf(), "boats": [] if not sea.wake_sim else all.filter(func(q: Dictionary) -> bool: return Vector2(q.x, q.z).distance_to(eye) < 150.0), "exposed": 1.0 if open_tex else 0.0, "rect": Vector4(bed_rect.position.x, bed_rect.position.y, bed_rect.size.x, bed_rect.size.y)}
 	if (_spec_wind - wind).length() > .15: _spec_wind = wind; job.spectrum = true; _bay_waves()
 	if job.shore != _shore_on: _shore_on = job.shore; _corner = Vector2(1e9, 0); mat.set_shader_parameter("shore_on", _shore_on)
 	if job.shore:
-		job.bed = bed_tex.get_rid(); var a := ((eye - Vector2.ONE * M * SHORE_DX * .5) / (32.0 * SHORE_DX)).round() * 32.0 * SHORE_DX; job.shift = Vector2i(99999, 0) if _corner.x > 1e8 else Vector2i(((a - _corner) / SHORE_DX).round()); _corner = a; job.corner = a; mat.set_shader_parameter("shore_corner", a)
+		job.bed = bed_tex.get_rid(); job.open = (open_tex if open_tex else bed_tex).get_rid(); var a := ((eye - Vector2.ONE * M * SHORE_DX * .5) / (32.0 * SHORE_DX)).round() * 32.0 * SHORE_DX; job.shift = Vector2i(99999, 0) if _corner.x > 1e8 else Vector2i(((a - _corner) / SHORE_DX).round()); _corner = a; job.corner = a; mat.set_shader_parameter("shore_corner", a)
 	var b := ((eye - Vector2.ONE * WK * WAKE_DX * .5) / (16.0 * WAKE_DX)).round() * 16.0 * WAKE_DX; job.wshift = Vector2i(99999, 0) if _wcorner.x > 1e8 else Vector2i(((b - _wcorner) / WAKE_DX).round()); _wcorner = b; job.wcorner = b; mat.set_shader_parameter("wake_corner", b)
 	_read_wait -= 1; _asked -= 1; job.read = _read_wait <= 0 and _asked > 0      # nobody asks for heights: nothing is read back (see ocean_gpu.gd)
 	if job.read: _read_wait = 2
@@ -69,7 +75,7 @@ func set_state(s: Dictionary) -> void:
 func _find_place(s: Dictionary) -> void:
 	var up := get_parent(); var slug: Variant = s.get("slug", up.get("slug") if up else null); var dir: Variant = s.get("world_dir", up.get("world_dir") if up else null)
 	if not slug is String or slug == place: return
-	place = slug; sea = BASE.duplicate(); configure(PLACES.get(place, {})); mat.set_shader_parameter("has_shore", false); bed_tex = null; _last = -1.0
+	place = slug; sea = BASE.duplicate(); configure(PLACES.get(place, {})); mat.set_shader_parameter("has_shore", false); bed_tex = null; open_tex = null; _last = -1.0
 	if not dir is String or dir == "": var o: Variant = up.get("opt") if up else null; var w := WorldSource.find(place, o.text("world-root") if o is Options else ""); dir = w.dir if w else ""
 	for q: String in [str(dir) + "/ocean_bed.f32", "res://world/%s/ocean_bed.f32" % place]:
 		if FileAccess.file_exists(q): load_bed(q); return
@@ -84,10 +90,10 @@ func _bind() -> void:
 
 ## The shore solver and its foam only run while open coast is inside their window; in the bay there is no surf to compute.
 func _near_surf() -> bool:
-	if bed_tex == null or bed_tex.get_format() != Image.FORMAT_RGH: return bed_tex != null
+	if bed_tex == null or open_tex == null: return bed_tex != null
 	if _shore_at.distance_to(eye) < 16.0: return _surf
 	_shore_at = eye; _surf = false
-	for j in range(-4, 5): for i in range(-4, 5): _surf = _surf or _bed_px(eye + Vector2(i, j) * 70.0).g > .03
+	for j in range(-4, 5): for i in range(-4, 5): _surf = _surf or _px(_open_im, eye + Vector2(i, j) * 70.0).g > .03
 	return _surf
 
 ## Night: what the water mirrors. Screen-space reflections march 64 pixels at most, so of a lit skyline only a stub showed under the shore, and nothing of what is off the
@@ -156,16 +162,15 @@ func height_at(x: float, z: float) -> float:
 	return level + h + short
 ## Share of the ocean swell that reaches a point
 func _open(p: Vector2) -> float:
-	if bed_tex == null or bed_tex.get_format() != Image.FORMAT_RGH: return 1.0
-	return _bed_px(p).g
+	return _px(_open_im, p).g if bed_tex and open_tex else 1.0
 ## Height and surface normal under a hull: samples along the length and the beam. Returns {y, pitch, roll} in the app's convention (nose up, right side up positive).
 func float_pose(x: float, z: float, yaw: float, length := 8.0, beam := 2.6) -> Dictionary:
 	var f := Vector2(-sin(yaw), -cos(yaw)); var r := Vector2(cos(yaw), -sin(yaw)); var g := func(m: float, n: float) -> float: return height_at(x + f.x * m + r.x * n, z + f.y * m + r.y * n)
 	var bow: float = g.call(length * .35, 0.0); var st: float = g.call(-length * .35, 0.0); var a: float = g.call(0.0, beam * .5); var b: float = g.call(0.0, -beam * .5)
 	return {"y": (bow + st + a + b + g.call(0.0, 0.0)) / 5.0, "pitch": atan2(bow - st, length * .7), "roll": atan2(a - b, beam)}
-func _bed(p: Vector2) -> float: return _bed_px(p).r
-func _bed_px(p: Vector2) -> Color:
-	var im := _bed_im; var u := (p - bed_rect.position) / bed_rect.size * Vector2(im.get_size()); return im.get_pixelv(Vector2i(u).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE))
+func _bed(p: Vector2) -> float: return _px(_bed_im, p).r
+func _px(im: Image, p: Vector2) -> Color:
+	var u := (p - bed_rect.position) / bed_rect.size * Vector2(im.get_size()); return im.get_pixelv(Vector2i(u).clamp(Vector2i.ZERO, im.get_size() - Vector2i.ONE))
 func _tex(im: Image, u: Vector2) -> Vector3:
 	var q := u * N - Vector2(.5, .5); var i := Vector2i(q.floor()); var f := q - Vector2(i); var g := func(a: int, b: int) -> Vector3: var c := im.get_pixel(posmod(i.x + a, N), posmod(i.y + b, N)); return Vector3(c.r, c.g, c.b)
 	return (g.call(0, 0) as Vector3).lerp(g.call(1, 0), f.x).lerp((g.call(0, 1) as Vector3).lerp(g.call(1, 1), f.x), f.y)

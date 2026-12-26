@@ -1,0 +1,1346 @@
+{
+  "app": "0.1.0",
+  "complete": true,
+  "cores": 10,
+  "cpu": "Apple M5",
+  "driver": "metal",
+  "engine": "4.8-stable (official)",
+  "gpu": "Apple M5 (Apple9)",
+  "limit_s": 330.0,
+  "memory_mb": 16384,
+  "os": "macOS 27.2.1",
+  "picture": [
+    2940.0,
+    1912.0
+  ],
+  "preset": "balanced",
+  "scale": 0.67,
+  "schema": "p992.profile/1",
+  "seconds": 89.5,
+  "seed": 992,
+  "software_renderer": false,
+  "speed_cuts": [
+    "no_dof",
+    "light_finish",
+    "plain_glow",
+    "no_contact",
+    "fewer_lamps",
+    "far_plain",
+    "once"
+  ],
+  "spots": [
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.18,
+          "frame": 31.36,
+          "frame_spread": 0.08,
+          "frames": 30,
+          "gpu": 28.76,
+          "shadow": {
+            "draws": 658,
+            "objects": 663,
+            "triangles": 1102175
+          },
+          "spread": 0.06,
+          "visible": {
+            "draws": 1214,
+            "objects": 1234,
+            "triangles": 1913436
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.12,
+          "frame": 32.17,
+          "frame_spread": 0.08,
+          "frames": 30,
+          "gpu": 29.6,
+          "shadow": {
+            "draws": 658,
+            "objects": 663,
+            "triangles": 1102175
+          },
+          "spread": 0.05,
+          "visible": {
+            "draws": 1214,
+            "objects": 1234,
+            "triangles": 1913436
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.32,
+          "frame": 32.57,
+          "frame_spread": 0.08,
+          "frames": 30,
+          "gpu": 29.89,
+          "shadow": {
+            "draws": 652,
+            "objects": 657,
+            "triangles": 1103280
+          },
+          "spread": 0.04,
+          "visible": {
+            "draws": 1222,
+            "objects": 1242,
+            "triangles": 1968635
+          }
+        }
+      ],
+      "camera": [
+        3127.18,
+        3.63,
+        -428.98
+      ],
+      "drift_gpu_ms": 1.13,
+      "frame_ms": 32.17,
+      "gpu_ms": 29.6,
+      "id": "ocean-day",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2231.1,
+        "buffers": 227.9,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.6,
+          "used": 146.6
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1319.9,
+        "traffic": {
+          "only_here": 11.8,
+          "used": 26.9
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "id": "scale_067",
+          "status": "not present",
+          "what": "render scale 0.67"
+        },
+        {
+          "frame_ms": 25.03,
+          "frames": 30,
+          "gpu_ms": 22.43,
+          "id": "plants",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 347,
+          "saved_frame_ms": 6.73,
+          "saved_gpu_ms": 6.75,
+          "shadow": {
+            "draws": 145,
+            "objects": 145,
+            "triangles": 330835
+          },
+          "status": "measured",
+          "switched": 2,
+          "visible": {
+            "draws": 190,
+            "objects": 190,
+            "triangles": 532264
+          },
+          "what": "plants hidden"
+        },
+        {
+          "frame_ms": 35.01,
+          "frames": 30,
+          "gpu_ms": 32.49,
+          "id": "cut_dof",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 80,
+          "saved_frame_ms": -3.25,
+          "saved_gpu_ms": -3.31,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no depth of field (now on)"
+        },
+        {
+          "frame_ms": 31.93,
+          "frames": 30,
+          "gpu_ms": 29.39,
+          "id": "cut_finish",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 0,
+          "saved_frame_ms": -0.17,
+          "saved_gpu_ms": -0.21,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: vignette and grain without reading the screen (day) (now on)"
+        },
+        {
+          "frame_ms": 32.49,
+          "frames": 30,
+          "gpu_ms": 29.93,
+          "id": "cut_glow",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 0,
+          "saved_frame_ms": -0.73,
+          "saved_gpu_ms": -0.74,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: glare enlarged simply (now on)"
+        },
+        {
+          "frame_ms": 33.5,
+          "frames": 30,
+          "gpu_ms": 30.91,
+          "id": "cut_contact",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 66,
+          "saved_frame_ms": -1.74,
+          "saved_gpu_ms": -1.72,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no contact shadows (SSCS) (now on)"
+        },
+        {
+          "frame_ms": 30.3,
+          "frames": 30,
+          "gpu_ms": 27.71,
+          "id": "cut_ssr",
+          "noise_frame_ms": 0.82,
+          "noise_gpu_ms": 0.84,
+          "picture_change": 19,
+          "saved_frame_ms": 1.46,
+          "saved_gpu_ms": 1.47,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now off)"
+        },
+        {
+          "frame_ms": 31.86,
+          "frames": 30,
+          "gpu_ms": 29.3,
+          "id": "cut_lamp_count",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 1,
+          "saved_frame_ms": 0.51,
+          "saved_gpu_ms": 0.44,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: 20 real lamps, not 28 (now on)"
+        },
+        {
+          "frame_ms": 31.92,
+          "frames": 30,
+          "gpu_ms": 29.38,
+          "id": "cut_far",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 3,
+          "saved_frame_ms": 0.46,
+          "saved_gpu_ms": 0.37,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: plain shaders beyond 25 m (now on)"
+        },
+        {
+          "frame_ms": 32.45,
+          "frames": 30,
+          "gpu_ms": 29.82,
+          "id": "cut_once",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 2,
+          "saved_frame_ms": -0.07,
+          "saved_gpu_ms": -0.07,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: nothing read whose share is 0 (now on)"
+        },
+        {
+          "frame_ms": 31.39,
+          "frames": 30,
+          "gpu_ms": 28.68,
+          "id": "cut_leaves",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 28,
+          "saved_frame_ms": 0.98,
+          "saved_gpu_ms": 1.07,
+          "shadow": {
+            "draws": 6,
+            "objects": 6,
+            "triangles": -1105
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 16,
+            "objects": 16,
+            "triangles": 106635
+          },
+          "what": "speed cut turned round: coarser plants a quarter nearer (now off)"
+        },
+        {
+          "frame_ms": 40.9,
+          "frames": 30,
+          "gpu_ms": 38.27,
+          "id": "cut_speed",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 133,
+          "saved_frame_ms": -8.52,
+          "saved_gpu_ms": -8.52,
+          "shadow": {
+            "draws": 6,
+            "objects": 6,
+            "triangles": -1105
+          },
+          "status": "measured",
+          "switched": 7,
+          "visible": {
+            "draws": -8,
+            "objects": -8,
+            "triangles": -55199
+          },
+          "what": "all speed cuts that are on: undone"
+        },
+        {
+          "frame_ms": 32.36,
+          "frames": 30,
+          "gpu_ms": 29.69,
+          "id": "skyline",
+          "noise_frame_ms": 0.4,
+          "noise_gpu_ms": 0.29,
+          "picture_change": 1,
+          "saved_frame_ms": 0.01,
+          "saved_gpu_ms": 0.05,
+          "shadow": {
+            "draws": 6,
+            "objects": 6,
+            "triangles": -1105
+          },
+          "status": "acts, time below the noise",
+          "switched": 1,
+          "visible": {
+            "draws": -5,
+            "objects": -5,
+            "triangles": -28088
+          },
+          "what": "far skyline hidden"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.59,
+        "lamps_lit": 1,
+        "lamps_with_shadow": 0,
+        "parked": 18,
+        "people": 211,
+        "probes": 7,
+        "sky_klux": 5.71,
+        "sun_klux": 85.5,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 63
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.89,
+          "frame": 40.22,
+          "frame_spread": 0.12,
+          "frames": 30,
+          "gpu": 36.46,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "spread": 0.11,
+          "visible": {
+            "draws": 1267,
+            "objects": 1282,
+            "triangles": 1941807
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.75,
+          "frame": 41.33,
+          "frame_spread": 0.13,
+          "frames": 30,
+          "gpu": 37.49,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "spread": 0.11,
+          "visible": {
+            "draws": 1267,
+            "objects": 1282,
+            "triangles": 1941807
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 5.74,
+          "frame": 42.03,
+          "frame_spread": 0.15,
+          "frames": 30,
+          "gpu": 38.16,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "spread": 0.15,
+          "visible": {
+            "draws": 1277,
+            "objects": 1292,
+            "triangles": 1961036
+          }
+        }
+      ],
+      "camera": [
+        3127.17,
+        3.63,
+        -428.92
+      ],
+      "drift_gpu_ms": 1.7,
+      "frame_ms": 41.33,
+      "gpu_ms": 37.49,
+      "id": "ocean-night",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2359.4,
+        "buffers": 233.3,
+        "cast": {
+          "only_here": 26.3,
+          "used": 26.3
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.9,
+          "used": 91.9
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.6,
+          "used": 146.6
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1340.3,
+        "traffic": {
+          "only_here": 10.3,
+          "used": 25.5
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "id": "scale_067",
+          "status": "not present",
+          "what": "render scale 0.67"
+        },
+        {
+          "frame_ms": 32.38,
+          "frames": 30,
+          "gpu_ms": 29.18,
+          "id": "plants",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 220,
+          "saved_frame_ms": 8.4,
+          "saved_gpu_ms": 7.79,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 2,
+          "visible": {
+            "draws": 192,
+            "objects": 192,
+            "triangles": 571101
+          },
+          "what": "plants hidden"
+        },
+        {
+          "frame_ms": 44.87,
+          "frames": 30,
+          "gpu_ms": 41.16,
+          "id": "cut_dof",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 35,
+          "saved_frame_ms": -4.09,
+          "saved_gpu_ms": -4.18,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no depth of field (now on)"
+        },
+        {
+          "frame_ms": 40.45,
+          "frames": 30,
+          "gpu_ms": 36.55,
+          "id": "cut_finish",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 0,
+          "saved_frame_ms": 0.33,
+          "saved_gpu_ms": 0.42,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: vignette and grain without reading the screen (day) (now on)"
+        },
+        {
+          "frame_ms": 42.17,
+          "frames": 30,
+          "gpu_ms": 38.18,
+          "id": "cut_glow",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 0,
+          "saved_frame_ms": -1.39,
+          "saved_gpu_ms": -1.2,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: glare enlarged simply (now on)"
+        },
+        {
+          "frame_ms": 40.99,
+          "frames": 30,
+          "gpu_ms": 37.13,
+          "id": "cut_contact",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 1,
+          "saved_frame_ms": -0.21,
+          "saved_gpu_ms": -0.16,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no contact shadows (SSCS) (now on)"
+        },
+        {
+          "frame_ms": 39.4,
+          "frames": 30,
+          "gpu_ms": 35.64,
+          "id": "cut_ssr",
+          "noise_frame_ms": 1.11,
+          "noise_gpu_ms": 1.03,
+          "picture_change": 5,
+          "saved_frame_ms": 1.38,
+          "saved_gpu_ms": 1.33,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now off)"
+        },
+        {
+          "frame_ms": 41.82,
+          "frames": 30,
+          "gpu_ms": 37.95,
+          "id": "cut_lamp_count",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 1,
+          "saved_frame_ms": -0.13,
+          "saved_gpu_ms": -0.13,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: 20 real lamps, not 28 (now on)"
+        },
+        {
+          "frame_ms": 41.34,
+          "frames": 30,
+          "gpu_ms": 37.64,
+          "id": "cut_far",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 0,
+          "saved_frame_ms": 0.34,
+          "saved_gpu_ms": 0.19,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: plain shaders beyond 25 m (now on)"
+        },
+        {
+          "frame_ms": 41.67,
+          "frames": 30,
+          "gpu_ms": 37.91,
+          "id": "cut_once",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 3,
+          "saved_frame_ms": 0.01,
+          "saved_gpu_ms": -0.09,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: nothing read whose share is 0 (now on)"
+        },
+        {
+          "frame_ms": 40.5,
+          "frames": 30,
+          "gpu_ms": 36.68,
+          "id": "cut_leaves",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 13,
+          "saved_frame_ms": 1.18,
+          "saved_gpu_ms": 1.14,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 14,
+            "objects": 14,
+            "triangles": 142605
+          },
+          "what": "speed cut turned round: coarser plants a quarter nearer (now off)"
+        },
+        {
+          "frame_ms": 48.06,
+          "frames": 30,
+          "gpu_ms": 43.99,
+          "id": "cut_speed",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 33,
+          "saved_frame_ms": -6.37,
+          "saved_gpu_ms": -6.17,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 7,
+          "visible": {
+            "draws": -10,
+            "objects": -10,
+            "triangles": -19229
+          },
+          "what": "all speed cuts that are on: undone"
+        },
+        {
+          "frame_ms": 41.73,
+          "frames": 30,
+          "gpu_ms": 37.76,
+          "id": "skyline",
+          "noise_frame_ms": 0.69,
+          "noise_gpu_ms": 0.67,
+          "picture_change": 1,
+          "saved_frame_ms": -0.05,
+          "saved_gpu_ms": 0.07,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "acts, time below the noise",
+          "switched": 1,
+          "visible": {
+            "draws": -7,
+            "objects": -7,
+            "triangles": 7882
+          },
+          "what": "far skyline hidden"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 3.37,
+        "lamps_lit": 24,
+        "lamps_with_shadow": 3,
+        "parked": 19,
+        "people": 191,
+        "probes": 7,
+        "sky_klux": 0.01,
+        "sun_klux": 0.0,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 53
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -45.3,
+      "time": "21:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 11.6,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 6.76,
+          "frame": 43.98,
+          "frame_spread": 0.22,
+          "frames": 30,
+          "gpu": 41.49,
+          "shadow": {
+            "draws": 483,
+            "objects": 486,
+            "triangles": 1786367
+          },
+          "spread": 0.18,
+          "visible": {
+            "draws": 785,
+            "objects": 802,
+            "triangles": 2417393
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.88,
+          "frame": 43.91,
+          "frame_spread": 0.12,
+          "frames": 30,
+          "gpu": 41.35,
+          "shadow": {
+            "draws": 483,
+            "objects": 486,
+            "triangles": 1786367
+          },
+          "spread": 0.1,
+          "visible": {
+            "draws": 785,
+            "objects": 802,
+            "triangles": 2417393
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 5.73,
+          "frame": 44.46,
+          "frame_spread": 0.08,
+          "frames": 30,
+          "gpu": 41.56,
+          "shadow": {
+            "draws": 483,
+            "objects": 486,
+            "triangles": 1787831
+          },
+          "spread": 0.08,
+          "visible": {
+            "draws": 776,
+            "objects": 793,
+            "triangles": 2470653
+          }
+        }
+      ],
+      "camera": [
+        -2938.34,
+        4.07,
+        1301.85
+      ],
+      "drift_gpu_ms": 0.07,
+      "frame_ms": 43.98,
+      "gpu_ms": 41.49,
+      "id": "brickell",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2519.4,
+        "buffers": 281.3,
+        "cast": {
+          "only_here": 26.3,
+          "used": 26.3
+        },
+        "city": {
+          "only_here": 326.2,
+          "used": 327.5
+        },
+        "facade_parts": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "ocean": {
+          "only_here": 91.9,
+          "used": 91.9
+        },
+        "parked": {
+          "only_here": 0.0,
+          "used": 5.0
+        },
+        "plants": {
+          "only_here": 187.4,
+          "used": 187.4
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 18.1,
+          "used": 19.4
+        },
+        "textures": 1402.6,
+        "traffic": {
+          "only_here": 20.4,
+          "used": 25.4
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "id": "scale_067",
+          "status": "not present",
+          "what": "render scale 0.67"
+        },
+        {
+          "frame_ms": 31.39,
+          "frames": 30,
+          "gpu_ms": 28.93,
+          "id": "plants",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 615,
+          "saved_frame_ms": 12.56,
+          "saved_gpu_ms": 12.48,
+          "shadow": {
+            "draws": 153,
+            "objects": 153,
+            "triangles": 341551
+          },
+          "status": "measured",
+          "switched": 2,
+          "visible": {
+            "draws": 318,
+            "objects": 318,
+            "triangles": 1108602
+          },
+          "what": "plants hidden"
+        },
+        {
+          "frame_ms": 47.9,
+          "frames": 30,
+          "gpu_ms": 45.47,
+          "id": "cut_dof",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 14,
+          "saved_frame_ms": -3.95,
+          "saved_gpu_ms": -4.06,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no depth of field (now on)"
+        },
+        {
+          "frame_ms": 44.52,
+          "frames": 30,
+          "gpu_ms": 42.07,
+          "id": "cut_finish",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 0,
+          "saved_frame_ms": -0.57,
+          "saved_gpu_ms": -0.65,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: vignette and grain without reading the screen (day) (now on)"
+        },
+        {
+          "frame_ms": 45.72,
+          "frames": 30,
+          "gpu_ms": 43.24,
+          "id": "cut_glow",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 0,
+          "saved_frame_ms": -1.78,
+          "saved_gpu_ms": -1.82,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: glare enlarged simply (now on)"
+        },
+        {
+          "frame_ms": 46.41,
+          "frames": 30,
+          "gpu_ms": 43.8,
+          "id": "cut_contact",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 38,
+          "saved_frame_ms": -2.46,
+          "saved_gpu_ms": -2.39,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no contact shadows (SSCS) (now on)"
+        },
+        {
+          "frame_ms": 41.25,
+          "frames": 30,
+          "gpu_ms": 38.81,
+          "id": "cut_ssr",
+          "noise_frame_ms": 0.22,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 15,
+          "saved_frame_ms": 2.7,
+          "saved_gpu_ms": 2.6,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now off)"
+        },
+        {
+          "frame_ms": 44.6,
+          "frames": 30,
+          "gpu_ms": 41.69,
+          "id": "cut_lamp_count",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 1,
+          "saved_frame_ms": -0.42,
+          "saved_gpu_ms": -0.24,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: 20 real lamps, not 28 (now on)"
+        },
+        {
+          "frame_ms": 44.53,
+          "frames": 30,
+          "gpu_ms": 42.06,
+          "id": "cut_far",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 1,
+          "saved_frame_ms": -0.34,
+          "saved_gpu_ms": -0.61,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: plain shaders beyond 25 m (now on)"
+        },
+        {
+          "frame_ms": 44.07,
+          "frames": 30,
+          "gpu_ms": 41.52,
+          "id": "cut_once",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 1,
+          "saved_frame_ms": 0.11,
+          "saved_gpu_ms": -0.07,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: nothing read whose share is 0 (now on)"
+        },
+        {
+          "frame_ms": 42.5,
+          "frames": 30,
+          "gpu_ms": 39.9,
+          "id": "cut_leaves",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 118,
+          "saved_frame_ms": 1.69,
+          "saved_gpu_ms": 1.55,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": -1464
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 27,
+            "objects": 27,
+            "triangles": 203537
+          },
+          "what": "speed cut turned round: coarser plants a quarter nearer (now off)"
+        },
+        {
+          "frame_ms": 53.9,
+          "frames": 30,
+          "gpu_ms": 51.38,
+          "id": "cut_speed",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 56,
+          "saved_frame_ms": -9.72,
+          "saved_gpu_ms": -9.92,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": -1464
+          },
+          "status": "measured",
+          "switched": 7,
+          "visible": {
+            "draws": 9,
+            "objects": 9,
+            "triangles": -53260
+          },
+          "what": "all speed cuts that are on: undone"
+        },
+        {
+          "frame_ms": 43.55,
+          "frames": 30,
+          "gpu_ms": 40.97,
+          "id": "skyline",
+          "noise_frame_ms": 0.55,
+          "noise_gpu_ms": 0.21,
+          "picture_change": 1,
+          "saved_frame_ms": 0.63,
+          "saved_gpu_ms": 0.48,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": -1464
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 11,
+            "objects": 11,
+            "triangles": -23296
+          },
+          "what": "far skyline hidden"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.59,
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 1,
+        "people": 118,
+        "probes": 7,
+        "sky_klux": 5.71,
+        "sun_klux": 85.5,
+        "sun_or_moon": true,
+        "tiles": 82,
+        "traffic": 63
+      },
+      "street_expected": "Brickell Avenue",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.04,
+        "km": 11.61,
+        "street": "Brickell Avenue",
+        "x": -2939.9,
+        "y": 2.32,
+        "z": 1308.3
+      }
+    }
+  ],
+  "stand_ins": [],
+  "start_s": 3.9,
+  "time_marks": false,
+  "upscaler": 4,
+  "world": "miami"
+}
