@@ -537,7 +537,7 @@ class City:
         else:
             wallq(e[:-1], e[1:], v, top)
         if lod < 9:
-            self.dress(m, h, w, rows, lod, rk, wc, top)
+            self.dress(m, h, w, rows, lod, C.rng(self.D["seed"], h.id, "dress", round(float(w.a[0]), 1), round(float(w.a[1]), 1)), wc, top)      # its own numbers: the windows of each level use up a different many, and signs would change with distance
 
     def tenants(self, h, w, n):
         """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""

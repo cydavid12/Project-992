@@ -81,7 +81,7 @@ func _fetch(lod: int, first: int) -> void:
 
 func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = CAR; m.set_meta("lod", lod)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 or "Wiper" in String(m.get_parent().name) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON      # a moving blade made every lamp near it draw its whole shadow again
 	if lod == 2 and not String(m.get_parent().name) in ["P992_Head", "P992_Hand_L", "P992_Hand_R", "P992_SteeringWheel", "P992_Details_WiperPivot_L", "P992_Details_WiperPivot_R"]:
 		var sh := CarShade.make(m.mesh, 0.005)          # shadows of the near levels come from this one: a quarter of the triangles in one draw per part
 		if sh: sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)

@@ -294,6 +294,8 @@ func _update(dt: float) -> void:
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
 	var jumped := _snap > 0      # before the burst below spends it: a jump of the clock takes the new exposure at once
 	var burst := _snap > 0 and gpu.ready
+	if burst and _high_wind.length() > 1e6:   # Vector2 holds 32 bits: after some days of wind a frame's step is lost in the rounding and the clouds stand. All maps are new here anyway.
+		_low_wind = Vector2.ZERO; _high_wind = Vector2.ZERO
 	if _phase == 0 or burst:
 		_phases = c.cloud_phases
 		_steps = c.cloud_steps

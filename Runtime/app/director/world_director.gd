@@ -10,6 +10,7 @@ const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
+const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
 const Bascule := preload("bascule.gd")
 const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
@@ -217,6 +218,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.ridx = 0
 	_edge = -1
 	sim.clear_others()
+	_causeways(true)
 	car = Porsche.new(sim)
 	opened = Clock.place_at(local)
 	events.arrive(local)
@@ -237,12 +239,32 @@ func _conditions() -> void:
 	sim.mu = weather.grip()
 	sim.pace = weather.pace()
 	sim.hour = h
-	sim.fill = lerpf(0.86, 0.68, clampf((h - 7.0) / 3.0, 0.0, 1.0)) if h < 17.0 else lerpf(0.68, 0.86, clampf((h - 17.0) / 4.0, 0.0, 1.0))
+	sim.fill = Busy.sim_fill(Busy.park_fill(place, h)) if Busy.life and place == "miami" else Busy.old_fill(h)
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	sim.target = clampi(roundi(DENSITY[place] * x * density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)), 2, 118)
+	_share = density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)
+	_town = clampi(roundi(DENSITY[place] * x * _share), 2, 118)
 	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
 	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
+	_causeways()
+
+
+## Miami's causeways carry their own number of cars (stock.gd). They are kept as far as they can be seen.
+var _share := 1.0
+var _town := 40
+var _stock := Stock.new()
+
+
+func _causeways(first := false) -> void:
+	sim.target = _town
+	if place != "miami" or not Busy.life or sim.on[0] == 0 or _stock.near(graph, sim.ego_xy()) <= 0.0:
+		return
+	sim.visible_range = clampf(weather.visibility * 1.3, 150.0, Stock.FAR - 150.0)
+	sim.target = clampi(maxi(_stock.fill(sim, _share, sim.visible_range, first), _town if not _on_causeway() else 0), 2, 118)
+
+
+func _on_causeway() -> bool:
+	return _stock._is[graph.edge_of(sim.lane_of(0))] == 1
 
 
 ## One tenth of a second of world time.
@@ -669,6 +691,8 @@ func frame(delta: float, live := true) -> Dictionary:
 				crash = true
 				break
 		if crash:
+			if sim.guests.is_empty():
+				solids.forget_guests()
 			for q in sim.guests:
 				solids.present_guest(q, delta)          # stored for cast; the clip still plays, and sim.guests is left as the cast wrote it
 	me["lights"] = night
