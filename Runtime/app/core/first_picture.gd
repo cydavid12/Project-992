@@ -28,7 +28,7 @@ static func is_desktop(opt: Options) -> bool:
 static func dusk(w: int, h: int) -> Image:
 	var im := Image.create(w, h, false, Image.FORMAT_RGB8); var r := RandomNumberGenerator.new(); r.seed = 992
 	for y in h:
-		var v := float(y) / float(h - 1); var c := TOP.lerp(MIDDLE, smoothstep(0.0, 0.6, v)).lerp(LOW, smoothstep(0.45, 1.0, v))
+		var v := float(y) / float(h - 1); var c := TOP.lerp(MIDDLE, smoothstep(0.0, 0.8, v)).lerp(LOW, smoothstep(0.25, 1.1, v))
 		for x in w:
 			var n := (r.randf() - 0.5) / 128.0      # breaks the steps of 8 bits, which show as bands on a large screen
 			im.set_pixel(x, y, Color(c.r + n, c.g + n, c.b + n))

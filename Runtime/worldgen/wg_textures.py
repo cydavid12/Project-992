@@ -62,7 +62,7 @@ def one(name, sets=None, out=None):
     return name, [round(float(x), 3) for x in m]
 
 
-NAMES = ["CASA MARISOL", "Palmetto Deli", "OCEAN & CO", "La Brisa", "SUNRAY OPTICS", "Coral Café", "BAHIA SWIM", "Mango Lane", "SEVENTH WAVE", "El Farolito", "PEARL DRUGS", "Tide & Thread", "LUMA GALLERY", "Café Azul", "ROYAL PALM", "Flamingo Books",
+NAMES = ["CASA MARISOL", "Palmetto Deli", "OCEAN & CO", "La Brisa", "SUNRAY OPTICS", "Coral Café", "BAHIA SWIM", "Mango Lane", "SEVENTH WAVE", "El Farolito", "PEARL DRUGS", "Tide & Thread", "LUMA GALLERY", "Café Azul", "GRAY PELICAN", "Flamingo Books",
          "THE LANTERN", "Isla Verde", "NOVA VAPE", "Saltline", "CITRUS BAR", "Costa Nails", "BISCAYNE BIKES", "Panadería Sol", "HARBOR TAN", "Little Heron", "DEL MAR", "Moonlite", "SOUTH CAY", "Gelato Riva", "BLUE CRAB", "Vista Rental"]
 FONT = ["BebasNeue-Regular", "Lobster-Regular", "Limelight-Regular", "Pacifico-Regular", "Oswald", "Yellowtail-Regular", "JosefinSans", "DMSerifDisplay-Regular"]
 BOARD = [("f4f1e8", "1d2a33"), ("1c2b36", "f2efe6"), ("9d2f2a", "fff4e2"), ("0f5f63", "f7f2e4"), ("e9c46a", "2b2320"), ("ffffff", "b13a4e"), ("2a2a2c", "e8b84c"), ("f3d9cf", "3a3f5c")]

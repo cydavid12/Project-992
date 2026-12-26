@@ -86,7 +86,7 @@ note=
 if [ -n "$mac" ] && [ -n "$test" ]; then
   say "5/5 starting it for $secs seconds (it may come to the front; please leave the Mac alone)"
   J="$B/selftest.json"; rm -f "$J" "$B/selftest.jpg"
-  caffeinate -d timeout $((secs + 420)) "$A/Contents/MacOS/Project 992" -- "--selftest=$J" "--seconds=$secs" > "$L/start.log" 2>&1; code=$?
+  caffeinate -d -u timeout $((secs + 420)) "$A/Contents/MacOS/Project 992" -- "--selftest=$J" "--seconds=$secs" > "$L/start.log" 2>&1; code=$?
   bash tools/read_start.sh "$L/start.log" "$J" $code > "$L/verdict.txt" || { cat "$L/verdict.txt"; exit 1; }
   note=$(cat "$L/verdict.txt")
 elif [ -n "$mac" ]; then note="not started: --no-test"; else note="not started: this is not a Mac"; fi
