@@ -13,6 +13,7 @@ static var _solid: ShaderMaterial
 static var _glass: ShaderMaterial
 static var _reach := [12.0, 32.0, 85.0, 0.0]
 static var plate_style := 0              # 0 American, 1 European, 2 Japanese, 3 Gulf: set once per place
+const Headlamps := preload("headlamps.gd")
 static var beams_near := 45.0           # real head-lamp light only this near to the camera
 var _cars := {}
 var _now := {}
@@ -90,7 +91,6 @@ func drive(s: Dictionary, delta: float) -> void:
 func _light(lit: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var near := lit > 0.1 and cam != null and cam.global_position.distance_to(global_position) < beams_near
 	if near and _beam == null:
-		_beam = SpotLight3D.new(); _beam.spot_range = 38.0; _beam.spot_angle = 38.0; _beam.spot_attenuation = 1.3; _beam.light_color = Color(1.0, 0.95, 0.87); _beam.rotation.x = deg_to_rad(-6.0); _beam.light_energy = 6.0; if ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"): _beam.light_energy = 1.0; _beam.light_intensity_lumens = 25000.0; _beam.spot_attenuation = 2.0
-		_beam.light_specular = 0.4; add_child(_beam)
+		_beam = Headlamps.plain(_look, ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units")); add_child(_beam)
 	if _beam:
 		_beam.visible = near; var h: Array = _now.info.heads; _beam.position = Vector3(0, h[1], h[2] - 0.05)

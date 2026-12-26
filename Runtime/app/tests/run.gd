@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -27,20 +27,49 @@ func _stream_broken() -> void:
 	var n3 := Node3D.new(); var p := PackedScene.new(); p.pack(n3); n3.free(); ResourceSaver.save(p, file); t._failed[Vector2i.ZERO][1] = 0; t.update(128.0, 128.0, PackedFloat64Array(), true)
 	ok(t.loaded.has(Vector2i.ZERO) and t._failed.is_empty(), "the tile comes back when it can be read again"); t.free()
 
-## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+## The far city: plugged in under res://, its pack and shader load from there, and hiding one tile leaves the others.
 func _skyline() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	ok(FileAccess.file_exists(path), "skyline script beside the app")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	var compiled := code.reload() == OK
-	ok(compiled, "skyline script compiles")
-	if not compiled: return
-	var s: Node = code.new(); root.add_child(s)
-	ok(s.setup(null), "skyline pack loads")
-	var why: String = s.prove()
-	ok(why == "", "skyline handover " + why)
-	s.free()
+	ok(ResourceLoader.exists("res://skyline/skyline.gd"), "skyline plugged in (tools/plug_in.sh)")
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var s: Node = load("res://skyline/skyline.gd").new(); root.add_child(s)
+	ok(s.setup(null), "skyline pack loads from res://")
+	var why: String = s.prove() if s.buildings.size() else "empty"
+	ok(why == "", "skyline " + why)
+	var t := Vector2i(int(s.buildings[0].tx), int(s.buildings[0].ty)); var w := FarWorld.new(); s._main = w      # level 1 of this tile was built without towers
+	s.follow(PackedFloat64Array(), {t: {"lod": 1}}, 1.0); ok(s._hidden(t) < .01, "far level without towers: the skyline stays")
+	s.follow(PackedFloat64Array(), {t: {"lod": 0}}, 1.0); ok(s._hidden(t) > .99, "near level: the skyline gives way"); w.free(); s.free()
+	var filter := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok("*.bin" in filter and "*.json" in filter and ["skyline/pack.bin", "skyline/meta.json", "skyline/facade.gdshader", "skyline/skyline.gd", "skyline/*"].all(func(n: String) -> bool: return not n in filter.get_slice("exclude_filter", 1).get_slice("\n", 0)), "skyline pack goes into the package")
+
+class FarWorld extends Node:
+	class Src: func lods(_t: Vector2i) -> Array: return [{}, {"far_towers": true}]
+	var tiles := {"source": Src.new()}
+
+## Lamp light: things as low as a kerbstone keep their shadow, few lamps a pixel, one light with a shadow for the beams. tests/night.gd draws and counts it.
+func _night() -> void:
+	if not ResourceLoader.exists("res://light/street_lamps.gd"): return
+	var L: GDScript = load("res://light/street_lamps.gd"); var flat := 0
+	for kind: String in L.KIND:
+		var k: Dictionary = L.KIND[kind]; ok(k.reach <= 34.0 and k.reach >= 3.0 * k.height, "reach of a %s lamp %s" % [kind, k.reach])
+		for px: int in [512, 1024, 2048]: for q: int in [1, 2, 3, 4]:
+			var h: float = k.height; var soft := maxf(1.4 * float(L._FILTER_R[q]), 1.0); var add: float = L.shadow_fit(k.cone, h, px, 1.4, q).x / 100.0 * soft
+			var low := h - 1.0 / (1.0 / h + add / 0.025)      # lowest thing over the ground that still darkens it: near / z is compared
+			if low > 0.36 or low < 0.01: flat += 1
+	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
+	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
+	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	if ResourceLoader.exists("res://light/neon.gd"):
+		var N: Node3D = load("res://light/neon.gd").new(); var tile := Node3D.new()
+		for lod in 2:
+			for i in 2:
+				var fx := Node3D.new(); fx.name = "fx_%d_%d" % [lod, i]; tile.add_child(fx); var b := MeshInstance3D.new(); b.name = "b"; b.mesh = BoxMesh.new(); fx.add_child(b); b.set_instance_shader_parameter("flood", Vector4(0.2, 0.1, 0.4, float(i)))
+		N.adopt(tile); ok(N._fronts.size() == 2 and is_equal_approx(N._fronts[0][2].b, 1.0) and N._fronts[0][1].z > 0.4, "coloured fronts are found, dark ones left out, the lamp stands before them"); N.free(); tile.free()
+	var path := ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/headlamps.gd")
+	var H := GDScript.new(); H.source_code = FileAccess.get_file_as_string(path); ok(H.reload() == OK, "headlamps parse")
+	ok(H.candela(0.0, -1.5) > 0.9 and H.candela(0.0, 1.0) < 0.02 and H.candela(0.0, -10.0) > 0.03 and H.candela(4.0, 0.0) > H.candela(-4.0, 0.0), "dipped beam: bright under the line, dark above it, lifted to the kerb")
+	var b: SpotLight3D = H.spot(2, true); ok(b.shadow_enabled and b.light_projector != null and b.light_cull_mask & 2 == 0, "the beam has the shadow its picture needs and spares the car"); b.free()
+	ok(H.patch_energy(1.0, 1.0) < 0.2 * H.patch_energy(1.0, 0.0), "a wet road throws little of the beam back")
+	var o: SpotLight3D = H.plain(0.2, true); ok(rad_to_deg(o.rotation.x) + o.spot_angle < 2.5 and o.light_color.b < 0.8, "other cars light the road, not the crowns; old lamps are warm"); o.free()
 
 ## Two straight roads over a bridge, one each way, and a car that is somewhere on them.
 class BridgeRoads:
@@ -79,6 +108,13 @@ func _scripts() -> void:
 		if DirAccess.dir_exists_absolute(d):
 			for f in DirAccess.get_files_at(d):
 				if f.ends_with(".gd"): ok((load(d.path_join(f)) as GDScript).can_instantiate(), "script parses: " + f)
+
+## The Porsche hears of rain, wet, snow and blown sand; sand only on dry streets.
+func _car_weather() -> void:
+	var M: GDScript = load("res://main.gd"); var e := {}
+	M.weather_on(e, {"wetness": 1.0, "rain": 0.7, "gust": 18.0}); ok(e.wetness == 1.0 and e.rain == 0.7 and e.snow == 0.0 and e.loose == 0.0, "car in rain %s" % e)
+	M.weather_on(e, {"gust": 18.0}); ok(e.rain == 0.0 and e.loose > 0.1, "sand in a dry gale %s" % e)
+	M.weather_on(e, {}); ok(e.wetness == 0.0 and e.loose == 0.0, "car in calm dry air %s" % e)
 
 func _power() -> void:
 	var M := PowerPolicy.Mode
