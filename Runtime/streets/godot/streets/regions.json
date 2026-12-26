@@ -11,23 +11,23 @@
     2.5
    ],
    "albedo": [
-    0.585,
-    0.597,
-    0.566
+    0.475,
+    0.478,
+    0.468
    ],
-   "age": 0.35,
+   "age": 0.45,
    "oil_line": 1.0,
    "polish": -1.0,
-   "spots": 1.0,
+   "spots": 0.9,
    "cracks": 0.55,
-   "tar": 0.05,
+   "tar": 0.5,
    "stud_scars": 1.0,
    "concrete": [
     0.53,
     0.515,
     0.47
    ],
-   "paint_wear": 0.42,
+   "paint_wear": 0.46,
    "dash_a": [
     3.05,
     12.2,
@@ -35,13 +35,13 @@
     5.49
    ],
    "line_w": 0.15,
-   "mottle": 0.3,
+   "mottle": 0.35,
    "paint_white": [
     0.86,
     0.86,
     0.82
    ],
-   "grain": 1.15,
+   "grain": 1.25,
    "paint_yellow": [
     0.82,
     0.55,
@@ -55,7 +55,40 @@
     0.84,
     0.95
    ],
-   "lane_tone": 0.3
+   "lane_tone": 0.22,
+   "seam": 1.0,
+   "strips": 0.9,
+   "repairs": 0.42,
+   "skids": 0.1
+  },
+  "concrete": {
+   "albedo": [
+    0.57,
+    0.59,
+    0.598
+   ],
+   "layer_a": 7,
+   "layer_size": [
+    2.5,
+    2.5,
+    2.5,
+    2.5
+   ],
+   "slab": 1.0,
+   "polish": -0.85,
+   "oil_line": 1.25,
+   "lane_tone": 0.08,
+   "spots": 0.45,
+   "cracks": 0.35,
+   "tar": 0.0,
+   "age": 0.25,
+   "mottle": 0.35,
+   "grain": 1.2,
+   "strips": 0.8,
+   "seam": 0.9,
+   "skids": 0.14,
+   "relief": 1.0,
+   "night_grain": 0.3
   },
   "marks": {
    "paver_albedo": [
