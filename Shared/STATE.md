@@ -559,3 +559,10 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - The other workers were stopped in mid-work. Their work is on `fin/<job>`, last commit "Unfinished ... (not reviewed)" where something was open. **Never merge those unread**: read, finish and test first. The save check refused `bay` (large .bin) and `shops` (.webp sources): their last changes are only on the cloud machine's disk, not pushed.
 - Done: `inspect` (report still to be merged), `licence` (merged). After the ten: porsche, street, bridges, cars, people, shops, fronts, wet, night, water, skyline, metal, wire first; then the rest of `teamb/jobs`.
 - Owner: **use ready-made free models, scans and map data first** (`SWARM.md`), to go faster.
+
+### 26 Dec 2026, 02:50 UTC: after the usage limit
+- The machine restarted at 02:45. Everything open is pushed. `rt/mac` round 3 merged into main: city built there (640 tiles), 148 tests 0 failed; **speed, drive and pictures of round 3 not done** (Mac on battery, usage limit).
+- The 8 failing checks on this machine are parse errors for parts that are built, not stored (`P992Light` and others): the first `plug_in.sh` has not run here yet.
+- Owner's new texts: `Runtime/ART.md` (look, and why no game files are used), `PROGRESS.md`, `ASSET_MANIFEST.md`. Three named faults first: km 2.2 white houses, km 6.5 box skyline, km 8.0 walls through the car.
+- Ten at work: ship, speed, sharp, look, plants, asphalt, fronts, skyline, bridges, porsche. Paused, saved, unfinished: governor, traffic, soak, lap. Folders of 23 jobs never started were removed for disk space (`git worktree add /home/user/wt/<job> fin/<job>` brings one back).
+- City build here goes on at "nature" (`/tmp/x/build2.sh`, logs in `cache/log`).
