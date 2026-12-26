@@ -17,7 +17,8 @@ LEVEL = [dict(err=.0012, nw=.03, small=.005), dict(err=.003, nw=.05, small=.014)
 BUDGET = {"car": (27000, 11000, 4200, 1100), "super": (27000, 11000, 4200, 1100), "large": (44000, 16000, 5200, 1400), "bike": (22000, 7500, 2400, 600)}
 STEPS = [[(1, 200), (1.3, 200), (1.7, 200), (1.7, 8), (2.2, 8), (3, 8), (3, 1.4)], [(1, 60), (1.3, 60), (1.3, 8), (1.7, 8), (1.7, 1.4), (2.2, 1.4), (2.2, .3), (3, .3), (4.2, .3)], [(1, 1.4), (1, .3), (1.4, .3), (2, .3), (3, .3), (4.2, .3), (6, .3)]]      # (times err, how finely normals are told apart; below .5 a point keeps one, the mean)
 REACH = (12., 32., 85., 0.)
-PART = dict(body=0, front=1, rear=2, driver=3, guest=4, option=5)
+PART = dict(body=0, front=1, rear=2, driver=3, guest=4, option=5, stand=6, fork=7, bike_front=8)       # stand: only under an empty bike; fork: turns with the front wheel while nobody holds the bar
+NODES = ("body", "fork", "stand", "rider", "wheel_F", "wheel_R")
 PEOPLE = {"T:" + k for k in ("Skin", "Hair", "Cloth", "ClothDark", "Cloth2", "Cloth3")} | {"S:" + k for k in ("Skin", "Suit", "Glove", "Cap", "Hair", "Visor", "Helmet")}
 INSIDE = PEOPLE | {"T:Dash", "T:Seat", "T:SeatBus", "T:Screen", "S:Interior", "S:Seat", "S:Screen"}       # behind tinted glass: three times the tolerance
 LOWEST = -.35                                                   # the camera hangs 1.75 m up: what shows only to an eye steeper than this from below is never seen
@@ -98,6 +99,7 @@ def palette():
         P["T:Opt" + n] = P["T:" + n]
     for n, like, share in (("TailFar", "Tail", .30), ("HeadFar", "Head2", .12), ("TurnFar", "TurnL", .0)):       # at the last level a whole lamp is one surface
         P["T:" + n] = {**P["T:" + like], "power": P["T:" + like]["power"] * share, "base": [.20, .008, .007] if n == "TailFar" else [.30, .31, .32]}
+    P["T:RiderTop"] = {**P["T:Cloth"], "mode": 16}; P["T:RiderLegs"] = {**P["T:ClothDark"], "mode": 17}          # last in the list: the numbers of all others stay
     P["T:Tail"]["base"] = P["T:Brake"]["base"] = [.30, .012, .010]; P["T:LampRed"].update(base=[.26, .010, .008], rough=.14, metal=.35); P["T:LampBowl"].update(base=[.62, .63, .64])
     P["S:Tyre"]["mode"] = 14; P["S:TailLens"]["base"] = P["S:BrakeEmit"]["base"] = [.24, .008, .007]; P["S:TrimBlack"]["mode"] = P["S:Carbon"]["mode"] = 3
     return P
@@ -124,19 +126,57 @@ def source(kind):
         b = np.cumsum([0] + [len(x[0]) for x in B]); body = tuple(np.concatenate([x[j] + b[i] if j == 2 else x[j] for i, x in enumerate(B)]) for j in range(4))
         h = m["hubs"]; return dict(body=body, wheel_F=get("wheel_f"), wheel_R=get("wheel_r")), dict(WB=m["wb"], RF=m["radius"][0], RR=m["radius"][1], wheels={k: list(v) for k, v in h.items()}, L=m["size"][0], W=m["size"][1], H=m["size"][2], heads=[.68, m["nose"] - .35, .62], group="super")
     import traffic as tr, traffic_cars as tc, traffic_large as tl, traffic_small  # noqa: F401
+    bike = "scooter" in kind or kind in ("motorcycle", "three_wheeler")
+    if bike:
+        import traffic_people as tp
+        own, crew = tp.seated, []
+        def aside(*a, **k): k["cloth"] = k.get("cloth") or "Cloth"; crew.append(own(*a, **k)); return tg.Mesh()          # the rider goes into a part of his own, so that a parked bike has none
+        import traffic_geo as tg; tp.seated = aside
     get = lambda q: (np.asarray(q.V, float), np.asarray(q.N, float), np.asarray(q.F), np.array(["T:" + {"LiveryR": "Livery", "LiveryL": "Livery", "LiveryBoxR": "LiveryBox", "LiveryBoxL": "LiveryBox"}.get(x, x) for x in q.M.astype(str)]))
     if kind in tl.LARGE:
         sh = tl.LARGE[kind](0); s = sh.s; mk = s.get("make_wheel") or (lambda front: tl.truck_wheel(s["R"], s["tw"], 0, not front, front)); w = [mk(True), mk(False)]; group = "large"
     else:
         q = tc.SHEETS[kind]; sh = tc.car({**q, "lhd": kind not in ("kei", "kei_van", "taxi_black"), "cabin_kw": {**q.get("cabin_kw", {}), "guest": True}}, 0); s = sh.s; style = tr.STYLES.get(kind, ("steel",))[0]
         w = [tc.wheel(R=s["R"], w=s["tw"], rim=s.get("wheel", {}).get("rim", s["R"] * tr.RIMS.get(kind, .705)), style=style, lod=0, col="Steel" if style == "steel" else "Rim")] * 2; group = "car"
-    if "scooter" in kind or kind in ("motorcycle", "three_wheeler"):
-        group = "bike"
+    more = {}
+    if bike:
+        tp.seated = own; group = "bike"; V, N, F, M = get(crew[0]); more["rider"] = (V, N, F, np.array([{"T:Cloth": "T:RiderTop", "T:Cloth2": "T:RiderTop", "T:Cloth3": "T:RiderTop", "T:ClothDark": "T:RiderLegs"}.get(x, x) for x in M]))
     tr_ = s["W"] / 2 - s["tw"] / 2 - (.032 if kind not in tl.LARGE else .035); wh = {}
     for i, xs in enumerate(s.get("wheel_x", ((tr_, -tr_), (tr_, -tr_)))):
         for x in xs:
             wh["FR"[i] + ("L" if x < 0 else "R")] = [x, s["WB"] if i == 0 else 0., s["R"] - .006]
-    return dict(body=get(sh.mesh), wheel_F=get(w[0]), wheel_R=get(w[1])), dict(WB=s["WB"], RF=s["R"], RR=s["R"], wheels=wh, L=s["L"], W=s["W"], H=s["H"], heads=[.62, s["y1"] - .1, .66 if group != "large" else .82], group=group)
+    body = get(sh.mesh)
+    if bike and kind != "three_wheeler":
+        body, more["fork"] = fork(body, s["WB"], s["R"]); st = tg.Mesh(); y = .34 if kind == "motorcycle" else .24; foot = np.array([-.30, y + .07, .30 * np.tan(LEAN) + .010]); import traffic_parts as tq
+        st.add(tq.tube([(-.09, y, .27), (-.13, y + .01, .21), foot], .0095, "Trim", 7), tq.blob(foot, (.030, .024, .008), "Trim", 3, (6, 10))); more["stand"] = get(st)
+    return dict(body=body, **more, wheel_F=get(w[0]), wheel_R=get(w[1])), dict(WB=s["WB"], RF=s["R"], RR=s["R"], wheels=wh, L=s["L"], W=s["W"], H=s["H"], heads=[.62, s["y1"] - .1, .66 if group != "large" else .82], group=group)
+
+
+LEAN = .16                                                       # a parked bike leans on its side stand (parked.gd holds the same number)
+
+
+def fork(q, WB, R):
+    """Body of a bike -> (what stays, what turns with the bar). Whole pieces go one way or the other, by where most of their points lie: ahead of the steering axis, round the front wheel, or out on the bar."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    V, N, F, M = q; e = np.r_[F[:, :2], F[:, 1:]]; k, c = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(V),) * 2), False); x, y, z = V.T; rake = .50 if R > .28 else .38
+    on = (y + rake * (z - R) > WB - (.055 if R > .28 else .075)) | (np.hypot(y - WB, z - R) < R + .05) | (z > 1.02) & (np.abs(x) > .16) & (y > .72); n = np.bincount(c, minlength=k); turns = (np.bincount(c, on, k) > .5 * np.maximum(n, 1))[c][F[:, 0]]
+    def part(t): u, J = np.unique(F[t], return_inverse=True); return V[u], N[u], J.reshape(-1, 3), M[t]
+    return part(~turns), part(turns)
+
+
+def openness(P, nn, I):
+    """Sky each point sees, 0..1. A flat panel ends up as a few triangles whose corners often lie under a rail or a bumper: measured only there, the whole panel turned black (the doors and flanks of the box truck).
+    So wide triangles are also measured inside, and a corner takes the mean of its panel where that is clearly brighter."""
+    import ao
+    s = np.clip(ao.cast((P + nn * .002, nn, 3)), 0, 1); T = P[I]; g = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); A = np.linalg.norm(g, axis=1) / 2; big = np.nonzero(A > .004)[0]
+    if not len(big):
+        return s
+    w = np.array([[.6, .2, .2], [.2, .6, .2], [.2, .2, .6], [1 / 3] * 3]); n = g[big] / (2 * A[big])[:, None]; n = np.where((n * nn[I[big]].mean(1)).sum(1, keepdims=True) < 0, -n, n); Q = np.einsum("ab,tbc->tac", w, T[big]).reshape(-1, 3)
+    q = np.clip(ao.cast((Q + np.repeat(n, 4, 0) * .002, np.repeat(n, 4, 0), 4)), 0, 1).reshape(-1, 4).mean(1); up, dn = np.zeros(len(P)), np.zeros(len(P))
+    for i in range(3):
+        np.add.at(up, I[big][:, i], q * A[big]); np.add.at(dn, I[big][:, i], A[big])
+    inner = up / np.maximum(dn, 1e-12); return np.where((dn > 0) & (inner > s + .25), inner, s)
 
 
 def letters(P, m, tag):
@@ -174,19 +214,20 @@ def make(kind):
     glass = np.array([palette()[n]["glass"] > 0 for n in pal]); thin = glass | np.array([n[2:] == "Plate" for n in pal]); W = {}      # a front plate is not on every car: it hides and shades nothing
     for n, (V, N, F, M) in parts.items():
         miss = set(np.unique(M)) - set(idx); assert not miss, f"{kind}: no look for {miss}"
-        cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out
+        cull.init(V[F].astype(np.float32)); bad = turned(V, F, n[:5] != "wheel")         # wheel barrels and some trim came inside out
         if bad.any():
             own = np.zeros(len(V), bool); own[F[bad].ravel()] = True; N = np.where(own[:, None], -N, N); F = np.where(bad[:, None], F[:, ::-1], F)
         W[n] = (V, N, F, np.array([idx[x] for x in M], np.int32))
-    place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
-    whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~thin[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
+    nodes = [n for n in NODES if n in W]; still = [n for n in nodes if n[:5] != "wheel"]; place = [(n, np.zeros(3), 1) for n in still] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
+    join = lambda skip: np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~thin[W[n][3]]] for n, p, s in place if n not in skip]); every = join(()); whole = join(("rider", "stand")) if "rider" in W else every          # what the rider covers is seen as soon as he has got off
+    road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
     done = {}
     solid = W["body"][0][W["body"][2]][~thin[W["body"][3]]]
-    for n in ("body", "wheel_F", "wheel_R"):                    # what no camera beside the road can see goes; a wheel is tried in five positions in its arch
-        V, N, F, M = W[n]; seen = np.zeros(len(F), bool); at = [(np.zeros(3), 0.)] if n == "body" else [(np.array(p), a) for q, p in sheet["wheels"].items() if q == n[-1] + "R" for a in np.arange(5) * 1.257]
+    for n in nodes:                                             # what no camera beside the road can see goes; a wheel is tried in five positions in its arch
+        V, N, F, M = W[n]; seen = np.zeros(len(F), bool); at = [(np.zeros(3), 0.)] if n in still else [(np.array(p), a) for q, p in sheet["wheels"].items() if q == n[-1] + "R" for a in np.arange(5) * 1.257]
         for p, a in at:
             R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); A = (V @ R.T + p)[F]; f = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1), 1e-20)[:, None]
-            cull.init((whole if n == "body" else np.concatenate([A, solid])).astype(np.float32))
+            cull.init((every if n in ("rider", "stand") else whole if n in still else np.concatenate([A, solid])).astype(np.float32))
             for step, k in enumerate((8, 24, 120)):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
@@ -195,40 +236,43 @@ def make(kind):
     for lod, L in enumerate(LEVEL):
         for k, hard in STEPS[min(lod, 2)]:                       # more tolerance and fewer hard edges until the budget holds
             R = {}
-            for n in ("body", "wheel_F", "wheel_R"):
+            for n in nodes:
                 V, N, _, _ = W[n]; F, M = done[n]
                 if lod == 3:                                    # far away glass is a dark mirror and the car one single surface
                     q = ~inside[M]; F, M = F[q], M[q]; red = np.isin(M, (idx["T:LensRed"],)); clear = np.isin(M, (idx["T:LensClear"], idx["S:LampLens"])); M = np.where(glass[M], dark, M)
                     if n == "body":
                         y = V[F][..., 1].mean(1); M = np.where(red | clear & (y < 1.), idx["T:TailFar"], np.where(clear, idx["T:HeadFar"], M))
                 r = mesh.weld(V, F, N[F], M, min(hard, (200, 60, 1.4, .6)[lod]), (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*(smooth(*r[:4]) if hard < .5 else r[:4]), L["small"] * min(k, 5)); R[n] = thinner(r, L, k, group)
-            tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
+            tris = sum(len(R[n][2]) for n in still) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
             if tris <= bud[lod]:
                 break
-        count = lambda: len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
+        count = lambda: sum(len(R[n][2]) for n in still) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
         for some in ((2,), (1, 2), (0, 1, 2)):                   # still over: the cabin and underside go through the coarse reducer, then trim, and the painted skin only at the farthest level. It tears whatever it touches
             if tris <= bud[lod] or some != (2,) and lod < (2 if some == (1, 2) else 3):
                 break
-            hit = lambda r: np.isin(group[r[3][r[2][:, 0]]], some); n = sum((1 if q == "body" else sum(w[0] == q[-1] for w in sheet["wheels"])) * int(hit(R[q]).sum()) for q in R); share = max((bud[lod] - tris + n) / max(n, 1) * .95, .12); k = "coarse"
+            hit = lambda r: np.isin(group[r[3][r[2][:, 0]]], some); n = sum((1 if q in still else sum(w[0] == q[-1] for w in sheet["wheels"])) * int(hit(R[q]).sum()) for q in R); share = max((bud[lod] - tris + n) / max(n, 1) * .95, .12); k = "coarse"
             for q, r in R.items():
                 h = hit(r); a, b = mesh.compact(*r[:2], r[2][~h], r[3]) if (~h).any() else None, whole_triangles(*mesh.sloppy((mesh.compact(*r[:2], r[2][h], r[3]), share))) if h.any() else None
                 R[q] = a if b is None else b if a is None else tuple(np.concatenate([x, y + len(a[0]) if c == 2 else y]).astype(x.dtype) for c, (x, y) in enumerate(zip(a, b)))
             tris = count()
         info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
-        for n in ("body", "wheel_F", "wheel_R"):
-            P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
+        for n in nodes:
+            P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n in still else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
             if not at or not len(I):
                 continue
             nn = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; uv = letters(P, np.array(pal)[M], n)
-            if n == "body":
-                shade = ao.cast((P + nn * .002, nn, 3))
+            if n in still:
+                shade = openness(P, nn, I)
                 paint = np.array([n[2:] in ("Paint", "Livery", "LiveryBox") for n in pal])[M] & (nn[:, 2] > -.5); shade = np.where(paint, np.clip(shade, 0, 1) ** .55, shade)      # one value per point: on a large panel a dark one smears over half a metre
             else:
                 cull.init(P[I].astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
             for p, s in at:
                 Pc, Nc, U = P * [s, s, 1] + p + off, nn * [s, s, 1], uv * [1, -1] + [0, 1]; part = np.zeros(len(P), np.uint8); h = Pc[:, 2] / 3.6
-                if n != "body":
-                    c = p + off; U = np.tile([np.round(c[0] * 100) + c[2], -c[1]], (len(P), 1)); part[:] = PART["front" if n[-1] == "F" else "rear"]; h[:] = .06
+                if n not in still or n == "fork":
+                    c = (p if n != "fork" else np.array(sheet["wheels"]["FR"])) + off; U = np.tile([np.round(c[0] * 100) + c[2], -c[1]], (len(P), 1)); bike = "rider" in W and kind != "three_wheeler"; part[:] = PART["fork" if n == "fork" else ("bike_front" if bike else "front") if n[-1] == "F" else "rear"]
+                    if n != "fork": h[:] = .06
+                elif n in ("rider", "stand"):
+                    part[:] = PART["driver" if n == "rider" else "stand"]
                 elif sheet["group"] in ("car", "super"):
                     left = P[:, 0] < 0; part[people[M]] = np.where(left == lhd, PART["driver"], PART["guest"])[people[M]]
                 part[opt[M]] = PART["option"]
