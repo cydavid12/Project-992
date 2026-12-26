@@ -234,7 +234,7 @@ def bake(names):
         t0 = time.time(); S = k in SHOWS; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; w, d = SIZE[k][:2]; hh = SHOW_H if S else H; q = float(os.environ.get("SHRINK", .75)); px = tuple(int(v * q) for v in (SPX if S else PX))
         st = stores.Street("fr_" + k, seed=11); st.add(k, at=(0, 0, 0), people=not S); st.build(sc.collection, camera=(0, -CAM, EYE), season="summer"); st.set_env(hour=13, wet=0, grime=.2, gain=1.0)
         cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; cam.location, cam.rotation_euler = (0, -CAM, EYE), (PI / 2, 0, 0); c = cam.data
-        at = SHOW_AT if S else 0.0; c.clip_start, c.sensor_fit, c.sensor_width, c.lens = (.1 if S else CAM - .05), "HORIZONTAL", 36, 36 * (CAM + at) / w; c.shift_y = (hh / 2 - EYE) / w      # the picture covers w x hh metres at depth `at`
+        at = SHOW_AT if S else 0.0; c.clip_start, c.sensor_fit, c.sensor_width, c.lens = (.1 if S else CAM + (.06 if k in ("diner", "bakery") else -.05))      , "HORIZONTAL", 36, 36 * (CAM + at) / w; c.shift_y = (hh / 2 - EYE) / w      # the picture covers w x hh metres at depth `at`
         sc.render.resolution_x, sc.render.resolution_y = px; r = (hh / w) / (px[1] / px[0]); sc.render.pixel_aspect_y, sc.render.pixel_aspect_x = max(r, 1), max(1 / r, 1)
         world = bpy.data.worlds.new("w"); world.use_nodes = True; bg = world.node_tree.nodes["Background"].inputs; bg[0].default_value, bg[1].default_value = (.75, .85, 1, 1), 1.0; sc.world = world
         if S:
@@ -264,7 +264,7 @@ def sheets():
                 j = edt(al[..., 0] < .6, return_distances=False, return_indices=True); rgb = np.where(al > .6, rgb, rgb[j[0], j[1]])
             y, x = i // cols * px[1], i % cols * px[0]; q = (enc(rgb) * 255 + .5).astype(np.uint8); out[y:y + px[1], x:x + px[0]] = np.dstack([q, (al * 255 + .5).astype(np.uint8)]) if cut else q
         return Image.fromarray(out)
-    sheet(ROOMS, PX, 4, False).save(os.path.join(SRC, "rooms.webp"), quality=86, method=6); sheet(SHOWS, SPX, 4, True).save(os.path.join(SRC, "shows.webp"), quality=86, method=6, exact=True)
+    sheet(ROOMS, (768, 384), 4, False).save(os.path.join(SRC, "rooms.webp"), quality=86, method=6); sheet(SHOWS, (768, 576), 4, True).save(os.path.join(SRC, "shows.webp"), quality=86, method=6, exact=True)
 
 
 if __name__ == "__main__":

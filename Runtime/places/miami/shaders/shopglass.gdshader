@@ -1,7 +1,7 @@
 #include common
 render_mode diffuse_burley;
 // Shop window (Runtime/venue/fronts.py): behind the glass a room (picture looked up along the view ray), in front of it goods 45 cm behind the pane, on the pane letters, notices, blinds or paper;
-// after closing time the lamps go down to a few and a grille or shutter comes down. Four texture reads for a near pane besides the two of the old one.
+// after closing time the lamps go down to a few and a grille or shutter comes down. Reads: room 1, goods 1 where there are any, sheet 1 where letters or a notice can be, smears 1 to about 25 m, sky 1; the old pane has 3.
 uniform sampler2D rooms_t : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D shows_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D signs_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -22,13 +22,13 @@ void fragment() {
 	// the room: the ray is followed to walls, floor or ceiling and looked up in the picture taken from 4 m before the front
 	vec2 S = RS[room & 15]; float sx = S.x / max(size.x, 2.0); sx = clamp(sx, 0.55, 2.2); float W = S.x / sx; vec2 p = vec2(clamp(UV.x + (size.x - W) * -0.5, 0.0, W), UV.y); if (flip) { p.x = W - p.x; d.x = -d.x; }
 	vec3 o = vec3(p.x * sx, p.y, 0.0), r = normalize(vec3(d.x * mix(1.0, sx, 0.5), d.y, d.z)); vec3 e = vec3(r.x > 0.0 ? S.x : 0.0, r.y > 0.0 ? 3.1 : 0.0, S.y); vec3 t = (e - o) / (abs(r) + 1e-4) * sign(r + 1e-6); vec3 h = o + r * min(max(t.x, 0.0), min(max(t.y, 0.0), t.z));
-	vec2 m = vec2(S.x * 0.5, 1.6), q = m + (h.xy - m) * 4.0 / (4.0 + max(h.z, 0.8)); vec2 uv = clamp(vec2(q.x / S.x, 1.0 - q.y / 3.0), vec2(0.004), vec2(0.996)); float l = clamp(log2(max(px * sx * 1024.0 / S.x, 1.0)), 0.0, 6.0);
+	vec2 m = vec2(S.x * 0.5, 1.6), q = m + (h.xy - m) * 4.0 / (4.0 + max(h.z, 0.8)); vec2 uv = clamp(vec2(q.x / S.x, 1.0 - q.y / 3.0), vec2(0.004), vec2(0.996)); float l = clamp(log2(max(px * sx * 768.0 / S.x, 1.0)), 0.0, 6.0);
 	vec3 rc = textureLod(rooms_t, (uv + vec2(float(room & 3), float(room >> 2))) / 4.0, l).rgb; if (flip) d.x = -d.x;
 	float lamps = empty ? 0.0 : mix(0.05, 1.0, on); vec3 c = rc * mix(0.62, 0.30, clamp(h.z / S.y * 1.4, 0.0, 1.0)), glow = rc * LT[room & 15].rgb * shop_nits * LT[room & 15].a * mix(0.75, 1.25, fract(seed * 0.377)) * lamps;
 	// goods in the window, standing on the window floor
 	if (show < 12 && !empty) {
 		vec2 g = vec2(UV.x, UV.y - size.y) + d.xy / d.z * 0.45; float gx = (g.x - left - wide * 0.5) / 3.0; if (flip) gx = -gx; gx += 0.5; float gy = 1.0 - g.y / 2.25;
-		if (gx > 0.003 && gx < 0.997 && gy > 0.003 && gy < 0.997) { vec4 s = textureLod(shows_t, (vec2(gx, gy) + vec2(float(show & 3), float(show >> 2))) / vec2(4.0, 3.0), clamp(log2(max(px * 341.0, 1.0)), 0.0, 5.0)); float k = smoothstep(0.35, 0.65, s.a); c = mix(c, s.rgb * 0.78, k); glow = mix(glow, s.rgb * mix(LT[room & 15].rgb, vec3(1.0, 0.80, 0.58), 0.5) * shop_nits * 1.25 * LT[room & 15].a * mix(0.10, 1.0, on), k); }
+		if (gx > 0.003 && gx < 0.997 && gy > 0.003 && gy < 0.997) { vec4 s = textureLod(shows_t, (vec2(gx, gy) + vec2(float(show & 3), float(show >> 2))) / vec2(4.0, 3.0), clamp(log2(max(px * 256.0, 1.0)), 0.0, 5.0)); float k = smoothstep(0.35, 0.65, s.a); c = mix(c, s.rgb * 0.78, k); glow = mix(glow, s.rgb * mix(LT[room & 15].rgb, vec3(1.0, 0.80, 0.58), 0.5) * shop_nits * 1.25 * LT[room & 15].a * mix(0.10, 1.0, on), k); }
 	}
 	// shutter behind the glass
 	if (shut > 0 && on < 0.999 && !empty && mod(seed, 3.0) < 2.5) {
@@ -52,7 +52,8 @@ void fragment() {
 			clear = 1.0 - 0.35 * s.a; }
 	}
 	// smears and dust low on the glass
-	vec4 n4 = texture(noise_t, UV / 2.7 + seed * 0.13); float dust = smoothstep(0.55, 0.0, UV.y - size.y) * 0.10 + smoothstep(0.62, 0.95, n4.a) * 0.06; c = mix(c, vec3(0.40, 0.37, 0.32), dust); glow *= 1.0 - dust;
+	vec4 n4 = vec4(0.5); if (px < 0.02) n4 = textureLod(noise_t, UV / 2.7 + seed * 0.13, max(log2(px / 2.7 * float(textureSize(noise_t, 0).x)), 0.0));
+	float dust = smoothstep(0.55, 0.0, UV.y - size.y) * 0.10 + smoothstep(0.62, 0.95, n4.a) * 0.06; c = mix(c, vec3(0.40, 0.37, 0.32), dust); glow *= 1.0 - dust;
 	glow *= mix(2.4, 1.0, smoothstep(0.02, 0.5, p992_night));      // by day the eye is on the shade of the arcade, and the picture on the sunlit road
 	ALBEDO = c * 0.88; EMISSION = clamp(glow, vec3(0.0), vec3(1500.0)); if (any(isnan(EMISSION))) EMISSION = vec3(0.0);
 	vec2 wob = (n4.rg - 0.5) * 0.020; vec3 wn = normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);

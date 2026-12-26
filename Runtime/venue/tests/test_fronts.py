@@ -32,7 +32,7 @@ shut = np.mean([not (e.hours // 1000 <= 230 < e.hours % 1000) for e in many if e
 ok(all(TRADES[t[2]] and all(r in F.ROOMS for r in TRADES[t[2]]["rooms"]) and all(s in F.SHOWS for s in TRADES[t[2]]["shows"]) for t in T), "every trade has its room and its window")
 from PIL import Image                                                                                                     # noqa: E402
 src = os.path.join(HERE, "..", "..", "..", "Handoff", "renders", "shops", "atlas")
-for f, size, n in (("rooms", (4096, 2048), (4, 4)), ("shows", (4096, 2304), (4, 3)), ("signs", (4096, 3072), (4, 4))):
+for f, size, n in (("rooms", (3072, 1536), (4, 4)), ("shows", (3072, 1728), (4, 3)), ("signs", (4096, 3072), (4, 4))):
     im = Image.open(os.path.join(src, f + ".webp")); a = np.asarray(im.convert("RGB")).astype(float); cells = [c.std() for r in np.array_split(a, n[1]) for c in np.array_split(r, n[0], 1)]; ok(im.size == size and min(cells) > 8, "%s: %s, every field has a picture" % (f, im.size))
 ok(tris[1] / (2 * L) < 90 and tris1[1] / (2 * L) < 8, "triangles a metre of front: near %d, far %.1f" % (tris[1] / (2 * L), tris1[1] / (2 * L)))
 ok(all(np.isfinite(np.concatenate([p[0].reshape(-1, 3) for p in v])).all() for v in m.parts.values()), "no broken corner")
