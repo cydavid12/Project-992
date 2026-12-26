@@ -36,7 +36,7 @@ def read(path):
     out = {}
     for m in j["meshes"]:
         for p in m["primitives"]:
-            out[(m["name"], j["materials"][p["material"]]["name"])] = (acc(p["attributes"]["POSITION"]), acc(p["indices"]).reshape(-1, 3).astype(int), acc(p["attributes"]["NORMAL"]), acc(p["attributes"]["TEXCOORD_0"]))
+            out[(m["name"], j["materials"][p["material"]]["name"])] = (acc(p["attributes"]["POSITION"]), acc(p["indices"]).reshape(-1, 3).astype(int), acc(p["attributes"]["NORMAL"]), acc(p["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in p["attributes"] else np.zeros((j["accessors"][p["attributes"]["POSITION"]]["count"], 2), np.float32))      # the shadow bodies of the house cells have none
     return out, len(b)
 
 
@@ -106,6 +106,7 @@ def main():
         B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
         for l in r["lods"]:
             M, nb = read(C.out(a.slug, "tiles", l["file"] + ".glb"))
+            M = {k: v for k, v in M.items() if not k[0].endswith(C.EXTRA)}      # far twins and shadow bodies are never drawn with the rest
             lv, w = l["level"], l["file"]
             t = sum(len(f) for _, f, _, _ in M.values())
             tris.setdefault(lv, []).append(t)

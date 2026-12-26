@@ -13,7 +13,7 @@ const Busy := preload("busy.gd")
 const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
 const Bascule := preload("bascule.gd")
-const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
+const DENSITY := {"miami": 92, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
 
@@ -299,13 +299,14 @@ func tick() -> void:
 		_guide()
 	if sim.tick % 10 == 0:
 		weather.step(1.0, local)
-		_conditions()
 		_events()
 		if sim.still[0] > report.max_wait:
 			report.max_wait = sim.still[0]
 		if absf(sim.still[0] - 240.0) < 0.55:
 			report.stuck += 1
 			sim.needs_route = path.is_empty()                  # on a set drive it waits: there is no other way
+	elif sim.tick % 10 == 7:                                   # away from the steps that bring weather, events and new cars
+		_conditions()
 	if local - _saved_at > 60.0:
 		_saved_at = local
 		save()
@@ -429,7 +430,8 @@ func _load_path(p: String) -> PackedInt32Array:
 					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
 		for i in j.edges.size():
 			for q in j.lane_room[i].size():
-				sim_room[graph.edge_lane0[int(j.edges[i])] + q] = float(j.lane_room[i][q])
+				var k: int = graph.edge_lane0[int(j.edges[i])] + q      # a road the drive takes twice: the shorter of the two, or the lane that is right the second time holds it at the lights for ever the first time (nocturne, lane 1284)
+				sim_room[k] = minf(sim_room.get(k, 1e9), float(j.lane_room[i][q]))
 	branches = []
 	for b in j.get("branches", []):
 		var way := PackedInt32Array([int(j.edges[int(b.leaves)])])
@@ -796,19 +798,27 @@ func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 			out.append_array([q.x, q.y, q.z])
 			d += step
 		last = m
+	# After the piece the car has already chosen: road and turn in alternation, none left out (a gap made lamps, sun shade and tiles look at the wrong place).
 	var end: float = sim.start[0][last] - o + graph.lane_len[p[last]]
+	var way := PackedInt32Array()
+	if p[last] >= graph.nl: way.append(graph.conn_to[p[last] - graph.nl])
 	var e := graph.edge_of(p[last])
 	var on_route := false
 	for i in range(sim.ridx, sim.route.size()):
 		if on_route:
-			var l := graph.edge_lane0[sim.route[i]] + graph.edge_lanes[sim.route[i]] / 2
-			while d <= metres and d < end + graph.lane_len[l]:
-				var q := graph.pos(l, maxf(d - end, 0.0))
-				out.append_array([q.x, q.y, q.z])
-				d += step
-			end += graph.lane_len[l]
+			var t: int = plan.get(Vector2i(e, sim.route[i]), -1)
+			if t >= 0: way.append(graph.nl + t)
+			e = sim.route[i]
+			way.append(graph.conn_to[t] if t >= 0 else graph.edge_lane0[e] + graph.edge_lanes[e] / 2)
 		elif sim.route[i] == e:
 			on_route = true
+	for l in way:
+		if d > metres: break
+		while d <= metres and d < end + graph.lane_len[l]:
+			var q := graph.pos(l, maxf(d - end, 0.0))
+			out.append_array([q.x, q.y, q.z])
+			d += step
+		end += graph.lane_len[l]
 	return out
 
 

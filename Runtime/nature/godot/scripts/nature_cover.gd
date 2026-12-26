@@ -12,22 +12,22 @@ var pool := []           # one Dictionary cell -> MultiMeshInstance3D per layer
 var last := Vector2i(1 << 30, 0)          # 2 m cell of the last update
 var density := 1.
 var reach := 1.          # factor on all distances
-## density: share of the tufts; reach: factor on the distances. From the preset, by nature_world.gd
+## density: share of the tufts; reach: factor on the distances. From the preset, by nature_world.gd. Nothing that stands is thrown away: cells that come later have the new density, and the distances move there slowly.
+var _want := 1.
 func set_quality(d: float, r: float) -> void:
-	if d == density and r == reach: return
-	density = d; reach = r; last = Vector2i(1 << 30, 0)
-	for P in pool: for k in P: if P[k]: P[k].queue_free()
-	pool.clear(); for t in tiles.values(): for li in LAYERS.size(): for m: ShaderMaterial in t.m[li]: m.set_shader_parameter("lod_range", Vector2(LAYERS[li][2], LAYERS[li][3]) * reach)
+	density = d; _want = r; if pool.is_empty(): _set_reach(r)
+func _set_reach(r: float) -> void: reach = r; last = Vector2i(1 << 30, 0); RenderingServer.global_shader_parameter_set("nature_reach", r)
 ## key: any id. corner: world position of the tile's corner (doubles in GDScript floats). mask: RGBA8 image texture, height: RF texture with one texel every height_step metres, relative to corner.y
-func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1.) -> void:
+func add_tile(key, corner_x: float, corner_y: float, corner_z: float, size: float, mask: Texture2D, height: Texture2D, height_step := 2., wild := "g_dune", wear := 1., im: Image = null) -> void:
 	var mats := []; for L in LAYERS:
 		var sp: String = L[0].replace("{wild}", wild); var d: Dictionary = Nature.info()["_materials"]["leaf." + sp].p; var pair := []
 		for whole in [false, true]:
 			var m := ShaderMaterial.new(); m.shader = load("res://nature/shaders/cover%s.gdshader" % ("_solid" if whole else "")); pair.append(m)
 			for k in d: if k != "card": m.set_shader_parameter(k, Color(d[k]) if d[k] is String else d[k])
-			for q in [["mask", mask], ["height_map", height], ["height_step", height_step], ["tile_rect", Vector4(corner_x, corner_z, size, size)], ["tile_y", corner_y], ["want", L[5]], ["lod_range", Vector2(L[2], L[3]) * reach], ["ends", L[7]], ["lawn_wear", wear]]: m.set_shader_parameter(q[0], q[1])
+			for q in [["mask", mask], ["height_map", height], ["height_step", height_step], ["tile_rect", Vector4(corner_x, corner_z, size, size)], ["tile_y", corner_y], ["want", L[5]], ["lod_range", Vector2(L[2], L[3])], ["ends", L[7]], ["lawn_wear", wear]]: m.set_shader_parameter(q[0], q[1])
 		mats.append(pair)
-	var im := mask.get_image().duplicate() as Image; im.convert(Image.FORMAT_RGBA8); if im.has_mipmaps(): im.clear_mipmaps()
+	if im == null: im = mask.get_image()          # reading a texture back waits for the graphics chip: give the picture itself while driving
+	im = im.duplicate(); im.convert(Image.FORMAT_RGBA8); if im.has_mipmaps(): im.clear_mipmaps()
 	var full := im.get_data(); var px := im.get_width(); im.resize(64, 64, Image.INTERPOLATE_TRILINEAR); var occ := im.get_data()          # 4 m cells: which channels are used at all
 	tiles[key] = {occ = occ, px = px, full = full, r = Rect2(corner_x, corner_z, size, size), m = mats, wild = wild, y = corner_y}; last = Vector2i(1 << 30, 0)
 func remove_tile(key) -> void: tiles.erase(key); last = Vector2i(1 << 30, 0)
@@ -46,7 +46,8 @@ func _sparse(all: MultiMesh, t: Dictionary, k: Vector2i, CELL: float, want: Vect
 		if (want.w > 0. and f[o] > 0 and f[o + 1] < 36) or (want.z > 0. and f[o + 2] > 0) or (want.y > 0. and f[o] + f[o + 2] > 50): out.append_array(src.slice(i, i + 12))
 	if out.is_empty(): return null
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = all.mesh; mm.instance_count = out.size() / 12; mm.buffer = out; mm.custom_aabb = all.custom_aabb; return mm
-func follow(cam: Vector3, origin := Vector3.ZERO) -> void:     # cam in scene coordinates; origin = the app's moving origin
+func follow(cam: Vector3, origin := Vector3.ZERO, force := false) -> void:     # cam in scene coordinates; origin = the app's moving origin
+	if reach != _want: _set_reach(_want if force else move_toward(reach, _want, .005))
 	var w := Vector2(cam.x + origin.x, cam.z + origin.z); var c4 := Vector2i(floori(w.x / 2.), floori(w.y / 2.)); var o := Vector2(origin.x, origin.z)
 	if c4 == last and o == _origin: return
 	last = c4; _origin = o; while pool.size() < LAYERS.size(): pool.append({})
@@ -54,7 +55,7 @@ func follow(cam: Vector3, origin := Vector3.ZERO) -> void:     # cam in scene co
 		var L: Array = LAYERS[li]; var CELL: float = L[6]; var near: float = L[2] * reach; var far: float = L[3] * reach; var c := Vector2i(floori(w.x / CELL), floori(w.y / CELL)); var R := ceili(far / CELL) + 1; var P: Dictionary = pool[li]; var keep := {}; var half := CELL * .71 + 3.          # 3 m: the camera moves 2 m x 2 m before the next look
 		for dz in range(-R, R + 1): for dx in range(-R, R + 1):
 			var k := c + Vector2i(dx, dz); var mid := (Vector2(k) + Vector2(.5, .5)) * CELL; var dist := mid.distance_to(w)
-			if dist > far * 1.005 + half or dist < near * .955 - half: continue
+			if dist > far + half or dist < near * .90 - half: continue
 			for t in tiles.values(): if t.r.has_point(mid): if _used(t, k, CELL, L[5]): keep[k] = t; break
 		for k in P.keys():
 			if keep.has(k): continue
@@ -65,7 +66,7 @@ func follow(cam: Vector3, origin := Vector3.ZERO) -> void:     # cam in scene co
 				var mm := cell_mesh(L[0].replace("{wild}", keep[k].wild), L[1], L[4] * density, posmod(k.x * 7 + k.y * 13, 4), CELL); if L[5].x == 0.: mm = _sparse(mm, keep[k], k, CELL, L[5])
 				P[k] = null; if mm: var g := MultiMeshInstance3D.new(); g.multimesh = mm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; g.set_meta("kind", "grass %s L%d" % [L[0], L[1]]); add_child(g); P[k] = g
 			if P[k] == null: continue
-			var dist := ((Vector2(k) + Vector2(.5, .5)) * CELL).distance_to(w); var whole: bool = (near == 0. or dist > near * .98 + half) and dist < far * (.8 if L[7] else .98) - half
+			var dist := ((Vector2(k) + Vector2(.5, .5)) * CELL).distance_to(w); var whole: bool = (near == 0. or dist > near * .95 + half) and dist < far * (.8 if L[7] else .95) - half
 			P[k].material_override = keep[k].m[li][1 if whole else 0]; P[k].position = Vector3(k.x * CELL - origin.x, keep[k].y - origin.y, k.y * CELL - origin.z)
 var _origin := Vector2.INF
 func _used(t: Dictionary, k: Vector2i, cell: float, want: Vector4) -> bool:

@@ -28,7 +28,6 @@ const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the ne
 var flap := 0.0              # where the flags are in their wave, 0..TAU
 var drift := Vector2.ZERO     # how far the gusts have blown (p992_drift), metres
 var _off_at := -1e9
-var _shown_n := -1; var _unshown := 0      # frames drawn when last looked, and how many steps since without one
 var _zone := 1e9             # minutes the Mac's clock is ahead of UTC
 var _traffic := {}
 var _kinds := {}
@@ -49,6 +48,7 @@ var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; 
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
+var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
@@ -56,7 +56,8 @@ var refused := ""              # why this drive cannot be made (--at, --km, road
 ## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	if slug != "miami" or opt.has("no-skyline"): return
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
 	var code: GDScript = load("res://skyline/skyline.gd")
 	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
@@ -68,6 +69,7 @@ func _ready() -> void:
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
+	guard.main = self; add_child(guard); tiles.breathe = end_frame
 	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
 	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
 	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
@@ -84,6 +86,7 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
+	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
@@ -111,6 +114,12 @@ func set_running(on: bool) -> void:
 	set_process(on); RenderingServer.render_loop_enabled = on
 	Engine.max_fps = Pace.limit(governor.pace()) if on else 4
 	if on: resume_after_gap()
+
+## Ends the engine's frame without drawing the scene: what was uploaded so far is sent off, and what was freed is really given back. Only while a whole place loads at once.
+func end_frame() -> void:
+	if RenderingServer.get_rendering_device() == null: return
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_active(vp, false); RenderingServer.force_draw(false, 0.0); RenderingServer.viewport_set_active(vp, true)
 
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
@@ -261,6 +270,11 @@ func _rebase(e: Dictionary, force := false) -> void:
 	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
+## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
+static func weather_on(e: Dictionary, w: Dictionary) -> void:
+	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
+
 func pose(p: Dictionary) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(p.get("pitch", 0.0), p.yaw, p.get("roll", 0.0))), Vector3(p.x - origin[0], p.y - origin[1], p.z - origin[2]))
 
@@ -270,16 +284,8 @@ func _process(delta: float) -> void:
 	if zone != _zone:
 		var first := _zone > 1e8; _zone = zone
 		if not first and clock_frozen < 0.0: resume_after_gap()
-	if fixed_step <= 0.0 and _nobody_draws(): return
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
 	if automatic: _govern(delta)
-
-## A covered window or a dark screen: macOS lets the engine run but draws nothing. The graphics device then never ends a frame, so whatever sky, sea and tiles
-## hand to it, and all they free, piles up in it without end. The pause comes after two seconds; where the helper does not see it, this holds the drive.
-const UNSHOWN := 90
-func _nobody_draws() -> bool:
-	var d := Engine.get_frames_drawn(); _unshown = _unshown + 1 if d == _shown_n else 0; _shown_n = d
-	return _unshown > UNSHOWN and DisplayServer.get_name() != "headless"
 
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -296,10 +302,11 @@ func _frame(delta: float, eager: bool) -> void:
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
+	e.night = rig.night; weather_on(e, w)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
+	cam.look_round(self, delta)
 	cam.follow(car.transform, e.speed, e.get("accel", 0.0), delta)
 	if venue and venue.is_inside_tree(): venue.frame(e, w, delta)
 	var c := cam.global_position; var ambient := rig.grey_card()
@@ -309,6 +316,7 @@ func _frame(delta: float, eager: bool) -> void:
 	signals.update(director, origin, get_tree(), delta)
 	bridges.update(director, origin, car.position, delta)
 	if nature: nature.follow(cam, origin, eager)     # at a start or jump: load everything near before the first picture
+	if eager: end_frame()
 	rig.travel(car.position, director.route_ahead(260.0, 10.0), origin, delta)
 	if "world" in standins: rig.standin_lamps(car.position, director.route_ahead(1500.0, 20.0), origin)
 	if ocean.has_method("set_state"):
@@ -380,14 +388,14 @@ func set_quality(n: String) -> void:
 	elif not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; preset = Presets.TABLE[n]
 	if not automatic: governor.tier = Presets.ORDER.find(n)
-	governor.target_ms = 1000.0 / float(preset.fps); governor.pace_ms = 0.0; Engine.max_fps = Pace.limit(governor.target_ms); tiles.budget_mb = preset.mb
+	governor.target_ms = 1000.0 / float(preset.fps); governor.pace_ms = 0.0; Engine.max_fps = Pace.limit(governor.target_ms); tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics
 	quality.jump(n, opt.text("upscaler", "auto"))
 	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
 	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
 
 func _climb(rung: int) -> void:
-	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; quality.glide(rung)
+	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)
 
 ## GPU milliseconds of the last frame. Zero when the driver gives no timestamps.
 func gpu_ms() -> float: return RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())

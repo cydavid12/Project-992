@@ -67,8 +67,10 @@ if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts
   fronts
   python3 - "$slug" "$old" > "$old.tiles" <<'P'
 import json, sys
-a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
-t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
+def ids(f): j = json.load(open(f)); return set(j["skip"]) | set(j.get("keep", [])) | {k + "#" + c for k, v in j.get("paint", {}).items() for c in ["".join(v)]}
+a, b = (ids(f) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
+d = {k.split("#")[0] if len(k.split("#")) > 2 else k for k in a ^ b}      # also when only the colours changed: the upper volumes wear them
+t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in d or q["id"].split("#")[0] in d]
 if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
 P
   r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; pack "$r"; fronts; fi

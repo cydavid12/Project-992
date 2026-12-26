@@ -13,7 +13,7 @@ static func globals() -> void:
 	if _g: return
 	_g = true
 	var V := RenderingServer
-	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_drift", V.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_plain", V.GLOBAL_VAR_TYPE_FLOAT, 1e6], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
+	for g in [["nature_lod", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["nature_reach", V.GLOBAL_VAR_TYPE_FLOAT, 1.], ["p992_wind", V.GLOBAL_VAR_TYPE_VEC2, Vector2(3., 1.5)], ["p992_time", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_drift", V.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO], ["p992_origin", V.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO], ["p992_snow", V.GLOBAL_VAR_TYPE_FLOAT, 0.], ["p992_plain", V.GLOBAL_VAR_TYPE_FLOAT, 1e6], ["p992_wetness", V.GLOBAL_VAR_TYPE_FLOAT, 0.]]:
 		if not ProjectSettings.has_setting("shader_globals/" + g[0]): V.global_shader_parameter_add(g[0], g[1], g[2])
 
 static var _cut := {}; static var _aa := false          # materials with a cut-out edge
@@ -33,7 +33,7 @@ static func ranges(sp: String) -> Array:         # far limits of LOD 0, 1, 2 and
 static func material(mat: String, sp: String, lod: int, bake := 0, shadow := false, fade := true) -> ShaderMaterial:
 	var key := "%s|%s|%d|%d|%s|%s" % [mat, sp, lod, bake, shadow, fade]
 	if _mats.has(key): return _mats[key]
-	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); var kind: String = d["shader"] + ("_solid" if d["shader"] in ["leaf", "bark"] and bake == 0 and (shadow or not fade) else ""); m.shader = _shader(kind, d.get("p", {}).get("card", false) and bake == 0 and not shadow)
+	var d: Dictionary = info()["_materials"].get(mat, info()["_materials"]["bark.twig"]); var m := ShaderMaterial.new(); var kind: String = d["shader"] + ("_solid" if d["shader"] in ["leaf", "bark"] and bake == 0 and (shadow or not fade) else ""); m.shader = _shader(kind, d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow)
 	for k in d.get("p", {}): var v = d["p"][k]; m.set_shader_parameter(k, Color(v) if v is String else v)
 	for k in d.get("t", {}): m.set_shader_parameter(k, load(HOME + "tex/%s.res" % d["t"][k]))
 	if d["shader"] == "rock":
@@ -41,8 +41,10 @@ static func material(mat: String, sp: String, lod: int, bake := 0, shadow := fal
 		for q in [["ground_a", layers("a")], ["ground_n", layers("n")], ["layer", int(G[rock_layer].i)], ["foot", int(G[foot_layer].i)]]: m.set_shader_parameter(q[0], q[1])
 	var r: Array = ranges(sp) if info().has(sp) else [0, 0, 0, 0]
 	m.set_shader_parameter("height", info()[sp]["height"] if info().has(sp) else 1.); m.set_shader_parameter("lod_range", Vector2(0. if lod == 0 else r[lod - 1], r[mini(lod, 3)]) if bake == 0 and not shadow and lod < 3 else Vector2.ZERO)
-	if lod == 2 and info().has(sp): m.set_shader_parameter("lod_least", Vector2(0., info()[sp].get("least", 0.))); m.set_shader_parameter("ends", bake == 0 and not shadow and not info()[sp].has("imp"))
-	m.set_shader_parameter("bake", bake)
+	var mid: float = info()[sp].get("mid", 0.) if info().has(sp) and bake == 0 and not shadow else 0.          # palms: level 4, half of level 2, stands between it and the far picture
+	if mid > 0. and (lod == 2 or lod == 4): m.set_shader_parameter("lod_range", Vector2(r[1], mid) if lod == 2 else Vector2(mid, r[2]))
+	if (lod == 4 or lod == 2 and mid == 0.) and info().has(sp): m.set_shader_parameter("lod_least", Vector2(0., info()[sp].get("least", 0.))); m.set_shader_parameter("ends", bake == 0 and not shadow and not info()[sp].has("imp"))
+	m.set_shader_parameter("bake", bake); m.render_priority = {"bark": -1}.get(d["shader"], 0)          # the engine sorts by it: what hides leaves comes first
 	if d["shader"] == "leaf" and d.get("p", {}).get("card", false) and bake == 0 and not shadow: _cut[m] = kind
 	_mats[key] = m; return m
 

@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -27,20 +27,49 @@ func _stream_broken() -> void:
 	var n3 := Node3D.new(); var p := PackedScene.new(); p.pack(n3); n3.free(); ResourceSaver.save(p, file); t._failed[Vector2i.ZERO][1] = 0; t.update(128.0, 128.0, PackedFloat64Array(), true)
 	ok(t.loaded.has(Vector2i.ZERO) and t._failed.is_empty(), "the tile comes back when it can be read again"); t.free()
 
-## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+## The far city: plugged in under res://, its pack and shader load from there, and hiding one tile leaves the others.
 func _skyline() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	ok(FileAccess.file_exists(path), "skyline script beside the app")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	var compiled := code.reload() == OK
-	ok(compiled, "skyline script compiles")
-	if not compiled: return
-	var s: Node = code.new(); root.add_child(s)
-	ok(s.setup(null), "skyline pack loads")
-	var why: String = s.prove()
-	ok(why == "", "skyline handover " + why)
-	s.free()
+	ok(ResourceLoader.exists("res://skyline/skyline.gd"), "skyline plugged in (tools/plug_in.sh)")
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var s: Node = load("res://skyline/skyline.gd").new(); root.add_child(s)
+	ok(s.setup(null), "skyline pack loads from res://")
+	var why: String = s.prove() if s.buildings.size() else "empty"
+	ok(why == "", "skyline " + why)
+	var t := Vector2i(int(s.buildings[0].tx), int(s.buildings[0].ty)); var w := FarWorld.new(); s._main = w      # level 1 of this tile was built without towers
+	s.follow(PackedFloat64Array(), {t: {"lod": 1}}, 1.0); ok(s._hidden(t) < .01, "far level without towers: the skyline stays")
+	s.follow(PackedFloat64Array(), {t: {"lod": 0}}, 1.0); ok(s._hidden(t) > .99, "near level: the skyline gives way"); w.free(); s.free()
+	var filter := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok("*.bin" in filter and "*.json" in filter and ["skyline/pack.bin", "skyline/meta.json", "skyline/facade.gdshader", "skyline/skyline.gd", "skyline/*"].all(func(n: String) -> bool: return not n in filter.get_slice("exclude_filter", 1).get_slice("\n", 0)), "skyline pack goes into the package")
+
+class FarWorld extends Node:
+	class Src: func lods(_t: Vector2i) -> Array: return [{}, {"far_towers": true}]
+	var tiles := {"source": Src.new()}
+
+## Lamp light: things as low as a kerbstone keep their shadow, few lamps a pixel, one light with a shadow for the beams. tests/night.gd draws and counts it.
+func _night() -> void:
+	if not ResourceLoader.exists("res://light/street_lamps.gd"): return
+	var L: GDScript = load("res://light/street_lamps.gd"); var flat := 0
+	for kind: String in L.KIND:
+		var k: Dictionary = L.KIND[kind]; ok(k.reach <= 34.0 and k.reach >= 3.0 * k.height, "reach of a %s lamp %s" % [kind, k.reach])
+		for px: int in [512, 1024, 2048]: for q: int in [1, 2, 3, 4]:
+			var h: float = k.height; var soft := maxf(1.4 * float(L._FILTER_R[q]), 1.0); var add: float = L.shadow_fit(k.cone, h, px, 1.4, q).x / 100.0 * soft
+			var low := h - 1.0 / (1.0 / h + add / 0.025)      # lowest thing over the ground that still darkens it: near / z is compared
+			if low > 0.36 or low < 0.01: flat += 1
+	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
+	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
+	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	if ResourceLoader.exists("res://light/neon.gd"):
+		var N: Node3D = load("res://light/neon.gd").new(); var tile := Node3D.new()
+		for lod in 2:
+			for i in 2:
+				var fx := Node3D.new(); fx.name = "fx_%d_%d" % [lod, i]; tile.add_child(fx); var b := MeshInstance3D.new(); b.name = "b"; b.mesh = BoxMesh.new(); fx.add_child(b); b.set_instance_shader_parameter("flood", Vector4(0.2, 0.1, 0.4, float(i)))
+		N.adopt(tile); ok(N._fronts.size() == 2 and is_equal_approx(N._fronts[0][2].b, 1.0) and N._fronts[0][1].z > 0.4, "coloured fronts are found, dark ones left out, the lamp stands before them"); N.free(); tile.free()
+	var path := ProjectSettings.globalize_path("res://").path_join("../vehicle/godot/headlamps.gd")
+	var H := GDScript.new(); H.source_code = FileAccess.get_file_as_string(path); ok(H.reload() == OK, "headlamps parse")
+	ok(H.candela(0.0, -1.5) > 0.9 and H.candela(0.0, 1.0) < 0.02 and H.candela(0.0, -10.0) > 0.03 and H.candela(4.0, 0.0) > H.candela(-4.0, 0.0), "dipped beam: bright under the line, dark above it, lifted to the kerb")
+	var b: SpotLight3D = H.spot(2, true); ok(b.shadow_enabled and b.light_projector != null and b.light_cull_mask & 2 == 0, "the beam has the shadow its picture needs and spares the car"); b.free()
+	ok(H.patch_energy(1.0, 1.0) < 0.2 * H.patch_energy(1.0, 0.0), "a wet road throws little of the beam back")
+	var o: SpotLight3D = H.plain(0.2, true); ok(rad_to_deg(o.rotation.x) + o.spot_angle < 2.5 and o.light_color.b < 0.8, "other cars light the road, not the crowns; old lamps are warm"); o.free()
 
 ## Two straight roads over a bridge, one each way, and a car that is somewhere on them.
 class BridgeRoads:
@@ -79,6 +108,13 @@ func _scripts() -> void:
 		if DirAccess.dir_exists_absolute(d):
 			for f in DirAccess.get_files_at(d):
 				if f.ends_with(".gd"): ok((load(d.path_join(f)) as GDScript).can_instantiate(), "script parses: " + f)
+
+## The Porsche hears of rain, wet, snow and blown sand; sand only on dry streets.
+func _car_weather() -> void:
+	var M: GDScript = load("res://main.gd"); var e := {}
+	M.weather_on(e, {"wetness": 1.0, "rain": 0.7, "gust": 18.0}); ok(e.wetness == 1.0 and e.rain == 0.7 and e.snow == 0.0 and e.loose == 0.0, "car in rain %s" % e)
+	M.weather_on(e, {"gust": 18.0}); ok(e.rain == 0.0 and e.loose > 0.1, "sand in a dry gale %s" % e)
+	M.weather_on(e, {}); ok(e.wetness == 0.0 and e.loose == 0.0, "car in calm dry air %s" % e)
 
 func _power() -> void:
 	var M := PowerPolicy.Mode
@@ -130,6 +166,11 @@ class FakeMain extends Node3D:
 	var _traffic := {}
 func _motion() -> void:
 	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side < -1.0 and c.side > -2.0, "low, from the rear quarter, the tail a third of the picture (%.2f)" % share)
+	var ends := []; for hz: float in [10.0, 60.0]:        # a van at the left kerb: the eye glides in once, without a jump or overshoot, back later, and alike at every frame rate
+		var e := ChaseCamera.new(); e.cut(); e.room(e.side, 0.0); e._fresh = false; var before := e._at; var fast := 0.0; var over := -9.0
+		for k in int(9.0 * hz): e.room(-1.1 if k < int(3.0 * hz) else e.side, 1.0 / hz); fast = maxf(fast, absf(e._at - before) * hz); over = maxf(over, e._at); before = e._at; if k == int(3.0 * hz) - 1: ends.append(e._at)
+		ends.append(e._at); ok(fast < 0.7 and over <= -1.09, "camera glides, at most %.2f m/s" % fast); e.free()
+	ok(absf(ends[0] + 1.1) < 0.02 and absf(ends[0] - ends[2]) < 0.005 and absf(ends[1] - ends[3]) < 0.03 and ends[1] < -1.55, "camera makes room and returns %s" % str(ends))
 	var at: Array[Vector3] = []; for i in 40: c.follow(Transform3D(Basis(), Vector3(0, 0, -i)), 30.0, 0.0, 1.0 / 30.0); at.append(c.position + Vector3(0, 0, i))
 	ok(at.all(func(q: Vector3) -> bool: return q.distance_to(at[0]) < 0.001), "the camera does not shake at speed"); c.free()
 	var m := FakeMain.new(); m.car = Node3D.new(); var body := MeshInstance3D.new(); body.mesh = BoxMesh.new(); m.car.add_child(body); m.add_child(m.car); var other := Node3D.new(); m.add_child(other); m._traffic = {1: other}; root.add_child(m)
@@ -206,9 +247,9 @@ func _shadows() -> void:
 	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
 	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
 	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
-	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
+	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["houses_7_body", tile, 60.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
 		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
-	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
+	ok(groups == [S.SUN_ONLY, S.CITY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
 	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
 	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 
@@ -248,6 +289,41 @@ func _stream_limits() -> void:
 	var shader: WeakRef = t.source.last; t.update(7808.0, 128.0, here, true); ok(shader.get_ref() != null, "a jump does not throw the shaders away"); var alive: int = t.source.live.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
 	ok(t.loaded.size() == 49 and alive == 49, "after a jump the old place is gone from memory at once (%d nodes)" % alive); t.free()
 	t = S.call(1.0, 500.0, 0); t.source.never = true; t0 = Time.get_ticks_msec(); t.update(128.0, 128.0, here, true); ms = Time.get_ticks_msec() - t0; ok(ms > 250 and ms < 1500 and t._missing(128.0, 128.0, here) == 49, "loading that stands still is given up (%d ms)" % ms); t.free()
+	_engine_limit(S)
+
+## The budget follows the engine's own figure: other parts grow, the farthest tiles go; they shrink, the tiles come back, and nothing swings.
+func _engine_limit(S: Callable) -> void:
+	var here := PackedFloat64Array(); var other := [500.0]; var late := []
+	var t: Streamer = S.call(10.0, 2500.0, 0); t.engine_mb = 1200.0
+	t.measure = func() -> float:      # the engine lets go of a tile three looks later
+		late.append(t.used_mb)
+		if late.size() > 4: late.remove_at(0)
+		return other[0] + float(late.max())
+	t.update(128.0, 128.0, here, true); ok(t.loaded.size() == 49, "room enough in the engine: every tile (%d of 49)" % t.loaded.size())
+	other[0] = 1000.0; for i in 300: t.update(128.0, 128.0, here)
+	var held := t.loaded.size(); ok(held >= 18 and held <= 20 and t.used_mb + 1000.0 <= 1200.0 and t.loaded.has(Vector2i.ZERO), "other parts take 500 MB more: %d tiles stay, the engine's limit holds" % held)
+	var far: Array = t.loaded.keys().map(func(k: Vector2i) -> float: return t._distance(k, 128.0, 128.0)); ok(far.max() <= 640.0, "the farthest go first (farthest left %d m)" % int(far.max()))
+	var a := t.added; for i in 600: other[0] = 1000.0 + 6.0 * (i / 30 % 2); t.update(128.0, 128.0, here)
+	ok(t.added - a <= 2, "small swings of the others move no tiles (%d loaded again)" % (t.added - a))
+	other[0] = 5000.0; for i in 300: t.update(128.0, 128.0, here)
+	ok(t.loaded.has(Vector2i.ZERO) and t.used_mb >= 38.0, "memory far too full: the street near the car stays (%d tiles)" % t.loaded.size())
+	other[0] = 500.0; for i in 1400: t.update(128.0, 128.0, here)      # a tile thrown out for memory waits 900 looks (_out)
+	ok(t.loaded.size() == 49, "room again: every tile is back (%d of 49)" % t.loaded.size())
+	t.measure = func() -> float: return 0.0
+	t.update(128.0, 128.0, here, true); ok(t.room() == 2500.0, "nobody knows the engine's figure: the tiles' own budget counts"); t.free()
+
+## A covered window: the engine goes on without drawing. No picture, no step; and a jump never takes a whole place into one frame.
+func _covered() -> void:
+	var g: Node = preload("res://core/draw_guard.gd").new(); g.on = false; g.tree = self
+	g.look(1, 0); ok(not paused and g.held == 0, "a drawn picture: the drive goes on")
+	for i in 500: g.look(1, 7 * i)
+	ok(paused and g.held == 500 and g._said, "nothing drawn: held, and said once")
+	g.look(2, 3600, false); ok(paused, "the engine drew unseen, only to free something: still held")
+	g.look(2, 4000); ok(not paused and not g._said, "drawn again: the drive goes on"); g.free()
+	var q := SlowSource.new(); q.mb = 20.0; var s := Streamer.new(); root.add_child(s); s.radius = 700.0; s.start(q); var at := [0, 0.0, 0]
+	s.breathe = func() -> void: at[1] = maxf(at[1], s.used_mb - at[0]); at[0] = s.used_mb; at[2] += 1
+	s.update(128.0, 128.0, PackedFloat64Array(), true)
+	ok(s.loaded.size() == 49 and at[2] >= 10 and at[1] <= Streamer.AT_ONCE_MB + 80.0, "a jump of 980 MB is spread over %d frames, at most %d MB in one" % [at[2], at[1]]); s.free()
 
 func _stream_memory() -> void:
 	var t := _drive(StandinWorld.new(), 3000, "memory")

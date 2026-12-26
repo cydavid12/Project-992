@@ -32,7 +32,7 @@ No panel or part is named anywhere, so a changed car needs only a new run. Traff
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
 ## Light units
-The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
+The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 42 000 candela for both lamps together (headlamps.gd). If the project setting is off, the same lamps fall back to picture units.
 
 ## What it costs
 Counted by the renderer: `count.tscn` (command at the top of `godot/count.gd`). Triangles, without shadows; before = 25 December, morning.
@@ -52,16 +52,21 @@ The camera shows level 1 of the Porsche, now made with a third of the former tol
 `godot --headless --path Runtime/app --script res://vehicle/check.gd`: wheel spin, steering, springs, lamps, sizes of the Porsche and all 26 traffic kinds. Pictures: `Handoff/renders/vehicle_rt/`.
 
 ## What still gives the car away
-1. Reflections from the screen have a ragged border on the haunches when a bright sky and a pale road meet there (screen-space reflection of the app; the material cannot switch it off).
+1. Reflections still have a ragged border on the haunches and lid corners. Screen reflections are now kept off the paint (`no_ssr.gd`), but the border is there with them on or off, so that was not the (only) cause; the cause is not found.
 2. Sign lamps leave small sharp dots in the clear coat; weaker than before, not gone.
 3. A thin line in the colour of the horizon runs along the roof edge: a real reflection at a flat angle, weaker than before.
 4. Short pale dashes on the lid's shut lines.
 5. The car does not mirror itself (wing in the rear glass, sills in the blades). The door mirrors show the sky and the surroundings from the probe, not the traffic behind.
-6. The clear coat shares its normal with the base (engine limit), so raindrops look softer than in Cycles. Dirt hardly shows on the silver panels.
+6. The clear coat shares its normal with the base (engine limit), so raindrops are drawn into the paint and look flat close up. Dirt hardly shows on the silver panels.
 7. Snow is a coating without thickness.
 8. Traffic: tyres have no tread, wheel arches are plain; a turning wheel gives no motion vector of its own, so spokes may smear a little under temporal upscaling.
 
 **Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, the real Miami world (pictures here come from the stand-in world and the test stage).
 
+## Habits, weather and reflections
+`car.no_ssr(compositor)` once after the car is in the tree: paint takes no screen reflections (leave the call out to switch it off). `habits.gd` works out wing angle, dirt by kilometre (rain washes it) and exhaust pops; `drive(e, dt)` reads `wetness`, `rain`, `snow`, `loose`, `rough` from `e`; `main.gd weather_on()` fills the first four. `export/pack.py calm()` smooths the normals of paint, carbon and glass: run `pack.py` again to get it into `car_L*.glb`.
+
 ## Test pictures
+Test street without the world: `--street --quick --sun=az,el,strength "--shots=lid/_gain:1.6,chase/wetness:1/rain:0.7"`; each shot carries its own state, `--ssr=old` leaves screen reflections on the paint.
+
 `godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,chase34,wheel --hdri=/abs/sky.hdr` (options at the top of `godot/view.gd`); the Cycles picture with the same camera and light: `test/reference.py`.
