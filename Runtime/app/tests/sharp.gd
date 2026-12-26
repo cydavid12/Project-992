@@ -35,7 +35,7 @@ func _go() -> void:
 		if a.only != "" and not c[0] in String(a.only).split(","): continue
 		steady.on = c[0] != "30_unmended"
 		var m := await _drive(c[0], c[1], c[2], c[3]); var keep: float = m.edge / still.edge
-		var want := float(a.shutter) * float(c[1]) * DT + LINE; var good: bool = keep > 0.95 and absf(m.line - want) < 0.25 * want + 0.04
+		var want := maxf(float(a.shutter) * float(c[1]) * DT, LINE); var good: bool = keep > 0.95 and absf(m.line - want) < 0.25 * want
 		if not steady.on: good = keep < 0.8
 		if not good: bad += 1
 		print("SHARP %-9s plate %.1f %% of standstill, road line %.2f m long (shutter says %.2f)  %s" % [c[0], keep * 100.0, m.line, want, "ok" if good else "FAIL"])
@@ -66,14 +66,17 @@ func _edge(im: Image) -> float:
 		var l := im.get_pixel(x, y).get_luminance(); s += absf(l - im.get_pixel(x + 1, y).get_luminance()) + absf(l - im.get_pixel(x, y + 1).get_luminance()); n += 1
 	return s / maxi(n, 1)
 
-## Length on the road (metres) of the cross line 10 m before the car, beside it: brightness summed along the road over its peak.
+## Length on the road (metres) of the cross line beside the car, about 7 m from the camera, where a pixel covers 3 cm: brightness summed along the road over its peak.
+## A line of width LINE smeared over a longer way s gives s. Averaged across the line, because the blur is dithered from pixel to pixel.
 func _line(im: Image) -> float:
-	var at := floorf(-50.0 / GAP) * GAP; var k := Vector2(im.get_size()) / root.get_visible_rect().size; var v := PackedFloat32Array(); var step := 0.02
-	for i in int(GAP / step):
-		var p := cam.unproject_position(Vector3(2.6, 0.0, at - GAP * 0.5 + i * step)) * k; v.append(im.get_pixelv(Vector2i(p)).srgb_to_linear().r)
-	var s := v.duplicate(); s.sort(); var low := s[s.size() / 8]; var top := 0.0; var sum := 0.0
-	for x in v: top = maxf(top, x - low); sum += maxf(x - low, 0.0)
-	return sum * step / maxf(top, 0.001)
+	var k := Vector2(im.get_size()) / root.get_visible_rect().size; var v := PackedFloat32Array(); var step := 0.02
+	for i in 100:
+		var sum := 0.0
+		for j in 50: sum += im.get_pixelv(Vector2i(cam.unproject_position(Vector3(2.0 + j * 0.026, 0.0, -41.0 + i * step)) * k)).srgb_to_linear().r
+		v.append(sum / 50.0)
+	var s := v.duplicate(); s.sort(); var low := s[12]; var top := 0.0; var all := 0.0
+	for x in v: top = maxf(top, x - low); all += maxf(x - low, 0.0)
+	return all * step / maxf(top, 0.001)
 
 func _flat(c: Color) -> StandardMaterial3D:
 	var s := StandardMaterial3D.new(); s.albedo_color = c; s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.disable_receive_shadows = true; return s

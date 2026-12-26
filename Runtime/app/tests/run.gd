@@ -6,8 +6,14 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _credits()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
+func _credits() -> void:
+	var t := FileAccess.get_file_as_string("res://CREDITS.txt")
+	for s: String in ["© OpenStreetMap contributors", "Microsoft, Google, Esri Community Maps contributors", "U.S. Geological Survey", "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS", "do not incur any liability for any use of the Copernicus WorldDEM-30", "creativecommons.org/licenses/by/4.0", "Open-Meteo.com", "Poly Haven", "OFL-1.1"]:
+		ok(t.contains(s), "credits name " + s)
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
 func _skyline() -> void:
