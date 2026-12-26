@@ -1,5 +1,5 @@
 // Window pane with a room drawn behind it. UV 0..1 over the opening, UV2 = its size in metres,
-// COLOR = (seed, seed, kind: 0 room / 0.5 shop or lobby / 1 frosted, 0 = loose leaf of an open window).
+// COLOR = (seed, seed, kind: 0 room / 0.15 room behind a balcony / 0.5 shop or lobby / 1 frosted, 0 = loose leaf of an open window).
 shader_type spatial;
 global uniform float p992_night; global uniform float p992_time;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
@@ -37,7 +37,7 @@ void fragment() {
 	vec3 p = vec3(u * rw, UV.y * size.y + sill, 0.0);
 	// curtain plane 12 cm behind the glass
 	vec2 cu = (p.xy + d.xy / -d.z * 0.12) / vec2(rw, rh); cu.y = (cu.y * rh - sill) / size.y;
-	float ct = rs.y; vec4 cur = vec4(0.0); vec3 ccol = mix(vec3(0.85, 0.82, 0.74), mix(vec3(0.93), vec3(0.5, 0.42, 0.36 + 0.2 * rs2.z), step(0.8, rs2.x)), step(0.45, rs2.y));
+	bool loggia = kind > 0.05 && kind < 0.25; float ct = loggia ? rs.y * 0.74 : rs.y; vec4 cur = vec4(0.0); vec3 ccol = mix(vec3(0.85, 0.82, 0.74), mix(vec3(0.93), vec3(0.5, 0.42, 0.36 + 0.2 * rs2.z), step(0.8, rs2.x)), step(0.45, rs2.y));
 	float fold = 0.72 + 0.28 * sin(cu.x * rw * 38.0 + sin(cu.y * 3.0 + seed) * 1.5);
 	if (!shop && kind < 0.75) {
 		if (ct < 0.28) { float a = 0.08 + rs2.x * 0.25, b = 0.08 + rs2.y * 0.25; float cv = step(cu.x, a) + step(1.0 - b, cu.x); cur = vec4(ccol * fold, min(cv, 1.0)); }
@@ -101,7 +101,8 @@ void fragment() {
 	float spec = open_leaf ? 0.02 : mix(0.5, 0.14, dirt);
 	if (glass_on < 0.5) spec *= 0.25;
 	float shown = mix(shop ? 0.06 : 0.03, 0.72, p992_night);   // the room is not a sunlit wall; by day the street wins, at night the lamps show
-	ALBEDO = open_leaf ? vec3(0.02) : inside * shown * (1.0 - dirt * 0.55);
+	float drawn = shop || frosted || open_leaf ? 0.0 : cur.a * (1.0 - p992_night) * (loggia ? 0.40 : 0.20);      // cloth hangs right behind the pane, daylight reaches it: white curtains are what one sees of a room by day
+	ALBEDO = open_leaf ? vec3(0.02) : (inside * shown * (1.0 - 0.7 * drawn) + cur.rgb * drawn) * (1.0 - dirt * 0.55);
 	EMISSION = glow * p992_night * 9.0 * (1.0 - dirt * 0.4) * (open_leaf ? 0.0 : 1.0) + flood.rgb * flood.a * p992_night * 0.35;
 	if (mirror_on > 0.5 && glass_on > 0.5 && !open_leaf && !frosted) {
 		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
