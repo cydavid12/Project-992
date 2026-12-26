@@ -42,16 +42,15 @@ var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
+var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
-## Once, for Miami. The script lives beside the app, so it is compiled from the file rather than registered in this project.
+## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline"): return
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	if code.reload() != OK: push_warning("skyline did not compile"); return
+	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var code: GDScript = load("res://skyline/skyline.gd")
+	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
 	if not skyline.setup(self): skyline.queue_free(); skyline = null
 
@@ -59,8 +58,11 @@ func _ready() -> void:
 	opt = Options.new(); quality.main = self; quality.view = get_viewport()
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
-	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
+	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):
 		set_process(false); get_tree().quit(); return
+	var First: GDScript = preload("res://core/first_picture.gd"); var sorry: String = First.trouble(OS.get_executable_path()) if First.shipped() else ""
+	if sorry != "": set_process(false); printerr("P992 ERROR ", sorry); OS.alert(sorry, "Project 992"); get_tree().quit(2); return
+	if First.is_desktop(opt): still = First.new(); still.raise(get_window(), fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60.0, 86400.0))
 	for n: Node in [rig, tiles, cam, fall]: add_child(n)
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n)
@@ -80,7 +82,10 @@ func _ready() -> void:
 	var capture := opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance"); var installed := WorldSource.installed(opt.text("world-root"))
 	var first: String = "miami" if installed.is_empty() else installed[0]
 	open_world(opt.text("world", first if capture or opt.has("time") else Places.scheduled(_clock().second_of_day, installed)))
-	if refused != "": set_process(false); printerr("P992 ERROR ", refused); get_tree().quit(2); return
+	if refused != "":
+		set_process(false); printerr("P992 ERROR ", refused)
+		if First.shipped() and not opt.has("selftest"): OS.alert("Files of Project 992 are missing or damaged. Please install the app again.", "Project 992")
+		get_tree().quit(2); return
 	if venue: add_child(venue)
 	var helper: Node = load("res://core/profile.gd" if opt.has("profile") else "res://core/capture.gd" if opt.has("shot") or opt.has("bench") else "res://core/endurance.gd" if opt.has("endurance") else "res://core/wallpaper.gd").new(); helper.set("main", self)
 	if not capture:
@@ -154,6 +159,7 @@ func open_world(s: String) -> void:
 	place = {"lat": i[1], "lon": i[2], "utc_offset_hours": i[3], "sea_level": 0.0}
 	if src: place.merge(src.info, true)
 	elif not "world" in standins: standins.append("world")
+	if src == null and OS.has_feature("p992app") and not opt.has("standins"): refused = "the city %s is not in the app" % slug; return
 	if src == null: src = StandinWorld.new()
 	if nature: nature.queue_free(); nature = null
 	if src is WorldSource and not opt.has("no-nature") and ResourceLoader.exists("res://nature/nature_world.gd") and DirAccess.dir_exists_absolute(src.dir.path_join("nature")):
