@@ -400,7 +400,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         for l, q in enumerate(e["lanes"] if bl.ok else []):
             x = bl.stop(q); n = clen(q)
             if x is None: continue
-            r = min(x + 0.9, n[-1] - 13.5); cuts.append(max(r, 0.0) - x)
+            r = min(x + 0.9, n[-1] - 8.0); cuts.append(max(r, 0.0) - x)
             if r < 0.15: continue
             keep_ = n < n[-1] - r - 0.2; p = np.array([np.interp(n[-1] - r, n, q[:, k]) for k in (0, 1)]); e["lanes"][l] = np.vstack([q[keep_], p]); tail[i, l] = np.vstack([p, q[n > n[-1] - r + 0.2]]) if (n > n[-1] - r + 0.2).any() else np.stack([p, q[-1]])
     cuts = np.array(cuts or [0.0]); stats["painted_stop_lines"] = dict(lanes=len(cuts), pulled_back=len(tail), front_0_5_to_2_m_before=round(float(np.mean((cuts > 0.4) & (cuts < 2.0))), 3), over_the_line=int((cuts < 0).sum()), more_than_2_m_before=int((cuts >= 2.0).sum()))
@@ -475,7 +475,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if k == i or c["jump"] or C[k]["jump"]: continue
             q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.6); sj.append(k); sd.append(float(far[0]) + 0.8 if len(far) else C[k]["len"] + 6.0)
         s0.append(len(sj))
-    short = {i for i, e in enumerate(E) if clen(e["lanes"][0])[-1] < 13}; inner = moved_back = 0; sin, sout = collections.defaultdict(list), collections.defaultdict(list)     # one stop line per crossing
+    short = {i for i, e in enumerate(E) if clen(e["uncut"][0])[-1] < 13}; inner = moved_back = 0; sin, sout = collections.defaultdict(list), collections.defaultdict(list)     # one stop line per crossing
     for c in C: sin[c["b"]].append(c); sout[c["a"]].append(c)
     inside = {c["b"] for c in C if c["tls"] and c["b"] in short}
     while True:                                               # stubs reached from a lamp, also over further stubs
