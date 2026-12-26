@@ -2,6 +2,9 @@
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
+## Round 5, 26 December (in progress)
+- **Step 1, merge:** `origin/main` ce2e02d9 merged without a conflict. The five files the last build wrote were put back first. About 188 GB free. scipy, pillow, numba and embreex were already in the build's own Python (`cache/venv`). No worker and no copy of the app was running.
+
 ## Done
 - **Tools** (checksums verified): Godot 4.8 stable macOS arm64 (SHA-512, same as the pinned template checksum), export templates (SHA-512), Blender 5.1.2 (SHA-256 from Blender's published file), Homebrew `osmium-tool rsync coreutils bash` (user-level, no admin), Python 3.15 venv in `cache/venv` with the list from START_HERE plus `fonttools brotli opencv-python-headless embreex`. Nothing installed in system locations; the existing `/Applications/Blender.app` was left alone.
 - **Assets**: Poly Haven CC0 set (63 items, checksum-verified by `Tools/fetch_polyhaven.py`, needed by the venue tunnels) and the terrain set (22 files, `World/terrain_fetch_assets.py`).
