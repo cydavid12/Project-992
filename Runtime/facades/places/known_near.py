@@ -5,6 +5,7 @@ import gzip, importlib.util, json, math, os, random, zlib
 import numpy as np
 from shapely.geometry import Point, Polygon
 from . import tower as T
+from fx.roads import clear
 from .tower import House, Kit, NEAR, PAINT, PRECAST, METAL, ROOF, LOUVRE, SOFFIT, kind, row, lin
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))); FAR = os.path.join(ROOT, "Runtime/skyline"); REACH = 650.0
 _s = importlib.util.spec_from_file_location("p992_known", os.path.join(FAR, "known.py")); K = importlib.util.module_from_spec(_s); _s.loader.exec_module(K)
@@ -44,7 +45,7 @@ class Near:
 
     def block(self, p, z0, z1, layer):
         if z1 - z0 < .5 or p.is_empty or p.area < 4 or p.geom_type != "Polygon": return
-        ground = z0 < .5; a, b = (0.0 if ground else z0 + self.lift), z1 + self.lift; self.vol += 1; p = Polygon(p.exterior)
+        ground = z0 < .5; a, b = (0.0 if ground else z0 + self.lift), z1 + self.lift; self.vol += 1; p = clear(Polygon(p.exterior))
         if layer == K.PLANT: self.solid(p, a, b, LOUVRE, lin("#9a9d9d")); return
         if layer == K.WHITE or b - a < 3.0:
             self.solid(p, a, b, PAINT, self.white()); return
