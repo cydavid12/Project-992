@@ -1,27 +1,19 @@
 # Solids
 
-Swept boxes against a hash. No physics bodies: a tile can hold thousands of trees, and 40 m/s at a low frame rate is one sweep. `Runtime/app/director/solids.gd` — `add(kind, transform, size, tile)`, `remove(tile)`, `guard`, `sweep`, `nearest_ahead`. Signal `hit(kind, position, energy, direction)` only. Cast draws the shake, the bent post and the leaves.
+Trunks, posts, bins, rails, parapets, house walls near the drive and parked cars stop a car. Swept boxes against a hash, no physics bodies: 40 m/s at a low frame rate has to be a sweep. `Runtime/app/director/solids.gd`. The Porsche is never swept and never blocked: it brakes or steers, and the build keeps its way clear (`wg_clear.py`).
 
-## Nature
+## How they get in
+| From | How |
+|---|---|
+| The built city | `python3 Runtime/worldgen/wg_solids.py miami` reads the finished plants, furniture, houses and barriers and writes `cache/worlds/miami/solids.p9s` (160,000 solids within 160 m of the drive, 6 MB). `build.sh` runs it after `wg_clear.py`. The tiles are not packed again. |
+| `solid_tiles.gd` | reads that file once and puts blocks of 64 m in within 200 m of the Porsche and out behind 260 m, a dozen rows at a time, at most about 0.2 ms per picture. Nothing is asked of the graphics chip. |
+| Parked cars | `cast/godot/parked.gd` through `Solids.world.later()`, while they are drawn |
 
-A plant is `[x, y, z, yaw, scale, hue, dry]`. `species.json` `radius` is the crown, not the trunk. Trunk radius ≈ `clampf(0.045 * height * scale, 0.04, 0.45)`, about half of that for a palm. Godot position is `(x, z, -y)`.
+Anything that overlaps a lane or the Porsche's way at car height is left out of the file, and the script says how many. Heights count: a tree under a bridge does not stop a car on it.
+Not in it: hedges, grass, flex posts, cones, sandwich boards, rubbish bags (a car pushes them aside); moving bridge leaves; the guideways of the trains.
 
-`add("tree", Transform3D(Basis(Vector3.UP, yaw), Vector3(x, z, -y)), Vector3(trunk_r, height * scale, 0), tile_key)`
+## Who asks
+`world_director.frame` sweeps a car only while it changes lane, parks, pulls out or already touches something; `crash.gd` hands a private copy of what stands nearby to the worked-out accident (`crash_plan.gd`), so wrecks stop at trunks, posts, walls and parked cars. `lap.gd` checks that the Porsche touches nothing.
+`present()` keeps the last place of a car; `leave(id)` forgets it when nobody looks after it any more. `crumple` 0..1 and the signal `hit(kind, position, energy, direction)` tell the cast.
 
-`guard(tile, path, 1.90, lanes)` before the tile is shown. A lane is `{a, b, half}`. One log line each, with the kilometre. `remove(tile)` when the tile unloads.
-
-## Streets
-
-`furniture.json` collision is Blender z-up: a box is centre plus size, a cylinder is `x, y, z0, z1, r` (`parts.py`). A row is `[x, y, z, yaw, scale, state, seed, blade, wear, pitch, roll]`. Local −Z faces the road. World `(x, z, -y)`, yaw about Y.
-
-A vertical cylinder is `add("post", xf, Vector3(r, height, 0), tile)`. A rail or a wall is `add("rail"` or `"wall", xf, Vector3(length, height, thickness), tile)` with local X along the piece. A parked car is `add("parked", xf, Vector3(width, height, length), tile)`, length along local Z.
-
-## Cast and traffic
-
-Connect `hit` for the shake and the leaves. Nothing connects it yet. While an active event is tagged `crash`, each guest is swept and the corrected pose is left on `solids.guest`. The clip still moves the actor. `sim.guests` is not written back.
-
-`world_director.frame` (`solid_world`) sweeps a traffic car only when it changes lane, parks, pulls out, or is already against a solid. The published pose is the one after the hit. `crumple` (0..1) is on that dictionary; the car shader does not read it yet. Slot 0 is never passed in. The Porsche brakes or steers on its own.
-
-## Not wired
-
-`nature_field.gd` and `street_tile.gd` do not call `add`. A place change clears the hash; the streamer adds the new tiles. Driving rules in the two traffic sims are unchanged.
+Tests: `tests/solids.gd` (rules), `tests/solid_city.gd` (the real city). Off: `world_director.solid_world = false` before `begin()`; or remove `solids.p9s`: then only parked cars are solid.

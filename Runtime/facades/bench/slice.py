@@ -77,6 +77,8 @@ def main():
         shutil.copy(os.path.join(src, "miami", "props.pkl"), os.path.join(OUT, "miami", "props.pkl"))      # a copy: Props() writes this file anew when its rules changed
     _, G, K = pickle.load(open(os.path.join(src, "miami", "state.pkl"), "rb"))
     G.houses = K
+    if not a.old and not hasattr(G.deck, 'lip'):
+        G.deck._parapets()
     L = np.array([(q[0], -q[2]) for q in json.load(open(os.path.join(ROOT, "Runtime", "director", "paths", "miami.json")))["line"]])
     i0, i1 = int(a.a * 200), int(a.b * 200)
     way = L[i0:i1 + 1]
@@ -92,6 +94,10 @@ def main():
     if not a.old:
         B.own("miami").props(G, K, PR)
     W.G, W.K, W.PR, W.NEAR, W.SEEN = G, K, PR, C.path_tiles(G.D), W.load_seen("miami")
+    import wg_rail
+    if not a.old:
+        W.RAIL = wg_rail.Rail("miami", G)
+        W.RAIL.clear(PR)
     K.seen = W.SEEN[0]
     line = C.path_line(G.D)
     T = W.T

@@ -31,7 +31,7 @@ class Plan:
             if R[j] > 0:
                 al = R[j] * abs(ang[j]); sg = 1 if ang[j] > 0 else -1; A = P[j] - T[i] * cut[j]
                 self.segs.append(("a", s, s + al, A, T[i], A + _rot(T[i], sg * math.pi / 2) * R[j], ang[j])); self.arcs[j] = (s, s + al); s += al
-        self.s0 = cut[0]; self.per = s - cut[0]; self.pts = P
+        self._f = {}; self.s0 = cut[0]; self.per = s - cut[0]; self.pts = P
         if self.arcs[0]: self.arcs[0] = (self.arcs[0][0] - self.per, self.arcs[0][1] - self.per)
 
     def at(self, s):
@@ -48,6 +48,22 @@ class Plan:
     def V(self, s, f):
         """Direction given as (along s, up, out) at s -> local vector."""
         p, t = self.at(s); return np.array([t[0] * f[0] - t[1] * f[2], f[1], t[1] * f[0] + t[0] * f[2]])
+
+    def frame(self, s, side=1):
+        """(point, direction along, direction out as (x, z)) at s as the side after (side = 1) or before it (-1) has them. At a corner the two differ: a wall that asks at() there gets the
+        neighbour's direction, was shaded towards it and, on the last side, turned inside out. Turns under 24 degrees are round fronts of many short sides: one smooth direction."""
+        k = (round(s, 5), side); q = self._f.get(k)
+        if q is None:
+            p = self.at(s)[0]; a, b = self.at(s - side * 2e-5)[1], self.at(s + side * 2e-5)[1]; t = b
+            if a @ b > 0.913: t = a + b; t = t / np.hypot(*t)
+            q = self._f[k] = (p, t, np.array([-t[1], t[0]]))
+        return q
+
+    def out(self, s, side, d, through=False):
+        """Point (x, z) d metres out of the wall at s; through: the thing runs on round the corner, its edge stands on the mitre."""
+        p, t, n = self.frame(s, side)
+        if through and d: m = n + self.frame(s, -side)[2]; q = float(m @ m); n = m * min(2.0 / q, 3.0) if q > 0.2 else n
+        return p + n * d
 
     def yaw(self, s):
         p, t = self.at(s); return math.atan2(-t[1], t[0])
@@ -92,21 +108,21 @@ class Mesh:
         return out
 
     # ---- on the outline
-    def strip(self, plan, mat, A0, A1, B0, B1, col, face, drip=None, uv=None):
-        """Four-sided patch, bottom edge A0->A1 and top edge B0->B1 as (s, h, d), cut where the outline bends. face: its normal as (s, up, out)."""
+    def strip(self, plan, mat, A0, A1, B0, B1, col, face, drip=None, uv=None, side=1):
+        """Four-sided patch, bottom edge A0->A1 and top edge B0->B1 as (s, h, d), cut where the outline bends. face: its normal as (s, up, out). side: for a patch across the wall, whether it belongs to what comes after its s (1) or before (-1)."""
         ts = {0.0, 1.0}
         for p, q in ((A0, A1), (B0, B1)):
             if abs(q[0] - p[0]) > 1e-6:
-                for b in plan.breaks(min(p[0], q[0]), max(p[0], q[0])): ts.add((b - p[0]) / (q[0] - p[0]))
-        ts = sorted(ts); n = len(ts); f = _u(face); V = []; N = []; UV = []; U2 = []
-        for E0, E1 in ((A0, A1), (B0, B1)):
-            for t in ts:
-                s, h, d = (E0[i] + (E1[i] - E0[i]) * t for i in range(3))
-                V.append(plan.P(s, h, d)); N.append(plan.V(s, f))
-                UV.append((d, h) if abs(f[0]) > 0.7 else (s, d) if abs(f[1]) > 0.7 else (s, h))
-                U2.append((9.0 if drip is None else max(drip - h, 0.0), h))
-        if uv is not None: UV = [(uv[0] + (uv[2] - uv[0]) * t, uv[1] + (uv[3] - uv[1]) * r) for r in (0, 1) for t in ts]
-        F = [(i, i + 1, n + i + 1) for i in range(n - 1)] + [(i, n + i + 1, n + i) for i in range(n - 1)]
+                for b in plan.breaks(min(p[0], q[0]), max(p[0], q[0])): ts.add(round((b - p[0]) / (q[0] - p[0]), 9))
+        ts = sorted(ts); f = _u(face); V = []; N = []; UV = []; U2 = []; F = []
+        for ta, tb in zip(ts[:-1], ts[1:]):
+            k = len(V); F += [(k, k + 1, k + 3), (k, k + 3, k + 2)]
+            for r, (E0, E1) in enumerate(((A0, A1), (B0, B1))):
+                sg = side if abs(E1[0] - E0[0]) < 1e-6 else 1 if E1[0] > E0[0] else -1
+                for t, sd in ((ta, sg), (tb, side if abs(E1[0] - E0[0]) < 1e-6 else -sg)):
+                    s, h, d = (E0[i] + (E1[i] - E0[i]) * t for i in range(3)); c = plan.out(s, sd, d, 0 < t < 1); g = plan.frame(s, sd)[1]
+                    V.append((c[0], h, c[1])); N.append((g[0] * f[0] - g[1] * f[2], f[1], g[1] * f[0] + g[0] * f[2])); U2.append((9.0 if drip is None else max(drip - h, 0.0), h))
+                    UV.append((uv[0] + (uv[2] - uv[0]) * t, uv[1] + (uv[3] - uv[1]) * r) if uv is not None else (d, h) if abs(f[0]) > 0.7 else (s, d) if abs(f[1]) > 0.7 else (s, h))
         self.add(mat, V, N, UV, F, col, U2)
 
     def slab(self, plan, mat, s0, s1, h0, h1, d0, d1, col, faces="ftbe", drip=None):
@@ -116,7 +132,7 @@ class Mesh:
         if "t" in faces: self.strip(plan, mat, (s0, h1, d0), (s1, h1, d0), (s0, h1, d1), (s1, h1, d1), col, (0, 1, 0))
         if "b" in faces: self.strip(plan, mat, (s0, h0, d0), (s1, h0, d0), (s0, h0, d1), (s1, h0, d1), col, (0, -1, 0))
         if "e" in faces or "l" in faces: self.strip(plan, mat, (s0, h0, d0), (s0, h0, d1), (s0, h1, d0), (s0, h1, d1), col, (-1, 0, 0), drip)
-        if "e" in faces or "r" in faces: self.strip(plan, mat, (s1, h0, d0), (s1, h0, d1), (s1, h1, d0), (s1, h1, d1), col, (1, 0, 0), drip)
+        if "e" in faces or "r" in faces: self.strip(plan, mat, (s1, h0, d0), (s1, h0, d1), (s1, h1, d0), (s1, h1, d1), col, (1, 0, 0), drip, side=-1)
 
     def prism(self, plan, mat, poly, d0, d1, col, faces="fs", drip=None):
         """Shape drawn on a flat part of the wall, poly as (s, h), pushed out from d0 to d1."""

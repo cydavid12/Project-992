@@ -14,6 +14,11 @@ MAT = "coast"; ALU = lin("#b9bdbf"); BRONZE = lin("#3b322b"); WHITE = lin("#eeec
 GROUND = -0.13      # worldgen sets a house's base 15 cm above the ground at its wall: what stands on the pavement stands here
 
 
+def pier_of(P, f, L):
+    """(depth, closed wall at both ends) of a side with loggias: the ends are wider than the loggia is deep, or two of them run into each other behind the corner."""
+    dep = 0.85 if f == "cells" else P.get("depth", 1.45 if f == "gallery" else 1.35); pier = min(max(P.get("pier", 0.9) if f != "gallery" else 0.45, dep + 0.12), L * 0.2); return min(dep, pier - 0.1), pier
+
+
 class Edge:
     def __init__(s, a, b, nz, share, cva, cvb): s.a, s.b, s.nz, s.share, s.cva, s.cvb = a, b, nz, share, cva, cvb; s.L = b - a; s.street = nz > 0.7; s.seen = share > 0
 
@@ -124,7 +129,7 @@ class House:
             f = (h - self.first) % self.fh; c = base(s) if callable(base) else base; return dark(c, 0.76 if f > self.fh - 0.75 else 0.88 if f > self.fh - 1.5 else 0.96)
         ch = [h + v for _, h in self.floors() for v in (0.0, self.fh - 0.75, self.fh - 1.5)]; self.m.lod = (0, 3); self._sheet(B, z0, z1, self.first, self.top, paint, [], ch, lambda s: True)
     def balcony(self, F, e, cells=False):
-        P, m, r = self.P, self.m, self.r; dep = 0.85 if cells else P.get("depth", 1.35); z0, z1, nb, bw, B = self._loggia(F, e, dep, min(P.get("pier", 0.9), e.L * 0.12), P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
+        P, m, r = self.P, self.m, self.r; dep, pier = pier_of(P, "cells" if cells else "balcony", e.L); z0, z1, nb, bw, B = self._loggia(F, e, dep, pier, P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
         for i, h in self.floors():
             for j in range(nb):
                 c = z0 + (j + 0.5) * bw; w = min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + min(2.35, self.fh - 0.45), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, kind=0.15, open_=False)
@@ -220,7 +225,7 @@ class House:
         if cap > 0.2: self.letters(nm, s, y, 0.36, cap, lin(self.r.choice(["#fff4e0", "#ffd7c0", "#cfe6ff"])), "BebasNeue-Regular", vertical=True, glow=True)
     def gallery(self, F, e):
         """Motel walk: doors and slatted windows open on an outside corridor with a light rail, thin posts to the roof, one stair cage of pierced blocks."""
-        P, m, r = self.P, self.m, self.r; dep = P.get("depth", 1.45); z0, z1, nb, bw, B = self._loggia(F, e, dep, 0.45, P.get("bay", 4.4)); kind = "glass" if P.get("rail") == "glass" else "bars"; cage = r.randrange(nb) if nb > 3 else -1; doorc = [lin(c) for c in P.get("doors", ["#3f8f93", "#3f8f93", "#d9d6cc"])]
+        P, m, r = self.P, self.m, self.r; dep, pier = pier_of(P, "gallery", e.L); z0, z1, nb, bw, B = self._loggia(F, e, dep, pier, P.get("bay", 4.4)); kind = "glass" if P.get("rail") == "glass" else "bars"; cage = r.randrange(nb) if nb > 3 else -1; doorc = [lin(c) for c in P.get("doors", ["#3f8f93", "#3f8f93", "#d9d6cc"])]
         for i, h in self.floors():
             for j in range(nb):
                 a = z0 + j * bw
@@ -433,11 +438,11 @@ def far(H, S, P):
             nrm = lambda t: np.array([-t[1], t[0]]); c = T.Chain(e.chain, nrm(e.before), nrm(e.after), []); L = c.L; col = H.body; q = None
             if not e.seen or e.face == "none" or not n: side(c, 0, L, low if not v["ground"] else first, par, flat(3.0, 3.0), col, h0, 3.0, 3.0)
             else:
-                f = e.face; pier = {"balcony": min(P.get("pier", 0.9), L * 0.12), "cells": min(P.get("pier", 0.9), L * 0.12), "gallery": 0.45, "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
+                f = e.face; pier = {**dict.fromkeys(("balcony", "cells", "gallery"), pier_of(P, f, L)[1]), "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
                 w = {"gallery": 4.4, "ribbon": 3.4, "framed": 3.2, "screen": 3.6, "blades": 3.4, "curtain": 3.0}.get(f, 4.2); w = P.get("bay_side", 4.4) if f == "punched" else P.get("bay", w); nb = max(1, round((L - 2 * pier) / w)); bw = (L - 2 * pier) / nb; g = lambda h: min(h, fh - 0.3); com = dict(F=F, frame=fr, rough=0.06)
                 kind = {"bars": 3, "glass": 1, "solid": 2, "half": 2, "panels": 2}.get(P.get("rail", "bars"), 3)
-                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=0.85 if f == "cells" else P.get("depth", 1.35), rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
-                elif f == "gallery": q = dict(D=P.get("depth", 1.45), rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
+                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
+                elif f == "gallery": q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
                 elif f == "ribbon": q = dict(rec=0.2, a=0.06 / bw, b=1 - 0.06 / bw, lo=0.95, hi=g(2.35), n=max(2, round(bw / 1.2)), second=H.acc2, mode=0.5, ledge=P.get("ledge", 0.55))
                 elif f == "framed": q = dict(rec=0.3, a=0.05 / bw, b=1 - 0.05 / bw, lo=1.0, hi=g(2.4), n=max(2, round(bw / 1.3)), second=H.acc2, mode=0.5)
                 elif f == "screen": q = dict(rec=0.14, a=0.25 / bw, b=1 - 0.25 / bw, lo=0.9, hi=min(2.35, fh - 0.35), n=2)

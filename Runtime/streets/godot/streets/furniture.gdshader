@@ -1,10 +1,14 @@
 shader_type spatial;
 render_mode diffuse_burley;
 // One shader for all street furniture. COLOR = sRGB colour, alpha = class/255 (parts.CLS). UV metres (sign: atlas). UV2 = (height, blade index + 1 or 0)
-// INSTANCE_CUSTOM: r = signal state (0 red, 0.25 amber, 0.5 green, 0.75 dark), g = seed, b = street name index / 255 (0 = as modelled), a = wear 0..1
+// INSTANCE_CUSTOM: r = signal state (0 red, 0.25 amber, 0.5 green, 0.75 dark), g = seed, b = street names / 255: crossing street + 512 * own street, 511 = no plate (worldgen/wg_names.py; 0 = as modelled), a = wear 0..1
 #include "surface.gdshaderinc"
 uniform sampler2D signs_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 blades[16];
+uniform sampler2D names_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;    // the real street names of the place, 8 in a row: distance to the edge of the letters
+uniform float name_rows = 0.0;                       // 0: no such picture, the invented names of signs_tex stay
+// Number of the name on this plate. Posts at a stop sign carry two streets: the upper pair of plates (modelled as 3, 6, 7) is the own one.
+int street_name(float code, float plate) { int n = int(code * 255. + .5), own = n / 512, k = int(plate + .5) - 1; return own > 0 && (k == 3 || k == 6 || k == 7) ? own : n - own * 512; }
 uniform float night : hint_range(0, 1) = 0.0;
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.86, 0.68);
 uniform float nits = 1.0;                            // 1 with physical light units (the app); about 0.0004 in a scene without them
@@ -14,8 +18,9 @@ float cap(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return l
 float hand(vec2 p) { float d = cap(p, vec2(0., -.55), vec2(0., -.25), .30); for (int i = 0; i < 4; i++) { float x = -.27 + .18 * float(i); d = min(d, cap(p, vec2(x, -.15), vec2(x * 1.15, i == 0 ? .42 : i == 3 ? .50 : .68), .078)); } return min(d, cap(p, vec2(.24, -.45), vec2(.52, .05), .085)); }
 float man(vec2 p) { float d = length(p - vec2(.06, .72)) - .14; d = min(d, cap(p, vec2(.04, .40), vec2(0., -.05), .13)); d = min(min(d, cap(p, vec2(.0, -.1), vec2(.24, -.45), .08)), cap(p, vec2(.24, -.45), vec2(.26, -.85), .07)); d = min(min(d, cap(p, vec2(-.02, -.1), vec2(-.20, -.50), .08)), cap(p, vec2(-.20, -.50), vec2(-.42, -.82), .07)); d = min(min(d, cap(p, vec2(.08, .42), vec2(.36, .12), .06)), cap(p, vec2(.0, .42), vec2(-.32, .10), .06)); return d; }
 varying vec3 lp; varying vec3 ln; varying vec3 wpos; varying flat vec4 cu;
-void vertex() { lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
+void vertex() { if (name_rows > 0. && UV2.y > .5 && street_name(INSTANCE_CUSTOM.b, UV2.y) == 511) VERTEX = vec3(0.); lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
 void fragment() {
+	vec2 uv_x = dFdx(UV), uv_y = dFdy(UV);       // out here, not in a branch: Metal
 	float nt = max(night, p992_night); int k = int(COLOR.a * 255. + .5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float wr = cu.a, up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz).y; vec2 q = vec2(lp.x + lp.z, lp.y) + cu.g * 37.;
 	// each noise only for the classes that use it
 	float n2 = vnoise(q * 19.); float n1 = 0.; if (k != 6) n1 = vnoise(q * 3.); float n3 = 0.; if (k == 0) n3 = vnoise(q * 90.); float streak = 0.; if (k == 1 || k == 3 || k == 7 || k == 10) streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);
@@ -25,6 +30,8 @@ void fragment() {
 	else if (k == 3) { r = .88; float g = vnoise(q * 160.); c *= .80 + .22 * n1 + .14 * g; c *= 1. - .16 * smoothstep(.55, .9, streak) * (1. - up); s = .4; }
 	else if (k == 4) { r = .78; float g = vnoise(vec2(UV.y * 90., UV.x * 3.) + cu.g * 11.); float g2 = vnoise(vec2(UV.x * 90., UV.y * 2.)); c *= .68 + .5 * mix(g, g2, .5); c = mix(c, vec3(dot(c, vec3(.4))) * 1.25, .35 * wr); }
 	else if (k == 5) { r = .08; c *= .5; s = .6; }
+	else if (k == 7 && UV2.y > .5 && name_rows > 0. && cu.b > 0.) { int b = street_name(cu.b, UV2.y) - 1; vec2 cells = vec2(8., name_rows); float d = textureGrad(names_tex, (vec2(float(b % 8), float(b / 8)) + UV) / cells, uv_x / cells, uv_y / cells).r, w = max(.055 * max(length(uv_x * vec2(256., 64.)), length(uv_y * vec2(256., 64.))), .015); vec2 e = min(UV, 1. - UV) * vec2(4., 1.);      // green sheet, white letters and a white line round it, as on a mast in Miami
+		float ink = max(smoothstep(.5 - w, .5 + w, d), smoothstep(.02, .03, min(e.x, e.y)) * smoothstep(.06, .05, min(e.x, e.y))); c = mix(vec3(.002, .144, .065), vec3(.84, .84, .79), ink); r = .42; c *= .88 + .1 * n1; c *= 1. - .22 * wr * smoothstep(.5, .85, streak); c = mix(c, vec3(dot(c, vec3(.33))) + .04, .16 * wr); }
 	else if (k == 7) { vec2 u = UV; if (UV2.y > .5) { int b = int(cu.b * 255. + .5); b = b > 0 ? (b - 1) % 16 : int(UV2.y + .5) - 1; u = blades[b].xy + UV * blades[b].zw; } c = texture(signs_tex, u).rgb; r = .42; c *= .88 + .1 * n1; c *= 1. - .22 * wr * smoothstep(.5, .85, streak); c = mix(c, vec3(dot(c, vec3(.33))) + .04, .16 * wr); }
 	else if (k == 8) { m = .15; r = .52 + .2 * n2; c *= .8 + .4 * n1; c = mix(c, vec3(.13, .06, .03), smoothstep(.72, .95, n2 * .6 + n1 * .45) * wr); }
 	else if (k == 9) { r = .85; c *= .8 + .5 * n1; }

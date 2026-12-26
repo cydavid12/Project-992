@@ -155,16 +155,29 @@ def wide(l, side):
 def abutments(D, m, mine):
     """The upright face where a deck leaves its walls: without it one looks into the hollow under the slab."""
     g = D.g
-    for l in D.L:
-        if not mine(l.p).any():
-            continue
+
+    def walls(l):
         s = np.unique(np.r_[l.s[::2], l.s[-1]])
         w = wall_mask(g, l, s)
         for s0, o, q0, beside in l.over:
             if not beside and float(np.interp(s0, l.s, l.z)) - float(np.interp(q0, o.s, o.z)) > 3:
                 w &= np.abs(s - s0) > 7
-        for k in np.nonzero(w[1:] != w[:-1])[0]:
-            e = s[k] if w[k] else s[k + 1]
+        return s, w
+    for l in D.L:
+        if not mine(l.p).any():
+            continue
+        s, w = walls(l)
+        ends = [(s[k] if w[k] else s[k + 1], bool(w[k])) for k in np.nonzero(w[1:] != w[:-1])[0]]
+        for e, i in ((s[0], 0), (s[-1], -1)):                              # the walls end with the link and the next link goes on without them (km 3.43: 2 % of the picture)
+            if not w[i]:
+                continue
+            for o in D.L:
+                if o is l:
+                    continue
+                for j, q in ((0, o.s[0]), (-1, o.s[-1])):
+                    if np.hypot(*(o.at(q) - l.at(e))) < 1.0 and abs(float(np.interp(q, o.s, o.z)) - float(np.interp(e, l.s, l.z))) < .5 and not walls(o)[1][j]:
+                        ends.append((e, i == -1))
+        for e, open_after in dict(ends).items():
             p = l.at(e)
             if not mine(p[None])[0]:
                 continue
@@ -174,7 +187,7 @@ def abutments(D, m, mine):
             a, b = float(np.interp(e, l.s, l.ul)) - .4, float(np.interp(e, l.s, l.ur)) + .4
             q = np.array([[*l.at(e, a), z0], [*l.at(e, b), z0], [*l.at(e, b), z1], [*l.at(e, a), z1]])
             uv = np.array([[0, 0], [b - a, 0], [b - a, z1 - z0], [0, z1 - z0]], float)
-            if w[k]:                                                       # seen from the open side
+            if open_after:                                                 # seen from the open side
                 q, uv = q[::-1], uv[::-1]
             m.quads("barrier", q[None], uv=uv[None], **look("barrier", PALE, z1, float(g.H(p)), z0))
 
