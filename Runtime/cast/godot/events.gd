@@ -707,6 +707,7 @@ func _run_petals(s: Dictionary, _d: float, _t: Array) -> bool: var q := way(24.0
 ## Lights of the season on the fronts along the way ahead: a hanging string under the edge of each roof (or at the second floor), warm on most houses, coloured on some. All of them one draw.
 const HOMES := 34; const BULBS := 18
 func _open_strings(s: Dictionary) -> String:
+	if ctx.slug == "miami" and at_m >= 0.0 and (at_m < 2300.0 or at_m > 28000.0): return "core/holiday.gd has dressed these fronts"      # the hotels of Ocean Drive and Collins Avenue
 	s.homes = {}; s.next = 0.0; s.free = range(HOMES); s.pts = CastFx.Points.new(HOMES * BULBS); add_child(s.pts); s.nodes.append(s.pts); s.at = 1e12; for i in HOMES * BULBS: s.pts.put(i, Vector3(0, -999, 0), 0.001, Color.BLACK)
 	return ""
 func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
