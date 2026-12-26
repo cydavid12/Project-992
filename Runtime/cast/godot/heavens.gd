@@ -58,6 +58,9 @@ func _planets(rig: Object) -> void:
 		var g := (u * 0.5 + Vector2(0.5, 0.5)) * 128.0; var cell := Vector2i(g.floor()).clamp(Vector2i.ZERO, Vector2i(127, 127)); im.set_pixelv(cell, Color(g.x - cell.x, g.y - cell.y, pow(10.0, -0.4 * float(p.mag)), p.bv))
 	rig.sky_mat.set_shader_parameter("star_grid", ImageTexture.create_from_image(im))
 
+## The clouds of now for what stands behind them (shaders/behind.gdshaderinc).
+static func behind(m: ShaderMaterial, rig: Object) -> void: for k: String in ["map_a", "map_b", "map_mix", "shift_a", "shift_b", "has_clouds"]: m.set_shader_parameter(k, rig.sky_mat.get_shader_parameter(k))
+
 static func shaded(shader: String, d := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://cast/shaders/%s.gdshader" % shader)
 	for k: String in d: m.set_shader_parameter(k, d[k])
@@ -97,7 +100,7 @@ class Storm extends Node3D:
 		sky.lit(Vector3(to.x, maxf(to.y, 0.45), to.z).normalized(), Vector3(0.80, 0.86, 1.0) * e * minf(110.0 / (km * km + 0.6), 70.0))
 		if shape.visible:
 			shape.position = Vector3(rel.x, float(c.sea) - c.origin.y, rel.z); var through := exp(-km * 1000.0 * float(c.haze)); var b := minf(2.5e6 * pow(e, 1.5) * float(c.k) * through, 26.0 if on.kind == "ground" else 9.0)
-			_mat.set_shader_parameter("light", Vector3(0.84, 0.88, 1.0) * b); _mat.set_shader_parameter("branches", 1.0 if _stroke == 0 or on.kind == "crawler" else 0.12)
+			_mat.set_shader_parameter("light", Vector3(0.95, 0.90, 1.0) * b); _mat.set_shader_parameter("branches", 1.0 if _stroke == 0 or on.kind == "crawler" else 0.12)
 
 	## The crooked path of a stroke as ribbons: from the cloud 1000 m up to the ground at the origin, with branches; or, lying, a crawler under the cloud.
 	static func channel(r: RandomNumberGenerator, lying := false) -> ArrayMesh:
@@ -261,7 +264,7 @@ class Trails extends MeshInstance3D:
 	func _init() -> void: visible = false; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3.ONE * -12000.0, Vector3.ONE * 24000.0)
 	func step(c: Dictionary) -> void:
 		visible = false; var high := rad_to_deg(asin(clampf((c.sun as Vector3).y, -1.0, 1.0))) + 3.3; if not c.miami or high < 0.0 or c.rain > 0.05: return      # up there the sun sets later
-		var clear := smoothstep(0.55, 0.30, float(c.rig.weather.get("cover", 0.0))); if clear <= 0.0: return
+		var clear := smoothstep(0.75, 0.45, float(c.rig.weather.get("cover", 0.0))); if clear <= 0.0: return
 		var eye: Vector3 = c.eye + c.origin; var f := Vector3(c.fwd.x, 0, c.fwd.y); var a := PackedVector3Array(); var b := PackedVector3Array(); var l := PackedVector3Array()
 		var way := 1.0 / maxf(sin(deg_to_rad(high)), 0.035); var sun := Vector3(exp(-0.035 * way), exp(-0.075 * way), exp(-0.125 * way)) * 110.0 * smoothstep(0.0, 1.2, high); var glow := sun * 0.13 / PI * 1000.0 * float(c.k) * clear      # klux up there, a thin sheet of ice that scatters an eighth of it
 		for q: Dictionary in CastHeavens.Plan.trails(c.now):
@@ -271,7 +274,7 @@ class Trails extends MeshInstance3D:
 		if a.is_empty(): return
 		if _mat == null: _make()
 		while a.size() < MOST: a.append(Vector3.ZERO); b.append(Vector3.ZERO); l.append(Vector3.ZERO)
-		visible = true; _mat.set_shader_parameter("head", a); _mat.set_shader_parameter("tail", b); _mat.set_shader_parameter("light", l)
+		visible = true; CastHeavens.behind(_mat, c.rig); _mat.set_shader_parameter("head", a); _mat.set_shader_parameter("tail", b); _mat.set_shader_parameter("light", l)
 	func _make() -> void:
 		var v := PackedVector3Array(); var x := PackedInt32Array()
 		for k in MOST:
@@ -306,4 +309,4 @@ class FarStorm extends MeshInstance3D:
 		if _t > (float(_s[-1][0]) if not _s.is_empty() else 0.0) + _wait: _s = CastHeavens.Plan.strokes(_r, false); _t = 0.0; _wait = 0.9 + _r.randf_range(least, most); _mat.set_shader_parameter("from", Vector2(_r.randf_range(0.28, 0.72), _r.randf_range(0.2, 0.62)))
 		var e := CastHeavens.Plan.glow(_s, _t); visible = e > 0.004; if not visible: return
 		var at: Vector3 = c.eye + to * 11000.0 + Vector3(0, 660, 0); look_at_from_position(at, c.eye + Vector3(0, 660, 0), Vector3.UP); rotate_object_local(Vector3.UP, PI)
-		_mat.set_shader_parameter("light", Vector3(1.0, 0.86, 0.74) * e * minf(60.0 * float(c.k), 5.0) * exp(-6000.0 * float(c.haze)))
+		CastHeavens.behind(_mat, c.rig); _mat.set_shader_parameter("light", Vector3(1.0, 0.86, 0.74) * e * minf(60.0 * float(c.k), 5.0) * exp(-6000.0 * float(c.haze)))
