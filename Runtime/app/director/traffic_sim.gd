@@ -686,6 +686,8 @@ func _drive(i: int, dt: float) -> void:
 		if behind_ego:                                        # the camera stands there: a line, not only a wish (a lorry had crept up to 4.8 m, with the eye in its cab)
 			var eye := gap - EYE
 			acc = minf(acc, _wall(eye, vi, am) if eye > vi * vi / 5.0 else -1.4 if vi > 0.05 else 0.0)
+	if ego and sight < 1e8 and vi > 10.0:                     # it happened late or the Porsche is fast: as hard as it takes to be slow there, never an emergency stop
+		acc = minf(acc, -minf((vi * vi - 64.0) / (2.0 * maxf(sight - 12.0, 5.0)), 3.8 * mu) if vi > vt + 1.5 else acc)
 	# --- lines it may not cross yet
 	var wall := 1e9
 	var decide := vi * vi / (3.6 * mu) + vi * 1.2 + 7.0

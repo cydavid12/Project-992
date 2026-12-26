@@ -1,6 +1,6 @@
 extends "res://tests/events_play.gd"
 ## Accidents of other cars on the roads of the real city, with its real traffic, bays and houses, without drawing. Needs what events_play.gd needs.
-##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--k=4,16] [--only=junction_bump,..] [--trace]
+##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--k=4,16] [--only=junction_bump,..] [--trace] [--fast]
 ## For each: the Porsche's smallest distance to every body on the road, no wreck in a house, a parked car, the traffic or another wreck once it stands, the energy only falls,
 ## everything is taken away afterwards, and what it costs the processor in a picture.
 const IDS := ["junction_bump", "supercar_spin", "junction_bump", "load_shed", "recovery_truck", "junction_bump"]
@@ -8,9 +8,9 @@ var all := {"near": 1e9, "played": 0, "none": 0, "police": 0, "calls": 0, "stori
 
 func run() -> void:
 	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
-	trace = a.has("trace"); var n := int(a.get("n", "24")); var list := range(n); var ids: Array = Array(String(a.only).split(",")) if a.has("only") else IDS
+	trace = a.has("trace"); fast = a.has("fast"); var n := int(a.get("n", "24")); var list := range(n); var ids: Array = Array(String(a.only).split(",")) if a.has("only") else IDS
 	if a.has("part"): var i := int(a.part.get_slice("/", 0)) - 1; var of := int(a.part.get_slice("/", 1)); list = list.filter(func(k: int) -> bool: return k % of == i)
-	if a.has("k"): list = Array(String(a.k).split(",")).map(func(q: String) -> int: return int(q))
+	if a.has("k"): list = Array(String(a.k).split(",")).map(func(q: String) -> int: return int(q)); k_only = true
 	for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): TrafficCar.prepare(f.get_basename())
 	m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
@@ -30,7 +30,7 @@ func share(l: Array) -> String:
 func roll(dt: float) -> void:
 	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
 	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt)
-var ticks := 0
+var k_only := false; var ticks := 0; var fast := false
 
 func scene() -> CastCrash:
 	for s: Dictionary in cast.events._on.values(): if s.do == "wreck" and is_instance_valid(s.scene): return s.scene
@@ -41,10 +41,11 @@ func crash(id: String, k: int) -> void:
 	for go in 4:
 		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), r.randf_range(20.9, 25.0)][k % 2]      # the causeways first: that is where it has room
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
+		if fast: m.director.core.sim.pace = 2.2                    # as in a burst: up to 36 m/s, 130 km/h
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		var x: Dictionary = core.events.play(id, core.local); x.seed = 77 + k * 13 + go
-		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var times := {}
+		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var top_v := 0.0; var times := {}
 		while t < (600.0 if on else 150.0):
 			ticks += 1; if ticks % 15 == 0: await process_frame
 			var dt := STEP if on or sc != null and sc.state != "look" else 0.1      # quicker while nothing is on
@@ -56,7 +57,7 @@ func crash(id: String, k: int) -> void:
 				why[sc.why] = int(why.get(sc.why, 0)) + 1
 				if trace and ticks % 200 == 0: print("   looking for %3.0f s at metre %d: %s" % [t, ev.at_m, why])
 				continue
-			if not on: on = true; at = t; plan = sc.plan; times = sc.times
+			if not on: on = true; at = t; top_v = m.director.ego().speed; plan = sc.plan; times = sc.times
 			var e: Dictionary = m.director.ego(); var l := INF
 			for g: Dictionary in ev.guests:
 				var d := gap_to([g]); if d < near: near = d; who = "%s, %.1f m ahead, %.2f m beside" % [g.id, g.ahead_m, Vector2(g.x - e.x, g.z - e.z).dot(Vector2(cos(e.yaw), -sin(e.yaw)))]
@@ -90,7 +91,7 @@ func crash(id: String, k: int) -> void:
 				if ev.played.has("police_oncoming"): police = "after %.0f s" % (i * 0.1); all.police += 1; break
 			all.calls += 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
-		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), from %4.1f slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, top_v, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	all.none += 1; print("none %2d %-14s found no fitting traffic in ten minutes and hands its turn back: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.

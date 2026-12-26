@@ -1,7 +1,7 @@
 extends SceneTree
 ## Accidents of other cars, without a picture: godot --headless --path Runtime/app -s tests/crash.gd [-- --story=rear --seed=3 --print]
 ## Needs the cast's scripts in res://cast (rsync Runtime/cast/godot/ Runtime/app/cast/, or tools/plug_in.sh).
-var bad := 0; var n := 0
+var bad := 0; var n := 0; var rise := 0.0
 func ok(c: bool, what: String) -> void:
 	n += 1
 	if not c: bad += 1; print("FAIL ", what)
@@ -32,7 +32,7 @@ func _init() -> void:
 			dv.append(snappedf(top, 0.1))
 		print("CRASH ", story, ": ", good, " played, ", ms, " ms, refused ", why, ", hardest change of speed ", dv)
 		if not opt.has("seed"): ok(good >= most / 2, "%s finds a course in at least half of the places" % story)
-	print("P992 crash tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+	print("largest rise of energy %.3f %%" % (rise * 100.0)); print("P992 crash tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The largest rise of the energy against the lowest value before it, as a share of what there was in the beginning.
 static func gain(p: CrashPlan) -> float:
@@ -67,7 +67,7 @@ func _judge(p: CrashPlan, what: String) -> void:
 		for k in p.samples():
 			var q := p.at(i, k / 60.0); least = minf(least, q[0] * side - absf(sin(q[2])) * p.cars[i].hl - absf(cos(q[2])) * p.cars[i].hw)
 			if k > 0: var o := p.at(i, (k - 1) / 60.0); jump = maxf(jump, Vector2(q[0] - o[0], q[1] - o[1]).length())
-	ok(gain(p) < 0.004, what + ": energy never grows, %.2f %% of it did" % (gain(p) * 100.0)); ok(least >= 1.95, what + ": the Porsche's lane stays free, %.2f m" % least); ok(jump < 0.8, what + ": nothing jumps, %.2f m" % jump)
+	rise = maxf(rise, gain(p)); ok(gain(p) < 0.004, what + ": energy never grows, %.2f %% of it did" % (gain(p) * 100.0)); ok(least >= 1.95, what + ": the Porsche's lane stays free, %.2f m" % least); ok(jump < 0.8, what + ": nothing jumps, %.2f m" % jump)
 	for i in p.cars.size():
 		for e: Dictionary in p.cars[i].dents: ok(e.d < 0.95, what + ": no car folds up, %.2f" % e.d)
 		for j in range(i + 1, p.cars.size()):

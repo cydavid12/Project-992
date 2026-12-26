@@ -231,6 +231,7 @@ func _end(k: String) -> void: _drop(_on[k]); _on.erase(k)
 # ---------------------------------------------------------------- places
 func rel(p: Vector3) -> Vector3: return Vector3(p.x - ctx.origin[0], p.y - ctx.origin[1], p.z - ctx.origin[2])
 func far(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).length()
+func lateral(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(Vector2(-ctx.fwd.y, ctx.fwd.x))
 func along(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd)
 ## Point on our way, s metres ahead (behind if negative), and its direction. x of the result's side is +right.
 func way(s: float, side := 0.0) -> Array:

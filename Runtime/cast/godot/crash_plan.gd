@@ -78,6 +78,7 @@ func _work() -> void:
 		for i in cars.size():
 			for j in range(i + 1, cars.size()): if absf(cars[i].x - cars[j].x) + absf(cars[i].z - cars[j].z) < cars[i].hl + cars[j].hl + 3.0: close = true
 		var n := 4 if close or solids != null else 2
+		for m: Dictionary in _pairs.values(): if not m.get("open", false) and t - float(m.get("t", -9.0)) < 0.5: n = 12      # metal on metal wants short steps
 		for k in n: _step(1.0 / RATE / n)
 		t += 1.0 / RATE
 	refused = _verdict()
@@ -241,7 +242,7 @@ func _touch(i: int, j: int, a: Car, b: Car, dt: float) -> void:
 			if d < best: best = d; axis = q
 		mem = {"axis": axis, "crush": 0.0, "hit": hits.size()}; _pairs[key] = mem
 		hits.append({"t": t, "x": c.x, "z": c.y, "y": 0.55, "nx": 0.0, "nz": 0.0, "dv": 0.0, "a": i, "b": j, "kind": "car", "v": 0.0}); if first < 0.0: first = t
-	mem.open = false
+	mem.open = false; mem.t = t
 	var n := _axis(a if int(mem.axis) < 2 else b, int(mem.axis) % 2); if ab.dot(n) < 0.0: n = -n
 	var pen := _span(a, n) + _span(b, n) - absf(ab.dot(n))
 	mem.hold = 0.0
@@ -249,7 +250,10 @@ func _touch(i: int, j: int, a: Car, b: Car, dt: float) -> void:
 	var tn := Vector2(-n.y, n.x); var lo := 1e9; var hi := -1e9
 	for p in poly: var u := p.dot(tn); lo = minf(lo, u); hi = maxf(hi, u)
 	var wide := clampf((hi - lo) / 1.5, 0.35, 1.0); var ka := _stiff(a, n) * wide; var kb := _stiff(b, -n) * wide; var k := ka * kb / (ka + kb); var was: float = mem.crush
-	mem.crush = maxf(was, pen); var force := k * pen if pen >= was else maxf(0.0, k * was - 15.0 * k * (was - pen))
+	mem.crush = maxf(was, pen)
+	if pen >= was: mem.k = k
+	else: k = mem.k      # what was bent springs back with the stiffness it was bent with
+	var force := k * pen if pen >= was else maxf(0.0, k * was - 15.0 * k * (was - pen))
 	mem.hold = force * force / (30.0 * k); var h: Dictionary = hits[mem.hit]; h.nx = n.x; h.nz = n.y
 	_shove(a, b, c, n, force, dt, h)
 	if mem.crush > was: _dent(a, c, -n, mem.crush * kb / (ka + kb)); _dent(b, c, n, mem.crush * ka / (ka + kb))

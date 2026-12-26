@@ -34,6 +34,7 @@ var _until := PackedFloat32Array()       # for each car: when the traffic gets i
 var _gone := PackedByteArray()           # 1: given back, drawn once more; 2: not ours any more
 var _rubber: Array = []                  # the mesh of the tyre marks, from the worker thread
 var _todo: Array[Callable] = []          # what is still to be built, one a picture while everybody still drives
+var _stuck := 0.0; var _off_we_go := 0.0; var _limp := 0.0; var _limp_v := 0.0
 var _walk: Array = []                    # drivers on their way from the door to the kerb
 var times := {"look": [], "ready": [], "begin": [], "play": []}      # milliseconds of each picture, for the tests
 
@@ -62,7 +63,7 @@ func _run(delta: float, traffic: Array) -> bool:
 		"ready":
 			if cars.size() < _d.cars.size(): _prepare()
 			elif not _todo.is_empty(): (_todo.pop_front() as Callable).call()
-			if clock >= _start: _begin(traffic)
+			if clock >= _start and (cars.size() == _d.cars.size() and _todo.is_empty() or clock > _start + 1.5): _begin(traffic)
 		"play": return _play(delta)
 	return true
 
@@ -136,7 +137,7 @@ func _plain(g: Object, e: int) -> int:
 	return to
 
 ## The look round for a place, in steps of one a picture so that none of them is felt: three times a second another place and direction ahead.
-var _step := 0; var _reach := 0.0; var _ahead := 0.0; var _sense := 1.0; var _found: Array = []
+var _veer := 0.0; var _step := 0; var _reach := 0.0; var _ahead := 0.0; var _sense := 1.0; var _found: Array = []
 func _seek(traffic: Array) -> String:
 	var k := _step; _step = 0
 	match k:
@@ -146,16 +147,18 @@ func _seek(traffic: Array) -> String:
 			if c.graph == null or dir == null: return "no road graph"
 			var w: PackedFloat64Array = dir.route_ahead(FAR, 4.0); line = CrashLine.new(); line.p.append(Vector3(c.x, c.y, c.z))
 			for i in w.size() / 3: line.p.append(Vector3(w[i * 3], w[i * 3 + 1], w[i * 3 + 2]))
-			_reach = (line.p.size() - 1) * 4.0
+			_reach = (line.p.size() - 1) * 4.0; _veer = 0.0
 			for i in range(2, line.p.size() - 1):                                  # up to the first corner or change of lane
 				var a := line.p[i] - line.p[i - 1]; var b := line.p[i + 1] - line.p[i]
-				if absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))) > 0.05: _reach = i * 4.0; break
+				if absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))) > 0.05:
+					_reach = i * 4.0; var ahead := Vector2(a.x, a.z).normalized(); var aside := ahead.cross(Vector2(b.x, b.z)); _veer = signf(aside) if absf(aside) > 1.5 else 0.0; break      # we shall change lanes there, to that side
 			_turn += 1; _ahead = [120.0, 190.0, 280.0, 380.0][_turn % 4]; _sense = 1.0 if (_turn / 4) % 2 == 0 else -1.0
 			if after: _ahead = 390.0; _sense = 1.0 if _turn % 2 == 0 else -1.0
 			if _ahead > _reach - (70.0 if after else 30.0): return "no straight road"
 		1:
 			_found = _lanes(_ahead, _sense)
 			if _found.is_empty(): return "no lanes beside ours"
+			if _sense > 0.0 and _veer != 0.0 and signf(_found[0].x) == _veer: return "we need that lane ourselves"
 		2:
 			_zone = _between_junctions(_ahead, _found[0].x, _sense); _zone = Vector2(maxf(_zone.x, 30.0), minf(_zone.y, _reach))
 			if _zone.y - _zone.x < 130.0 or after and (_zone.x > 352.0 or _zone.y < 448.0): return "junctions too near"
@@ -237,7 +240,7 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 		if list.size() >= CrashPlan.MOST: return "too many cars at once"
 		list.append({"id": q.q.id, "seed": q.q.seed, "kind": q.q.kind, "role": role, "x": x, "z": z, "yaw": wrapf(float(q.q.yaw) - float(line.along(q.s)[1]) - (0.0 if sense > 0.0 else PI), -PI, PI) if not q.get("own", false) else 0.0, "speed": q.v, "length": KINDS[q.q.kind][0], "width": KINDS[q.q.kind][1], "lane": x}); _d.own.append(q.get("own", false))
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
-	if sense < 0.0: wait = maxf(0.0, (line.mid - 150.0) / maxf(lead.v + c.speed, 1.0) - est)
+	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(150.0, _room() + 45.0)) / maxf(lead.v + c.speed, 1.0) - est)
 	elif line.mid + lead.v * (est + 3.0) + 40.0 > reach: return "the road bends too soon"
 	return _send(story, list, lanes, wait)
 
@@ -272,11 +275,14 @@ func _solids(lanes: Array) -> Object:
 		for f: String in ["_ax", "_az", "_bx", "_bz", "_r", "_xx", "_xz", "_zx", "_zz", "_y", "_sh", "_on", "_kind"]: o.get(f).append(s.get(f)[id])
 	return o if o._ax.size() > 0 else null
 
+## Metres the Porsche needs to become slow without a fright, at the speed it has now: 40 m at 50 km/h, 360 m at 150.
+func _room() -> float: var v: float = ev.ctx.speed; return maxf(v * v - 100.0, 0.0) / 6.0 + v * 1.5 + 14.0
+
 func _judge() -> void:
 	why = plan.refused if plan else "no plan"
 	if why == "" and not after:
 		var c: Dictionary = ev.ctx; var hit := plan.at(0, plan.first); var s := line.mid - line.dirn * hit[1]; var gap: float = s - c.speed * (plan.first + _start - clock)
-		if gap < (75.0 if line.dirn < 0.0 else 38.0) or gap > 260.0: why = "would happen at the wrong distance"
+		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > maxf(260.0, _room() + 90.0): why = "would happen at the wrong distance"
 		_plan_return()
 	if why != "": state = "look"; _ask = 0.4; _drop_cars(); return
 	state = "ready"; _todo = [_make_bits, _make_marks, _make_smoke] as Array[Callable]
@@ -355,12 +361,13 @@ func _make_smoke() -> void:
 		if plan.cars[i].dents.any(func(e: Dictionary) -> bool: return e.z < 0.0 and e.d > 0.16) and _steam == null and plan.cars[i].m < 5000.0: _steam = CastFx.cloud({"color": Color(0.86, 0.87, 0.88), "size": 1.5, "grow": 5.0, "life": 3.4, "n": 30, "speed": Vector3(0, 1.1, 0), "spread": 16.0, "box": Vector3(0.5, 0.05, 0.25), "alpha": 0.24, "drag": 0.35, "gravity": Vector3(ev.ctx.wind.x * 0.35, 0.25, ev.ctx.wind.y * 0.35)}); _steam.emitting = false; _steam.set_meta("car", i); add_child(_steam)
 
 func _play(delta: float) -> bool:
-	t += delta; position = ev.rel(_anchor); var c: Dictionary = ev.ctx; var fade := 1.0 - smoothstep(0.0, 1.5, t); var ahead := false; var main_ahead := 1e9
+	t += delta; position = ev.rel(_anchor); var c: Dictionary = ev.ctx; var fade := 1.0 - smoothstep(0.0, 1.5, t); var ahead := false; var main_ahead := 1e9; var block := false
 	for i in plan.cars.size():
 		if _gone[i] == 2: continue
 		if _gone[i] == 1: _gone[i] = 2; cars[i].visible = false; continue              # the traffic draws it from this picture on
 		var car := plan.cars[i]; var q := plan.at(i, t); var goes: bool = t > plan.seconds() and _until[i] < INF and q[3] > 1.0
-		if goes: q[1] -= q[3] * (t - plan.seconds())                                 # no room for it in the traffic yet: it drives on
+		if goes: q[1] -= q[3] * (t - plan.seconds())
+		if _off_we_go > 0.0 and _until[i] == INF: q[1] -= _limp; q[3] = _limp_v; q[5] = 0.0; q[2] *= maxf(1.0 - _limp / 9.0, 0.0); q[11] = 0.0; goes = true      # out of our way
 		var w := line.world(q[0], q[1]); var p: Vector3 = (w[0] as Vector3) + (_off[i][0] as Vector3) * fade; var yaw: float = q[2] + float(w[1]) + float(_off[i][1]) * fade; var n := cars[i]; var up: float = float(w[2]) * cos(q[2]); var lift := _towed(i, q)
 		if not lift.is_empty(): p = lift[0]; up = lift[1]
 		n.position = p - _anchor; n.rotation = Vector3(asin(clampf(up, -0.3, 0.3)), yaw, 0.0); var f := ev.along(p); n.visible = f > -70.0 and f < 900.0
@@ -368,8 +375,14 @@ func _play(delta: float) -> bool:
 		n.drive({"id": car.id, "seed": car.seed_, "speed": q[3], "steer": q[4], "brake": q[5] if not after else 0.0, "night": c.night, "wetness": c.wetness, "lights": float(c.rain) > 0.2, "indicator": 2 if bad else 0, "occupied": full and not (_folk and car.role != "by"), "dents": plan.dents(i, t), "lean": Vector4(q[6], q[7], q[10], 0.0)}, delta)
 		if f > -45.0 and (car.role != "by" or _until[i] == INF or f < 160.0): ahead = true
 		if car.role != "by": main_ahead = minf(main_ahead, absf(f))
-		if n.visible and f < 260.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > plan.t0 + 0.4})
+		if car.role != "by" and line.dirn > 0.0 and f > 0.0 and f < 40.0 and absf(ev.lateral(p)) < 2.6: block = true
+		if n.visible and f < 420.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > plan.t0 + 0.4})
+		if _off_we_go > 0.0 and _until[i] == INF and line.mid - q[1] > _zone.y: _until[i] = t
 		if t >= _until[i] and _give(car, q, p, yaw): _gone[i] = 1
+	# It stands in the lane we have to use and nobody lets us by: after a while they drive on, dented as they are.
+	_stuck = _stuck + delta if block and c.speed < 1.0 else maxf(_stuck - delta, 0.0)
+	if _stuck > 20.0 and not after: _off_we_go = 1.0
+	if _off_we_go > 0.0: _limp_v = minf(_limp_v + 1.0 * delta, 7.0); _limp += _limp_v * delta
 	_effects(delta, c)
 	if after: _standing(delta, c)
 	for h: Dictionary in plan.hits:
@@ -399,7 +412,7 @@ func _effects(_delta: float, c: Dictionary) -> void:
 
 # ---------------------------------------------------------------- long after
 func _seek_after(traffic: Array) -> String:
-	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and q.s > (300.0 if _sense < 0.0 else 200.0) and q.s < (560.0 if _sense < 0.0 else 470.0)): return "traffic stands there"
+	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and q.s > (370.0 if _sense < 0.0 else 310.0) and q.s < (500.0 if _sense < 0.0 else 440.0)): return "traffic stands there"
 	var r := RandomNumberGenerator.new(); r.seed = seed_; var kinds := ["sedan", "suv", "hatch", "suv_large", "compact"]; var l: Vector2 = _found[-1]; var list := []; _d = {"ids": [], "own": []}; line.dirn = _sense; line.mid = 400.0; line.lift = PackedVector2Array(_found.map(func(q: Vector2) -> Vector2: return Vector2(absf(q.x), q.y)))
 	for k in 2: var kind: String = kinds[r.randi() % 5]; var id := r.randi() & 0x7fffffff; list.append({"id": id, "seed": id, "kind": kind, "role": ["a", "b"][k], "x": l.x * _sense, "z": [22.0, 0.0][k], "speed": 13.0, "length": KINDS[kind][0], "width": KINDS[kind][1]}); _d.own.append(true)
 	return _send("rear", list, _found, 0.0)
