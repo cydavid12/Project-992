@@ -619,3 +619,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
 - City build: all 23 plants baked, now their far pictures (impostors).
 - Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.
+
+### 26 Dec 2026, 04:55 UTC
+- Merged **fin/street** (7f4707d) while the city build here was still at the textures, so its tiles get the new lines. Lines across a lane 86 -> 0, under the car 49 -> 0, spray marks 1273 -> 34 (paint plan, not yet the built tiles). Combined: run.gd 185, street_life 658, 0 failed.
+- **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
+- Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
+- `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.
