@@ -1,7 +1,8 @@
 extends SceneTree
 ## The Porsche stays sharp, the world blurs. Needs the real renderer: Tools/draw --path Runtime/app -s tests/sharp.gd -- [out=<folder>] [size=960x540] [up=fsr2|taa] [only=30,30_freed]
 ## The car (the real one when it is plugged in) drives with the app's camera and the app's lens at 0, 20 and 30 m/s, steady, over bumps, and while other nodes are
-## freed in every frame as in the streamed city (core/steady_motion.gd mends that; "30_unmended" shows the fault and must stay smeared, or the mending is no longer needed). All runs end at the same metre. The plate's edges must keep 95 % of their strength at standstill; the road's cross
+## freed in every frame as in the streamed city (core/steady_motion.gd mends that;
+## "30_unmended" shows the fault and must stay smeared, or the mending is no longer needed). All runs end at the same metre. The plate's edges must keep 95 % of their strength at standstill; the road's cross
 ## lines must be as long as the shutter says.
 const DT := 1.0 / 30.0; const N := 14; const LINE := 0.10; const GAP := 4.0
 var a := {"out": "", "size": "960x540", "up": "", "only": "", "shutter": "0.5"}
@@ -56,7 +57,7 @@ func _drive(name: String, v: float, bumps: bool, freed: bool) -> Dictionary:
 		await RenderingServer.frame_post_draw
 	var im := root.get_texture().get_image()
 	if a.out != "": im.save_png(String(a.out).path_join("sharp_%s.png" % name))
-	return {"edge": _edge(im), "line": _line(im)}
+	return {"edge": _edge(im), "line": _line(im) if cam.side != 0.0 else 0.0}
 
 ## Mean step between neighbouring pixels on the plate.
 func _edge(im: Image) -> float:

@@ -20,4 +20,4 @@ func follow(car: Transform3D, _speed: float, accel: float, delta: float) -> void
 	_pull = lerpf(_pull, clampf(accel * 0.07, -0.5, 0.5), 1.0 - exp(-delta * 1.8))
 	var b := Basis(Vector3.UP, _yaw)
 	var eye := car.origin + b * Vector3(side, height, distance + _pull)
-	look_at_from_position(eye, car.origin + b * Vector3(0.0, 0.95, -0.5))
+	look_at_from_position(eye, car.origin + b * Vector3(0.35, 0.95, -0.5))
