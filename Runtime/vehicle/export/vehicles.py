@@ -184,7 +184,10 @@ def make(kind):
         cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out
         if bad.any():
             own = np.zeros(len(V), bool); own[F[bad].ravel()] = True; N = np.where(own[:, None], -N, N); F = np.where(bad[:, None], F[:, ::-1], F)
-        W[n] = (V, N, F, np.array([idx[x] for x in M], np.int32))
+        M = np.array([idx[x] for x in M], np.int32)
+        if kind in SUPER and len(F) > 60000:                     # drawn on a fine lattice, up to 800 000 triangles: a quarter of a millimetre says the same with a fifth of them, and every step below is that much quicker
+            P_, N_, F, M_ = mesh.simplify(*mesh.weld(V, F, N[F], M, 200, 1e5)[:4], .00025, .06); V, N, M = P_.astype(float), N_.astype(float), M_[F[:, 0]].astype(np.int32); F = F.astype(np.int64); print(kind, n, len(F), flush=True)
+        W[n] = (V, N, F, M)
     place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
     whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~thin[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
     done = {}

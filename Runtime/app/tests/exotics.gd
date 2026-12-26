@@ -10,7 +10,7 @@ func _init() -> void:
 	var KINDS := preload("res://director/traffic_sim.gd").KINDS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
-	var exotics := ["exotic_mid", "exotic_gt", "classic"]
+	var exotics := ["exotic_mid", "exotic_gt", "exotic_open", "classic", "offroad", "limo"]
 	for place: String in REGION.keys():
 		var t: Dictionary = REGION[place]
 		var exo_total := 0.0
@@ -31,31 +31,29 @@ func _init() -> void:
 			if t.keys()[i] in exotics:
 				hits += 1
 		ok(hits >= 1, place + ": at least one exotic in 20000 draws")
-		ok(hits <= 20000 / 25, place + ": no more than 1 in 25 exotic (" + str(hits) + ")")
+		ok(hits <= 20000 / 15, place + ": no more than 1 in 15 exotic (" + str(hits) + ")")
 		ok(exo_total > 0.0, place + ": exotic weight present")
 	for place: String in REGION.keys():
 		for k: String in REGION[place].keys():
 			ok(KINDS.has(k), place + ": " + k + " known to KINDS")
-	ok(share(REGION.miami, exotics) < 0.02, "miami: fewer than 2 in 100 on the move")
-	_parked(exotics)
+	_miami(KINDS, REGION.miami)
 	print("exotics.gd: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
-func share(t: Dictionary, some: Array) -> float:
-	var a := 0.0; var b := 0.0
-	for k: String in t: a += t[k]; if k in some: b += t[k]
-	return b / a
-
-## Bays at the kerb: rare but there, and the ordinary kinds stay evenly spread.
-func _parked(some: Array) -> void:
-	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../cast/godot/parked.gd")); var body := "extends RefCounted\n"      # only the choice: the rest needs the built city
-	for l in text.split("\n"): if l.begins_with("const KINDS") or l.begins_with("const RARE"): body += l + "\n"
-	var code := GDScript.new(); var from := text.find("static func look("); code.source_code = body + text.substr(from, text.find("\n\n", from) - from) + "\n"
-	if from < 0 or code.reload() != OK: ok(false, "parked.gd: look() compiles"); return
-	var got := {}
-	for i in 40000: var k: String = code.look(hash([i, 2, 992])); got[k] = got.get(k, 0) + 1
-	var rare := 0
-	for k: String in some: ok(got.get(k, 0) > 80, "parked: some " + k); rare += got.get(k, 0)
-	ok(rare < 40000 * 0.027 and rare > 40000 * 0.015, "parked: about 1 in 50 is rare (%d of 40000)" % rare); ok(absf(got.van / 40000.0 - 0.979 / 12.0) < 0.01, "parked: vans as before (%d)" % got.van)
+## True rarity: one in thirty on the move, one in twelve at the kerb of Ocean Drive and Collins, next to none in Wynwood by day; both traffic versions agree.
+func _miami(kinds: Dictionary, table: Dictionary) -> void:
+	var Rare := preload("res://director/rare.gd"); var Next := preload("res://director/traffic_sim_next.gd"); var all := 0.0; var rare := 0.0; var rest := 0.0
+	for k: String in table: all += table[k]; if Rare.KINDS.has(k): rare += table[k]
+	rest = all - rare; ok(absf(rare / all - Rare.MOVING) < 0.002, "miami: 1 in %.1f on the move" % (all / rare)); var want := Rare.weights(rest)
+	for k: String in Rare.KINDS:
+		var q: Array = Rare.KINDS[k]; ok(absf(table.get(k, 0.0) - want[k]) < 0.05, "miami: share of %s %.2f, wanted %.2f" % [k, table.get(k, 0.0), want[k]])
+		for sizes: Dictionary in [kinds, Next.KINDS]: ok(sizes.has(k) and sizes[k][0] == q[0] and sizes[k][1] == q[1] and sizes[k][2] == q[2], k + ": same numbers in both versions")
+		ok(FileAccess.file_exists("res://vehicle/traffic/%s.tscn" % k) or not DirAccess.dir_exists_absolute("res://vehicle/traffic"), k + ": has a scene")
+	for q: Array in [["ocean", 13.5, 11.0, 13.0], ["ocean", 22.5, 11.0, 13.0], ["collins", 13.5, 11.0, 13.0], ["wynwood", 13.5, 300.0, 900.0], ["wynwood", 22.5, 50.0, 75.0], ["other", 13.5, 60.0, 80.0]]:
+		var r := RandomNumberGenerator.new(); r.seed = 4711; var got := {}; var hits := 0
+		for i in 60000: var k: String = Rare.parked(q[0], q[1], r.randf(), r.randf()); if k != "": hits += 1; got[k] = got.get(k, 0) + 1
+		var one := 60000.0 / maxf(hits, 1.0); ok(one > q[2] and one < q[3], "%s at %.1f: one parked car in %.0f is rare" % [q[0], q[1], one]); ok(not got.has("limo"), "no limousine in a bay")
+		if q[0] == "ocean": ok(got.classic > got.exotic_mid and got.classic > got.exotic_open, "the open cruiser is the commonest on Ocean Drive")
+	ok(Rare.times("wynwood", 13.0) < 0.1 and Rare.times("ocean", 13.0) > 1.0, "moving ones by street"); Rare.on = false; ok(Rare.parked("ocean", 13.0, 0.0, 0.5) == "" and Rare.times("ocean", 13.0) == 0.0, "the switch"); Rare.on = true
 
 func _pick(r: RandomNumberGenerator, w: PackedFloat32Array) -> int:
 	var t := 0.0
