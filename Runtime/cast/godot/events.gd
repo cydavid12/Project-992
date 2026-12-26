@@ -51,7 +51,7 @@ var _on := {}                          # event key -> scene
 var _done := {}
 var _water := {}; var _ledges := PackedVector3Array(); var _roofs := {}; var _walks := {}; var _ledge_a := PackedFloat32Array(); var _walk := PackedVector3Array()
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
-var _ahead := PackedVector3Array()
+var _ahead := PackedVector3Array(); var _skip := 0
 var ctx := {}
 var parked: CastParked
 var people: CastPeople
@@ -126,8 +126,10 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	if _trail.is_empty() or _trail[-1].distance_to(here) > 60.0: _trail = [here]
 	elif _trail[-1].distance_to(here) > 2.0: _trail.append(here)
 	if _trail.size() > 90: _trail = _trail.slice(-80)
-	var way: PackedFloat64Array = director.route_ahead(400.0, 4.0); _ahead = [here]
-	for i in way.size() / 3: _ahead.append(Vector3(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]))
+	_skip = 0 if not _on.is_empty() or not _pending.is_empty() or c.cut or _skip >= 5 or _ahead.size() < 3 else _skip + 1
+	if _skip == 0:                                                 # nothing on: five pictures out of six do without a new look along the way
+		var way: PackedFloat64Array = director.route_ahead(400.0, 4.0); _ahead = [here]
+		for i in way.size() / 3: _ahead.append(Vector3(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]))
 	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e, true)
 	_where_on_path()
 	for k: String in _pending.keys():
@@ -168,7 +170,7 @@ func scan(slug: String) -> Dictionary:
 	for m in range(0, n, 4):
 		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
-		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and oncoming(at + 10.0) != 0.0 and absf(oncoming(at + 10.0)) >= 2.9; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
 		for k: String in ok:
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
@@ -343,7 +345,7 @@ func _open_car(s: Dictionary) -> String:
 		var fast := -1.0 if not ctx.left_hand else 1.0
 		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 20.0, 45.0, 70.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
 		if left == 0.0: return "no lane beside ours"
-	if s.way == "oncoming" and on == 0.0: return "wait"
+	if s.way == "oncoming" and (on == 0.0 or absf(on) > 12.5): return "wait"      # beyond a wide median nobody would notice them
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
 	s.side = on if s.way == "oncoming" else left; s.cars = [] ; var k := 0
 	for n: String in SCENES[s.id].cars:
