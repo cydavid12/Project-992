@@ -18,3 +18,13 @@ READY @@
 | draw calls per 64 m cell with shops | awning, sign, pane, trim | + shopglass, shopart, shopcut; awning only with umbrellas, sign gone |
 | textures in memory | - | about 30 MB (BC7) |
 No lamps, no work for the processor per picture.
+
+**Tests**: `python3 Runtime/venue/tests/test_fronts.py` 15 of 15 (same people at both levels, no equal neighbours, hours, no empty field in a sheet, triangles a metre). `Runtime/venue/tests/shaders.gd` 3 of 3 compile, without drawing. `tests/run.gd` 215 checks, 0 failed. `check_assets.py` passed (one font row added: Archivo Black). Four real tiles at km 28.2 built and drawn. Pictures: `Handoff/renders/shops/strip_*.jpg` (made just before the last change of brightness: by day the rooms are now lighter, at night the windows a third calmer; before: `r3_km28_20`; drawn by `tests/strip.py` + `strip.gd` with plain ground and without street lamps, trees or mirrors).
+
+**Not checked**: the packed city with these tiles, the Mac (time, Metal), closing time while driving, whether walkers cut through the new tables (the older rule is kept: 3 m from the road, clear of street furniture).
+
+**Still fake**: rooms and goods are pictures (right when passing, flat from a step away); no light of the shops falls on the pavement; people in the rooms stand still; the lobby panes of towers and the houses replaced by `Runtime/facades` are as before.
+
+**Off**: `P992_FRONTS=0` when the tiles are built brings the old shops back.
+
+**Files of others, few lines**: `worldgen/wg_buildings.py` (hooks `shop_open`, `shop_side`, tables with spans, slimmer chairs), `wg_state.py` (`P992_KEEP_STATE`), `wg_tiles.py` (`--shops`), `godot/shaders/roomfn.inc` (lobby and old shop panes no longer show the black frame of the baked picture), `tools/shader_cost.py`, `light/p992_light/app_rig.gd` and `app/project.godot` (`p992_hour`), `tech/check_assets.py`.
