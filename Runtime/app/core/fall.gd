@@ -2,7 +2,7 @@ class_name Fall extends Node3D
 ## Rain, snow, their splashes, the spray of every moving car and mist low over the road: gathers once a frame what core/fall_effect.gd draws.
 ## `quality` 0..1 scales the numbers. `on = false` (or --no-fall) switches all of it off.
 const WRAP := 3072.0                  # a multiple of every box in the shader
-const NEAR := 4200; const FAR := 9000; const SPLASH := 5200; const SWATHE := 420; const PER_CAR := 64; const CARS := 8; const LAMPS := 16
+const NEAR := 5200; const FAR := 8800; const SPLASH := 3900; const SWATHE := 420; const PER_CAR := 64; const CARS := 8; const LAMPS := 16
 var quality := 1.0
 var on := true
 var umbrellas := 0.0                  # share of the people with an umbrella who have it open now: hook for the cast (see umbrella_up)
@@ -23,7 +23,7 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	_clock = fposmod(_clock + delta, 600.0); var main := get_parent(); var air := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)); var gust := gust_at(_clock, float(w.get("gust", air.length() * 1.6)) / maxf(air.length(), 0.5)); air *= gust
 	_drift += air * delta; _drift = Vector2(fposmod(_drift.x, WRAP), fposmod(_drift.y, WRAP)); _waft = fposmod(_waft + delta * 0.12, 4096.0)
 	var cars := _cars(main, cam, w, delta) if wet > 0.12 or rain > 0.05 else []; _mist(w, delta)
-	var early := _first > 0; if early and delta > 0.0: _first -= 1
+	var early := _first > 0; if early and delta > 0.0 and (effect != null and effect.runs > 0 or DisplayServer.get_name() == "headless"): _first -= 1      # counted from the first time it was really drawn: pictures may be held back while the city loads
 	var some := early or on and (amount > 0.02 or _veil.x > 0.0008 or _far > 0.004 or _far_aim(w) > 0.004 or cars.any(func(c: Array) -> bool: return c[11] > 0.02))
 	if effect == null:
 		if not some or not is_instance_valid(main) or main.get("rig") == null: return

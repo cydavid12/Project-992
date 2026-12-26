@@ -18,12 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_grime                                                            # noqa: E402
 import wg_bridge                                                           # noqa: E402
+import wg_rail                                                             # noqa: E402
 import wg_state                                                            # noqa: E402
 from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
-G = K = PR = PL = NEAR = SEEN = FINE = None
+G = K = PR = PL = NEAR = SEEN = FINE = RAIL = None
 
 
 def load_seen(slug):
@@ -50,12 +51,18 @@ def load_seen(slug):
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
 
 
+def known_towers():
+    """True when Runtime/facades builds the towers that are younger than the map: then the far skyline may let go of them near the drive."""
+    try: return bool(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))).get("known"))
+    except OSError: return False
+
+
 def far_towers(slug, _keep={}):
     """Outlines of the towers that Runtime/skyline draws in this place, by tile: the two far levels leave them out, or two different towers would stand in one spot."""
     if slug not in _keep:
         f = os.path.join(C.HERE, "..", "skyline", "towers.json.gz"); _keep[slug] = {}
         if slug == "miami" and os.path.exists(f):
-            for t in json.load(gzip.open(f, "rt"))["towers"]:
+            for t in json.load(gzip.open(f, "rt"))["towers"] + json.load(open(os.path.join(os.path.dirname(f), "known.json")))["towers"]:
                 _keep[slug].setdefault((math.floor(t["c"][0] / T), math.floor(-t["c"][1] / T)), []).extend(Polygon(b["ring"]).buffer(1.0) for b in t["body"])
     return _keep[slug]
 
@@ -228,6 +235,17 @@ def bridge_lamps():
         PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
+def hand_made():
+    """Houses that make room for hand-made landmarks: ids and rings (x east, y north). Only where the model has been built, so that no gap can appear."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    try:
+        L = json.load(open(os.path.join(root, "Runtime/venue", G.D["slug"], "place.json")))["landmarks"]
+    except OSError:
+        return set(), []
+    L = [q for q in L if os.path.exists(os.path.join(root, "cache/venue/build/landmarks", q["kind"] + "_0.bin"))]
+    return {i for q in L for i in q["skip"]}, [Polygon([(x, -z) for x, z in q["clear"]]) for q in L if q["clear"]]
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -237,9 +255,12 @@ def tile(ij):
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
     try: skip = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))); keep, skip = set(skip.get("keep", [])), set(skip["skip"])
     except OSError: skip = keep = set()
+    gone, rings = hand_made(); skip |= gone                                           # known buildings that stand there as models (Runtime/venue/<slug>/place.json)
     hs = [h for h in hs if h.id in keep or h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    if RAIL and RAIL.skip: hs = [h for h in hs if h.id not in RAIL.skip]      # halls of the elevated railway: wg_rail.py builds them open, with the track through them
     for h in hs:                                                  # tower or set-back floors behind a hand-finished front: down into its roof, which is not at the scan's height to the centimetre
         if h.id in keep: h.foot = h.base - 2.5
+    hs = [h for h in hs if not any(r.contains(Point(h.c[0], h.c[1])) for r in rings)]
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
@@ -266,6 +287,8 @@ def tile(ij):
             if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
                 nodes["verge"] = G.verge_mesh
             wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
+        if RAIL and detail:
+            RAIL.tile(nodes, B, min(lod, 1))                               # guideways, their columns and stations: in the node of the bridges, whose materials they share
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
         from wg_buildings import own
@@ -295,7 +318,7 @@ def tile(ij):
         C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
         n = sum(m.tris() for k, m in nodes.items() if not k.endswith(C.EXTRA))
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
+        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), **({"known_towers": True} if lod < 2 and known_towers() else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail and cells.get("ground") is not None:
         w = wear(i, j, 1024 if (i, j) in FINE else 512)
         if w is not None:
@@ -309,8 +332,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR, PL, NEAR, SEEN, FINE
-    global G, K, PR, PL, NEAR, SEEN, FINE
+    global G, K, PR, PL, NEAR, SEEN, FINE, RAIL
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -328,9 +350,11 @@ def main():
     from wg_buildings import own
     if hasattr(own(a.slug), "props"):                                      # furniture that only this place has
         own(a.slug).props(G, K, PR)
+    RAIL = wg_rail.Rail(a.slug, G)
     from scipy.spatial import cKDTree
     causeway_lamps()
     bridge_lamps()
+    RAIL.clear(PR)
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants

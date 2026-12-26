@@ -178,7 +178,8 @@ func _look_far(c: Vector3) -> void:
 	_mcam.environment.background_intensity = rig.env.background_intensity; mat.set_shader_parameter("mirror_gain", float(rig.kcd_to_picture()) / _mgain)            # the exposure may have moved since the picture
 	_mwait -= 1; _mold += 1; var cam := get_viewport().get_camera_3d(); var f := -cam.global_basis.z if cam else Vector3.FORWARD; var yaw := atan2(-f.x, -f.z)
 	var moved := eye.distance_to(eye_of_picture); var far := near_wet > 250.0; var due := moved > (25.0 if far else 10.0) * (1.0 if dark > .2 else 3.0) or absf(angle_difference(yaw, _myaw)) > (.09 if dark > .2 else .16) or _mold > (60 if dark > .2 else 300) or absf(log(maxf(float(rig.kcd_to_picture()), 1e-9) / maxf(_mnext, 1e-9))) > .25      # one picture in 1.5 to 4 s by day
-	if _mwait > 0 or not due: return
+	var chain: Variant = rig.get("probes")
+	if _mwait > 0 or not due or chain is Object and chain.get("just") == true: return      # a street probe draws its six faces in this frame: the mirror takes the next one
 	_mwait = 6; _mold = 0; _myaw = yaw; eye_of_picture = eye; _mtaken = true; mirror_n += 1; _mnext = float(rig.kcd_to_picture()); _mcam.environment.fog_density = 3.0 / maxf(float(rig.get("vis")) if rig.get("vis") is float else 16000.0, 200.0)
 	# by day the light comes from the probes' sun: one short shadow map instead of the eye's cascades. After dark the far lamps' glow lies on the eye's layer.
 	_mcam.cull_mask = 0xFFFFF & ~LAYER & ~2 & ~((1 << 17) if dark > .2 else (1 << 18)); _mcam.near = 60.0 if far or dark <= .2 else 25.0

@@ -10,6 +10,7 @@ instance uniform vec4 flood : instance_index(0) = vec4(0.0);          // colour 
 instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);   // lamp height, spacing, reach
 const float NIGHT = 10.0;      // cd/m2 on white stucco at the middle of a pool; the rig's night exposure puts white near 14
 instance uniform vec4 cover : instance_index(2) = vec4(0.0);          // porch roof height, porch depth, its two ends along the front: what lies under it gets less sky
+#include "sign_light.gdshaderinc"
 float cover_ao(vec3 p, vec4 cv) {
 	if (cv.x <= 0.0) return 1.0;
 	float inx = smoothstep(cv.z - 0.3, cv.z + 0.3, p.x) * smoothstep(cv.w + 0.3, cv.w - 0.3, p.x);
@@ -71,5 +72,6 @@ void fragment() {
 	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.32);      // paler than the lamp's gel
 	float ledge = 1.0 - 0.7 * smoothstep(1.5, 2.2, drip) * step(drip, 8.5) * step(up, 0.3);      // the wall just above a ledge lies in its shadow
 	EMISSION = c * (fcol * flood.a * (pool * under * ledge + amb) * front * low + warm * 1.5) * p992_night * NIGHT;
+		if (p992_night > 0.15) EMISSION += c * sign_light(lp, normalize(ln)) * smoothstep(0.15, 0.65, p992_night);
 	}
 }

@@ -11,6 +11,14 @@ var runs := 0
 
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT; access_resolved_color = true; access_resolved_depth = true
+	if DisplayServer.get_name() != "headless": RenderingServer.call_on_render_thread(_build)
+
+## The program is translated when the app starts; core/fall.gd then has it drawn once, behind the still picture, because a driver finishes a pipeline only at its first use.
+func _build() -> void:
+	if _rd: return
+	_rd = RenderingServer.get_rendering_device(); if _rd == null: return
+	_shader = _rd.shader_create_from_spirv((load("res://shaders/fall.glsl") as RDShaderFile).get_spirv(), "p992_fall")
+	_buf = _rd.uniform_buffer_create(BYTES); _near = _rd.sampler_create(RDSamplerState.new()); _make_noise()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
@@ -21,9 +29,7 @@ func _render_callback(_t: int, d: RenderData) -> void:
 	if todo.is_empty() or rest.is_empty(): return
 	var b: RenderSceneBuffersRD = d.get_render_scene_buffers(); var s: RenderSceneDataRD = d.get_render_scene_data(); var size := b.get_internal_size()
 	if size.x < 8 or not b.get_velocity_texture().is_valid(): return                 # a probe or mirror: too small a picture for rain
-	if _rd == null:
-		_rd = RenderingServer.get_rendering_device(); _shader = _rd.shader_create_from_spirv((load("res://shaders/fall.glsl") as RDShaderFile).get_spirv(), "p992_fall")
-		_buf = _rd.uniform_buffer_create(BYTES); _near = _rd.sampler_create(RDSamplerState.new()); _make_noise()
+	_build()
 	if not _shader.is_valid(): return
 	var cam := s.get_cam_transform(); var turn := Projection(Transform3D(cam.basis.inverse(), Vector3.ZERO)); var p := s.get_view_projection(0); var back := (p * turn).inverse(); var all := PackedFloat32Array()
 	for m: Projection in [turn, p, back]: for i in 4: all.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
