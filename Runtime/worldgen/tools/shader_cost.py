@@ -17,7 +17,7 @@ def cases(root, tag, lods, kinds):
     q = {f"{n}_l{l}": (WG, n, l, -1) for n in ("wall", "facade", "pane", "trim") for l in lods}
     q.update({f"ground_k{k}": (WG, "ground", 0, k) for k in kinds})
     q.update({n: (WG, n, 0, -1) for n in ("awning", "sign", "sheet", "deck_inside")})
-    q.update({"f_" + n: (FA, n, 0, -1) for n in ("window", "solid", "stucco", "terrazzo", "leaf", "cloth")})
+    q.update({"f_" + n: (FA, n, 0, -1) for n in ("window", "tower_face", "vitrine", "solid", "stucco", "terrazzo", "leaf", "cloth")})
     q.update({"st_furniture": (ST, "furniture", 0, -1)})
     q.update({"n_" + n: (os.path.join(os.path.abspath(root), "Runtime/nature/godot/shaders/"), n, 0, -1) for n in ("leaf", "leaf_solid", "bark_solid", "cover_solid", "cover", "impostor")})
     q.update({"p_" + n: (os.path.join(os.path.abspath(root), "Runtime/places/miami/shaders/"), n, 0, -1) for n in ("shopglass", "shopart", "shopcut") if os.path.exists(os.path.join(root, "Runtime/places/miami/shaders", n + ".gdshader"))})

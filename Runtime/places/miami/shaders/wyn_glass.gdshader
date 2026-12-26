@@ -4,12 +4,16 @@ render_mode diffuse_burley;
 // UV metres from the lower left inner corner, UV2 room size, COLOR.rgb curtain, COLOR.a share of the evening at which the light is on.
 // CUSTOM0: x seed (or photographed shop), y kind (1 home, 2 shop, 4 office, 6 gallery), zw metres between the bars that are drawn (far levels), 0 = the bars are geometry.
 uniform sampler2D mural_t : source_color, filter_linear_mipmap, repeat_disable;
-uniform float room_nits = 36.0;
-uniform float shop_nits = 110.0;
+uniform float room_nits = 16.0;
+uniform float shop_nits = 56.0;
 varying flat vec4 cu;
 varying vec3 w;
+varying flat vec3 mid;      // middle of the window, y = floor of the room: see lamps() in roomfn.inc
 #include roomfn
-void vertex() { cu = CUSTOM0; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; }
+void vertex() {
+	cu = CUSTOM0; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin;
+	mid = w - normalize(cross(vec3(0.0, 1.0, 0.0), (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz)) * (UV.x - UV2.x * 0.5); mid.y = w.y - UV.y;
+}
 // White room, poured floor, three pictures with a lamp each. Pictures come from the mural sheet.
 vec3 gallery(vec2 p, vec3 d, vec2 R, float seed, float px, out vec3 glow) {
 	const float D = 6.5;
@@ -43,9 +47,9 @@ void fragment() {
 	float lit = step(COLOR.a, shop || art ? max(p992_lit_shop, 0.0) : kind > 3.5 ? p992_lit_office : p992_lit_home);
 	vec3 glow = vec3(0.0), c = vec3(0.0);
 	float px = length(fwidth(UV)), nits = room_nits;
-	if (shop) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), px); c = q * 0.20; glow = q * vec3(1.0, 0.78, 0.54) * mix(0.05, 1.0, lit); nits = shop_nits; }
-	else if (art) { c = gallery(UV, d, UV2, seed, px, glow) * 0.75; glow *= mix(0.05, 1.0, lit) * vec3(0.30, 0.26, 0.22); nits = shop_nits; }      // white walls: at the light of a shop they burned out to blank panes
-	else c = behind(UV, d, vec3(UV2, kind > 3.5 ? 7.0 : 4.2), 0.4, UV2.x - 0.4, seed, kind, COLOR.rgb, lit, px < 0.10, glow) * 0.6;
+	if (shop) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), px); c = q * 0.20; glow = q * shop_lamp(seed) * mix(0.05, 1.0, lit); nits = shop_nits; }
+	else if (art) { c = gallery(UV, d, UV2, seed, px, glow) * 0.75; glow *= mix(0.05, 1.0, lit) * vec3(0.40, 0.25, 0.14); nits = shop_nits; }      // white walls: at the light of a shop they burned out to blank panes
+	else c = behind(UV, d, vec3(UV2, kind > 3.5 ? 7.0 : 4.2), 0.4, UV2.x - 0.4, mid, T, seed + floor(COLOR.a * 61.0) * 997.0, kind, kind > 3.5 ? p992_lit_office : p992_lit_home, px * 0.7, 0.0, glow);
 	c *= vec3(0.78, 0.86, 0.84);                                      // two panes of slightly green glass
 	float bar = 0.0;
 	if (cu.z > 0.01) {

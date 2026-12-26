@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path Runtime/app -s tests/lap.gd                 after every merge; exit code 0 good, 1 fault found, 2 could not run
 ##   ... -- turn=1|2|3       the same with the hours moved on by one, two, three quarters: after turn 0 to 3 every quarter was driven at every hour
 ##   ... -- full=1           before a release: the whole lap at each of the four hours (about four times as long)
-##   ... -- [only=day,rain] [jobs=4] [limit=170] [wall=900] [world=miami] [world-root=<dir>] [out=<dir>] [step=0.2] [seed=1]
+##   ... -- [only=day,rain] [jobs=4] [limit=170] [wall=900] [world=miami] [world-root=<dir>] [worlds=<repo>/cache/worlds: through the built city itself, about 1 GB more for each drive: jobs=1] [out=<dir>] [step=0.2] [seed=1]
 ##   ... -- prove=1          does the test notice? One short drive per fault (contact, person, hole, jump, stop, error) that must each come out as a fault.
 ## Every drive is a process of its own (a crash is a result too), with an own user folder: settings and state of a real installation are never touched.
 ## What is checked, from what the app DRAWS and not from the counters of the simulation:
@@ -24,8 +24,6 @@ const DRIVES := {
 	"night": {"time": "2026-12-31T23:35", "sky": {0.0: 0, 0.6: 3}},
 	"rain": {"time": "2026-09-16T15:00", "sky": {0.0: 2, 0.12: 5, 0.4: 6, 0.75: 1}}}
 const FAULTS := ["contact", "person", "hole", "jump", "stop", "error", "camera"]
-## Lines that are no fault here. Each with its reason; keep this short.
-const NO_CHIP: Array[String] = ["WARNING: 1 ObjectDB instance was leaked at exit"]      # one object at quitting in one drive of four, harmless; cause not found
 const BAD := "SCRIPT ERROR|SHADER ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error|^\\s*ERROR:|P992 ERROR|handle_crash|Program crashed|Segmentation|leaked at exit|still in use at exit"
 const PERSON := 0.25            # m, half a body
 const LONG := 4.57
@@ -34,6 +32,12 @@ const WIDE := 1.90
 var A := {}
 var main: Node3D
 var core: Object
+var _app: Node
+## Comes right before the wallpaper's own step. A machine so busy that a picture takes 20 s has not slept; the app would cut to the present (its own test: run.gd).
+class Awake extends Node:
+	var app: Node
+	func _process(_d: float) -> void:
+		if Time.get_ticks_msec() - int(app._mono) > 10000: app._mono = Time.get_ticks_msec() - 1000; app._wall = Time.get_unix_time_from_system() - 1.0
 var R := {}
 var _km_len := 0.0
 
@@ -84,6 +88,7 @@ func _launching() -> void:
 		var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy", "-s", "tests/lap.gd", "--", "--drive=" + n, "--out=" + _dir, "--time=" + String(d.time),
 			"--step=" + A.get("step", "0.2"), "--seed=" + A.get("seed", str(41 + DRIVES.keys().find(n))), "--preset=balanced", "--world=" + A.get("world", "miami"), "--limit=" + A.get("limit", "170"), "--wall=" + str(maxf(wall - 15.0, 10.0))]
 		if A.has("world-root"): args.append("--world-root=" + A["world-root"])
+		if A.has("worlds"): args.append("--worlds=" + A.worlds)
 		if A.has("prove"): args.append("--fault=" + n)
 		elif not A.has("full"): args.append("--part=%d" % posmod(DRIVES.keys().find(n) - int(A.get("turn", "0")), 4))
 		if not FileAccess.file_exists("res://vehicle/assets/traffic/traffic.json"): args.append("--no-cast")      # its visiting cars need the car models: every one would be an error line
@@ -125,7 +130,7 @@ func _wipe_in(d: String) -> void:
 static func faults_in(log: String) -> Dictionary:
 	var re := RegEx.create_from_string(BAD); var out := {}
 	for l in log.split("\n"):
-		if re.search(l) == null or NO_CHIP.any(func(k: String) -> bool: return k in l): continue
+		if re.search(l) == null: continue
 		out[l.strip_edges().left(220)] = int(out.get(l.strip_edges().left(220), 0)) + 1
 	return out
 
@@ -144,7 +149,7 @@ func _verdict() -> void:
 		if A.has("prove"):
 			var seen := j is Dictionary and (j.faults as Array).any(func(f: Dictionary) -> bool: return f.kind == {"stop": "lap", "person": "contact", "jump": "position"}.get(n, n)) or n == "error" and not lines.is_empty()
 			print("%-8s %s   %s" % [n, "noticed" if seen else "NOT NOTICED", "" if why.is_empty() else String(why[0]).left(160)]); bad += 0 if seen else 1; continue
-		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s, %d cars met, weather %s; %d stops at red, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.cars, ", ".join(j.weathers), j.red_stops, j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
+		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s (%s), %d cars met, weather %s; %d stops at red, lamps passed %s, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.get("longest_at", ""), j.cars, ", ".join(j.weathers), j.red_stops, "%d green %d yellow %d red" % ["3", "1", "0"].map(func(q: String) -> int: return int(j.get("lamps", {}).get(q, 0))), j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
 		else: print("%-6s FAULT  %.0f s" % [n, r.s])
 		for w: String in why.slice(0, 25): print("       ", w)
 		if why.size() > 25: print("        and %d more, see %s" % [why.size() - 25, r.log])
@@ -177,7 +182,8 @@ func _fault(kind: String, what: String) -> void:
 
 func _begin() -> void:
 	_t0 = Time.get_ticks_msec(); _step = float(A.step)
-	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "frames": 0, "time": A.time}
+	if A.has("worlds"): DirAccess.open("user://").create_link(A.worlds, "worlds")      # its files name each other as user://worlds/...; only read
+	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "lamps": {}, "frames": 0, "time": A.time}
 	Engine.max_fps = 0
 	var s: PackedScene = load("res://main.tscn")
 	if s == null: quit(2); return
@@ -200,6 +206,7 @@ func _watch() -> void:
 		if core == null or core.path.is_empty(): print("lap: no road graph with a set drive for %s here; run Runtime/director/build_all.sh %s" % [main.slug, main.slug]); _over = true; quit(2); return
 		_way = SetPath.of(core); _km_len = _way.length / 1000.0; _goal = _km_len; _what_is_missing(); _set_out(); _resumes = main.resumes; _drawn = main.elapsed; R.start_s = snappedf(_cpu(), 0.1); return
 	if main.elapsed == _drawn: return                  # nothing new was drawn
+	if _app == null: for n: Node in main.get_children(): if n.get("_mono") != null: _app = n; var a := Awake.new(); a.app = n; main.add_child(a); main.move_child(a, n.get_index())
 	var dt: float = main.elapsed - _drawn; _drawn = main.elapsed; _n += 1
 	_sky()
 	if A.has("fault") and R.km > 0.4 and not _broke: _break()
@@ -386,11 +393,12 @@ func _tile(x: float, z: float) -> Node3D:
 
 func _progress(dt: float) -> void:
 	R.km += _me.v * dt / 1000.0; R.minutes += dt / 60.0; R.top_kmh = maxf(R.top_kmh, _me.v * 3.6)
-	var was_still := _still; _still = _still + dt if _me.v < 0.3 else 0.0; R.longest_stand_s = maxf(R.longest_stand_s, _still)
+	var was_still := _still; _still = _still + dt if _me.v < 0.3 else 0.0; if _still > R.longest_stand_s: R.longest_stand_s = _still; R.longest_at = "km %.2f" % _place_km() + ("" if core.sim.why[0] == "" else ", " + core.sim.why[0]) + (", behind another" if core.sim.lead0.x < 12.0 else "")
 	var red: bool = _me.v < 0.3 and _lamp_red()
 	if _me.v < 0.3 and red: _at_red = true
 	elif _me.v > 3.0 and _at_red: _at_red = false; _stands += 1          # stood at red and drove on
 	if _still > 300.0 and was_still <= 300.0: _fault("lap", "stands for five minutes: %s, lead %s, blocker %s" % [core.sim.why[0], core.sim.lead0, core.sim.blocker]); _finish(); return
+	_lamps()
 	if int(core.sim.stat.red_ego) > _red: _red = core.sim.stat.red_ego; _fault("lap", "ran a red light")
 	if core.off_path > 0 and not _hit.has("off"): _hit["off"] = 1 << 40; _fault("lap", "missed a turn and left the set drive")
 	var e: int = core._edge; var N: int = core.path.size(); if e < 0: return
@@ -406,13 +414,25 @@ func _progress(dt: float) -> void:
 	elif _laps > 0 and R.km > _tail + 0.3: _finish()                # over the seam and on
 	elif R.km > _km_len * 1.4 + 2.0: _fault("lap", "%.1f km driven and still no lap" % R.km); _finish()
 
-## Is the next lamp of its way, at most 12 m ahead, red?
+## Every lamp the Porsche has passed since the last picture, by the lamp's own colour at that moment and not by the simulation's counter.
+var _passed := -1.0; var _then := 0.0
+func _lamps() -> void:
+	var S: Object = core.sim; var o: float = S.odo[0]; var t: float = S.now; var by: Dictionary = R.lamps
+	if _passed >= 0.0 and o > _passed and o - _passed < 20.0:
+		for m in (S.path[0] as PackedInt32Array).size():
+			var c: int = S.path[0][m] - core.graph.nl; var at: float = S.start[0][m]
+			if c < 0 or at <= _passed or at > o or core.graph.conn_tls[c] < 0: continue
+			var is_: int = core.graph.signal_of(c, _then + (t - _then) * (at - _passed) / (o - _passed)); var as_: int = core.graph.GREEN if is_ == core.graph.PERMISSIVE else is_; by[as_] = int(by.get(as_, 0)) + 1
+			if is_ == core.graph.RED: _fault("lap", "passes a red lamp at %.1f m/s" % S.v[0])
+	_passed = o; _then = t
+
+## Is the next lamp of its way red, straight ahead or behind the queue it stands in?
 func _lamp_red() -> bool:
 	var p: PackedInt32Array = core.sim.path[0]
 	for m in range(core.sim.pi[0], p.size()):
 		if p[m] < core.graph.nl: continue
 		var far: float = core.sim.start[0][m] - core.sim.odo[0]
-		if far > 12.0: return false
+		if far > 120.0: return false
 		if far > -1.0 and core.graph.signal_of(p[m] - core.graph.nl, core.sim.now) == core.graph.RED: return true
 	return false
 
