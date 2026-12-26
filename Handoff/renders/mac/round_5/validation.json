@@ -1,0 +1,1358 @@
+{
+ "slug": "miami",
+ "tiles": 633,
+ "houses": 11222,
+ "objects": 76353,
+ "border points compared": 529,
+ "decks over roads": 172,
+ "walls": {
+  "points of the ways": 1044272,
+  "of them blocked": 199,
+  "on the set path": 0
+ },
+ "least free height": 4.8,
+ "triangles": {
+  "0": {
+   "median": 10752,
+   "max": 129197
+  },
+  "1": {
+   "median": 3048,
+   "max": 40767
+  },
+  "2": {
+   "median": 1499,
+   "max": 37119
+  },
+  "3": {
+   "median": 1495,
+   "max": 37093
+  }
+ },
+ "MB": {
+  "0": {
+   "median": 1.1,
+   "max": 16.5
+  },
+  "1": {
+   "median": 0.3,
+   "max": 3.5
+  },
+  "2": {
+   "median": 0.1,
+   "max": 3.0
+  },
+  "3": {
+   "median": 0.1,
+   "max": 3.0
+  }
+ },
+ "set path": {
+  "km of drive": 29.8,
+  "path above surface, median": 0.0,
+  "path off surface, most": 0.09
+ },
+ "lines": {
+  "lines looked at": 1908,
+  "line across a lane": 0,
+  "line under the car": 0
+ },
+ "counts": {
+  "houses overlap": 3,
+  "steep road": 5,
+  "road ends": 24,
+  "hole or double ground": 142,
+  "inside out": 5,
+  "low deck": 3,
+  "gap in a parapet": 2,
+  "wall in the road": 41,
+  "object on the road": 19
+ },
+ "faults": {
+  "houses overlap": [
+   {
+    "at": [
+     -3115.0,
+     -246.0
+    ],
+    "text": "b06b6c88-7dce-4990-8b05-600c3a43c450 and 30d29fc8-0bc0-4db8-a707-3097a07da7f9: 1.1 m2"
+   },
+   {
+    "at": [
+     -2953.0,
+     -634.0
+    ],
+    "text": "fe50c1d8-41da-3e54-952f-65b18533145a and 61370f54-d2f8-3181-a588-16e713d1ac82: 0.8 m2"
+   },
+   {
+    "at": [
+     -3513.0,
+     -26.0
+    ],
+    "text": "f95407fb-b568-435e-bf3a-fca0f1022fb8 and e08898d3-a684-488e-8057-a74f8c97e115: 1.4 m2"
+   }
+  ],
+  "steep road": [
+   {
+    "at": [
+     -4239.0,
+     1371.0
+    ],
+    "text": "lw11103608_-4345_1562: 8 %"
+   },
+   {
+    "at": [
+     -4058.0,
+     -315.0
+    ],
+    "text": "West Flagler Street: 12 %"
+   },
+   {
+    "at": [
+     -4054.0,
+     -1890.0
+    ],
+    "text": "Southwest 3rd Avenue: 9 %"
+   },
+   {
+    "at": [
+     -3676.0,
+     -2510.0
+    ],
+    "text": "Brickell Avenue: 8 %"
+   },
+   {
+    "at": [
+     -4049.0,
+     11.0
+    ],
+    "text": "Northwest 3rd Street: 13 %"
+   }
+  ],
+  "road ends": [
+   {
+    "at": [
+     2258,
+     3948
+    ],
+    "text": "Ed Sullivan Drive (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     370,
+     -612
+    ],
+    "text": "lw1027614721_346_-600 (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     358,
+     -568
+    ],
+    "text": "lw1027614722_346_-600 (tertiary_link) has no continuation"
+   },
+   {
+    "at": [
+     2257,
+     -1378
+    ],
+    "text": "Fisher Island Ferry Access (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -2914,
+     903
+    ],
+    "text": "Northeast 11th Street (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     421,
+     -658
+    ],
+    "text": "East Port Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -2575,
+     1373
+    ],
+    "text": "Northeast 14th Terrace (residential) has no continuation"
+   },
+   {
+    "at": [
+     1067,
+     -557
+    ],
+    "text": "Terminal Island (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -3407,
+     -74
+    ],
+    "text": "Northwest 2nd Street (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -3384,
+     -1426
+    ],
+    "text": "lw1320024236_-3384_-1426 (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3371,
+     -1429
+    ],
+    "text": "lw132683355_-3353_-1412 (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -1565,
+     260
+    ],
+    "text": "North Cruise Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -187,
+     -610
+    ],
+    "text": "Port Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     1986,
+     4122
+    ],
+    "text": "Ed Sullivan Drive (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3040,
+     242
+    ],
+    "text": "Northeast 1st Avenue (secondary) has no continuation"
+   },
+   {
+    "at": [
+     -1345,
+     6
+    ],
+    "text": "lw352281867_-1345_6 (primary_link) has no continuation"
+   },
+   {
+    "at": [
+     -1117,
+     -141
+    ],
+    "text": "lw475614728_-1071_-170 (motorway) has no continuation"
+   },
+   {
+    "at": [
+     -1126,
+     -157
+    ],
+    "text": "lw475614732_-1126_-157 (motorway) has no continuation"
+   },
+   {
+    "at": [
+     -1763,
+     355
+    ],
+    "text": "North Cruise Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     368,
+     -618
+    ],
+    "text": "lw710278115_368_-618 (tertiary_link) has no continuation"
+   },
+   {
+    "at": [
+     2702,
+     2024
+    ],
+    "text": "19th Street (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     2702,
+     2012
+    ],
+    "text": "19th Street (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3041,
+     253
+    ],
+    "text": "Northeast 1st Avenue (secondary) has no continuation"
+   },
+   {
+    "at": [
+     -2904,
+     904
+    ],
+    "text": "Northeast 11th Street (tertiary) has no continuation"
+   }
+  ],
+  "hole or double ground": [
+   {
+    "at": "tile_-16_-9_lod0",
+    "text": "6421 m2 of surface, expected 6451 m2 (7936 m2 of land, 1485 m2 under houses)"
+   },
+   {
+    "at": "tile_-16_-6_lod0",
+    "text": "2663 m2 of surface, expected 2688 m2 (3840 m2 of land, 1152 m2 under houses)"
+   },
+   {
+    "at": "tile_-16_1_lod0",
+    "text": "16437 m2 of surface, expected 16489 m2 (17920 m2 of land, 1431 m2 under houses)"
+   },
+   {
+    "at": "tile_-16_2_lod0",
+    "text": "37788 m2 of surface, expected 37900 m2 (45056 m2 of land, 7156 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-16_lod0",
+    "text": "14306 m2 of surface, expected 14405 m2 (17920 m2 of land, 3515 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-15_lod0",
+    "text": "35546 m2 of surface, expected 35812 m2 (47616 m2 of land, 11804 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-14_lod0",
+    "text": "31691 m2 of surface, expected 31846 m2 (38144 m2 of land, 6298 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-13_lod0",
+    "text": "31294 m2 of surface, expected 31457 m2 (39424 m2 of land, 7967 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-12_lod0",
+    "text": "19941 m2 of surface, expected 20062 m2 (28160 m2 of land, 8098 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-11_lod0",
+    "text": "16731 m2 of surface, expected 16831 m2 (25088 m2 of land, 8257 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-10_lod0",
+    "text": "27734 m2 of surface, expected 27946 m2 (41216 m2 of land, 13270 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-9_lod0",
+    "text": "37313 m2 of surface, expected 37556 m2 (47872 m2 of land, 10316 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-8_lod0",
+    "text": "26997 m2 of surface, expected 27143 m2 (34816 m2 of land, 7673 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-7_lod0",
+    "text": "33491 m2 of surface, expected 33683 m2 (41728 m2 of land, 8045 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-6_lod0",
+    "text": "41979 m2 of surface, expected 42210 m2 (50944 m2 of land, 8734 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-5_lod0",
+    "text": "31167 m2 of surface, expected 31310 m2 (37120 m2 of land, 5810 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-4_lod0",
+    "text": "43059 m2 of surface, expected 43236 m2 (47360 m2 of land, 4124 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-3_lod0",
+    "text": "33547 m2 of surface, expected 33758 m2 (40448 m2 of land, 6690 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-2_lod0",
+    "text": "13682 m2 of surface, expected 13770 m2 (25600 m2 of land, 11830 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_-1_lod0",
+    "text": "17164 m2 of surface, expected 17265 m2 (23296 m2 of land, 6031 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_0_lod0",
+    "text": "28103 m2 of surface, expected 28277 m2 (36864 m2 of land, 8587 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_1_lod0",
+    "text": "49128 m2 of surface, expected 49308 m2 (54272 m2 of land, 4964 m2 under houses)"
+   },
+   {
+    "at": "tile_-15_2_lod0",
+    "text": "43418 m2 of surface, expected 43522 m2 (50688 m2 of land, 7166 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-15_lod0",
+    "text": "21372 m2 of surface, expected 21542 m2 (30208 m2 of land, 8666 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-10_lod0",
+    "text": "1816 m2 of surface, expected 1824 m2 (3072 m2 of land, 1248 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-9_lod0",
+    "text": "5206 m2 of surface, expected 5252 m2 (7424 m2 of land, 2172 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-7_lod0",
+    "text": "10980 m2 of surface, expected 11008 m2 (12032 m2 of land, 1024 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-6_lod0",
+    "text": "33020 m2 of surface, expected 33135 m2 (36864 m2 of land, 3729 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-5_lod0",
+    "text": "47026 m2 of surface, expected 47109 m2 (49664 m2 of land, 2555 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-4_lod0",
+    "text": "29151 m2 of surface, expected 29285 m2 (30208 m2 of land, 923 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-3_lod0",
+    "text": "2853 m2 of surface, expected 2865 m2 (4352 m2 of land, 1487 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_-1_lod0",
+    "text": "9024 m2 of surface, expected 9062 m2 (13824 m2 of land, 4762 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_1_lod0",
+    "text": "25355 m2 of surface, expected 25441 m2 (30208 m2 of land, 4767 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_2_lod0",
+    "text": "48758 m2 of surface, expected 48981 m2 (57088 m2 of land, 8107 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_5_lod0",
+    "text": "7272 m2 of surface, expected 7320 m2 (9216 m2 of land, 1896 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_6_lod0",
+    "text": "9002 m2 of surface, expected 9055 m2 (9984 m2 of land, 929 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_7_lod0",
+    "text": "43149 m2 of surface, expected 43347 m2 (47104 m2 of land, 3757 m2 under houses)"
+   },
+   {
+    "at": "tile_-14_8_lod0",
+    "text": "6756 m2 of surface, expected 6811 m2 (7680 m2 of land, 869 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_-15_lod0",
+    "text": "31656 m2 of surface, expected 31782 m2 (39680 m2 of land, 7898 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_0_lod0",
+    "text": "6172 m2 of surface, expected 6239 m2 (16640 m2 of land, 10401 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_1_lod0",
+    "text": "20755 m2 of surface, expected 20894 m2 (34304 m2 of land, 13410 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_2_lod0",
+    "text": "49020 m2 of surface, expected 49220 m2 (55808 m2 of land, 6588 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_3_lod0",
+    "text": "30091 m2 of surface, expected 30205 m2 (34560 m2 of land, 4355 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_4_lod0",
+    "text": "13829 m2 of surface, expected 13946 m2 (27136 m2 of land, 13190 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_5_lod0",
+    "text": "25319 m2 of surface, expected 25481 m2 (41472 m2 of land, 15991 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_6_lod0",
+    "text": "22936 m2 of surface, expected 23107 m2 (38656 m2 of land, 15549 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_7_lod0",
+    "text": "44663 m2 of surface, expected 44996 m2 (57600 m2 of land, 12604 m2 under houses)"
+   },
+   {
+    "at": "tile_-13_8_lod0",
+    "text": "35540 m2 of surface, expected 35849 m2 (41472 m2 of land, 5623 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-16_lod0",
+    "text": "6388 m2 of surface, expected 6430 m2 (7680 m2 of land, 1250 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-15_lod0",
+    "text": "45109 m2 of surface, expected 45454 m2 (55296 m2 of land, 9842 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-6_lod0",
+    "text": "25650 m2 of surface, expected 25821 m2 (32512 m2 of land, 6691 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-5_lod0",
+    "text": "44629 m2 of surface, expected 44783 m2 (47360 m2 of land, 2577 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-4_lod0",
+    "text": "46085 m2 of surface, expected 46283 m2 (54528 m2 of land, 8245 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-3_lod0",
+    "text": "9759 m2 of surface, expected 9812 m2 (16384 m2 of land, 6572 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-2_lod0",
+    "text": "21259 m2 of surface, expected 21358 m2 (25344 m2 of land, 3986 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-1_lod0",
+    "text": "5274 m2 of surface, expected 5296 m2 (7680 m2 of land, 2384 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_1_lod0",
+    "text": "12332 m2 of surface, expected 12414 m2 (23552 m2 of land, 11138 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_2_lod0",
+    "text": "39901 m2 of surface, expected 40049 m2 (49664 m2 of land, 9615 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_3_lod0",
+    "text": "30356 m2 of surface, expected 30510 m2 (40960 m2 of land, 10450 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_4_lod0",
+    "text": "38372 m2 of surface, expected 38623 m2 (55040 m2 of land, 16417 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_5_lod0",
+    "text": "27800 m2 of surface, expected 28075 m2 (45312 m2 of land, 17237 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_6_lod0",
+    "text": "30836 m2 of surface, expected 31110 m2 (51712 m2 of land, 20602 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_7_lod0",
+    "text": "14162 m2 of surface, expected 14258 m2 (21760 m2 of land, 7502 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_8_lod0",
+    "text": "12296 m2 of surface, expected 12388 m2 (14334 m2 of land, 1946 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-16_lod0",
+    "text": "16174 m2 of surface, expected 16251 m2 (17152 m2 of land, 901 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-15_lod0",
+    "text": "44811 m2 of surface, expected 45115 m2 (50688 m2 of land, 5573 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-6_lod0",
+    "text": "19248 m2 of surface, expected 19338 m2 (25344 m2 of land, 6006 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-5_lod0",
+    "text": "50878 m2 of surface, expected 51075 m2 (58368 m2 of land, 7293 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-4_lod0",
+    "text": "57518 m2 of surface, expected 57759 m2 (64256 m2 of land, 6497 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-3_lod0",
+    "text": "42312 m2 of surface, expected 42494 m2 (47093 m2 of land, 4599 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-2_lod0",
+    "text": "42128 m2 of surface, expected 42327 m2 (46848 m2 of land, 4521 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_-1_lod0",
+    "text": "32584 m2 of surface, expected 32785 m2 (44032 m2 of land, 11247 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_0_lod0",
+    "text": "20604 m2 of surface, expected 20736 m2 (26880 m2 of land, 6144 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_1_lod0",
+    "text": "20676 m2 of surface, expected 20809 m2 (35840 m2 of land, 15031 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_2_lod0",
+    "text": "19927 m2 of surface, expected 19977 m2 (25802 m2 of land, 5825 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_3_lod0",
+    "text": "9353 m2 of surface, expected 9393 m2 (12177 m2 of land, 2784 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_6_lod0",
+    "text": "5565 m2 of surface, expected 5594 m2 (8582 m2 of land, 2988 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_7_lod0",
+    "text": "7597 m2 of surface, expected 7666 m2 (11608 m2 of land, 3941 m2 under houses)"
+   },
+   {
+    "at": "tile_-11_8_lod0",
+    "text": "4329 m2 of surface, expected 4361 m2 (5240 m2 of land, 879 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-15_lod0",
+    "text": "37160 m2 of surface, expected 37403 m2 (47802 m2 of land, 10399 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-14_lod0",
+    "text": "2427 m2 of surface, expected 2437 m2 (2607 m2 of land, 171 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-6_lod0",
+    "text": "17923 m2 of surface, expected 18004 m2 (26171 m2 of land, 8167 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-5_lod0",
+    "text": "31447 m2 of surface, expected 31532 m2 (40357 m2 of land, 8825 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-3_lod0",
+    "text": "29130 m2 of surface, expected 29229 m2 (30295 m2 of land, 1067 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-2_lod0",
+    "text": "6657 m2 of surface, expected 6690 m2 (6903 m2 of land, 213 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_-1_lod0",
+    "text": "16151 m2 of surface, expected 16189 m2 (17408 m2 of land, 1219 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_1_lod0",
+    "text": "38576 m2 of surface, expected 38663 m2 (43513 m2 of land, 4849 m2 under houses)"
+   },
+   {
+    "at": "tile_-10_2_lod0",
+    "text": "5064 m2 of surface, expected 5111 m2 (7770 m2 of land, 2659 m2 under houses)"
+   },
+   {
+    "at": "tile_8_-17_lod0",
+    "text": "28306 m2 of surface, expected 28409 m2 (36393 m2 of land, 7985 m2 under houses)"
+   },
+   {
+    "at": "tile_8_-16_lod0",
+    "text": "29321 m2 of surface, expected 29483 m2 (37376 m2 of land, 7893 m2 under houses)"
+   },
+   {
+    "at": "tile_8_-15_lod0",
+    "text": "39818 m2 of surface, expected 39894 m2 (39894 m2 of land, 0 m2 under houses)"
+   },
+   {
+    "at": "tile_9_-18_lod0",
+    "text": "17637 m2 of surface, expected 17695 m2 (23357 m2 of land, 5663 m2 under houses)"
+   },
+   {
+    "at": "tile_9_-17_lod0",
+    "text": "35243 m2 of surface, expected 35444 m2 (41216 m2 of land, 5772 m2 under houses)"
+   },
+   {
+    "at": "tile_9_-16_lod0",
+    "text": "62690 m2 of surface, expected 62960 m2 (65536 m2 of land, 2576 m2 under houses)"
+   },
+   {
+    "at": "tile_9_-15_lod0",
+    "text": "38533 m2 of surface, expected 38622 m2 (40026 m2 of land, 1403 m2 under houses)"
+   },
+   {
+    "at": "tile_9_-1_lod0",
+    "text": "9992 m2 of surface, expected 10046 m2 (14336 m2 of land, 4290 m2 under houses)"
+   },
+   {
+    "at": "tile_9_0_lod0",
+    "text": "11328 m2 of surface, expected 11354 m2 (17920 m2 of land, 6566 m2 under houses)"
+   },
+   {
+    "at": "tile_9_2_lod0",
+    "text": "25680 m2 of surface, expected 25767 m2 (34304 m2 of land, 8537 m2 under houses)"
+   },
+   {
+    "at": "tile_9_3_lod0",
+    "text": "32602 m2 of surface, expected 32731 m2 (40158 m2 of land, 7426 m2 under houses)"
+   },
+   {
+    "at": "tile_10_-17_lod0",
+    "text": "16432 m2 of surface, expected 16532 m2 (23808 m2 of land, 7276 m2 under houses)"
+   },
+   {
+    "at": "tile_10_-16_lod0",
+    "text": "42813 m2 of surface, expected 43097 m2 (54528 m2 of land, 11431 m2 under houses)"
+   },
+   {
+    "at": "tile_10_-15_lod0",
+    "text": "24643 m2 of surface, expected 24763 m2 (28860 m2 of land, 4097 m2 under houses)"
+   },
+   {
+    "at": "tile_10_0_lod0",
+    "text": "2857 m2 of surface, expected 2890 m2 (4352 m2 of land, 1462 m2 under houses)"
+   },
+   {
+    "at": "tile_10_2_lod0",
+    "text": "9203 m2 of surface, expected 9253 m2 (12800 m2 of land, 3547 m2 under houses)"
+   },
+   {
+    "at": "tile_10_3_lod0",
+    "text": "32281 m2 of surface, expected 32369 m2 (44032 m2 of land, 11663 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-17_lod0",
+    "text": "14555 m2 of surface, expected 14643 m2 (21255 m2 of land, 6612 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-16_lod0",
+    "text": "14793 m2 of surface, expected 14876 m2 (20323 m2 of land, 5448 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-15_lod0",
+    "text": "8399 m2 of surface, expected 8413 m2 (10177 m2 of land, 1764 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-3_lod0",
+    "text": "6869 m2 of surface, expected 6921 m2 (12032 m2 of land, 5111 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-2_lod0",
+    "text": "9607 m2 of surface, expected 9680 m2 (15616 m2 of land, 5936 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-1_lod0",
+    "text": "7808 m2 of surface, expected 7866 m2 (14592 m2 of land, 6726 m2 under houses)"
+   },
+   {
+    "at": "tile_11_0_lod0",
+    "text": "31898 m2 of surface, expected 32129 m2 (47104 m2 of land, 14975 m2 under houses)"
+   },
+   {
+    "at": "tile_11_1_lod0",
+    "text": "28572 m2 of surface, expected 28809 m2 (46592 m2 of land, 17783 m2 under houses)"
+   },
+   {
+    "at": "tile_11_2_lod0",
+    "text": "29122 m2 of surface, expected 29238 m2 (42752 m2 of land, 13514 m2 under houses)"
+   },
+   {
+    "at": "tile_11_3_lod0",
+    "text": "26962 m2 of surface, expected 27042 m2 (33792 m2 of land, 6750 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-17_lod0",
+    "text": "29671 m2 of surface, expected 29823 m2 (37376 m2 of land, 7553 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-16_lod0",
+    "text": "3437 m2 of surface, expected 3471 m2 (8192 m2 of land, 4721 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-15_lod0",
+    "text": "3720 m2 of surface, expected 3737 m2 (4608 m2 of land, 871 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-12_lod0",
+    "text": "26607 m2 of surface, expected 26683 m2 (28416 m2 of land, 1733 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-10_lod0",
+    "text": "5239 m2 of surface, expected 5262 m2 (8049 m2 of land, 2786 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-9_lod0",
+    "text": "17469 m2 of surface, expected 17548 m2 (25600 m2 of land, 8052 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-8_lod0",
+    "text": "16731 m2 of surface, expected 16847 m2 (27648 m2 of land, 10801 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-7_lod0",
+    "text": "16275 m2 of surface, expected 16394 m2 (27648 m2 of land, 11254 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-6_lod0",
+    "text": "19902 m2 of surface, expected 20044 m2 (32256 m2 of land, 12212 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-5_lod0",
+    "text": "33445 m2 of surface, expected 33606 m2 (52992 m2 of land, 19386 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-4_lod0",
+    "text": "47730 m2 of surface, expected 47880 m2 (58368 m2 of land, 10488 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-3_lod0",
+    "text": "49882 m2 of surface, expected 49984 m2 (58368 m2 of land, 8384 m2 under houses)"
+   },
+   {
+    "at": "tile_12_-2_lod0",
+    "text": "45146 m2 of surface, expected 45226 m2 (50432 m2 of land, 5206 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-17_lod0",
+    "text": "13622 m2 of surface, expected 13711 m2 (19200 m2 of land, 5489 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-16_lod0",
+    "text": "8452 m2 of surface, expected 8496 m2 (13312 m2 of land, 4816 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-13_lod0",
+    "text": "24927 m2 of surface, expected 25057 m2 (30307 m2 of land, 5250 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-12_lod0",
+    "text": "35252 m2 of surface, expected 35374 m2 (42511 m2 of land, 7137 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-11_lod0",
+    "text": "20736 m2 of surface, expected 20835 m2 (28396 m2 of land, 7561 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-10_lod0",
+    "text": "18347 m2 of surface, expected 18459 m2 (31357 m2 of land, 12898 m2 under houses)"
+   },
+   {
+    "at": "tile_13_-9_lod0",
+    "text": "16530 m2 of surface, expected 16591 m2 (19200 m2 of land, 2609 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-17_lod0",
+    "text": "13486 m2 of surface, expected 13550 m2 (15135 m2 of land, 1585 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-16_lod0",
+    "text": "27523 m2 of surface, expected 27639 m2 (37125 m2 of land, 9486 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-15_lod0",
+    "text": "22477 m2 of surface, expected 22567 m2 (31565 m2 of land, 8998 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-14_lod0",
+    "text": "23613 m2 of surface, expected 23744 m2 (30825 m2 of land, 7081 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-13_lod0",
+    "text": "6267 m2 of surface, expected 6303 m2 (10231 m2 of land, 3928 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-12_lod0",
+    "text": "6296 m2 of surface, expected 6332 m2 (8448 m2 of land, 2116 m2 under houses)"
+   },
+   {
+    "at": "tile_14_-11_lod0",
+    "text": "6158 m2 of surface, expected 6171 m2 (11008 m2 of land, 4837 m2 under houses)"
+   }
+  ],
+  "inside out": [
+   {
+    "at": "tile_-10_-6_lod0",
+    "text": "bridges/barrier: 144 of 1114 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-9_-6_lod0",
+    "text": "bridges/barrier: 432 of 3956 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-8_-6_lod0",
+    "text": "bridges/barrier: 72 of 3772 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-7_-6_lod0",
+    "text": "bridges/barrier: 72 of 490 triangles face away from their normal"
+   },
+   {
+    "at": "tile_8_-16_lod0",
+    "text": "bridges/concrete: 16 of 1272 triangles face away from their normal"
+   }
+  ],
+  "low deck": [
+   {
+    "at": [
+     -3818.0,
+     -213.0
+    ],
+    "text": "lw11107148_-3815_-210 over Northwest 1st Street: 4.86 m free"
+   },
+   {
+    "at": [
+     -2753.0,
+     3853.0
+    ],
+    "text": "Julia Tuttle Causeway over Biscayne Boulevard: 4.80 m free"
+   },
+   {
+    "at": [
+     -3172.0,
+     -871.0
+    ],
+    "text": "South Miami Avenue over Southwest Miami Avenue Road: 4.90 m free"
+   }
+  ],
+  "gap in a parapet": [
+   {
+    "at": [
+     2896,
+     4113
+    ],
+    "text": "km 25.723 to 25.723, left: open edge 21.5 m from the path"
+   },
+   {
+    "at": [
+     -3181,
+     -675
+    ],
+    "text": "km 14.133 to 14.139, right: open edge 9.1 m from the path"
+   }
+  ],
+  "wall in the road": [
+   {
+    "at": [
+     371.7,
+     -610.7
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     370.4,
+     -613.4
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     369.0,
+     -616.0
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     355.1,
+     -572.1
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     356.9,
+     -569.7
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     358.7,
+     -567.2
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     -2913.7,
+     901.0
+    ],
+    "text": "Northeast 11th Street: houses_6/wall, 1 points"
+   },
+   {
+    "at": [
+     -2913.9,
+     904.8
+    ],
+    "text": "Northeast 11th Street: houses_6/wall, 1 points"
+   },
+   {
+    "at": [
+     -3793.9,
+     -838.4
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3793.9,
+     -841.5
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3763.3,
+     -835.5
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3763.2,
+     -839.7
+    ],
+    "text": "Southwest 5th Street: houses_4/facade, 1 points"
+   },
+   {
+    "at": [
+     -3913.7,
+     1294.0
+    ],
+    "text": "lw1215255209_-4011_1271: bridges/road_concrete, 1 points"
+   },
+   {
+    "at": [
+     1211.0,
+     -557.8
+    ],
+    "text": "Terminal Island: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1415.4,
+     1005.4
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1412.2,
+     1007.4
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1633.6,
+     1185.6
+    ],
+    "text": "Port Miami Tunnel: bridges/road_concrete, 1 points"
+   },
+   {
+    "at": [
+     -2712.4,
+     1033.8
+    ],
+    "text": "lw1255043262_-2706_1037: bridges/barrier, 3 points"
+   },
+   {
+    "at": [
+     2960.2,
+     2203.1
+    ],
+    "text": "20th Street: houses_0/wall, 1 points"
+   },
+   {
+    "at": [
+     2960.2,
+     2206.1
+    ],
+    "text": "20th Street: houses_0/wall, 1 points"
+   },
+   {
+    "at": [
+     -2595.1,
+     1076.0
+    ],
+    "text": "lw38840372_-2579_1090: bridges/barrier, 33 points"
+   },
+   {
+    "at": [
+     -2622.4,
+     1058.3
+    ],
+    "text": "lw38840372_-2579_1090: bridges/barrier, 61 points"
+   },
+   {
+    "at": [
+     -1648.7,
+     1165.3
+    ],
+    "text": "MacArthur Causeway: bridges/concrete, 2 points"
+   },
+   {
+    "at": [
+     2019.3,
+     -254.5
+    ],
+    "text": "5th Street: bridges/barrier, 38 points"
+   },
+   {
+    "at": [
+     -3739.4,
+     -439.4
+    ],
+    "text": "lw38906294_-3815_-210: bridges/road_concrete, 1 points"
+   },
+   {
+    "at": [
+     -2727.3,
+     3853.6
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 5 points"
+   },
+   {
+    "at": [
+     -1426.0,
+     998.6
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1428.9,
+     996.6
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1648.7,
+     1165.3
+    ],
+    "text": "MacArthur Causeway: bridges/concrete, 2 points"
+   },
+   {
+    "at": [
+     -2604.7,
+     1067.1
+    ],
+    "text": "lw42618839_-2707_1029: bridges/barrier, 14 points"
+   },
+   {
+    "at": [
+     2974.3,
+     2385.4
+    ],
+    "text": "Washington Avenue: ground/seawall, 1 points"
+   },
+   {
+    "at": [
+     2974.3,
+     2385.4
+    ],
+    "text": "Washington Avenue: ground/seawall, 2 points"
+   },
+   {
+    "at": [
+     2976.5,
+     2386.0
+    ],
+    "text": "Washington Avenue: ground/seawall, 3 points"
+   },
+   {
+    "at": [
+     -3555.3,
+     3875.9
+    ],
+    "text": "lw439021534_-3548_3877: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     366.5,
+     -621.4
+    ],
+    "text": "lw710278115_368_-618: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     -2904.4,
+     901.1
+    ],
+    "text": "Northeast 11th Street: houses_6/wall, 1 points"
+   },
+   {
+    "at": [
+     -2904.6,
+     905.8
+    ],
+    "text": "Northeast 11th Street: houses_6/facade, 1 points"
+   },
+   {
+    "at": [
+     -2721.1,
+     3849.1
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3588.2,
+     -714.7
+    ],
+    "text": "Southwest 2nd Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3595.9,
+     -714.8
+    ],
+    "text": "Southwest 2nd Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3758.3,
+     2600.2
+    ],
+    "text": "Northwest 24th Street: houses_13/awning, 5 points"
+   }
+  ],
+  "object on the road": [
+   {
+    "at": [
+     -3881.0,
+     1377.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3922.0,
+     767.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3765.0,
+     1339.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3641.0,
+     1278.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3698.0,
+     1205.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3829.0,
+     -86.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3689.0,
+     -384.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3776.0,
+     -297.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3405.0,
+     1163.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3066.0,
+     978.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3016.0,
+     -552.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -2727.0,
+     1038.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -2749.0,
+     1017.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -1687.0,
+     1211.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -1456.0,
+     197.0
+    ],
+    "text": "seagrape|1"
+   },
+   {
+    "at": [
+     -16.0,
+     -458.0
+    ],
+    "text": "liveoak|1"
+   },
+   {
+    "at": [
+     920.0,
+     3742.0
+    ],
+    "text": "liveoak|0"
+   },
+   {
+    "at": [
+     2352.0,
+     3887.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     2393.0,
+     3907.0
+    ],
+    "text": "st_lamp_cobra_0"
+   }
+  ]
+ }
+}
