@@ -807,3 +807,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 20:00 UTC
 - Merged **crash** (3b01172): four live accidents of other cars (rear-end, careless lane change, spin, lost load), dents, glass, marks, steam, police; 23 of 27 played on the real roads, Porsche never nearer than 0.78 m, once in 1.3 to 2.1 h; three lines guarded for Metal. run 297, all others 0 failed. Missing: red-light crash, impact sound and siren (job **sound** runs), wrecks against trees.
+
+### 26 Dec 2026, 20:28 UTC
+- Merged **sound** (2663ed2): engine by revs, surf, trains and crossing bell, sirens with Doppler, impacts; off costs nothing; panel test stand-in repaired. For the first time here 0 parts missing. sound 1010, panel 46, run 297, all others 0 failed. No ear has heard it. events_play: junction_bump and supercar_spin report "seen 0.0 s" (open).
