@@ -1,5 +1,5 @@
 # weather: rain, spray and wind that can be seen
-READY __HASH__ (branch fin/weather, origin/main merged)
+READY c513e5e (branch fin/weather, origin/main merged)
 
 **Changed.** Rain, splashes and tyre spray are drawn in one pass of their own after the shutter blur (`core/fall.gd`, `fall_effect.gd`, `shaders/fall.glsl`): the ladder pattern came from the blur. Near and far streaks slant with wind and speed and are lit by street lamps and head lamps; splashes on whatever lies level (road, kerb, car roofs); spray of the eight nearest moving cars, red in tail light; low mist (morning, steam on a drying road, cloudburst); swathes 16 to 75 m off that light up under lamps; showers kilometres away over bay, ocean and Everglades; drops from awning rims. Wipers of oncoming cars (`core/wipers.gd`); the Porsche's follow the lab weather too. Umbrellas open one after another, terraces empty out of sight. Awning edges swing with the wind. Lightning of job skyshow lights the drops (hook: group "heavens"); thunder stays with skyshow, none of my own.
 
