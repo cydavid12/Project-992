@@ -25,7 +25,7 @@ def ok(what, good, val=""):
 
 
 class Road:
-    kind, bridge, name = "tertiary", False, "Test"
+    kind, bridge, name, oneway = "tertiary", False, "Test", 0
     at, heading, strip = wg_net.Link.at, wg_net.Link.heading, wg_net.Link.strip
 
     def __init__(self, id, a, b):
@@ -41,10 +41,11 @@ class Road:
 
 class Town:
     D = {"slug": "none"}
+    juncs = []
     H = staticmethod(lambda p: np.zeros(np.shape(p)[:-1]))
 
 
-def run(u):
+def run(u, edge=False):
     """Clears the double line of two roads in a row along which the path runs u(y) metres right of the middle."""
     L = [Road("a", (0, 0), (0, 200)), Road("b", (0, 200), (0, 400))]
     g = Town()
@@ -56,6 +57,7 @@ def run(u):
     keep, wg_drive.path = wg_drive.path, lambda slug, step=.5: (y, P, t / np.hypot(*t.T)[:, None])
     try:
         solid = [(l.strip(o - .06, o + .06, 0, l.length), (.8, .5, .06), .2, l) for l in L for o in (-.13, .13)]
+        solid += [(l.strip(2.975, 3.125, 0, l.length), (.7, .7, .7), .2, l) for l in L] if edge else []
         return wg_paint.clear(g, solid, []), wg_paint.Lanes(g)
     finally:
         wg_drive.path = keep
@@ -78,6 +80,10 @@ def main():
     ok("they keep their distance from each other", np.abs(X[:, 1] - X[:, 0] - .26).max() < .015, round(float(np.abs(X[:, 1] - X[:, 0] - .26).max()), 4))
     ok("they bend gently: at most 1 in 15", np.abs(np.diff(X[:, 1]) / .5).max() < 1 / 15, round(float(np.abs(np.diff(X[:, 1]) / .5).max()), 3))
     ok("the car no longer stands on them", all(r[0].distance(LineString(A.p[:, :2])) > wg_paint.CAR for r in R), round(min(r[0].distance(LineString(A.p[:, :2])) for r in R), 3))
+    R, A = run(lambda y: 1.55 + 1.4 * np.exp(-((y - 190) / 30) ** 2), edge=True)      # the path runs over the edge of the road
+    X = [across([r for r in R if r[1][0] == r[1][2]], y) for y in Y]
+    W = [shapely.union_all([r[0] for r in R if r[1][0] == r[1][2]]).intersection(LineString([(0, y), (9, y)])).length for y in Y[20:-20:20]]
+    ok("an edge line goes outwards and keeps its width", all(len(x) == 1 for x in X) and min(W) > .13 and all(x[0] - np.interp(y, A.p[:, 1], A.p[:, 0]) > 1.1 for x, y in zip(X, Y)), (round(min(W), 3), round(max(x[0] for x in X), 2)))
     R, A = run(lambda y: 1.55 - 3.1 / (1 + np.exp(-(y - 100) / 4)))
     n = [len(across(R, y)) for y in Y]
     ok("where the path crosses, both lines end at the same place", set(n) == {0, 2}, {k: n.count(k) for k in set(n)})
@@ -99,6 +105,13 @@ def main():
         h = a[:, 2] - deck.near(a)
         ok(what + " lies 1 cm above it everywhere", abs(h.min() - .01) < .0021 and abs(h.max() - .01) < .0021, (round(h.min(), 4), round(h.max(), 4), len(f)))
         ok("  and nothing of it is lost", abs(shapely.area(shapely.polygons(v[f])).sum() - g.area) < 1e-6 * 38)
+    flat = cell.copy()                                                     # no cross fall, a corner of the paint on every row of the deck: the outline always fits, the long triangles between far corners do not
+    flat[..., 2] = .002 * flat[..., 0] ** 2
+    x = np.arange(4, 37, 4.)
+    v, f, z = D._laid(Polygon(np.c_[np.r_[x, x[::-1]], np.r_[0 * x + 2, 0 * x + 2.12]]), flat, tree)
+    a, _ = wg_laid.inside(np.c_[v, z + .01][f], .1)
+    h = a[:, 2] - wg_laid.Top(flat).near(a)
+    ok("a line with many corners is right inside too", abs(h - .01).max() < .0021, (round(h.min(), 4), round(h.max(), 4), len(f)))
     v, f, z = D._laid(shapely.box(1, 1, 2, 1.12), cell, tree)
     ok("a short line keeps its two triangles", len(f) == 2, len(f))
     q, y = np.arange(0, 100.), np.arange(0, 100.)
