@@ -1,5 +1,5 @@
 # clouds: hand-in (branch fin/clouds)
-READY @@
+READY 4c84f35
 
 **Better.** Broken fields of cumulus with grey-blue undersides and bright rims down to the horizon; thunderheads 13 km and more to the west on some afternoons (young: round heads; full grown: anvil); every day drawn from its date (size, depth, base, high cloud, distance one sees, midday heaps); a "clear" hour grows small heaps on most days. Low sun: gold lit sides, colder shade. Night: bellies lit from the city, dark sides, haze in front of far clouds; the sky is dark blue instead of cobalt. Humid air: one sees 14 to 44 km on a clear December day instead of 70.
 **Defects found and removed.** (1) The app moves its origin; the clouds jumped with it. (2) While the weather turned, clouds changed size around a point up to 100 km away and slid over the sky; a map was also written with changing weather (comb). (3) Outlines were ragged: lumps finer than a texel. (4) Tiny puffs stood as grids of dots.
