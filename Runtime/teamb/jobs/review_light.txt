@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `review_light`, worktree /home/user/wt/review_light, branch fin/review_light. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Independent reviewer as in review_city, for fin/look, clouds, night, sharp, governor, water, haze, shadows, reflect, weather, wet. Findings into Runtime/teamb/review/<job>.md. Change no code.

@@ -27,6 +27,7 @@ var weather := {}                    ## the blended weather now shown
 var utc := -1.0                      ## unix time; when set it replaces date and hour for the sky
 var physical := true                 ## follows the project setting use_physical_light_units
 var manual := false                  ## true: the owner calls step(dt) itself
+var air_fx := true                   ## false: no haze reads (before-pictures, measurements)
 var clock := 0.0                     ## seconds of simulated weather motion
 var ev := 15.0                       ## exposure value now used by the camera
 var ev_target := 15.0
@@ -382,6 +383,7 @@ func _update(dt: float) -> void:
 	air.sun_dir = sd if alt > -1.0 else md
 	air.shade = 1.0 if any_cloud and c.cloud_shade else 0.0
 	_sky_uniforms(sd, md, moon_top, height, any_cloud, pos)
+	_haze(alt)
 
 ## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
 static func white_gains(k: float) -> Vector3:
@@ -430,3 +432,19 @@ func _sky_uniforms(sd: Vector3, md: Vector3, moon_top: float, height: float, any
 		gc.append(_glow_uniform[i][3] if on else Vector3.ZERO)
 	sky_mat.set_shader_parameter("glow", g4)
 	sky_mat.set_shader_parameter("glow_color", gc)
+
+## Heat haze over the far road: dry asphalt under a high sun.
+func _haze(alt: float) -> void:
+	var c: Dictionary = P992Presets.TABLE[quality]; var w := weather
+	var dry := 1.0 - clampf(maxf(float(w.get("rain", 0.0)), maxf(float(w.get("wet", 0.0)), float(w.get("snow", 0.0)))), 0.0, 1.0)
+	var sunheat := smoothstep(12.0, 36.0, alt) * float(w.get("direct", 1.0)) * dry
+	lens.fx_time = clock
+	lens.haze_road = 1.65 * sunheat * smoothstep(18.0, 36.0, _temp_c() + 18.0 * sunheat) if air_fx and c.haze else 0.0
+
+## Director weather carries temperature; a table weather does not, so estimate it. Miami in December lands near 14 °C.
+func _temp_c() -> float:
+	if weather.has("temp_c") and float(weather.temp_c) > -80.0: return float(weather.temp_c)
+	var lat := absf(float(place.get("lat", 25.0)))
+	var season := cos((int(date.month) - 7) * PI / 6.0)
+	if float(place.get("lat", 25.0)) < 0.0: season = -season
+	return 30.0 - 0.35 * lat + 8.0 * season - 6.0 * float(weather.get("rain", 0.0))

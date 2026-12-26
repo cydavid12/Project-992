@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `wire`, worktree /home/user/wt/wire, branch fin/wire. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Branch from gk/wire; two conflicts in Runtime/nature wait. Brief: briefs/wire.txt. Trunks, posts, walls, rails, parked cars are solid. Owns solids.gd and small hooks elsewhere.

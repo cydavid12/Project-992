@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `wynwood`, worktree /home/user/wt/wynwood, branch fin/wynwood. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Wynwood and Midtown (km 14 to 21): low warehouses with murals, roller doors, real parapets, wires, yards, new flats; see Runtime/facades/MURALS.md; fault: r2_km18_20 brown board windows. Owns those streets' facade files.
