@@ -8,12 +8,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
 from fx import neon
+from fx.roads import ROADS, WIDE      # carriageways with 1.5 m beside them, filled by main()
 
 
 def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
-
-
-ROADS = []        # carriageways with 1.5 m beside them, filled by main()
 
 
 def off_the_road(fp, c, t, n, u0, u1, v0, v1):
@@ -58,6 +56,12 @@ class Site:
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
+def lay_roads(links):
+    import shapely
+    def wide(l): lanes = l.get("lanes") or [{"u": 0.0, "width": 3.0}]; return max(abs(q["u"]) + q["width"] / 2 for q in lanes) + 1.5
+    P = [shapely.LineString(np.array(l["xyz"])[:, :2]).buffer(wide(l), cap_style="flat") for l in links if l["kind"] != "service" and not l["bridge"] and len(l["xyz"]) > 1]; ROADS[:] = [P, shapely.STRtree(P)]
+
+
 class Roads:
     """The driven roads of the district and its ground heights: a kit front is a rectangle, and on a crooked corner lot its side stood across the street (Ocean Drive and 1st Street: the Porsche drove through two of them)."""
     def __init__(self, slug):
@@ -66,6 +70,7 @@ class Roads:
         try: _, self.G, K = pickle.load(open(os.path.join(ROOT, "cache/worldgen", slug, "state.pkl"), "rb"))
         except (OSError, ImportError) as e: print("WARNING no state.pkl: fronts are not tested against the roads (%s)" % e); self.G = None; return
         self.car = shapely.union_all([l.poly for l in self.G.links if l.kind != "service" and not l.bridge]).intersection(self.G.car); self.edge = self.car.boundary; shapely.prepare(self.car); shapely.prepare(self.edge)
+        P = [l.poly.buffer(1.5, quad_segs=3) for l in self.G.links if l.kind != "service" and not l.bridge]; WIDE[:] = [P, shapely.STRtree(P)]
 
     def depth(self, glb, s):
         """How far a wall, post or step between 0.4 and 3.5 m above the ground stands in a road, metres; 0 when only a thin edge does."""
@@ -103,9 +108,7 @@ def main():
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
-    import shapely
-    def wide(l): lanes = l.get("lanes") or [{"u": 0.0, "width": 3.0}]; return max(abs(q["u"]) + q["width"] / 2 for q in lanes) + 1.5
-    P = [shapely.LineString(np.array(l["xyz"])[:, :2]).buffer(wide(l), cap_style="flat") for l in links if l["kind"] != "service" and not l["bridge"] and len(l["xyz"]) > 1]; ROADS[:] = [P, shapely.STRtree(P)]
+    lay_roads(links)
     def street_of(name):       # points of a street's centre line, x east, y north
         if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
         return _st[name]
@@ -117,7 +120,7 @@ def main():
     if hasattr(place, "auto"): specs.update(place.auto(B, street_of, set(specs) | set(getattr(place, "REMOVE", []))))
     lst = os.path.join(HERE, "replace_%s.json" % slug); road = {}      # fronts left out because they stood in a road: worldgen's house, which has the true outline, stays
     if os.path.exists(lst): road = json.load(open(lst)).get("in_road", {})
-    roads = None if listing else Roads(slug)
+    roads = None if listing else Roads(slug); stands = []
     for pre, spec in specs.items():
         if listing and any(i.startswith(pre) for i in road): continue
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
@@ -132,7 +135,7 @@ def main():
             q = roads.depth(os.path.join(out, bid + "_lod0.glb"), s); road.pop(bid, None)
             if q > .9:
                 road[bid] = round(q, 1); ids.remove(bid); keep = [k for k in keep if not k.startswith(bid)]; paint.pop(bid, None); print("%s %-10s left out: %.1f m into a road" % (bid[:8], spec.get("name", ""), q)); continue
-        elif roads.depth(os.path.join(out, bid + "_lod0.glb"), s) > .9: print("STANDS IN THE ROAD: %s %s; change its plan (Runtime/skyline/known.json) before the city is built" % (bid, spec.get("name", "")))      # a tower drawn from its own plan: km 12.65, 26 December
+        elif (q := roads.depth(os.path.join(out, bid + "_lod0.glb"), s)) > .9: stands.append("%s %.1f m (tile %s, %s)" % (bid, q, s.tile, "plan of Runtime/skyline/known.json, %s" % spec["num"] if "num" in spec else "%d houses" % len(spec.get("members", [1]))))      # km 12.65, 26 December: the camera was inside a tower for 60 % of the picture
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr[:4], len(s.objects)))
     if not listing: sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
     done = [i for i in ids if os.path.exists(os.path.join(out, i + ".json"))]
@@ -140,6 +143,7 @@ def main():
     for f in os.listdir(out) if not listing else []:      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
         if f not in ("signs.png", "neon") and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
     if rows and not listing: place.rows_save(os.path.join(out, "tower_rows.bin"))
+    if stands: sys.exit("STANDS IN THE ROAD, the fronts are not finished:\n  " + "\n  ".join(stands) + "\nWhich part of which house: python3 Runtime/facades/bench/in_road.py <first eight letters>")
     if few: return      # the list of replaced houses belongs to a whole build
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])] + [i for s in specs.values() for i in s.get("also", [])]      # also: houses that share one mesh with the first of them
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items())), "in_road": {k: v for k, v in sorted(road.items()) if k in B}, "known": sorted(s["num"] for s in specs.values() if "num" in s)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)

@@ -53,7 +53,7 @@ func start(id: String, km: float) -> void:
 	var day: String = DATES.get(id, "2026-06-12"); var hour: float = HOURS.get(id, 22.0 if id in NIGHT else 14.0); m.civil = Time.get_unix_time_from_datetime_string(day + "T00:00:00") + hour * 3600.0
 	m.director = load("res://director/director.gd").new(); m.add_child(m.director)
 	if not m.director.setup({"slug": "miami", "world_dir": "", "seed": 11, "civil_unix": m.civil}): print("FAIL no drive: ", m.director.failed); quit(1); return
-	m.director.core.solid_tiles.open(ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami/solids.p9s"))      # trunks, posts, walls and houses of the real city, when it is built here
+	if not "--no-solids" in OS.get_cmdline_user_args(): m.director.core.solid_tiles.open(ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami/solids.p9s"))      # trunks, posts, walls and houses of the real city, when it is built here
 	var core: Object = m.director.core; core.events.next_t = 1e18; var way := SetPath.of(core); var at := way.at_km(km); var st: Dictionary = m.director.save_state(); st.edge = at.edge; st.s = at.s; st.path_i = at.i; m.director.load_state(st); core = m.director.core; core.events.next_t = 1e18; core.events.active.clear()
 	m.weather_fixed = {"cloud": 0.3, "rain": 0.0, "wetness": 0.3 if id == "partial_rainbow" else 0.0, "state": "clear", "wind_x": 4.0, "wind_z": 1.0, "temperature": 27.0}
 	var e: Dictionary = m.director.ego(); m.origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)]); m.cam.cut(); cast._world = "?"

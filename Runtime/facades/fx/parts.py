@@ -17,7 +17,9 @@ def wall(m, plan, mat, s0, s1, h0, h1, holes, paint, drips=(), cuts_s=(), cuts_h
     S = sorted(S); H = sorted(H)
     S = [S[0]] + [v for i, v in enumerate(S[1:]) if v - S[i] > 1e-5]; H = [H[0]] + [v for i, v in enumerate(H[1:]) if v - H[i] > 1e-5]
     D = list(drips) + [(o["a"] - 0.05, o["b"] + 0.05, o["lo"]) for o in holes if not o.get("door")] + [(s0, s1, h1)]
-    fr = {s: (plan.P(s, 0, d), plan.V(s, (0, 0, 1))) for s in S}
+    fr = {}      # (s, side) -> place and direction of the wall as the piece after (1) or before (-1) the line s has them
+    for i, s in enumerate(S):
+        for sd in (1, -1): p = plan.out(s, sd, d, 0 < i < len(S) - 1); n = plan.frame(s, sd)[2]; fr[s, sd] = (p, (n[0], 0.0, n[1]))
     V = []; N = []; UV = []; U2 = []; C = []; F = []
     def attr(sa, sb, ha, hb):
         sm, hm = (sa + sb) / 2, (ha + hb) / 2; col = list(paint(sm, hm)); hl = 99.0
@@ -27,8 +29,8 @@ def wall(m, plan, mat, s0, s1, h0, h1, holes, paint, drips=(), cuts_s=(), cuts_h
         return (tuple(col), hl)
     def cell(sa, sb, ha, hb, a):
         col, hl = a; k = len(V)
-        for s, h in ((sa, ha), (sb, ha), (sb, hb), (sa, hb)):
-            p, n = fr[s]; V.append((p[0], h, p[2])); N.append(n); UV.append((s, h)); U2.append((min(hl - h, 9.0), h - h0)); C.append(col)
+        for s, h, sd in ((sa, ha, 1), (sb, ha, -1), (sb, hb, -1), (sa, hb, 1)):
+            p, n = fr[s, sd]; V.append((p[0], h, p[1])); N.append(n); UV.append((s, h)); U2.append((min(hl - h, 9.0), h - h0)); C.append(col)
         F.extend([(k, k + 1, k + 2), (k, k + 2, k + 3)])
     nS, nH = len(S) - 1, len(H) - 1; info = [[None] * nH for _ in range(nS)]
     for i in range(nS):
@@ -38,7 +40,7 @@ def wall(m, plan, mat, s0, s1, h0, h1, holes, paint, drips=(), cuts_s=(), cuts_h
             if inside and not inside(sm, hm): continue
             info[i][j] = attr(S[i], S[i + 1], H[j], H[j + 1])
     # equal neighbours on straight wall join into larger sheets where merge(s) allows it (far levels, side and rear walls)
-    ok = [merge is not None and 0 < i < nS and merge(S[i]) and float(np.abs(fr[S[i - 1]][1] - fr[S[i + 1]][1]).max()) < 1e-6 for i in range(nS + 1)]
+    ok = [merge is not None and 0 < i < nS and merge(S[i]) and float(np.abs(np.subtract(fr[S[i - 1], 1][1], fr[S[i + 1], -1][1])).max()) < 1e-6 for i in range(nS + 1)]
     run = {}
     for j in range(nH):
         new = {}; i = 0
