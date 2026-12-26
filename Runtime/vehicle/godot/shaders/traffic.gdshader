@@ -1,10 +1,12 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 #include "traffic.gdshaderinc"
+#include "neon_light.gdshaderinc"
+global uniform vec3 p992_origin;
 uniform float lamp_gain = 1.0;
-varying vec3 v_nrm;
+varying vec3 v_nrm; varying vec3 v_nc; varying vec3 v_nd;      // light of the signs at this corner
 varying flat vec3 v_axle;              // middle of the wheel this point belongs to
-void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); }
+void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_nc = nc; v_nd = nd; }
 void fragment() {
 	int id = v_id;
 	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
@@ -52,4 +54,5 @@ void fragment() {
 	c = mix(c, vec3(0.004), cut * 0.96); coat *= 1.0 - cut; metal *= 1.0 - cut; rough = mix(rough, 0.9, cut);
 	if (dot(lean, lean) > 0.0) NORMAL = normalize(NORMAL - (VIEW_MATRIX * (MODEL_MATRIX * vec4(lean, 0.0))).xyz);
 	ALBEDO = c * mix(1.0, shade, 0.5); METALLIC = metal; ROUGHNESS = clamp(rough, 0.04, 1.0); CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.03 + 0.10 * age * age; SPECULAR = 0.5 * (1.0 - cut); AO = COLOR.g * v_arch * shade; AO_LIGHT_AFFECT = 0.1 + 0.6 * (1.0 - v_arch); EMISSION = glow * mix(0.45, 1.0, facing) * lamp_gain;
+	if (p992_neon_at.w > 0.004) { vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; EMISSION += AO * p992_neon_body(v_nc, v_nd, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), normalize(at - CAMERA_POSITION_WORLD), ALBEDO, coat); }      // colour of signs and lit fronts
 }

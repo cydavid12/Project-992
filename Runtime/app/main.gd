@@ -49,12 +49,21 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var neon: Node                 # light of the signs; absent with --no-neon-light or in a city without hand-made fronts
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var hitches: Node = preload("res://core/hitches.gd").new()        # what was going on in a picture that came too late
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
+
+## The light of signs and floodlit fronts on road, pavement and cars (Runtime/facades/godot/neon): a picture, no lamps.
+func _attach_neon() -> void:
+	if neon: neon.close(); neon.queue_free(); neon = null
+	if opt.has("no-neon-light") or not ResourceLoader.exists("res://neon/neon_city.gd") or not tiles.source is WorldSource: return
+	neon = load("res://neon/neon_city.gd").new(); neon.name = "NeonCity"; add_child(neon)
+	if neon.open(tiles.source.dir) == 0: neon.queue_free(); neon = null
+	if "neon" in rig and rig.neon: rig.neon.most = 0 if neon else 3      # the picture takes the place of the three lamps before the hotel fronts
 
 ## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
@@ -213,7 +222,7 @@ func open_world(s: String) -> void:
 	if src is WorldSource and director.get("core"): _start_inside(src)
 	elif opt.has("at") or opt.has("km"): refused = "--at and --km need a built world with a road graph; there is none for %s" % slug
 	if refused != "": return
-	_attach_skyline()
+	_attach_skyline(); _attach_neon()
 	director.step(0.0, _clock())
 	origin = PackedFloat64Array([0.0, 0.0, 0.0]); _rebase(director.ego(), true)
 	cam.cut(); rig.cut(); _frame(0.0, true); _show_label()
@@ -330,6 +339,7 @@ func _frame(delta: float, eager: bool) -> void:
 	fall.follow(cam, Vector3(c.x + origin[0], c.y + origin[1], c.z + origin[2]), (c - _cam_last) / maxf(delta, 0.001) if delta > 0.0 else Vector3.ZERO, w, ambient, delta); _cam_last = c
 	wipers.follow(self, cam, w, delta)
 	tiles.update(e.x, e.z, director.route_ahead(maxf(900.0, float(e.speed) * 45.0), 96.0), eager)
+	if neon: neon.follow(cam.global_position, -cam.global_basis.z, origin, rig.night, delta)
 	if skyline: skyline.follow(origin, tiles.loaded, delta)   # same origin as the tiles; a loaded tile hides its far towers
 	signals.update(director, origin, get_tree(), delta)
 	bridges.update(director, origin, car.position, delta)
