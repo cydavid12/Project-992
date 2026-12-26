@@ -1,11 +1,11 @@
 {
  "buildings": 599,
- "low_houses_invented": 927,
- "triangles": 74810,
- "vertices": 149620,
+ "low_houses_invented": 935,
+ "triangles": 82710,
+ "vertices": 165420,
  "draws": 5,
- "pack_bytes": 2596503,
- "raw_bytes": 16286160,
+ "pack_bytes": 2787431,
+ "raw_bytes": 17265760,
  "scanned": 216,
  "landmarks": 7,
  "cameras": {

@@ -58,7 +58,7 @@ void vertex() {
 		float hz[8] = { CUSTOM1.x, CUSTOM1.y, CUSTOM1.z, CUSTOM1.w, CUSTOM2.x, CUSTOM2.y, CUSTOM2.z, CUSTOM2.w }; float see = 0.0, all = 0.0;
 		for (int i = 0; i < 8; i++) { float t = float(i) * 0.785398; float w = max(dot(NORMAL.xz, vec2(sin(t), -cos(t))), 0.0); float c = cos(hz[i] * 1.5708); see += w * c * c; all += w; }
 		float az = mod(atan(sun_dir.x, -sun_dir.z) / 0.785398 + 8.0, 8.0); int i0 = int(az) % 8; float block = mix(hz[i0], hz[(i0 + 1) % 8], fract(az)) * 1.5708;
-		open_sky = vec2(all > 0.01 ? see / all : 0.5, sun_dir.y - sin(block));
+		open_sky = vec2(all > 0.01 ? 0.3 + 0.7 * see / all : 0.65,      /* walls opposite give light back */  sun_dir.y - sin(block));
 		VERTEX.xz -= NORMAL.xz * 3.0 * gone;                     // while the real street loads, the far copy draws back inside it, then it is gone
 	}
 	if (gone > 0.985) VERTEX = vec3(0.0, -900.0, 0.0);
@@ -83,7 +83,7 @@ void fragment() {
 		// After dark: rooms by floor and flat, the lamps of the street on the lowest floors, light on the crown.
 		if (night > 0.02) {
 			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w)) * lit;
-			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.84, 0.62) + r.y * vec3(1.0, 0.92, 0.78) + r.z * vec3(0.86, 0.95, 1.0) + r.w * vec3(1.0, 0.78, 0.50) : r.x * vec3(1.0, 0.66, 0.34) + r.y * vec3(1.0, 0.56, 0.25) + r.z * vec3(1.0, 0.78, 0.52) + r.w * vec3(0.92, 0.94, 1.0);
+			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.80, 0.84, 0.90) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.90, 0.82, 0.80);
 			float glass = layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
 			EMISSION = warm * (kind.w > 0.5 ? 95.0 : 120.0) * glass * (1.0 - dark);
 			EMISSION += wall * night * vec3(1.0, 0.70, 0.42) * 7.0 * exp(-over / 16.0);

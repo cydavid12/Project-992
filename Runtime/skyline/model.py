@@ -154,6 +154,7 @@ def sail(b, p, h):
     zs = [26, h * .3, h * .5, h * .66, h * .78, h * .87, h * .94, h]; s = [1, .99, .95, .88, .79, .68, .56, .40]; rings = []
     for k in s: along = (r - back) @ ax; rings.append(r + np.outer(along * (k - 1), ax))
     for i in range(len(zs) - 1): b.wall(rings[i], rings[i + 1], zs[i], zs[i + 1], SLABS, True)
+    return Polygon(rings[-1])
 
 
 def saw(b, p, h):
@@ -162,23 +163,24 @@ def saw(b, p, h):
     for k in range(1, n + 1):
         e = p.intersection(box(x0 - 1, y0 - 1, x1 - k * (x1 - x0) * .085, y1 + 1)); e = max(e.geoms, key=lambda g: g.area) if e.geom_type != "Polygon" else e
         b.block(e, z, z + h * .20 / n, PRECAST); z += h * .20 / n
-    b.top = h
+    b.top = h; return e
 
 
 def exo(b, body, h):
     """The museum tower: glass behind a white outer skeleton whose lines leave the corners low down, cross and close again at the crown."""
     b.block(poly_of(body[0]["ring"]), 0, body[0]["z1"], GARAGE); big = max(body[1:], key=lambda q: poly_of(q["ring"]).area); p = poly_of(big["ring"]).convex_hull; core = inset(p, 2.0)
     b.block(core, body[0]["z1"], h, CURTAIN); m, ax, L, W = axes_of(p); si = np.array([-ax[1], ax[0]]); z0 = body[0]["z1"]
-    for face, half, off in ((si, L / 2, W / 2), (-si, L / 2, W / 2), (ax, W / 2, L / 2), (-ax, W / 2, L / 2)):
-        along = np.array([-face[1], face[0]]); base = m + face * (off + .4)
+    for face in (si, -si):          # the two long fronts: two lines a side that leave the corners, lean in and out again; the short ones carry only the edge columns
+        along = np.array([-face[1], face[0]]); base = m + face * (((np.asarray(core.exterior.coords) - m) @ face).max() + .5)
         for sg in (-1, 1):
-            last = None
-            for k in range(19):
-                t = k / 18; x = sg * half * (math.cos(t * math.pi) * .92 if half > 14 else (1 - .55 * math.sin(t * math.pi)) * .95); q = base + along * x; q = (q[0], q[1], z0 + (h - z0) * t)
-                if last: b.beam(last, q, 2.6 - 1.2 * math.sin(t * math.pi))
-                last = q
-            b.beam((*(base + along * sg * half), z0), (*(base + along * sg * half), h + 3), 2.2)
-    for z in (z0 + 2, h + 2): b.block(p.buffer(.6), z, z + 2.4, WHITE)
+            for a0, a1, k0 in ((.94, .30, 1.0), (.42, .94, 1.0)):
+                last = None
+                for k in range(15):
+                    t = k / 14; x = sg * L / 2 * (a0 + (a1 - a0) * math.sin(t * math.pi) ** 1.3); q = base + along * x; q = (q[0], q[1], z0 + (h - z0) * t)
+                    if last: b.beam(last, q, 2.0 - .8 * math.sin(t * math.pi))
+                    last = q
+    for z in (z0 + 2, h - 1): b.block(p.buffer(-.8), z, z + 1.8, WHITE)
+    return core
 
 
 def tiers(b, body, h):
@@ -187,6 +189,7 @@ def tiers(b, body, h):
     disc = Point(m + np.array([-L * .30, L * .30])).buffer(L * 1.0, quad_segs=10)
     for k, (z0, z1) in enumerate(((38, h * .64), (h * .64, h * .83), (h * .83, h))):
         q = inset(p, k * 5.0).intersection(disc); q = q if q.geom_type == "Polygon" else max(q.geoms, key=lambda g: g.area); b.block(q, z0, z1 - 2.5, RIBBON); b.block(q.buffer(.5), z1 - 2.5, z1, WHITE)
+    return q
 
 
 def lantern(b, body, h):
@@ -202,6 +205,7 @@ def lantern(b, body, h):
 
 def steps(b, p, h):
     b.block(p, 0, h * .84, RIBBON); b.block(inset(p, 3.2), h * .84, h * .93, RIBBON); b.block(inset(p, 7.5), h * .93, h, WHITE)
+    return inset(p, 7.5)
 
 
 # published heights where the map and the scan were silent or older than the building
@@ -214,7 +218,7 @@ def layer_for(t):
     if t["style"] == 0: return CURTAIN if a < .52 else FINS if a < .86 else RIBBON
     if t["style"] == 2: return PRECAST
     if t["style"] == 3: return RIBBON if a < .4 else STACKS if a < .7 else PRECAST
-    if new: return SLABS if a < .36 else STACKS if a < .72 else WAVE if a < .88 else CURTAIN
+    if new: return SLABS if a < .27 else STACKS if a < .72 else WAVE if a < .88 else CURTAIN
     return STUCCO if a < .46 else SLABS if a < .70 else STACKS if a < .9 else WAVE
 
 
@@ -249,14 +253,15 @@ def tower(mesh, t, own):
     b = Tower(mesh, t, own); i = t["id"]; body = t["body"]; h = t["h"]; lay = layer_for(t)
     if i in NAMED:
         kind, h = NAMED[i]; b.top = h; p = poly_of(body[0]["ring"])
-        if kind == "sail": sail(b, p, h)
-        elif kind == "saw": saw(b, p, h)
-        elif kind == "exo": exo(b, body, h)
-        elif kind == "tiers": tiers(b, body, h)
+        top = p
+        if kind == "sail": top = sail(b, p, h)
+        elif kind == "saw": top = saw(b, p, h)
+        elif kind == "exo": top = exo(b, body, h)
+        elif kind == "tiers": top = tiers(b, body, h)
         elif kind == "lantern": lantern(b, body, h); return b, h, [p]
-        elif kind == "steps": steps(b, p, h)
+        elif kind == "steps": top = steps(b, p, h)
         else: b.block(p.buffer(7, join_style=2), 0, 58, GARAGE); b.block(rounded(p, 5), 58, h - 8, SLABS); b.block(inset(p, 2), h - 8, h, CURTAIN)
-        shape = [p]
+        shape = [top]
     else:
         P = [poly_of(q["ring"]) for q in body]
         # a cap over the whole lot, carried by a slimmer part, came from the scan being higher than the map: that part grows instead
@@ -303,19 +308,19 @@ def between(mesh, shapes, own):
     for y in np.arange(-2700, 4700, 46.0):
         e = shore(MAIN, y)
         for k in range(15):
-            x = e - 34 - 46 * k + rng.uniform(-9, 9); yy = y + rng.uniform(-9, 9)
+            x = e - 66 - 46 * k + rng.uniform(-9, 9); yy = y + rng.uniform(-9, 9)
             if any(a < yy < b and x > c for a, b, c in PARKS) or rng.random() < .28 + .02 * k: continue
             w, d = rng.uniform(13, 21), rng.uniform(11, 18); g = affinity.rotate(box(x - w, yy - d, x + w, yy + d), -3 if yy > 0 else 8)
             if len(tree.query(g.buffer(5), "intersects")): continue
             h = float(np.clip(rng.lognormal(2.6, .5), 6.5, 34)); t = bit(x, yy, h); t.block(g, 0, h, (STUCCO, STUCCO, GARAGE, RIBBON, PRECAST, SLABS)[rng.integers(6)]); n += 1
     def green(line, back, lo, hi, gap, seed):
-        r = np.random.default_rng(seed); ys = np.arange(line[0][0], line[-1][0], 5.0); a = np.interp(ys, ys[::7], r.uniform(0, 1, len(ys[::7]))); s = -1 if line is MAIN else 1
-        hs = lo + (hi - lo) * (.35 * a + .65 * r.uniform(0, 1, len(ys)) ** 1.4); on = np.repeat(r.random(len(ys) // 9 + 1) > gap, 9)
+        r = np.random.default_rng(seed); ys = np.arange(line[0][0], line[-1][0], 3.6); a = np.interp(ys, ys[::7], r.uniform(0, 1, len(ys[::7]))); s = -1 if line is MAIN else 1
+        hs = lo + (hi - lo) * (.5 * a + .5 * r.uniform(0, 1, len(ys)) ** 2); on = np.repeat(r.random(len(ys) // 9 + 1) > gap, 9)
         for j in range(len(ys) - 1):
             if not on[j]: continue
             y0, y1 = ys[j], ys[j + 1]; x0, x1 = (shore(line, q) + s * back for q in (y0, y1)); t = bit(x0, y0, 12.0)
             if back > 20 and len(tree.query(Point(x0, y0), "within")): continue
-            f = np.array([y1 - y0, -(x1 - x0)]); f = f / np.hypot(*f) * (1 if s < 0 else -1); rows = ((0, 0.0, .1), (1.6, .55, .5), (-2.5, 1.0, .95)); u = y0
+            f = np.array([y1 - y0, -(x1 - x0)]); f = f / np.hypot(*f) * (1 if s < 0 else -1); rows = ((0, 0.0, -.3), (1.6, .55, .1), (-1.5, 1.0, .75)); u = y0
             for (o0, z0, n0), (o1, z1, n1) in zip(rows, rows[1:]):
                 q = [(x0 + f[0] * o0, y0 + f[1] * o0, hs[j] * z0), (x1 + f[0] * o0, y1 + f[1] * o0, hs[j + 1] * z0), (x1 + f[0] * o1, y1 + f[1] * o1, hs[j + 1] * z1), (x0 + f[0] * o1, y0 + f[1] * o1, hs[j] * z1)]
                 N = [(f[0] * (1 - k), f[1] * (1 - k), k) for k in (n0, n0, n1, n1)]; T = [(u, q[0][2]), (u + 5, q[1][2]), (u + 5, q[2][2]), (u, q[3][2])]
@@ -371,7 +376,7 @@ def facades():
         a = h2(unit, f, s); col, g = glass(np.floor(x / 1.33), f, s + 2); put(im, m, col * .55, g * .42)
         put(im, m & (h2(np.floor(x / 1.33), f, s + 3) > .62), grey(.10 + .05 * a, (1.0, .97, .92)), 0.05)                       # wall piece or drawn curtain in the shade
         put(im, m & (fy > 2.72), (.045, .046, .048), 0.0)                                                                        # under the next slab
-        put(im, m & (fy < 1.38), grey(.135 + .03 * a, (.86, 1.0, 1.05)), .34); put(im, m & (np.abs(fy - 1.38) < .05), (.42, .43, .44), 0.0); put(im, m & (fy < .34), (.62, .61, .59), 0.0)
+        put(im, m & (fy < 1.38), grey(.20 + .04 * a, (.90, 1.0, 1.04)), .30); put(im, m & (np.abs(fy - 1.38) < .05), (.42, .43, .44), 0.0); put(im, m & (fy < .34), (.62, .61, .59), 0.0)
     fy, f = y % 3.2, np.floor(y / 3.2)
     # 2 slab after slab over the whole front, party walls every 8 m
     im = new(.6); balcony(im, np.ones((R, R), bool), fy, np.floor(x / 8), f, 21); put(im, ((x % 8) < .32) & (fy > .34), (.24, .235, .23), 0.0); out.append(im)
@@ -401,7 +406,7 @@ def facades():
     rng = np.random.default_rng(7); n = np.zeros((R, R), np.float32)
     for k, a in ((8, .30), (16, .30), (40, .25), (100, .15)):
         q = np.pad(rng.random((k, k)), ((0, 1), (0, 1)), "wrap"); n += a * np.asarray(Image.fromarray(q.astype(np.float32)).resize((R + R // k, R + R // k), Image.BICUBIC))[:R, :R]
-    s = np.clip((n - .3) / .45, 0, 1); out.append(np.dstack([.012 + .062 * s, .022 + .085 * s, .008 + .026 * s, np.zeros_like(s)]).astype(np.float32))
+    s = np.clip((n - .3) / .45, 0, 1); out.append(np.dstack([.006 + .034 * s ** 1.6, .012 + .046 * s ** 1.6, .005 + .015 * s ** 1.6, np.zeros_like(s)]).astype(np.float32))
     # rain streaks and old paint on the walls: slow, weak, never on the glass
     st = np.repeat(np.asarray(Image.fromarray(np.random.default_rng(9).random((8, 96)).astype(np.float32)).resize((R, R), Image.BICUBIC))[None], 1, 0)[0]
     for k in (2, 3, 4, 5, 6, 7, 8, 10): out[k][..., :3] *= (1.04 - .17 * st * (1 - out[k][..., 3]))[..., None]

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Stills and a shimmer count, one process:   Tools/draw --path Runtime/skyline -s res://shot.gd -- <outdir> <w> <h>
-##   SHOTS=km06-day,bay-night   only these      WARM=18   frames before each still      FLICKER=24   drive 24 frames at 25 m/s instead and count pixels that jump and return
+##   SHOTS=km06-day,bay-night   only these      WARM=18   frames before each still      FLICKER=12 FSHOTS=km06-day   afterwards drive 12 frames at 25 m/s without any smoothing and count pixels that jump and return
 ## The far city, the sky and the air of the light rig, a plain bay and a plain road: nothing else of Miami is here.
 const PLACES := {                                    # eye and target, Godot metres: the chase camera on the set drive
 	"km04": [Vector3(1218.4, 3.3, 521.5), Vector3(1208.8, 2.5, 521.1)],
@@ -11,7 +11,7 @@ const PLACES := {                                    # eye and target, Godot met
 const HOURS := {"day": 10.0, "low": 16.9, "dusk": 17.95, "night": 21.0}
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0] if a.size() > 0 else "/tmp"; root.size = Vector2i(int(a[1]) if a.size() > 1 else 1920, int(a[2]) if a.size() > 2 else 1080)
-	var count := int(OS.get_environment("FLICKER")); root.msaa_3d = Viewport.MSAA_DISABLED if count else Viewport.MSAA_2X
+	var count := int(OS.get_environment("FLICKER")); root.msaa_3d = Viewport.MSAA_2X; DisplayServer.window_set_size(root.size)
 	DirAccess.make_dir_recursive_absolute(out); var sky: Node3D = load("res://skyline.gd").new(); root.add_child(sky)
 	if not sky.setup(null): print("FAIL setup"); quit(1); return
 	var rig := P992Light.new(); rig.quality = "test" if OS.get_environment("Q") == "" else OS.get_environment("Q"); root.add_child(rig)
@@ -20,13 +20,14 @@ func _init() -> void:
 	_box(Vector3(0, .47, 0), Vector3(26000, 1.36, 26000), _mat(Color(.05, .08, .09), .22)); var road := _box(Vector3.ZERO, Vector3(16, .18, 42), _mat(Color(.22, .22, .21), .86))
 	var cam := Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = .15; cam.far = 14000.0; root.add_child(cam); cam.make_current(); await process_frame
 	var warm := int(OS.get_environment("WARM")) if OS.has_environment("WARM") else 14; var only := OS.get_environment("SHOTS")
-	for place: String in PLACES: for when: String in HOURS:
+	for stage in (2 if count else 1): for place: String in PLACES: for when: String in HOURS:
+		if stage: only = OS.get_environment("FSHOTS"); root.msaa_3d = Viewport.MSAA_DISABLED
 		if only != "" and not ("%s-%s" % [place, when]) in only.split(","): continue
 		var eye: Vector3 = PLACES[place][0]; var at: Vector3 = PLACES[place][1]; cam.fov = 17.0 if place == "tele" else 54.0; cam.look_at_from_position(eye, at)
 		var fwd := Vector3(at.x - eye.x, 0, at.z - eye.z).normalized(); road.position = Vector3(eye.x, eye.y - 1.75, eye.z) + fwd * 20.0; road.basis = Basis.looking_at(fwd)
 		rig.set_time({"year": 2026, "month": 12, "day": 25}, HOURS[when]); rig.utc = -1.0; rig.set_weather("clear", 0.0); rig.snap()
 		for i in warm: _tell(rig, sky, 4.0 + i * .033); await process_frame
-		if count == 0: await _save(out.path_join("%s-%s.jpg" % [place, when])); print(place, "-", when, " sun ", snappedf(rig.state.sun_dir.y, .001), " ev ", snappedf(rig.ev, .01)); continue
+		if stage == 0: await _save(out.path_join("%s-%s.jpg" % [place, when])); print(place, "-", when, " sun ", snappedf(rig.state.sun_dir.y, .001), " ev ", snappedf(rig.ev, .01)); continue
 		var last: Image; var prev: Image; var jump := 0; var all := 0
 		for i in count:
 			cam.look_at_from_position(eye + fwd * i * .83, at + fwd * i * .83); _tell(rig, sky, 4.0); await process_frame; await RenderingServer.frame_post_draw
