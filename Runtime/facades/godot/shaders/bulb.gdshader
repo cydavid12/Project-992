@@ -7,7 +7,7 @@ global uniform float p992_night;
 varying float k_core; varying float c_uv; varying float k_halo;
 void vertex() {
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX - vec3(UV.x, 0.0, UV.y) * 0.001, 1.0);
-	float px = UV2.x * PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-v.z, 0.05);      // halo radius in pixels
+	float px = UV2.x * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(-v.z, 0.05);      // halo radius in pixels
 	float big = max(px, 2.0); float core = 0.16 * px; float ce = max(core, 0.75);
 	k_core = (core * core) / (ce * ce); c_uv = ce / big; k_halo = (px * px) / (big * big);
 	v.xyz *= 1.0 - 0.07 / max(length(v.xyz), 0.2);      // a little towards the eye along the line of sight (the point stays on its bead), so the trunk behind does not cut the halo
