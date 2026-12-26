@@ -744,3 +744,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged and tested: people second part (c702a9d: 13 of 13 street shows awake on the real places, joggers, 7 % children), weather 69bfbd6 (weather_play 9 kinds, 0 faults in the merged app), water 2aff2d0. run 268, all_scripts 176, crowd 10.
 - **A second city build stopped at murals_a.png** (the mural step links its own copy): cured (96907ab). Full build from 96907ab runs here since 10:31.
 - Memory: a whole-city picture takes 9 to 11 GB here; only one at a time (workers have oom_score_adj 700).
+
+### 26 Dec 2026, 10:38 UTC
+- Merged **night** ab02bea: lamps are lit with the next picture (before: only every 45th, so 1.5 s of dark at the start and probably whenever a tile changed level), beam edge soft, moon and sky light things nearly neutral. Seen in the real city at km 1.2: road and car lit. run 269, all_scripts 177, steady 100, holiday 42: 0 failed.
