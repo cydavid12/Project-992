@@ -3,6 +3,8 @@
 Every link used to build its own slab between its own two walls. Where two slabs overlap, one's wall stood across the other's lanes; where the lane count changes the edge jumped sideways and left a hole.
 """
 import math
+import os
+import sys
 
 import numpy as np
 import shapely
@@ -14,6 +16,9 @@ from shapely.strtree import STRtree
 import wg_bridge
 import wg_common as C
 from wg_bridge import SLAB
+
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import lane_uv                                                             # noqa: E402  rt/streets
 
 LEVEL = .6                                 # a lane this close in height to the foot of a parapet lies on the same surface
 NEAR, SAME = 8.0, .9                       # metres to the side and in height within which two decks influence each other
@@ -433,9 +438,8 @@ class Decks:
         for e, sg in ((0, -1), (-1, 1)):                                      # 16 cm into the next piece: where the road bends at a joint a hairline would stay open
             X[e] += sg * .16 * l.t[e]
         Q = np.stack([X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]], 2).reshape(-1, 4, 2)
-        S = np.stack([np.repeat(st[:-1], n), np.repeat(st[1:], n)], 1)
         own = np.repeat(mine(c), n)
-        Q, S, W = Q[own], S[own], np.stack([U[:-1, :-1], U[:-1, 1:], U[1:, 1:], U[1:, :-1]], 2).reshape(-1, 4)[own]
+        Q = Q[own]
         g = shapely.polygons(np.concatenate([Q, Q[:, :1]], 1))
         area = lambda a, b, c: (Q[:, b, 0] - Q[:, a, 0]) * (Q[:, c, 1] - Q[:, a, 1]) - (Q[:, c, 0] - Q[:, a, 0]) * (Q[:, b, 1] - Q[:, a, 1])
         sound = (area(0, 1, 2) > 0) & (area(0, 2, 3) > 0)                    # in the inside of a tight bend a cell can fold over
@@ -448,15 +452,16 @@ class Decks:
         d = np.repeat(d / np.maximum(np.hypot(*d.T), 1e-9)[:, None], n, 0)[own]
         d2 = np.c_[d[:, 0], -d[:, 1]]
         z = self.z(i, Q.reshape(-1, 2)).reshape(-1, 4)
-        uv = np.stack([W, np.stack([S[:, 0], S[:, 0], S[:, 1], S[:, 1]], 1)], 2)
         if whole.any():
-            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[whole], uv=uv[whole], uv2=d2[whole])
+            uv, k = lane_uv.on_link(self.g, l, Q[whole])
+            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[whole], uv=uv, uv2=d2[whole][:, None] * (1 + k[..., None]))
         from wg_ground import ear
         for k in np.nonzero(~whole)[0]:
             for q in polygons(shapely.intersection(g[k] if sound[k] else g[k].convex_hull, self.region[i])):
                 v, f = ear(q)
                 if len(f):
-                    m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=v, uv2=d2[k])
+                    uv, w = lane_uv.on_link(self.g, l, v[None])
+                    m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=uv[0], uv2=d2[k] * (1 + w[0][:, None]))
         wg_bridge.under(self, m, i, mine, lod)
 
     def _plate(self, m, k, mine):
@@ -476,7 +481,7 @@ class Decks:
                 if len(f):
                     z = self.fill_z(own, v)
                     h = l.heading(float(self._along(i, v[:1])[0]))
-                    m.add("road_concrete", np.c_[v, z - .003], f, uv=v, uv2=(h[0], -h[1]))
+                    m.add("road_concrete", np.c_[v, z - .003], f, uv=lane_uv.on_link(self.g, l, v[None])[0][0], uv2=(h[0], -h[1]))
                     m.add("concrete", np.c_[v, z - SLAB], f[:, ::-1], uv=v)
 
     def paint(self, m, p, col, l):
@@ -488,4 +493,5 @@ class Decks:
         for q in polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3):
             v, f = ear(q)
             if len(f):
-                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=(*col, 1))
+                uv, w = lane_uv.on_link(self.g, l, v[None])
+                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=uv[0], uv2=np.c_[1 + w[0], 0 * w[0]], col=(*col, 1))

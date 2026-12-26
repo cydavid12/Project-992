@@ -22,6 +22,7 @@ import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
 import steady                                                              # noqa: E402  rt/streets
+import lane_uv                                                             # noqa: E402  rt/streets
 import street_paint                                                        # noqa: E402  rt/streets
 
 G = 8.0                                   # lattice, metres; 256 / 8 = 32 cells per tile
@@ -637,8 +638,9 @@ class Ground:
                 a = self.grain(xy)
                 uv = np.stack([xy[:, 0] * np.cos(a) + xy[:, 1] * np.sin(a), -xy[:, 0] * np.sin(a) + xy[:, 1] * np.cos(a)], 1)
                 if k in ("road", "slab", "shoulder"):            # soup: every triangle keeps its own lane direction
-                    xy, z, uv, n = xy[f].reshape(-1, 2), z[f].ravel(), uv[f].reshape(-1, 2), self.normal(xy)[f].reshape(-1, 3)
-                    m.add(self.MAT[k], np.c_[xy, z], np.arange(len(xy)).reshape(-1, 3), n=n, uv=uv, uv2=self.lane_dir(xy))
+                    xy, z, n = xy[f].reshape(-1, 2), z[f].ravel(), self.normal(xy)[f].reshape(-1, 3)
+                    uv, uv2 = lane_uv.ground(self, xy)
+                    m.add(self.MAT[k], np.c_[xy, z], np.arange(len(xy)).reshape(-1, 3), n=n, uv=uv, uv2=uv2)
                     continue
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
@@ -808,7 +810,9 @@ class Ground:
             return self.deck_paint(m, g, col, link)
         xy, f = self.drape(g)
         if len(f):
-            m.add("paint", np.c_[xy, self.H(xy) + MARK], f, n=np.tile([0, 0, 1.], (len(xy), 1)), uv=xy, col=(*col, 1 - wear))
+            xy = xy[f].reshape(-1, 2)
+            uv, uv2 = lane_uv.ground(self, xy)                   # the paint wears where the tyres run
+            m.add("paint", np.c_[xy, self.H(xy) + MARK], np.arange(len(xy)).reshape(-1, 3), n=np.tile([0, 0, 1.], (len(xy), 1)), uv=uv, uv2=uv2, col=(*col, 1 - wear))
 
     def deck_paint(self, m, g, col, l):
         if self.deck:
@@ -1132,7 +1136,11 @@ class Ground:
                     n = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
                     mid = l.at((st[:-1] + st[1:]) / 2 + .5) - l.at((st[:-1] + st[1:]) / 2 - .5)
                     mid = mid / np.maximum(np.hypot(*mid.T), 1e-9)[:, None]
-                    m.quads(mat, q, n=None, uv=uv, uv2=np.c_[mid[:, 0], -mid[:, 1]][own] if mat == "road_concrete" else None)
+                    uv2 = None
+                    if mat == "road_concrete" and len(q):
+                        uv, k = lane_uv.on_link(self, l, q[..., :2])
+                        uv2 = np.c_[mid[:, 0], -mid[:, 1]][own][:, None] * (1 + k[..., None])
+                    m.quads(mat, q, n=None, uv=uv, uv2=uv2)
             if self.by_scan:                                     # closed ends of the parapets
                 for k, on in ((0, own[0]), (-1, own[-1])):
                     for (mat, pts) in prof[4:] if on else ():

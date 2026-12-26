@@ -19,6 +19,7 @@ var _main: Node
 var _code := ""
 
 func _dir() -> String:
+	if FileAccess.file_exists("res://skyline/pack.bin"): return "res://skyline"      # plugged into the app; the only way inside an exported one
 	if FileAccess.file_exists("res://pack.bin"): return ProjectSettings.globalize_path("res://")
 	return ProjectSettings.globalize_path("res://").path_join("../skyline")
 
@@ -32,7 +33,9 @@ func setup(main: Node = null) -> bool:
 	_mat = ShaderMaterial.new(); _mat.shader = sh
 	var images: Array[Image] = []
 	for i in 8:
-		var im := Image.load_from_file(dir.path_join("tex/%d.png" % i))
+		var file := dir.path_join("tex/%d.png" % i); var im: Image = null
+		if ResourceLoader.exists(file, "Texture2D"): im = (load(file) as Texture2D).get_image()      # an exported app holds the imported picture, not the PNG
+		elif FileAccess.file_exists(file): im = Image.load_from_file(file)
 		if im == null: push_warning("skyline: texture %d" % i); return false
 		im.generate_mipmaps(); images.append(im)
 	var arr := Texture2DArray.new()
