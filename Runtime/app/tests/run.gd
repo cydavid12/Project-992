@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _car_weather()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
