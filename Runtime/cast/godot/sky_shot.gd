@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var arg := {}; for a in OS.get_cmdline_user_args(): arg[a.get_slice("=", 0).trim_prefix("--")] = a.substr(a.find("=") + 1)
 	var plan := preload("res://cast/sky_plan.gd"); var m := Fake.new(); m.rig = SkyRig.new(); m.cam = ChaseCamera.new(); m.rig.quality = arg.get("quality", "low"); root.add_child(m); m.add_child(m.rig); m.add_child(m.cam); m.cam.current = true
 	m.ocean = (load("res://ocean/ocean.tscn") as PackedScene).instantiate(); m.add_child(m.ocean)
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")); code.reload(); var far: Node3D = code.new(); m.add_child(far); far.setup(m); far.follow(m.origin, {}, 1.0)
+	var far: Node3D = load("res://skyline/skyline.gd").new(); m.add_child(far); far.setup(m); far.follow(m.origin, {}, 1.0)
 	var road := Node3D.new(); m.add_child(road); _road(road); var sky := CastHeavens.new(); sky.main = m; m.add_child(sky); var env: Environment = m.rig.env; env.tonemap_mode = Environment.TONE_MAPPER_AGX if arg.has("agx") else env.tonemap_mode; env.ssr_enabled = true
 	for line in (FileAccess.get_file_as_string(arg.shots.substr(1)) if arg.shots.begins_with("@") else arg.shots).replace("\n", " ").split(" ", false):      # --shots=@file: one shot a line
 		var q: PackedStringArray = line.split(","); var o := {}; for x in q.slice(7): o[x.get_slice("=", 0)] = x.get_slice("=", 1)

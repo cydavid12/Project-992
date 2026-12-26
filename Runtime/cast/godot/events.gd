@@ -583,7 +583,7 @@ func _open_sky(s: Dictionary) -> String:
 	if s.f == "rainbow":
 		var sun: Vector3 = ctx.get("sun", Vector3(0.2, 0.3, 0.9))
 		if sun.y < 0.04 or sun.y > 0.6: return "wait" ## do not start a bow the sky show would kill at once
-	if s.f == "fireworks" and ctx.slug == "miami": return "heavens.gd runs it by the calendar"
+	if s.f == "fireworks" and ctx.slug == "miami" and (String(s.id).begins_with("new_year") or CastHeavens.Plan.show_time(ctx.now) >= -0.5): return "heavens.gd runs it by the calendar"
 	if s.f != "rocket" and not s.get("day", false) and ctx.night < 0.25: return "too light"
 	var n: Node3D = load("res://cast/skyshow.gd").new(); add_child(n); s.nodes.append(n); s.n = n; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.4, 0.4)); n.start(s, out, ctx); return ""
 func _run_sky(s: Dictionary, delta: float, _t: Array) -> bool: return s.n.run(s.t, delta, ctx, self) and ctx.now < float(s.e.t1) + 4.0

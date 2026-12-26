@@ -59,7 +59,6 @@
 {"id":"heat_lightning","place":"miami","rarity":"uncommon","seconds":60,"near":2000,"far":6500,"hours":[20,5],"months":[5,6,7,8,9,10]},
 {"id":"black_car_again","place":"miami","rarity":"uncommon","seconds":10,"near":5,"far":200,"requires":"armoured-car"},
 {"id":"partial_rainbow","place":"miami","rarity":"rare","seconds":90,"near":800,"far":4000,"hours":[7,19],"after_rain":true,"sun":[4,38]},
-{"id":"drone_show","place":"miami","rarity":"uncommon","seconds":110,"near":800,"far":1500,"hours":[19,23.5],"weather":["clear","broken-cloud","overcast"],"dates":["12-03","12-04","12-05","12-06","12-07","12-30","12-31","01-01","07-03","07-04","02-14","03-14","03-21"]},
 {"id":"dolphins","place":"miami","rarity":"rare","seconds":25,"near":60,"far":300,"road":"waterfront","hours":[7,19],"metres":[[2560,2600],[3400,7900],[7620,18780],[18980,25620]]},
 {"id":"waterspout","place":"miami","rarity":"rare","seconds":120,"near":1600,"far":4200,"hours":[7,19],"weather":["storm","rain","heavy-rain","broken-cloud"],"months":[5,6,7,8,9]},
 {"id":"boat_aground","place":"miami","rarity":"rare","seconds":40,"near":80,"far":400,"road":"waterfront","metres":[[3650,7900],[21500,25500]],"tags":["crash"]},

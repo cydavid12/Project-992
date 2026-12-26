@@ -4,14 +4,15 @@ class_name CastHeavens extends Node3D
 const Plan := preload("res://cast/sky_plan.gd")
 const BRIGHT := 13.0                                         # brightest picture value of a single light; more only feeds the glow
 var main: Node
-var storm := Storm.new(); var works := Fireworks.new(); var bow := Bow.new(); var planes := Aircraft.new(); var fans := Fans.new()
+var storm := Storm.new(); var works := Fireworks.new(); var bow := Bow.new(); var planes := Aircraft.new(); var fans := Fans.new(); var far := FarStorm.new()
 var bow_for := 0.0                                           # an event asks for a rainbow for so many more seconds
+var far_for := 0.0; var far_to := Vector3.FORWARD            # the same for a storm far away, in this direction
 var flash := DirectionalLight3D.new()                        # one light for everything that flashes; it exists only while something does
 var _t := 0.0; var _heard: Array = []; var _dir := Vector3.ZERO; var _lux := Vector3.ZERO; var _planet_day := -1; var _rained := 1e9; var _sky_lit := false; var _last := -1.0
 
 func _init() -> void:
 	name = "Heavens"; add_to_group("heavens"); flash.shadow_enabled = false; flash.visible = false; flash.light_volumetric_fog_energy = 0.0; flash.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; flash.light_angular_distance = 4.0
-	for n: Node3D in [flash, storm, works, bow, planes, fans]: add_child(n)
+	for n: Node3D in [flash, storm, works, bow, planes, fans, far]: add_child(n)
 
 ## Sounds that arrive now: [[id, gain]]. Light is seen at once, thunder and bangs travel at 343 m/s.
 func due() -> Array:
@@ -20,7 +21,7 @@ func due() -> Array:
 func hear(after: float, id: String, gain: float) -> void: if _heard.size() < 24: _heard.append([_t + after, id, gain])
 ## Light on the street from direction `to` (towards the source), lux.
 func lit(to: Vector3, lux: Vector3) -> void: _dir += to * lux.length(); _lux += lux
-func clear() -> void: storm.clear(); works.clear(); _heard = []; _rained = 1e9; bow.power = 0.0; _planet_day = -1
+func clear() -> void: storm.clear(); works.clear(); far.stop(); _heard = []; _rained = 1e9; bow.power = 0.0; _planet_day = -1
 
 func step(delta: float, c: Dictionary) -> void:
 	_t += delta; _dir = Vector3.ZERO; _lux = Vector3.ZERO; var rig: Object = main.rig if main else null; if rig == null: return
@@ -30,6 +31,10 @@ func step(delta: float, c: Dictionary) -> void:
 	_rained = 0.0 if c.rain > 0.12 else _rained + delta; bow_for = maxf(0.0, bow_for - delta)
 	var shower: bool = _rained < 720.0 and c.rain < 0.45 and Plan.dice(int(float(c.now) / 3600.0) % 1000003, 31) < 0.6
 	bow.step(delta, c, shower or bow_for > 0.0)
+	far_for = maxf(0.0, far_for - delta); var heat := Plan.heat(c.now) if c.miami and far_for <= 0.0 and c.rain < 0.05 and rig.sun_dir.y < -0.09 else {}
+	if far_for > 0.0: far.step(delta, c, far_to, 0.5, 5.0)
+	elif not heat.is_empty(): far.step(delta, c, heat.to, 3.0, 14.0)
+	elif far.on: far.stop()
 	flash.visible = _lux.length() * c.open > 0.02
 	if flash.visible:
 		var top := maxf(_lux.x, maxf(_lux.y, _lux.z)); flash.light_color = Color(_lux.x / top, _lux.y / top, _lux.z / top).linear_to_srgb()
@@ -37,7 +42,7 @@ func step(delta: float, c: Dictionary) -> void:
 		else: flash.light_energy = top * c.open * c.k / PI
 		flash.layers = P992Light.LAYER_EYE; flash.global_basis = Basis.looking_at(-_dir.normalized(), Vector3.UP if absf(_dir.normalized().y) < 0.98 else Vector3.RIGHT)      # LAYER_EYE: a probe drawn during a flash would keep it for minutes
 	if storm.now_lit > 0.001 or _sky_lit:
-		_sky_lit = storm.now_lit > 0.001; var deck: float = rig.sky_klux.y / PI; var b: float = storm.now_lit * (0.05 + 0.5 * deck)      # kcd/m2 in the middle of the lit cloud
+		_sky_lit = storm.now_lit > 0.001; var deck: float = rig.sky_klux.y / PI; var b: float = storm.now_lit * (0.05 + 0.5 * deck) if _sky_lit else 0.0      # kcd/m2 in the middle of the lit cloud
 		rig.sky_mat.set_shader_parameter("flash", Vector3(0.80, 0.86, 1.0) * b); rig.sky_mat.set_shader_parameter("flash_dir", Vector4(storm.to.x, storm.to.y, storm.to.z, storm.wide))
 		var veil := storm.now_lit * storm.veil * 0.03 * PI; rig.air.esky += Color(veil * 0.80, veil * 0.86, veil, 0.0)                    # the rain in the air lights up with it (the rig writes esky afresh every frame)
 	if int(float(c.now) / 86400.0) != _planet_day and rig.utc >= 0.0: _planet_day = int(float(c.now) / 86400.0); _planets(rig)
@@ -127,7 +132,7 @@ class Fireworks extends Node3D:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _mesh(); mm.instance_count = MOST; mm.visible_instance_count = 0; shells.multimesh = mm
 		shells.material_override = CastHeavens.shaded("shell"); shells.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shells.custom_aabb = AABB(Vector3.ONE * -12000.0, Vector3.ONE * 24000.0); add_child(shells)
 		dots = CastFx.Points.new(MOST * 3); smoke = CastFx.Points.new(14); smoke.material_override.set_shader_parameter("dot", CastFx.puff_texture()); add_child(dots); add_child(smoke); visible = false
-	func clear() -> void: live = []; puffs = []; _beat = {}; _town = -1; visible = false
+	func clear() -> void: live = []; puffs = []; own = []; _beat = {}; _town = -1; visible = false
 	static func _mesh() -> ArrayMesh:
 		var v := PackedVector3Array(); var x := PackedInt32Array(); const AT := [0.0, 0.12, 0.3, 0.55, 1.0]
 		for k in 120:
@@ -136,6 +141,8 @@ class Fireworks extends Node3D:
 				if s > 0: for q: int in [-2, -1, 0, -1, 1, 0]: x.append(n + q)
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 
+	## A private display that begins now.
+	func fire(at: Vector3, across: Vector3, r: float, length: float) -> void: _beat.erase(9); own = [{"which": 9, "t": 0.0, "length": length, "at": at, "across": across, "r": r}]
 	## at: world place under the display, across: unit vector along which the shells spread
 	func _public(which: int, t: float, length: float, at: Vector3, across: Vector3, r: float) -> void:
 		var i := int(t / CastHeavens.Plan.SLOT) + 2; var from: int = _beat.get(which, i - 6)      # begun in the middle: what already burns is there at once
@@ -163,7 +170,8 @@ class Fireworks extends Node3D:
 				if D.call(1) < busy * 0.9:
 					var f := Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, D.call(2) * 1.5 - 0.75); var p: Vector3 = here + f * exp(lerpf(log(420.0), log(3800.0), D.call(3))); var y: float = c.y + 48.0 + 75.0 * D.call(4)
 					_add(Vector3(p.x, y, p.z), _clock + 1.0, 16.0 + 24.0 * D.call(5), [0, 0, 1, 5, 6, 2][int(D.call(6) * 6.0)], HUES[int(D.call(7) * 6.0)], false, D.call(8) * 90.0)
-		for q: Dictionary in own: _public(q.which, q.t, q.length, q.at, q.across, q.r); q.t += delta        # events of other places
+		for q: Dictionary in own: _public(q.which, q.t, q.length, q.at, q.across, q.r); q.t += delta        # small ones: a wedding, a game, other places
+		own = own.filter(func(q: Dictionary) -> bool: return q.t < q.length + 1.0)
 		live = live.filter(func(q: Dictionary) -> bool: return _clock - float(q.born) < 5.4); visible = not live.is_empty() or not puffs.is_empty(); if not visible: return
 		var f := Vector3(c.fwd.x, 0, c.fwd.y); var n := 0; var m := 0; var mm := shells.multimesh; var glow := Vector3.ZERO; var base := 170.0 * float(c.k)
 		live.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.p.distance_squared_to(here) / (a.r * a.r) < b.p.distance_squared_to(here) / (b.r * b.r))
@@ -256,11 +264,18 @@ class Fans extends Node3D:
 			var l := Vector3(1.0, 0.62, 0.42) * sky.y / PI * 1000.0 * float(c.k) * e * (0.55 if i == 0 else 0.28); m.material_override.set_shader_parameter("light", l); m.material_override.set_shader_parameter("middle", d); m.material_override.set_shader_parameter("phase", fposmod(float(c.now) * 0.004, 31.0))
 
 # ---------------------------------------------------------------- a storm far away
-## Heat lightning: a thunderhead on the horizon that shows only when it flashes inside. No sound.
+## Heat lightning: a thunderhead below the horizon's haze, 50 km off, that shows only when it flashes inside. No sound reaches this far.
 class FarStorm extends MeshInstance3D:
-	var _r := RandomNumberGenerator.new(); var _s: Array = []; var _t := 0.0; var _wait := 0.8; var _dir := Vector3.FORWARD
-	func start(d: Vector3, seed_: int) -> void:
-		_r.seed = seed_; _dir = d; var q := QuadMesh.new(); q.size = Vector2(5200.0, 1500.0); mesh = q; material_override = CastHeavens.shaded("far_storm", {"seed": float(seed_ % 89)}); cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0)
-	func step(delta: float, c: Dictionary, k: float, haze: float) -> void:
-		_t += delta; if _s.is_empty() or _t > float(_s[-1][0]) + _wait: _s = CastHeavens.Plan.strokes(_r, false); _t = 0.0; _wait = 0.9 + _r.randf_range(0.5, 5.0); material_override.set_shader_parameter("from", Vector2(_r.randf_range(0.28, 0.72), _r.randf_range(0.2, 0.62)))
-		var e := CastHeavens.Plan.glow(_s, _t); visible = e > 0.004; look_at_from_position(c.eye + _dir * 11000.0 + Vector3(0, 660, 0), c.eye + Vector3(0, 660, 0), Vector3.UP); rotate_object_local(Vector3.UP, PI); material_override.set_shader_parameter("light", Vector3(1.0, 0.86, 0.74) * e * minf(60.0 * k, 5.0) * exp(-6000.0 * haze))
+	var on := false; var _r := RandomNumberGenerator.new(); var _s: Array = []; var _t := 0.0; var _wait := 0.8; var _mat: ShaderMaterial
+	func _init() -> void: cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0); visible = false
+	func stop() -> void: on = false; visible = false; _s = []
+	func step(delta: float, c: Dictionary, to: Vector3, least: float, most: float) -> void:
+		if not on:
+			on = true; _r.seed = int(float(c.now) / 3600.0); _t = 0.0; _wait = 0.8
+			if _mat == null: var q := QuadMesh.new(); q.size = Vector2(5200.0, 1500.0); mesh = q; _mat = CastHeavens.shaded("far_storm"); material_override = _mat
+			_mat.set_shader_parameter("seed", _r.randf() * 89.0)
+		_t += delta
+		if _t > (float(_s[-1][0]) if not _s.is_empty() else 0.0) + _wait: _s = CastHeavens.Plan.strokes(_r, false); _t = 0.0; _wait = 0.9 + _r.randf_range(least, most); _mat.set_shader_parameter("from", Vector2(_r.randf_range(0.28, 0.72), _r.randf_range(0.2, 0.62)))
+		var e := CastHeavens.Plan.glow(_s, _t); visible = e > 0.004; if not visible: return
+		var at: Vector3 = c.eye + to * 11000.0 + Vector3(0, 660, 0); look_at_from_position(at, c.eye + Vector3(0, 660, 0), Vector3.UP); rotate_object_local(Vector3.UP, PI)
+		_mat.set_shader_parameter("light", Vector3(1.0, 0.86, 0.74) * e * minf(60.0 * float(c.k), 5.0) * exp(-6000.0 * float(c.haze)))

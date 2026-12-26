@@ -41,15 +41,15 @@ static func backyard(local: float) -> float:
 ## The shells that open in beat `i` of a display of `length` seconds: [{t (seconds into the display), side, up (0..1), type, hue (0..5), size (0..1)}]
 static func beat(i: int, length: float, which: int) -> Array:
 	var t := i * SLOT; var out := []; if t < 0.0 or t > length - 3.0: return out
-	var left := length - t; var swell := 0.5 + 0.5 * sin(t * TAU / 97.0 - 1.2); var n := 1 + int(dice(i, which, 1) < 0.35 + 0.5 * swell)
-	if t < 12.0: n = 3                                          # opening
-	elif left < 48.0: n = 5                                     # finale
+	var left := length - t; var last := minf(48.0, length * 0.15); var swell := 0.5 + 0.5 * sin(t * TAU / 97.0 - 1.2); var n := 1 + int(dice(i, which, 1) < 0.35 + 0.5 * swell)
+	if t < minf(12.0, length * 0.06): n = 3                                          # opening
+	elif left < last: n = 5                                     # finale
 	elif fposmod(t, 61.0) < 3.0: n = 0                          # a breath of dark between two pictures
 	var scene := int(t / 23.0); var hue := int(dice(scene, which, 2) * 6.0); var type := int(dice(scene, which, 3) * 6.0)
 	for k in n:
 		var own := dice(i, which, 10 + k) < 0.55                  # most shells of one picture are alike
 		var y := type if own else int(dice(i, which, 20 + k) * 6.0)
-		if left < 48.0: y = [CHRYSANTHEMUM, WILLOW, PEONY, SALUTE, GLITTER][int(dice(i, which, 30 + k) * 5.0)]
+		if left < last: y = [CHRYSANTHEMUM, WILLOW, PEONY, SALUTE, GLITTER][int(dice(i, which, 30 + k) * 5.0)]
 		if left < 9.0: y = WILLOW
 		out.append({"t": t + dice(i, which, 40 + k) * SLOT, "side": dice(i, which, 50 + k) * 2.0 - 1.0, "up": dice(i, which, 60 + k), "type": y, "hue": (hue + int(dice(i, which, 70 + k) * 2.3)) % 6, "size": 0.55 + 0.45 * dice(i, which, 80 + k)})
 	return out
@@ -69,6 +69,13 @@ static func glow(s: Array, a: float) -> float:
 
 ## Seconds a flash is heard after it is seen, and which of the two recordings. 343 m/s; beyond about 16 km thunder is not heard.
 static func thunder(km: float) -> Array: return [] if km > 16.0 else [km / 0.343, "thunder_near" if km < 2.6 else "thunder_far", clampf(1.15 - km / 15.0, 0.12, 1.0)]
+
+## Heat lightning: on about half the evenings from May to October a storm stands far out over the Atlantic or, less often, over the Everglades, from dusk until past midnight. {} or {to: direction}. It drifts a few degrees in an hour.
+static func heat(local: float) -> Dictionary:
+	var noon := local - 43200.0; var day := int(floorf(noon / 86400.0)); var h := fposmod(noon, 86400.0) / 3600.0; var m: int = Time.get_datetime_dict_from_unix_time(int(floorf(noon))).month
+	if m < 5 or m > 10 or dice(day % 1000003, 53) > 0.5: return {}
+	var begin := 7.5 + 2.5 * dice(day % 1000003, 53, 1); if h < begin or h > begin + 2.0 + 3.0 * dice(day % 1000003, 53, 2): return {}
+	var az := deg_to_rad((lerpf(62.0, 140.0, dice(day % 1000003, 53, 4)) if dice(day % 1000003, 53, 3) < 0.7 else lerpf(245.0, 300.0, dice(day % 1000003, 53, 4))) + (h - begin) * 4.0); return {"to": Vector3(sin(az), 0.0, -cos(az))}
 
 # ---------------------------------------------------------------- rainbow
 ## Light of the primary and secondary bow by angle from the point opposite the sun, from rays through a drop of water (refraction by wavelength, Fresnel, the sun's width): 240 steps of 0.25 degrees, linear Rec.709, peak 1.

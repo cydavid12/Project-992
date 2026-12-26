@@ -1,16 +1,16 @@
 class_name CastSkyShow extends Node3D
 ## Lights in the sky: fireworks, a drone show, beams, meteors, a rocket far away, lightning. Everything is a function of time.
-var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var big := false; var far := 1000.0; var many := false; var storm: CastHeavens.FarStorm; var heavens: CastHeavens; var _step := 0.0
+var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var big := false; var far := 1000.0; var many := false; var heavens: CastHeavens
 const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.85, 0.30), Color(0.25, 0.45, 1.0), Color(0.95, 0.85, 0.70), Color(0.85, 0.20, 0.75)]
 
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
-	kind = s.f; out = Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
+	kind = s.f; var ahead: Vector2 = c.get("look", c.fwd); out = Vector3(ahead.x, 0, ahead.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
 	if dir == Vector3.ZERO: return
 	heavens = get_tree().get_first_node_in_group("heavens")
 	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
 		"fireworks":
-			at = Vector3(c.x, c.y, c.z) + out * clampf(r, 900.0, 2000.0); if heavens: heavens.works.own.append({"which": 9, "t": 0.0, "length": 58.0, "at": at, "across": out.cross(Vector3.UP), "r": 80.0})
+			at = Vector3(c.x, c.y, c.z) + out * clampf(r, 900.0, 2000.0); if heavens: heavens.works.fire(at, out.cross(Vector3.UP), 62.0, 58.0)
 		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 700.0, 1400.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(FLEET); add_child(pts)
 		"beam":
 			at = Vector3(c.x, 20, c.z) + out * clampf(r, 400.0, 1600.0)
@@ -25,12 +25,12 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 			for i in 4: var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.orientation = PlaneMesh.FACE_Z; q.size = Vector2(9000, 1700); q.subdivide_width = 96; m.mesh = q; var t := ShaderMaterial.new(); t.shader = load("res://cast/shaders/aurora.gdshader"); t.set_shader_parameter("seed", float(i) * 3.7); t.set_shader_parameter("crown", s.get("crown", false)); m.material_override = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0); add_child(m); beams.append(m)
 		"alpen": flash = DirectionalLight3D.new(); flash.light_color = Color(1.0, 0.36, 0.26); flash.light_energy = 0.0; flash.shadow_enabled = false; add_child(flash)
 		"rocket": pts = CastFx.Points.new(60); add_child(pts)
-		"lightning": storm = CastHeavens.FarStorm.new(); storm.start(out, int(s.e.seed)); add_child(storm)
+		"lightning": pass
 
-func run(t: float, delta: float, c: Dictionary, _ev: Node3D) -> bool:
-	_step = delta; var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); return call("_" + kind, t, c, o)
+func run(t: float, _delta: float, c: Dictionary, _ev: Node3D) -> bool:
+	var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); return call("_" + kind, t, c, o)
 
-## Fireworks of other places (Miami's own run by the calendar in heavens.gd): the display itself is drawn there.
+## Fireworks of other places (Miami's public ones run by the calendar in heavens.gd) and private ones: the display itself is drawn there.
 func _fireworks(t: float, _c: Dictionary, _o: Vector3) -> bool: return heavens != null and t < 62.0
 
 ## Own figures for the drones as strokes: [[colour, points ...], ...], metres, middle of the picture at 0, 0.
@@ -100,9 +100,10 @@ func _rocket(t: float, c: Dictionary, _o: Vector3) -> bool:
 	for k in 60: var u := maxf(t - k * 0.9 * 0.5, 0.0); pts.put(k, Vector3(c.eye) + f.call(u), 14.0 + k * 1.6, (Color(1.0, 0.72, 0.35) * 14.0 if k == 0 else Color(1.0, 0.8, 0.62) * 0.55 * pow(1.0 - k / 60.0, 2.0) * lerpf(0.35, 1.0, c.night)))
 	return t < 110.0
 
-func _lightning(t: float, c: Dictionary, _o: Vector3) -> bool:
-	if heavens: storm.step(_step, c, _nit(), 3.912 / maxf(heavens.main.rig.vis, 200.0))
-	return t < 58.0
+## The storm itself stands in heavens.gd, where the summer evenings put it by themselves too.
+func _lightning(t: float, _c: Dictionary, _o: Vector3) -> bool:
+	if heavens: heavens.far_for = 1.0; heavens.far_to = out
+	return heavens != null and t < 58.0
 
 func _moon(_t: float, c: Dictionary, _o: Vector3) -> bool: beams[0].position = Vector3(c.eye) + out.rotated(Vector3.UP, 0.12) * 8800.0 + Vector3(0, 1450.0, 0); return true
 
