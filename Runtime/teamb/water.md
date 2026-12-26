@@ -22,7 +22,10 @@ So near water by day costs up to 1 read more, beside walls up to 3 more.
 
 **Tests:** tests/run.gd 239 checks, 0 failed (six new). all_scripts 161, 0 do not load.
 
-**Seen (software renderer, made-up bay):** colours by day, glitter: `Handoff/renders/water`. **NOT seen yet:** the stronger mirroring (machine too busy to draw; bounded, it can never mirror more than the sky), night columns after it, storm, wet walls, wakes of events, puddle waves on a real road. Nothing on the Mac, no real depth map, no times.
+**Seen (software renderer, made-up bay, 768 x 432 to 960 x 540; `Handoff/renders/water`):** day with the stronger mirroring (far water lighter, waves catch the sky), low sun with glitter, dusk (water takes the colour of the horizon), wind 15 m/s with rain set (grey-green, whitecaps, foam at the shore; the sky of that picture stayed clear, and its mirror picture was the old one from dusk).
+**NOT seen:** dark night with lit windows, rain rings, wet sea walls, wakes of event boats and dolphins, puddle waves on a real road, the real depth map. Nothing on the Mac, no times. Before and after pictures are not from the same camera, except `bay_day_before` and `bay_day_step1`.
+
+**After READY, NOT TESTED:** 2d7b347 takes the mirror picture anew when the light jumps (one condition in ocean.gd) and lets check.gd show the real skyline (`props=city`). After the merge b0fc62d tests/run.gd did not load ("Wipers" not declared); it was stopped there because memory ran out, all_scripts was not run. Run the import and both tests before merging it.
 
 **Off:** in `PLACES.miami` (ocean.gd): "lift": 0.0, "mirror": false, "flow": false. Puddle waves: `on = false` in streets/ripple.gd.
 

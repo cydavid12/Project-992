@@ -20,6 +20,7 @@ func _initialize() -> void:
 	if o.get("views", "") != "": views = JSON.parse_string(FileAccess.get_file_as_string(o.views)); plain = o.duplicate(); shots = []; o.fast = "0"; _next_view()
 	if o.get("props", "0") == "1": _props()
 	if o.get("props", "0") == "bay": _bay_props()
+	if o.get("props", "0") == "city": var far: Node = (load("res://skyline/skyline.gd") as GDScript).new(); root.add_child(far); far.setup(null)      # the real skyline round the real depth map
 func _box(sz: Vector3, at: Vector3, col: Color, rough: float, emit := Color(0, 0, 0)) -> void:
 	var n := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = sz; n.mesh = b; n.position = at; var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough
 	if emit.r + emit.g + emit.b > 0.0: m.emission_enabled = true; m.emission = emit; m.emission_energy_multiplier = 6.0
