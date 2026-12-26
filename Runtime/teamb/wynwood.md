@@ -30,3 +30,18 @@ READY 026982c (origin/main merged). Works on the kept state (`P992_KEEP_STATE=1`
 - Tests: `test_deco.py` (new: read back from the pickle, no bare wall) 0 failed; `test_wynwood.py` 2896, 0 failed; `test_collins.py` 0 failed; `test_fronts.py` all ok.
 - Triangles, tiles 10_2, 10_3, 11_2, 11_3 (km 2.05 to 2.35) level 0 against the city of 11:22, before the tall windows: +5, +0, +0, +2 %.
 - NOT checked: Metal, a picture with real materials, the tall windows by eye.
+
+# Third part: the rest of the route
+READY 4e713ec (origin/main merged). Houses at km 14 to 21 are classified anew: this part needs a full build, NOT the kept state.
+Bare metres of long walls within 90 m of the drive (`bare.py`), only worldgen's houses:
+| km | 0-2 | 3 | 4 | 5-6 | 7 | 8-13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21-23 | 24-29 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 120 | 99 | 37 | 0 | 74 | 0 | 137 | 210 | 214 | 209 | 176 | 502 | 30 | 0 | 0 |
+| now | 0 | 99 | 37 | 0 | 74 | 0 | 19 | 23 | 40 | 28 | 62 | 20 | 13 | 0 | 0 |
+- Km 14 to 21: 1,478 m to 206 m of 12,900 m. Windows in every gap over 5.5 m, bands round curved fronts, wider windows on the flats, sheet sheds only when small. No murals outside km 16.5 to 19.7 any more.
+- Fault found: an upper floor on the roof beside it counted as hidden by a rounding error and got no windows (`wg_buildings.py`, one line, whole city).
+- Km 3 to 7 are left: two halls with a roller door every 9 m (km 3.9, 4.2), one villa with windows under 1 m (km 7.4).
+- Km 8 to 13 and 24 to 29: most houses there come from Runtime/facades (802 replaced) and are NOT measured; only 61 m and 1,451 m of long walls were.
+- Triangles against the city of 11:22: levels 0 and 1 at most 12 % more in any tile (counted before the last small change of window rows).
+- Tests: `test_wynwood.py` 3340 checks (new: bare walls on the test street), `test_deco.py`, `test_collins.py`, `test_shaders.gd` 108: 0 failed; `test_fronts.py` ok.
+- NOT checked: full build, app tests on this commit, Metal, a picture with real materials.
