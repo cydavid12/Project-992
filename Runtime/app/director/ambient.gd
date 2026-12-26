@@ -1,7 +1,9 @@
 extends RefCounted
 ## Trains, boats, aircraft and birds. Every position is a pure function of time and seed, so nothing is stored and nothing drifts apart after a restart.
 const Seeds := preload("seeds.gd")
-const TRAIN := {"subway": [13.0, 130.0, 300.0], "light_rail": [9.0, 40.0, 240.0], "monorail": [9.0, 24.0, 150.0], "rail": [19.0, 180.0, 900.0], "tram": [8.0, 32.0, 360.0]}   # speed, length, gap in seconds
+const TRAIN := {"subway": [13.0, 130.0, 300.0], "light_rail": [9.0, 40.0, 240.0], "monorail": [9.0, 24.0, 150.0], "rail": [19.0, 180.0, 900.0], "tram": [8.0, 32.0, 360.0], "metromover": [9.0, 24.0, 150.0], "metrorail": [13.0, 130.0, 300.0]}   # speed, length, gap in seconds
+const CAR := {"metromover": [12.4, 7.0, 1, 18.0], "metrorail": [23.2, 15.6, 4, 24.0]}            # built lines: metres per car, between its bogies, cars, seconds in a station
+const NEAR := 920.0              # metres: a train farther away is not worked out (movers.gd draws to 900)
 const ON_TRACK := ["miami"]      # places whose trains run only on what the city really built: paths/<place>.guideway.json (worldgen/wg_rail.py)
 var rails: Array = []
 var boats: Array = []
@@ -37,7 +39,69 @@ func load_file(path: String, slug: String) -> void:
 ## Lines with a built guideway or track, each point with its own height. No file: no trains.
 func _built(slug: String) -> Array:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/%s.guideway.json" % slug)) if FileAccess.file_exists("res://director/paths/%s.guideway.json" % slug) else null
-	return d.lines.map(_line) if d is Dictionary else []
+	if not d is Dictionary: return []
+	var out := []
+	for q: Dictionary in d.lines:
+		var l := _line(q); var y := PackedFloat32Array()
+		for a: Array in q.xy: y.append(a[2])
+		l.y = y; l.legs = _legs(l, q.get("stops", []), q.get("closed", false)); l.loop = bool(q.get("closed", false)) or q.name == "brickell"; out.append(l)
+	return out
+
+
+## The way of one train as [start of the leg in seconds, seconds it takes, from metre, to metre]; it stands between two legs. Lines that end where they began run without a gap: `period` seconds later the same train is back.
+func _legs(l: Dictionary, stops: Array, closed: bool) -> Array:
+	var c: Array = CAR[l.kind]; var v: float = TRAIN[l.kind][0]; var at_ := []; var t := 0.0; var out := []
+	if closed:
+		at_ = stops.duplicate()
+		while at_.size() > 1 and stops[0] + l.len - at_[-1] < 30.0: at_.pop_back()      # the station at the seam is found twice
+		at_.append(stops[0] + l.len)
+	elif l.p[0].distance_to(l.p[-1]) < 1.0:                           # turns round behind the last station: in over one track, out over the other, from the same place
+		at_ = stops.duplicate(); at_[-1] = l.len - at_[0]
+	else: at_ = [c[0] * c[2]] + stops.filter(func(s: float) -> bool: return s > 200.0 and s < l.len - 200.0) + [l.len - 1.0]
+	for i in at_.size() - 1:
+		var run: float = at_[i + 1] - at_[i]
+		if run < 30.0: continue
+		var dur := run / v + v / 0.9; out.append([t, dur, at_[i], at_[i + 1]]); t += dur + c[3]
+	l.period = t
+	return out
+
+
+## Metre of its middle (one car) or nose (several) after t seconds.
+static func _along(l: Dictionary, t: float) -> float:
+	var a := 0; var b: int = l.legs.size() - 1
+	while a < b:
+		var m := (a + b + 1) >> 1
+		if l.legs[m][0] <= t: a = m
+		else: b = m - 1
+	var q: Array = l.legs[a]
+	return q[2] + _ease(minf(t - q[0], q[1]), q[3] - q[2], TRAIN[l.kind][0], 0.9)
+
+
+## Point of a built line, x and z with the height of the running surface as y.
+static func rail_at(l: Dictionary, s: float) -> Vector3:
+	if l.loop: s = fposmod(s, l.len)
+	var ss: PackedFloat32Array = l.s; var i := clampi(ss.bsearch(s) - 1, 0, ss.size() - 2); var u := (s - ss[i]) / maxf(ss[i + 1] - ss[i], 0.01); var p: Vector2 = l.p[i].lerp(l.p[i + 1], u)
+	return Vector3(p.x, lerpf(l.y[i], l.y[i + 1], u), p.y)
+
+
+## Trains of the built lines near c: every car stands on its own two bogies on the track.
+func _on_rails(k: int, t: float, c: Vector2, hour: float, out: Array) -> void:
+	var l: Dictionary = rails[k]; var q: Array = TRAIN[l.kind]; var car: Array = CAR[l.kind]; var gap: float = q[2] * (2.5 if hour < 5.0 else 1.0); var off := Seeds.at(k, 77) * gap; var first := 0; var last := 0
+	if l.loop: last = maxi(1, roundi(l.period / gap)) - 1; gap = l.period / (last + 1)
+	else: first = floori((t - l.period - off) / gap) + 1; last = floori((t - off) / gap)
+	var look: bool = absf(t - float(l.get("seen_t", -1e9))) > 1.0 or not l.has("close")      # once a second all of them, in between only those that can be near
+	if look: l.seen_t = t; l.close = []
+	for n: int in range(first, last + 1) if look else l.close:
+		var u: float = fposmod(t - off - n * gap, l.period) if l.loop else t - off - n * gap
+		if u < 0.0 or u >= l.period: continue
+		var s := _along(l, u); var p := rail_at(l, s); var far := Vector2(p.x, p.z).distance_to(c)
+		if look and far < NEAR + 60.0: l.close.append(n)
+		if far > NEAR: continue
+		var cars := []
+		for i: int in car[2]:
+			var m: float = s - (i + 0.5) * car[0] if car[2] > 1 else s; var a := rail_at(l, m + car[1] * 0.5); var b := rail_at(l, m - car[1] * 0.5); cars.append([(a + b) * 0.5, (a - b).normalized()])
+		var d: Vector3 = cars[0][1]
+		out.append({"what": "train", "kind": l.kind, "xz": Vector2(p.x, p.z), "dir": Vector2(d.x, d.z).normalized(), "length": car[0] * car[2], "line": k, "s": s, "y": p.y, "raised": l.raised, "cars": cars, "id": k * 100000 + posmod(n, 100000)})
 
 
 func _line(r: Dictionary) -> Dictionary:
@@ -79,6 +143,9 @@ func at_time(t: float, c: Vector2, r: float, hour: float, wind: float, vis: floa
 	var out := []
 	for k in rails.size():
 		var l: Dictionary = rails[k]
+		if l.has("legs"):
+			_on_rails(k, t, c, hour, out)
+			continue
 		var q: Array = TRAIN.get(l.kind, TRAIN["rail"])
 		var gap: float = q[2] * (2.5 if hour < 5.0 else 1.0)
 		var run: float = l.len / q[0] + q[0] / 0.9

@@ -92,6 +92,10 @@ def main():
     if not a.old:
         B.own("miami").props(G, K, PR)
     W.G, W.K, W.PR, W.NEAR, W.SEEN = G, K, PR, C.path_tiles(G.D), W.load_seen("miami")
+    import wg_rail
+    if not a.old:
+        W.RAIL = wg_rail.Rail("miami", G)
+        W.RAIL.clear(PR)
     K.seen = W.SEEN[0]
     line = C.path_line(G.D)
     T = W.T

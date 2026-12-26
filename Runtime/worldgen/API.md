@@ -16,6 +16,7 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 | heights, ground classes, kerbs, paint, bridges, sea walls | `wg_ground.py` |
 | bridge decks: one surface per group of joined decks, parapets only on its real edges | `wg_decks.py` (places with laser measurements) |
 | what hangs on a deck: girders, bearings, pier caps, lamps, bascule leaves and houses | `wg_bridge.py` (called by `wg_decks.py`; bascule bridges in `districts/<slug>.json`) |
+| elevated railways, the coast railway's rails and crossings | `wg_rail.py` (layout kept in `districts/rail_<slug>.json`; tiles in the nodes `bridges` and `ground`) |
 | classes, walls, windows, balconies, roofs | `wg_buildings.py` |
 | plants: rt/nature's placement, completed and cleaned | `wg_nature.py` (`wg_plants.py` only for places with their own tree data) |
 | visibility list | `wg_seen.py` |
@@ -59,6 +60,10 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Lane direction and wear:** `UV2` of `asphalt` and `road_concrete` is the lane's direction as a unit vector in engine axes (x, z), without a sense (the corners of one triangle agree). The wear map has 0.25 m per pixel where the tile comes within 15 m of the path, else 0.5 m; channels unchanged.
 
 **Water views:** `water_views` of the district (route km, reach in metres): no plant over 0.8 m between road and water on the driver's right.
+
+## Railways
+`wg_rail.py <slug> layout` finds tracks, heights, columns, halls and masts anew (needed after a change of path, roads or houses; about two minutes), `wg_rail.py <slug> check` tests them and stops `build.sh`: no foot in a lane, on the drive or in a house, 5 m of air over every road, a guideway below every train line, no span without a column.
+Trains read `Runtime/director/paths/<slug>.guideway.json` (lines with heights and stops) and `<slug>.rails.json` (street level, heights, masts). Masts need the lanes of the road graph: `Runtime/director/tests/rail_dump.gd`, then `P992_GATES=<its file> wg_rail.py <slug> layout`. Without the variable the masts stay as they are.
 
 ## Checks
 - `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses, less than 4.9 m under a deck. `test_check.py miami 11,-2` plants faults and expects them to be found.

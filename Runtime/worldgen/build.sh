@@ -43,6 +43,8 @@ if [ "$own" = 0 ]; then
   if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
+# elevated railways: no column in a lane, 5 m of air over every road, a guideway below every train. The layout is kept in git; after a change of path or roads: wg_rail.py <slug> layout
+[ ! -f "$W/districts/rail_$slug.json" ] || python3 "$W/wg_rail.py" "$slug" check || { echo "STOP: the guideways do not fit this city: python3 $W/wg_rail.py $slug layout"; exit 1; }
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
 # the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
 if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'

@@ -12,6 +12,7 @@ const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
 const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
+const Rail := preload("rail.gd")
 const Bascule := preload("bascule.gd")
 const DENSITY := {"miami": 92, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
@@ -77,6 +78,7 @@ var _leg := []                   # [start time, free time] of the current stretc
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
 var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers.
 var solids: Solids
+var rail := Rail.new()           # trains on the level crossings of the drive
 var opening_bridges := true      # bascule bridges open now and then; false: they stay down
 var bascule: Bascule
 
@@ -170,6 +172,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.show = sim_show
 	sim.room = sim_room
 	sim.brisk = sim_brisk
+	rail.load_place(p, graph, sim)
 	bascule = Bascule.new(graph, seeds.of("bascule"), p) if opening_bridges else null
 	if bascule != null and bascule.list.is_empty():
 		bascule = null
@@ -284,6 +287,7 @@ func tick() -> void:
 	_pace(Sim.DT)
 	if bascule != null:
 		bascule.step(Sim.DT, sim)
+	rail.step(Sim.DT, local, lap, float(sky.get("hour", 12.0)))
 	sim.step()
 	if sim.jumped:
 		_tunnel()
@@ -672,6 +676,7 @@ func resync(local_time: float) -> void:
 		_enter(_first(), "wake")
 	else:
 		sim.now = local
+		rail.rest()
 		sim._drop_all(0)
 		sim.clear_others()
 		fade = gap > 120.0
@@ -737,6 +742,7 @@ func frame(delta: float, live := true) -> Dictionary:
 		"tunnel": f & Graph.TUNNEL > 0, "portal": f & (Graph.PORTAL_IN | Graph.PORTAL_OUT) > 0, "ambient": ambient.at_time(local, Vector2(me.pose.origin.x, me.pose.origin.z), 6000.0, sky.hour, weather.wind, weather.visibility)}
 	if bascule != null:
 		r.ambient.append_array(bascule.boats())
+	r.ambient.append_array(rail.shown_train(u))
 	news = []
 	fade = false
 	_last = r
@@ -771,7 +777,7 @@ func _people_now() -> Array:
 			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
-		if h.skip or sim.now < h.t0:
+		if x < 0 or h.skip or sim.now < h.t0:
 			continue
 		var l := graph.xing_lane[graph.xing0[x]]
 		var t := graph.dir(l, graph.xing_s[graph.xing0[x]])

@@ -23,6 +23,7 @@ from shapely.geometry import LineString, MultiPoint, Point
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_drive                                                            # noqa: E402
+import wg_rail                                                             # noqa: E402
 
 T = 256
 FREE, CAR, HEAD, AIR = 1.4, 1.6, 2.6, 4.2                                            # half width kept free, height of the car with air above it, free height under branches; AIR: what a kept street has. A crown lower than AIR is turned or moved, never dropped for it
@@ -126,6 +127,7 @@ def plant(R, name, x, y, z, yaw, scale, head=HEAD):
 def plants(R, slug, fix, log):
     d = os.path.join(C.ROOT, "cache", "worlds", slug, "nature")
     houses = shapely.STRtree([shapely.Polygon(b["footprint"]) for b in json.load(open(C.out(slug, "buildings.json")))["buildings"]])
+    rail = wg_rail.Rail(slug)                                              # the scan took the elevated railways for rows of trees
     for f in sorted(glob.glob(d + "/*_*.json")):
         i, j = map(int, os.path.basename(f)[:-5].split("_"))
         J = json.load(open(f))
@@ -137,6 +139,10 @@ def plants(R, slug, fix, log):
             for s in range(0, len(v), 7):
                 r = v[s:s + 7]
                 x, y, z, yaw, sc = r[0] + i * T, -(r[2] + j * T), r[1], r[3], r[4]
+                if fix and rail.J and rail.zone().contains(Point(x, y)) and rail.in_way((x, y), z + (float(points(name)[:, 1].max()) if points(name) is not None else 6.0) * sc):
+                    changed = True
+                    log.append({"what": name.split("|")[0], "how": "guideway", "path": False, "km": None, "at": [round(x, 1), round(y, 1)], "did": "dropped"})
+                    continue
                 h = plant(R, name, x, y, z, yaw, sc)
                 bad = bool(h)
                 h = h or (plant(R, name, x, y, z, yaw, sc, AIR) if fix else [])

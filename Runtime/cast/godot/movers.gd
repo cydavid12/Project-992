@@ -3,15 +3,18 @@ class_name CastMovers extends Node3D
 const LOOK := {"train": "train_metro", "boat": "boat_yacht", "aircraft": "airliner", "birds": "seabird_flock"}
 const REACH := {"train": 900.0, "boat": 2200.0, "aircraft": 9000.0, "birds": 520.0}
 const KINDS := {"commuter": "train_commuter", "metro": "train_metro", "metromover": "train_metro", "monorail": "train_metro", "freight": "train_freight", "steam": "train_steam", "tram": "tram_ghost", "ferry": "boat_ferry", "speedboat": "boat_speed", "yacht": "boat_yacht", "sail": "boat_yacht", "fishing": "boat_fishing", "ship": "boat_big_ferry", "cargo": "boat_big_ferry", "cruise": "boat_big_ferry", "motorboat": "boat_speed"}
-var _on := {}; var _t := 0.0
+var _on := {}; var _t := 0.0; var trains := CastTrains.new()
+
+func _init() -> void: add_child(trains)
 
 func clear() -> void:
 	for a: Array in _on.values(): a[0].queue_free()
-	_on = {}
+	_on = {}; trains.clear()
 
 func step(delta: float, ctx: Dictionary, list: Array) -> void:
-	_t += delta; var seen := {}
+	_t += delta; var seen := {}; trains.step(delta, ctx, list)
 	for m: Dictionary in list:
+		if m.has("cars"): continue        # stands on a built line: trains.gd draws it
 		var kind := String(m.get("kind", "")).to_lower(); var name_: String = LOOK.get(m.what, "")
 		for k: String in KINDS: if k in kind: name_ = KINDS[k]; break
 		if name_ == "" or not CastActor.exists(name_): continue
