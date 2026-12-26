@@ -1,5 +1,5 @@
 # shops: hand-in (branch fin/shops)
-READY @@
+READY 563c5a2
 
 **What changed**
 - `Runtime/venue/fronts.py` + `front_data.py`: 56 invented tenants of 25 trades. Each shop has its own frame (aluminium, floor-to-ceiling glass, wood, market), facing (paint, tile, stone, slats, metal), door (some set back, some double), sign (letters 7 cm deep, painted board with goosenecks, light box, lettering on glass, small blade sign), awning (sloped, box, dome, metal canopy; old and new cloth), menus and notices on the pane, goods behind the glass, hours. Names are given out over the whole town: never two equal trades side by side.
