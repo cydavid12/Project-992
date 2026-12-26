@@ -41,7 +41,7 @@ void fragment() {
 	else if (mode == 17) { float s = h11(state.z * 47.0 + 5.0) * 3.0; c = s < 1.0 ? vec3(0.016) : s < 2.0 ? vec3(0.025, 0.040, 0.075) : vec3(0.17, 0.13, 0.085); }
 	else if (mode == 10) c = mod(floor(p.z / 0.034) + floor(p.y / 0.034), 2.0) > 0.5 ? vec3(0.6) : vec3(0.012);
 	else if (mode == 11) {                             // a painted box: rain streaks from the roof edge, road dirt thrown up on the doors and the lower flanks
-		c = vec3(0.60, 0.60, 0.58) * mix(0.85, 1.0, mott); float run = smoothstep(0.30, 0.75, nz.g) * (0.15 + 0.35 * age), low = smoothstep(2.6, 1.0, p.y) * (0.20 + 0.45 * age) * (0.45 + 0.9 * nz.r) * (side ? 0.45 : 1.0); float g = clamp(run + low, 0.0, 0.8); c = mix(c, vec3(0.17, 0.155, 0.135), g); rough = mix(rough, 0.75, g); }
+		c = vec3(0.60, 0.60, 0.58) * mix(0.85, 1.0, mott); float run = nz.g * (0.03 + 0.09 * age), low = smoothstep(2.6, 1.0, p.y) * (0.20 + 0.45 * age) * (0.6 + 0.5 * nz.r) * (side ? 0.45 : 1.0); float g = clamp(run + low, 0.0, 0.8); c = mix(c, vec3(0.17, 0.155, 0.135), g); rough = mix(rough, 0.75, g); }
 	else if (mode == 12 || mode == 13) {               // lamp insides: rows of small prisms, or a fluted bowl
 		vec2 f = (side ? vec2(p.z, p.y) : p.xy) / (mode == 12 ? vec2(0.0085) : vec2(0.016, 0.2)); vec2 t = (fract(f) - 0.5) * (mode == 12 ? 1.1 : 0.8) * smoothstep(0.008, 0.002, px); lean = side ? vec3(0.0, t.y, t.x) : vec3(t, 0.0); c *= mode == 12 ? 0.75 + 0.5 * h13(vec3(floor(f), 1.0)) : 1.0; }
 	else if (mode == 14) {                             // tyre: grooves and blocks round the tread, ribs and dust on the flank

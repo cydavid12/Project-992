@@ -23,6 +23,6 @@ Cost: near coconut 39.4 k to 36.0 k triangles, sabal 31.0 k to 25.6 k, royal the
 **5 Stray lines km 28.2 (not touched).** The bright one lies where the plan has a lane dash, 2 to 5 m behind the car's middle at x 3445, z -2569 (tile 13_-11): the set path runs along that lane line. The grey one is probably the sealed paving seam .19 m beside each lane line (`driven.gdshaderinc`); not proven, nor why both look bent.
 **Tests.** tests/parked_bikes.gd (new) 1149 checks, 0 failed; run.gd 274, 1 failed (skyline not plugged in here); all_scripts 184 and 136 shaders, 0 bad; calm_test good; exotics 196, 0; check_assets passed.
 `Runtime/vehicle/export/check_shell.py` (new, 40 s, no engine): 560 views, **8 faults left**: concept level 2 holes (3), three_wheeler roof black from 85 m (not in Miami), box_truck and snowplough dark tyres from 85 m, ski_bus and motorcycle just over the limit.
-**Not checked:** the city, the Mac, night, rain; bikes and truck only as ray-cast geometry, not in the engine's light.
+**Not checked:** the city, the Mac, night, rain; parked bikes on a real kerb, truck level 3 (from 85 m) in the engine. "Before" pictures of truck and bikes are the city ones (n_km06_50, p_km00_90).
 **Still fake:** bike wheels turn angular beyond 85 m; no helmets on mirrors; coconuts are a strong yellow.
 **Off:** revert the merge and the built files.
