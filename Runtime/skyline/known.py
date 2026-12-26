@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = json.load(open(os.path.join(HERE, "known.json")))
 CURTAIN, FINS, SLABS, STACKS, STUCCO, WAVE, RIBBON, PRECAST, GARAGE, PLANT, WHITE, LEAVES, GLASSY, FRAMES = range(14)
 # wall paint, times the picture's own colour
-W, C, SAND, TAN, PEACH, GREY, SLATE, ROSE, YELLOW, BARE, COPPER, GREEN = ((1.20, 1.19, 1.17), (1.14, 1.07, .95), (1.02, .90, .74), (.82, .70, .56), (1.12, .84, .70), (.80, .82, .85), (.46, .49, .53), (.92, .78, .72), (1.20, 1.02, .66), (.62, .60, .57), (.80, .50, .32), (.34, .62, .52))
+W, C, SAND, TAN, PEACH, GREY, SLATE, ROSE, YELLOW, BARE, COPPER, GREEN = ((1.16, 1.18, 1.20), (1.10, 1.06, .98), (.98, .89, .77), (.80, .70, .58), (1.06, .85, .74), (.78, .82, .87), (.46, .49, .54), (.86, .77, .73), (1.20, 1.02, .66), (.62, .60, .57), (.80, .50, .32), (.34, .62, .52))
 # glass, see COATS in facade.gdshader
 STEEL, SEA, BRONZE, BLUE, TEAL, SILVER, ROSEGOLD, BLACK = range(8)
 # after dark: 0 rooms only, 1 warm crown, 2 white crown, 3 blue, 4 magenta, 5 teal, 6 amber, 7 whole house warm, 8 whole house white, 9 whole house in slowly changing colours, 10 moving light from foot to crown, 11 building site, 12 arena
@@ -61,10 +61,12 @@ def ripple(b, t, h, lay):
 
 def sail(b, t, h, lay):
     """The bayfront sail, by the steps of the scan: the bay end stands, the river end leans back slowly, then fast; the bay end curves in a little under the top."""
-    r = ccw(soft(body(t, 0), 5)); r = np.asarray(Polygon(r).segmentize(9.0).exterior.coords)[:-1, :2]; r = ccw(Polygon(r)); x0, x1 = r[:, 0].min(), r[:, 0].max(); b.block(body(t, 0), 0, 24, CURTAIN)
-    zs = (24, 90, 120, 145, 165, 182, 198, 212, 226, 238, h); a = (0, .02, .06, .12, .20, .28, .35, .41, .47, .54, .64); e = (0, 0, 0, 0, .01, .03, .05, .07, .10, .13, .17); R = []; yc = r[:, 1].mean()
-    for u, v in zip(a, e): k = (r[:, 0] - x0) / (x1 - x0); lo, hi = x0 + (x1 - x0) * u, x1 - (x1 - x0) * v; s = 1 - .35 * v / .17 * .5; R.append(np.stack([lo + (hi - lo) * k, yc + 4 * v + (r[:, 1] - yc) * s], 1))
-    for i in range(len(zs) - 1): b.wall(R[i], R[i + 1], zs[i], zs[i + 1], lay, True)
+    p = soft(body(t, 0), 4); x0, y0, x1, y1 = p.bounds; b.block(p, 0, 24, CURTAIN); w = x1 - x0; R = []; n = 7
+    zs = (24, 90, 120, 145, 165, 182, 198, 212, 226, 238, h); a = (0, 0, .02, .06, .12, .19, .25, .31, .36, .41, .47); e = (0, 0, 0, .01, .02, .04, .05, .065, .08, .11, .15)
+    def cut(x): c = p.intersection(box(x - .05, y0 - 1, x + .05, y1 + 1)).bounds; return c[1], c[3]
+    for u, v in zip(a, e):
+        X = np.linspace(x0 + w * u + .4, x1 - w * v - .4, n); Y = [cut(x) for x in X]; R.append(np.array([(x, q[0]) for x, q in zip(X, Y)] + [(x, q[1]) for x, q in zip(X[::-1], Y[::-1])]))
+    for i in range(len(zs) - 1): b.wall(R[i], R[i + 1], zs[i], zs[i + 1], lay)
     return Polygon(R[-1])
 
 def staircase(b, t, h, lay):
@@ -204,7 +206,7 @@ KNOWN = {
     300491451: (ripple, 258.5, WAVE, W, SILVER, 11),
     995059087: (sail, 249.0, GLASSY, SLATE, BLUE, 3),
     51806483: (steps, 240.0, FINS, C, STEEL, 2),
-    398246359: (staircase, 233.0, PRECAST, (1.12, 1.0, .93), BRONZE, 1),
+    398246359: (staircase, 233.0, PRECAST, (1.0, .93, .89), BRONZE, 1),
     283161497: (laser, 160.7, SLABS, W, SEA, 1),
     995060605: (plain, None, CURTAIN, GREY, SILVER, 2),
     9396621: (exo, 216.0, CURTAIN, W, BLACK, 2),
