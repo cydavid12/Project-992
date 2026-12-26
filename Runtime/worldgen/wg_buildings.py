@@ -829,7 +829,7 @@ class City:
             q = c + q @ np.array([[math.cos(ang), math.sin(ang)], [-math.sin(ang), math.cos(ang)]])
             f = [[[*u, z0], [*v, z0], [*v, z1], [*u, z1]] for u, v in zip(q, np.roll(q, -1, 0))] + [[[*u, z1] for u in q], [[*u, z0] for u in q[::-1]]]
             m.quads(mat, np.array(f), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]), col=cl)
-        steel, wood = np.array([*S("8d8f8e"), .4]), np.array([*S(["d9d4c8", "5a4636", "2c2c2c"][int(col[0] * 97) % 3]), .5])
+        steel, wood = np.array([*S("8d8f8e"), .4]), np.array([*S(["d9d4c8", "5a4636", "2c2c2c", "8a3b2c", "3f5a52", "b08a54"][int(float(np.sum(col)) * 997) % 6]), .5])
         bx(o, (.05, .05), z, zt - .05 if umbrella else z + .7, "trim", steel)
         bx(o, (.45, .45), z, z + .06, "trim", steel)
         bx(o, (.75, .75), z + .70, z + .74, "trim", np.array([*S("efece4"), .3]), a)
@@ -840,10 +840,10 @@ class City:
             u = np.array([math.cos(g), math.sin(g)])
             c = o + u * r.uniform(.68, .85)
             bx(c, (.42, .42), z + .42, z + .46, "trim", wood, g)
-            bx(c + u * .2, (.035, .42), z + .46, z + .88, "trim", wood, g)
+            bx(c + u * .19, (.025, .40), z + .64, z + .88, "trim", wood, g)
             n = np.array([-u[1], u[0]])
             for p in ((-.18, -.18), (.18, -.18), (-.18, .18), (.18, .18)):
-                bx(c + u * p[0] + n * p[1], (.03, .03), z, z + .42, "trim", wood, g)
+                bx(c + u * p[0] + n * p[1], (.03, .03), z, z + (.42 if p[0] < 0 else .88), "trim", wood, g)
 
     def sign(self, m, w, u0, u1, v0, v1, d, k):
         """Atlas cell k of 4 x 8 horizontal boards (each 6:1)."""
