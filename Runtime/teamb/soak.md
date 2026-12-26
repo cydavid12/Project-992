@@ -1,5 +1,5 @@
 # soak: a night without a crash
-READY COMMIT (branch fin/soak, origin/main of 26 December merged in)
+READY 2721479 (branch fin/soak, origin/main of 26 December merged in)
 
 **For job memory (makes GPU resources without end):** while macOS does not draw (window covered, screen dark, not yet shown) but the drive still runs, Godot's rendering device never ends a frame. Then the sky and sea passes pile up and NOTHING that is freed (tiles, buffers) is given back. The pause normally comes after two seconds, but only if the native helper reports it. main.gd now holds the drive after 90 steps without a drawn picture (`_nobody_draws`). From reading, not measured on a Mac. Not proven to be the causeway crash.
 
