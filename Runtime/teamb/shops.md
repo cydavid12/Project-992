@@ -19,7 +19,7 @@ READY 563c5a2
 | textures in memory | - | about 30 MB (BC7) |
 No lamps, no work for the processor per picture.
 
-**Tests**: `python3 Runtime/venue/tests/test_fronts.py` 15 of 15 (same people at both levels, no equal neighbours, hours, no empty field in a sheet, triangles a metre). `Runtime/venue/tests/shaders.gd` 3 of 3 compile, without drawing. `tests/run.gd` 215 checks, 0 failed. `check_assets.py` passed (one font row added: Archivo Black). Four real tiles at km 28.2 built and drawn. Pictures: `Handoff/renders/shops/strip_*.jpg` (made just before the last change of brightness: by day the rooms are now lighter, at night the windows a third calmer; before: `r3_km28_20`; drawn by `tests/strip.py` + `strip.gd` with plain ground and without street lamps, trees or mirrors).
+**Tests**: `python3 Runtime/venue/tests/test_fronts.py` 15 of 15 (same people at both levels, no equal neighbours, hours, no empty field in a sheet, triangles a metre). `Runtime/venue/tests/shaders.gd` 3 of 3 compile, without drawing. `tests/run.gd` 227 checks, 0 failed. `check_assets.py` passed (one font row added: Archivo Black). Four real tiles at km 28.2 built and drawn. Pictures: `Handoff/renders/shops/strip_*.jpg` (`strip_final_day` and `strip_final_night` show the state handed in, the other three an older brightness; before: `r3_km28_20`; drawn by `tests/strip.py` + `strip.gd` with plain ground and without street lamps, trees or mirrors).
 
 **Not checked**: the packed city with these tiles, the Mac (time, Metal), closing time while driving, whether walkers cut through the new tables (the older rule is kept: 3 m from the road, clear of street furniture).
 
