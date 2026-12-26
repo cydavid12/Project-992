@@ -14,6 +14,7 @@ uniform int mirror_id = -1;            // numbers of the few materials that need
 uniform int latch_id = -1;
 uniform int script_id = -1;
 uniform int side_id = -1;
+uniform int lip_id = -1;
 uniform float side_glow = 0.0;
 uniform vec3 paint_color = vec3(0.585, 0.665, 0.730);      // linear, measured from the baked Cycles paint
 uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
@@ -32,11 +33,11 @@ void vertex() {
 	}
 }
 
-// 2x2 twill, tows 2 mm wide, laid from above on level parts and from the side on upright ones. Returns lean (xyz) and tone (w).
+// 2x2 twill, tows 3 mm wide, laid from above on level parts and from the side on upright ones. Returns lean (xyz) and tone (w).
 vec4 twill(vec3 p, vec3 n, float px, vec3 view, out float show, out vec3 along_dir) {
 	vec3 a = abs(n); vec2 uv; vec3 U, V;
 	if (a.y > 0.42) { uv = p.xz; U = vec3(1, 0, 0); V = vec3(0, 0, 1); } else if (a.x > a.z) { uv = p.zy; U = vec3(0, 0, 1); V = vec3(0, 1, 0); } else { uv = p.xy; U = vec3(1, 0, 0); V = vec3(0, 1, 0); }
-	uv += (vec2(vnoise(p * 5.0), vnoise(p * 5.0 + 9.0)) - 0.5) * 0.003; uv /= 0.002; vec2 c = floor(uv); show = smoothstep(2.4, 5.0, 0.008 / max(px, 1e-6));      // the pattern repeats every 8 mm: gone before that falls under two and a half pixels
+	uv += (vec2(vnoise(p * 5.0), vnoise(p * 5.0 + 9.0)) - 0.5) * 0.003; uv /= 0.003; vec2 c = floor(uv); show = smoothstep(2.4, 4.8, 0.012 / max(px, 1e-6));      // the pattern repeats every 12 mm (from the chase camera about five pixels on the wing): gone before that falls under two and a half pixels
 	float pp = mod(uv.y + c.x, 4.0), qq = mod(uv.x + c.y, 4.0); bool warp = pp < 2.0;
 	float cross_ = (warp ? uv.x - c.x : uv.y - c.y) - 0.5; float along = warp ? pp - 1.0 : qq - 3.0; vec3 F = warp ? V : U, X = warp ? U : V; along_dir = F;
 	float d = dot(normalize(F - n * dot(F, n)), view); float gap = max(smoothstep(0.34, 0.52, abs(cross_)), 0.8 * smoothstep(0.7, 1.0, abs(along)));
@@ -77,6 +78,9 @@ void fragment() {
 		if (abs(v_pos.x) > 0.5) { vec2 q = vec2((abs(v_pos.x) - 0.917) * sign(v_pos.x) / 0.086, (v_pos.y - 0.909) / 0.0605); s.lean = vec3(q.x * 0.07, 0.05 + q.y * 0.12, 0.0); s.color *= mix(0.22, 1.0, smoothstep(1.0, 0.84, length(vec2(pow(abs(q.x), 1.6), pow(abs(q.y), 1.6))))); }
 	} else if (kind == 0 && v_id == script_id) { s.color = vec3(0.20, 0.204, 0.212); s.metal = 0.45; s.rough = 0.42; s.coat = 0.0; s.ao = max(s.ao, 0.75); }
 	else if (kind == 0 && v_id == latch_id) s.color *= 1.8;
+	else if (kind == 0 && v_id == lip_id) {        // the two exhaust outlets, titanium burnt dull: lit as true circles, whatever corners the reduced mesh has
+		vec2 r = v_pos.xy - vec2(sign(v_pos.x) * 0.0605, 0.277); vec2 out_ = normalize(r + vec2(1e-6)) * sign(dot(r, n.xy) + 1e-6); vec3 round_ = normalize(vec3(out_ * length(n.xy), n.z)); s.lean = round_ - n;
+		s.color = vec3(0.21, 0.19, 0.175) * mix(0.85, 1.1, vnoise(v_pos * 160.0)); s.metal = 0.9; s.rough = 0.42; s.coat = 0.0; }
 	weather(s, COLOR, v_pos, n, px);
 	mat3 to_view = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX); vec3 base = NORMAL;
 	if (has_normal) { vec3 t = texture(t_normal, UV).xyz * 2.0 - 1.0; base = normalize(TANGENT * t.x + BINORMAL * t.y + NORMAL * t.z); }

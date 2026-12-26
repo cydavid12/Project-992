@@ -36,7 +36,7 @@ const SCENES := {
 	"motorcade": {"do": "car", "cars": ["suv", "suv_large", "suv_large", "suv_large", "suv"], "way": "oncoming", "v": 17.0, "looks": [POLICE, BLACK, BLACK, BLACK, POLICE]}, "police_crosses": {"do": "cross", "car": "suv", "looks": [POLICE], "v": 19.0}, "car_meet": {"do": "meet", "n": 4},
 	"yacht_passes": {"do": "boat", "a": "boat_yacht", "v": 4.0}, "powerboats": {"do": "boat", "a": "boat_speed", "v": 21.0, "n": 3}, "fishing_boat_home": {"do": "boat", "a": "boat_fishing", "v": 4.6},
 	"helicopter_bay": {"do": "fly", "a": "helicopter", "v": 34.0, "h": 95.0}, "helicopter_light": {"do": "fly", "a": "helicopter", "v": 13.0, "h": 85.0, "light": true}, "airship_bay": {"do": "fly", "a": "airship", "v": 11.0, "h": 170.0},
-	"fireworks_bay": {"do": "sky", "f": "fireworks"}, "drone_show_bay": {"do": "sky", "f": "drones"}, "searchlights": {"do": "sky", "f": "beam"}, "blossom_drift": {"do": "petals"},
+	"fireworks_bay": {"do": "sky", "f": "fireworks"}, "drone_show_bay": {"do": "sky", "f": "drones"}, "birthday_drones": {"do": "sky", "f": "drones", "wish": true}, "searchlights": {"do": "sky", "f": "beam"}, "blossom_drift": {"do": "petals"},
 	"supercars_oncoming": {"do": "car", "cars": ["wedge", "gt"], "way": "oncoming"}, "supercar_pair": {"do": "car", "cars": ["hyper", "roadster"], "way": "pass"}, "underglow_pass": {"do": "car", "cars": ["classic", "gt"], "way": "pass", "looks": [{"paint": [0.012, 0.006, 0.03, 0.6], "glow": [0.55, 0.08, 1.0]}, {"paint": [0.01, 0.01, 0.012, 0.5], "glow": [0.05, 0.65, 1.0]}]},
 	"bike_flies_by": {"do": "car", "cars": ["motorcycle"], "way": "pass", "rush": 7.0}, "night_race": {"do": "car", "cars": ["wedge", "hyper"], "way": "pass", "rush": 8.0, "gap": 11.0}, "police_chase": {"do": "car", "cars": ["gt", "suv"], "way": "pass", "rush": 7.0, "gap": 34.0, "looks": [{}, POLICE]}, "pigeons_up": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
 	"cyclists_pack": {"do": "ride", "n": 6}, "banner_plane": {"do": "fly", "a": "seaplane", "v": 24.0, "h": 75.0, "banner": true}, "jet_low": {"do": "fly", "a": "airliner", "v": 82.0, "h": 300.0},
@@ -149,7 +149,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
 	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
-	guests = also; also = []; bangs = []; var here := Vector3(c.x, c.y, c.z)
+	wink = 0.0; guests = also; also = []; bangs = []; var here := Vector3(c.x, c.y, c.z)
 	if _trail.is_empty() or _trail[-1].distance_to(here) > 60.0: _trail = [here]
 	elif _trail[-1].distance_to(here) > 2.0: _trail.append(here)
 	if _trail.size() > 90: _trail = _trail.slice(-80)
@@ -396,6 +396,9 @@ func _open_car(s: Dictionary) -> String:
 	if s.get("trail", false): var t := CastFx.Points.new(90); add_child(t); s.nodes.append(t); s.ribbon = t; s.past = []
 	return ""
 
+## Two short blinks of the high beam, seconds after the hand touched the lever.
+static func blink(u: float) -> float: return 1.0 if u >= 0.0 and u < 0.17 or u >= 0.34 and u < 0.51 else 0.0
+var wink := 0.0                        # our own headlamps: main.gd passes it to the Porsche
 func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var alive := false; var me: float = ctx.speed; var before := 1e9
 	for c: Dictionary in s.cars:
@@ -427,7 +430,9 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0)); n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
-		if s.get("flash", false) and c.s < 80.0 and c.s > 30.0 and fmod(s.t, 0.5) < 0.22: st.lights = true
+		if s.get("flash", false):                                  # the Porsche greets first, the other answers
+			if c.s < 170.0 and not s.has("asked"): s.asked = s.t
+			if s.has("asked"): var u: float = s.t - float(s.asked); wink = blink(u); st.flash = blink(u - 1.1)
 		n.drive(st, delta)
 		if s.has("paint"): var x: Array = s.paint; n._put("paint", Vector4(x[0], x[1], x[2], x[3]))
 		_dress(c, n, s.t)

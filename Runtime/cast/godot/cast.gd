@@ -55,6 +55,7 @@ func _process(_d: float) -> void:
 	people.dress(ctx.temperature); street.step(delta, ctx, events._ahead); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
+	if "wink" in main: main.wink = events.wink
 	if not quiet: life.step(delta, ctx, events, people, people.density)
 	heavens.main = main; heavens.visible = not main.opt.has("no-skyshow"); if heavens.visible: heavens.step(delta, ctx)
 	if main.director.has_method("movers"): movers.step(delta, ctx, main.director.movers())

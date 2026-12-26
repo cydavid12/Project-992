@@ -57,7 +57,7 @@ func _ready() -> void:
 		var boot := {"safe": false, "version_changed": false} if test else boot_begin(DIR, app_version())
 		_boot_on = not test
 		_safe = safe_light(boot.safe, main.opt.has("safe"), main.opt.has("no-safe"))
-		Mac.ask(Mac.ACTIVITY_BEGIN)
+		Mac.ask(Mac.ACTIVITY_BEGIN); main.still_body = Mac.ask(Mac.REDUCE_MOTION) == 1.0
 		if not test and (FirstPicture.shipped() or main.opt.has("fake-mac")):      # never for the Godot editor's own binary
 			if first_login(settings.values, Mac.ask): _all_automatic()
 			if boot.version_changed and login_after_update(true, Mac.ask(Mac.LOGIN_STATUS)): Mac.ask(Mac.LOGIN_ON) # a replaced app can lose its login item; off stays off
@@ -228,14 +228,21 @@ func _draw_for_panel() -> void:
 	RenderingServer.render_loop_enabled = _panel.visible; Engine.max_fps = 30 if _panel.visible else 4
 
 ## How the drive answers to the Mac (core/reactions.gd). Pace goes to the director's own choice of speed (it counts half there), sound to the
-## venue's buses, "extras" to how often special moments come (director/world_events.gd). Focus, when the helper can see it, is quiet. Battery level, music and light stay neutral.
+## venue's buses, "extras" to how often special moments come (director/world_events.gd). Focus, when macOS lets
+## the helper see it without asking, and a call are quiet; music or a film in another app, once it has lasted, turns ours down.
 func _react(delta: float) -> void:
 	var core: Object = main.director.get("core")
-	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))),
-		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(Mac.ask(Mac.FOCUS)),
+	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "battery": Mac.ask(Mac.BATTERY) / 100.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "music": music(Mac.ask(Mac.OTHERS_AUDIO), delta),
+		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(Mac.ask(Mac.FOCUS)) or Mac.ask(Mac.OTHERS_AUDIO) == 2.0,
 		"road": "city" if main.director.ego().get("stretch", "") == "city" else "open"}, delta)
 	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25); core.events.share = r.extras
 	_quiet = r.sound; _mix()
+
+## 0 to 1: another app plays (1) or is in a call (2), long enough not to be a message ping.
+var _plays := 0.0
+func music(others: float, delta: float) -> float:
+	_plays = minf(_plays + delta, 8.0) if others > 0.0 else 0.0
+	return clampf(_plays / 4.0 - 1.0, 0.0, 1.0)
 
 func _sound() -> Node: return main.venue.part("sound") if main.venue else null
 
@@ -252,10 +259,10 @@ func _hush(held: bool) -> void:
 
 # ---- start show (core/start_show.gd) ------------------------------------------------------------------------------------------
 ## At the first reveal: black cover, tail and head lamps, engine start, car held. After sleep (wake): the tail lamps dip once.
-## Its body shake and reduced motion have no hook here.
+## The body shake at its idle is the same as at every red light (start_show.gd idle_shake, main.gd).
 func _start_show(wake: bool) -> void:
 	if not desktop or (_show_t >= 0.0 and not _waking): return
-	_waking = wake; _show_t = 0.0
+	_waking = wake; _show_t = 0.0; _show.reduced_motion = main.still_body
 	if not wake:
 		_cover = CanvasLayer.new(); _cover.layer = 100; add_child(_cover)
 		var c := ColorRect.new(); c.color = Color.BLACK; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cover.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -273,7 +280,7 @@ func _play(delta: float) -> void:
 func _dress() -> void:
 	var q: Dictionary = _show.wake(_show_t) if _waking else _show.at(_show_t)
 	if q.done: _end_show(); return
-	main.intro = {"hold": q.hold, "lamps": {"running": q.tail} if _waking else {"running": q.tail, "head": q.headlamps}}
+	main.intro = {"hold": q.hold, "lamps": {"running": q.tail} if _waking else {"running": q.tail, "head": q.headlamps}, "engine": q.engine}
 	if _cover: (_cover.get_child(0) as ColorRect).color.a = q.black
 	if main.still: main.still.alpha = plate_alpha(revealed, float(q.black))
 	main.covered = not _waking and q.black >= 1.0      # 2.6 s in which the governor may try and change at once

@@ -126,9 +126,9 @@ func drive(s: Dictionary, delta: float) -> void:
 	_clock += delta; var v := float(s.get("speed", 0.0)); _turn = fposmod(_turn + v * delta, 6283.0); _moved = _moved or absf(v) > 0.3 or s.has("brake"); var full := bool(s.get("occupied", _moved)); var info: Dictionary = _now.info
 	_put("roll", Vector4(snappedf(fposmod(_turn / info.RF, TAU), 0.004), snappedf(fposmod(_turn / info.RR, TAU), 0.004), snappedf(float(s.get("steer", 0.0)), 0.004), (2.0 if _guest else 1.0) if full else 0.0))
 	if _now.group == "bike" and _now.has("shades") and _now.shades[1]: var h: Mesh = _now.shades[0 if full else 1]; if _now.shade.mesh != h: _now.shade.mesh = h
-	var lit := snappedf(maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0), 0.01); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
+	var lit := snappedf(maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0) + 1.5 * float(s.get("flash", 0.0)), 0.01); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
-	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))
+	_put("lamps_a", Vector4(lit, maxf(1.0 - 0.6 * lit, 0.0), minf(lit, 1.0), brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))
 	_light(lit)
 	if s.has("dents"):                                    # crash: up to two of (x, z, angle, depth), see crush.gdshaderinc
 		var q: Array = s.dents; _put("crush_a", q[0] if q.size() > 0 else Vector4.ZERO); _put("crush_b", q[1] if q.size() > 1 else Vector4.ZERO)
