@@ -86,6 +86,9 @@ void fragment() {
 	vec2 n = S.n * (sf == 3 ? 1.3 : .8 * keepn) * (1. - joint);
 	c *= mix(1., .30, joint); c = mix(c, vec3(.05, .075, .022), moss * dirt); ao *= 1. - .6 * joint;
 
+	if (sf == 4 && !flat_ && wpos.y < 1.3) {                                          // a sea wall: weed and wet concrete as far as tide and slap reach, a crust of oysters at the water, salt above
+		float y = wpos.y + .22 * (mid - .5) + .10 * (vnoise(vec2(s * 3.1, 2.)) - .5), wetline = smoothstep(.52, .30, y), weed = smoothstep(.30, .02, y), crust = smoothstep(.45, .7, vnoise(vec2(s, wpos.y) * 17.)) * smoothstep(-.35, -.1, y) * smoothstep(.22, .05, y);
+		c *= 1. + .22 * smoothstep(.95, .60, y) * (1. - wetline); c = mix(c, c * vec3(.40, .40, .36), wetline); c = mix(c, vec3(.030, .036, .018) * (.6 + .8 * S.h), weed * .8); c = mix(c, vec3(.24, .23, .20) * (.5 + .9 * S.h), crust * .6); rough = mix(rough, .34, wetline * (1. - crust)); }
 	if (sf == 0) {
 		float face = clamp(1. - x / .13, 0., 1.), hk = HOLE.y > 0. ? HOLE.y : 1.; int pt = PAINT; bool drain = HOLE.y > 0. && abs(HOLE.x) < 1.;
 		float a = vnoise(vec2(s * 1.7, x * 9.)), b = vnoise(vec2(s * 11., x * 26.)), chip = 0.;

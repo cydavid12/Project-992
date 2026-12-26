@@ -717,3 +717,19 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 09:00 UTC
 - Merged **fin/wynwood** (20e8a7e: 340 houses km 14 to 21, no blank walls, new murals) and **fin/shops** (563c5a2: every shop its own tenant). style.py now only shares out the hooks (beach, wynwood, venue/fronts); conflict settled by hand. test_wynwood 2896, test_fronts 15, test_deco, all_scripts 160: 0 failed.
 - **City of 07:18 is packed here** (634 tiles, 1,478 MB, no error): the pack code of tonight works. user://worlds must be a link to cache/worlds (a worker had made a real folder there).
+
+### 26 Dec 2026, 09:26 UTC
+- Merged **fin/grime** (dd92698): eight real wall surfaces in true metres, no comb of streaks, same texture reads. Needs a fresh pack with P992_MATS=1. Wynwood 7ae0724 is in too. Combined: run 236 (three times alone; one timing check failed once under load 21), all_scripts 160, collins, deco, wynwood 2896, fronts, grime, assets: 0 failed.
+- The city being built here since 08:55 is from 58e8b0d, without grime: pack again with new textures afterwards.
+
+### 26 Dec 2026, 09:31 UTC
+- Merged **fin/events** (65bc54b: 61 moments, street shows connected, camera side corrected) and **fin/collins** (0d3e363: far levels; all kits together 464,000 triangles at level 1 instead of 617,000 of the boxes). run 236, all_scripts 164, steady 100, crowd 8, collins, assets: 0 failed; events_play runs in four parts on the merged code.
+- First full picture of the real city (km 2.19, city of 07:18): bare curved house, one yellow line under the asphalt, no people because `Runtime/cast/install.sh miami` must run AFTER the city (it writes cast.p9ca). Jobs lines and wynwood (whole route) are on it.
+- This machine: nice does nothing between sessions (autogroup); /tmp/x/prio.sh writes the group priority, build 16 tiles a minute instead of 1 to 5.
+- Asleep until the new people learn the motions: buskers, volleyball, weddings, yoga. No siren. birthday.gd is called by nobody.
+
+### 26 Dec 2026, 09:55 UTC
+- Merged and tested together (run 260, all_scripts 172, steady 100, endurance 17, first_start 45, crowd 8, holiday 42, soak 13, deco, wynwood 2896, assets: 0 failed): **water** (82062ae), **weather** (c513e5e), **clouds** second hand-in (20bd050, noon and night drawn in the engine and good), **holiday** (746fe92, NOT SEEN in a picture yet: look at Ocean Drive at night first, else --no-holiday), **beach fix** (d3a27d5).
+- **Why Ocean Drive looked bare in every build, the Mac too:** beach.py knew its houses by the identity of a list; after state.pkl is read back every list is a copy, so ledges, portals, coral stone and balconies were left out. Cured, with a test.
+- After every pack: `godot --headless --path Runtime/app -s tools/drips.gd -- user://worlds/miami` (drops from awnings).
+- FEATURES.csv unchanged: events are tested without pictures.

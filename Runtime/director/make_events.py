@@ -1,5 +1,6 @@
 """Shared/EVENTS.md as data: writes Runtime/app/director/events.json.  fields: id, place, rarity, seconds, distance [m], gates."""
-import json, os
+import json, os, sys
+if "--start-again" not in sys.argv: sys.exit("events.json is edited by hand since 25 December (stretches, hours, Miami's own list): this would throw that away. --start-again does it all the same.")
 E = []
 def e(place, rarity, *rows):
     for r in rows:

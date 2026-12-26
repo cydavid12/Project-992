@@ -61,8 +61,8 @@ func step(delta: float, ctx: Dictionary) -> void:
 	_last = car
 	if _ask <= 0.0 or _fresh: _ask = 0.5; _fill(car, ctx.fwd, ctx, _fresh); _fresh = false
 	var eye: Vector3 = ctx.eye; var open: float = ctx.get("umbrellas", 1.0 if ctx.rain > 0.12 else 0.0); var wet: bool = open > 0.5      # share of the umbrellas that are up (core/fall.gd): one after another, not all in one picture
-	if not _out.is_empty():
-		if Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
+	if not _out.is_empty() or not shut.is_empty():
+		if not _out.is_empty() and Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
 		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, open > 0.0 and float(absi(hash(int(float(w.v) * 9973.0))) % 97) / 97.0 < open)      # who walks together opens together
 	if ctx.rain > 0.3: still = still.filter(func(s: Dictionary) -> bool: return not s.sit or (s.p - o - eye).length() < 45.0)      # terraces empty before we come, not while we look
@@ -71,13 +71,17 @@ func step(delta: float, ctx: Dictionary) -> void:
 		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; var t: Vector3 = s.get_or_add("track", crowd.track(s.body, s.clip)) if clip == s.clip else crowd.track(s.body, clip); crowd.add(s.body, s.col, p, s.yaw, t.x + fposmod((_t + s.phase) * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
 		if s.has("dog"): _with_dog(s.dog, s, p, s.yaw, "wait", _t + s.phase, eye)
 	_crossings(ctx.get("crossings", []), o, eye, wet)
+	if extra.is_valid(): extra.call(crowd)                                       # those at an event (street.gd) go into the same draws
 	crowd.flush()
 
 ## Nobody stands or walks where a crash is about to play: on that side of the way, r metres along it, until we have passed.
 var _out: Array = []
 func keep_out(p: Vector3, r: float, d: Vector3, side: float) -> void:
 	_out = [p, r, d, signf(side)]; walkers = walkers.filter(func(w: Dictionary) -> bool: return not _blocked(w.p)); still = still.filter(func(s: Dictionary) -> bool: return not _blocked(s.p))
+var extra := Callable()
+var shut: Array = []                     # [place, radius]: an event stands there; walkers turn before it, nobody new comes
 func _blocked(p: Vector3) -> bool:
+	for q: Array in shut: if Vector2(p.x - q[0].x, p.z - q[0].z).length_squared() < q[1] * q[1]: return true
 	if _out.is_empty(): return false
 	var v := p - (_out[0] as Vector3); var d: Vector3 = _out[2]; var across: float = (v.x * -d.z + v.z * d.x) * _out[3]
 	return absf(v.x * d.x + v.z * d.z) < _out[1] and across > -2.5 and across < 9.0

@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -102,6 +102,18 @@ func _bascule() -> void:
 	var L: Vector3 = BridgeShow.leaf(Vector3(0, 8, -19), Vector2(0, 1), 0, 72.0) * Vector3(0, 8, 0); var R: Vector3 = BridgeShow.leaf(Vector3(0, 8, 19), Vector2(0, 1), 1, 72.0) * Vector3(0, 8, 0)
 	ok(L.y > 25.0 and R.y > 25.0 and L.z < -12.0 and R.z > 12.0, "bridge: both leaves rise in the middle and give way")
 	b.chance = 1.0; q.at = 0.0; q.hour = 8.0; b.list[0].roll = false; b.step(0.1, q); ok(not b.list[0].due, "bridge: not in the rush hour of a working day")
+
+## The sea works only where water is in the picture: the depth map's count of wet squares, the blocks of the mesh, and no lost wet cell.
+func _sea() -> void:
+	var im := Image.create(256, 128, false, Image.FORMAT_RGH); im.fill(Color(2.0, 0, 0)); im.set_pixel(37, 90, Color(-1.5, 0, 0)); var s: Ocean992 = Ocean992.new()
+	s._clipmap(64, 10, .5); ok(s._blocks.size() == 124, "the sea's rings are cut into blocks"); var area := 0.0; for b: Array in s._blocks: var m: ArrayMesh = b[0].mesh; area += m.surface_get_array_index_len(0) / 6.0 * pow(m.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2][0].x, 2.0)
+	ok(area >= pow(128 * 256.0, 2.0), "no hole between the blocks")
+	s._bed_im = im; s.bed_rect = Rect2(-256, -128, 512, 256); ok(s.has_water(Rect2(0, 0, 4, 4)), "before the count everything may be water")
+	s._sum = Ocean992.water_sum(im); s._sw = 17; ok(s._sum[-1] == 1 and s.has_water(Rect2(-190, 40, 20, 20)) and not s.has_water(Rect2(-60, -60, 100, 100)), "one wet cell of 2 m is found, dry land rests"); ok(s.has_water(Rect2(250, 0, 20, 4)), "outside the map is sea")
+	ok(not Ocean992.PLACES.miami.solver and FileAccess.get_file_as_string("res://ocean/ocean_bay.gdshader").count("#define SOLVER") == 0, "Miami's water throws no pixel away"); s.free()
+	var gpu := FileAccess.get_file_as_string("res://ocean/ocean_gpu.gd"); for f: String in ["_flow", "_run", "_uset", "_copy"]: ok(not "RenderingServer." in gpu.get_slice("func %s(" % f, 1).get_slice("\nfunc ", 0), "no question to the RenderingServer inside a compute list (%s)" % f)
+	var q := Ocean992.hull_of(Transform3D(Basis(Vector3.UP, 1.0), Vector3(30, 0, -40)), [15.0, 9.0, 2.6], Vector3(1000, 0, 500)); ok(is_equal_approx(q.x, 1030.0) and is_equal_approx(q.z, 460.0) and is_equal_approx(q.yaw, 1.0) and q.speed == 15.0, "a boat of the events leaves its wake where it is")
+	var inc := FileAccess.get_file_as_string("res://ocean/ocean.gdshaderinc"); ok("ring(1.037)" in inc and not "now * .004" in inc and fmod(Ocean992.LOOP, 72.0) == 0.0, "the sea's clock starts again without a jump")
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:

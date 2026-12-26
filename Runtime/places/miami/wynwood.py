@@ -556,7 +556,7 @@ def low(city, m, h, w, lod, top, foot, seed):
         return
     if y.get("upper"):
         return
-    services(m, h, w, r, top, foot, ops, y, seed, street)
+    services(city, m, h, w, r, top, foot, ops, y, seed, street)
     clutter(m, h, w, r, top, ops, zones, seed, wc)
 
 
@@ -599,7 +599,7 @@ def front(city, m, h, w, lod, q, x, rc, dark, seed, r, over):
             city.sign(m, w, c - sh * 3, c + sh * 3, z, z + sh, .102, x["name"])
 
 
-def services(m, h, w, r, top, foot, ops, y, seed, street):
+def services(city, m, h, w, r, top, foot, ops, y, seed, street):
     """What hangs on every warehouse wall: downpipes from scuppers, meters and conduit, lamps, a vent, a cooler."""
     L = w.L
     clear = lambda a, b, v0=0, v1=9: not any(o[0] - .06 < b and o[1] + .06 > a and o[2] < v1 and o[3] > v0 for o in ops)
@@ -631,7 +631,7 @@ def services(m, h, w, r, top, foot, ops, y, seed, street):
                 bits(m, w, x - .015, x + .015, v, v + .13, .52, .55, k, "flr")
                 bits(m, w, x - .17, x + .17, v - .1, v, .36, .7, k, "flrt")
                 bits(m, w, x - .13, x + .13, v - .1, v - .095, .4, .66, rgba("ffe2b8", .5), "b", nits=3200)
-    for _ in range(int(L / 11)):
+    for _ in range(int(L / 11) if (h.id, int(w.k)) not in plan(city) else 0):      # no vent in the eye of a portrait
         x, v = r.uniform(.5, L - 1.2), h.roof_z - h.base - r.uniform(.75, 1.1)
         if clear(x - .1, x + .9, v - .4, v + .7) and v > 2.6:
             if r.random() < .5:
@@ -683,7 +683,7 @@ def metal_shed(city, m, h, w, lod, top, foot, seed, r, street):
     if lod == 0:
         bits(m, w, 0, L, top - .02, top + .16, -.05, .1, rgba(y["metal"], .5), "flrtb", metal=.3, rust=.8)
         if L > 5:
-            services(m, h, w, r, top, foot, [(*o, "roll") for o in ops], y, seed, street)
+            services(city, m, h, w, r, top, foot, [(*o, "roll") for o in ops], y, seed, street)
 
 
 # ---------------------------------------------------------------- new flats
