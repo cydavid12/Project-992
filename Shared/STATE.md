@@ -632,3 +632,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - `plants` and `palms` must merge `Runtime/nature/godot` with care (nature.gdshaderinc, leaf_body, bark_body, cover_body, impostor_body, nature_field.gd).
 - City build: shop rooms (Blender) since 04:47. The tenth worker's place stays empty until the city is built, because the machine is overloaded (load about 20 on 4 cores).
 - Running: plants, fronts, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:22 UTC
+- Merged **fin/fronts** (3006845): Art Deco houses km 0 to 3.5, new towers km 8.4 to 14.1. Combined: run.gd 179, test_deco 0 failed, test_towers 136016 corners 0 wrong, assets PASSED. New stone texture, so textures must be made again (P992_MATS=1). Never packed with the real city yet. Cost: beach nearest level about twice the triangles; judge with speed's cells on the Mac.
+- City build changed: `/tmp/x/build3.sh` (with `/tmp/x/build_side.sh`, a copy of build.sh) makes streets and houses while the shop rooms (Blender, 7 minutes each, 5 of 12 done at 05:14) go on beside it; it waits for the rooms before packing. If both are lost: plain `P992_MATS=1 Runtime/worldgen/build.sh miami all` does everything.
+- `fin/collins` (km 25 to 30) is unreviewed work for later.
+- Running: plants, skyline, porsche, traffic, memory, night, lap, cars.
