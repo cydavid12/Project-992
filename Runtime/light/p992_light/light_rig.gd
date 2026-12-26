@@ -373,7 +373,7 @@ func _update(dt: float) -> void:
 	total /= total.dot(LUMA)
 	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
-	day.y *= 1.0 - (0.085 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
+	day.y *= 1.0 - (0.085 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * (smoothstep(-4.0, 3.0, alt) if grade_on else smoothstep(-8.0, -2.0, alt))   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	var g := grade(alt, closed, w.rain, vis, eye) if grade_on else {"contrast": 1.25, "veil": 0.035, "colour": 1.25}
@@ -408,20 +408,25 @@ static func eye_stops(lum: float, lux: float) -> float:
 	if m < 0.0: return minf((-m - 0.5 * (1.0 - exp(m))), 2.2)
 	return -minf(0.25 * maxf(0.0, m - 0.25), 0.4)
 
+## After dark the lamps' own exposure holds. Only where hardly a lamp stands does the eye open, up to 1.5 stops, so that moon and city glow show the shapes.
+## `pic`: mean picture value without the eye; lit streets on the Mac give 0.018 to 0.047 and stay as they are.
+static func night_stops(pic: float) -> float:
+	return clampf(-0.6 * log(maxf(pic, 1e-6) / 0.014) / log(2.0), 0.0, 1.5)
+
 func _look_round(lux: float, alt: float, dt: float, jumped: bool) -> void:
-	air.meter_on = use_meter and alt > -5.0
+	air.meter_on = use_meter
 	if jumped: _eye_direct = 6
-	var day := smoothstep(-5.0, 4.0, alt) * (1.0 - enclosed)   # after dusk lamps decide, and night has its own exposure
+	var day := smoothstep(-5.0, 4.0, alt)
 	if not air.meter_on:
 		eye_target = 0.0
 		if dt <= 0.0: eye = 0.0
 	elif air.met_n != _met_n:
 		_met_n = air.met_n
-		if air.met.z >= 40.0: eye_target = eye_stops(pow(2.0, air.met.x), lux)   # too few points: the car looks at sky or water only, keep what was
-		if _eye_direct > 0: _eye_direct -= 1; _eye_soft = eye_target; eye = eye_target * day
+		if air.met.z >= 40.0: eye_target = lerpf(night_stops(pow(2.0, air.met.x) * 1000.0 / (1.2 * pow(2.0, _ev_open))), eye_stops(pow(2.0, air.met.x), lux), day) * (1.0 - enclosed)   # too few points: the car looks at sky or water only, keep what was
+		if _eye_direct > 0: _eye_direct -= 1; _eye_soft = eye_target; eye = eye_target
 	if dt > 0.0:   # a second or two, faster into the light than into shade; never more than 0.9 stops a second
 		_eye_soft = lerpf(eye_target, _eye_soft, exp(-dt / 0.8))
-		var want := _eye_soft * day
+		var want := _eye_soft
 		eye += clampf((want - eye) * (1.0 - exp(-dt / (2.2 if want > eye else 1.2))), -0.9 * dt, 0.9 * dt)
 
 ## The look of the hour as numbers, all of them continuous in sun, weather and shade. contrast: slope of the tone curve at middle grey (engine: 1.25);
@@ -436,8 +441,8 @@ static func grade(alt: float, closed: float, rain: float, vis_m: float, shade: f
 	return {"contrast": c, "veil": lerpf(0.026, 0.013, high), "colour": lerpf(1.12, 1.20, high)}
 
 ## Split tone: what the hour adds to shade (first three, rgb) and to lights (last three), in shares of the finished picture. Black, white and the exposure stay.
-## High sun: cool shade, warm lights. Low sun: peach lights, violet shade. After sunset: pink over purple. Night: a trace of violet. A closed deck takes most of it away.
-const SPLIT := [[-90.0, [.006, -.002, .022, .012, .0, -.004]], [-9.0, [.006, -.002, .022, .012, .0, -.004]], [-3.0, [.022, -.014, .055, .028, -.012, .022]], [2.0, [.018, -.012, .036, .032, -.006, .008]], [8.0, [.010, -.006, .024, .026, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
+## High sun: cool shade, warm lights. Low sun: peach in the lights. After sunset: pink in sky and reflections, shade only a little cool, asphalt and silver paint near neutral. A closed deck takes most of it away.
+const SPLIT := [[-90.0, [.0, .0, .010, .010, .0, -.004]], [-9.0, [.0, .0, .010, .010, .0, -.004]], [-3.0, [-.002, .0, .010, .040, -.014, .026]], [2.0, [.0, -.002, .012, .042, -.008, .010]], [8.0, [.002, -.002, .014, .034, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
 static func split(alt: float, closed: float) -> PackedFloat32Array:
 	var o := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 	for i in SPLIT.size() - 1:
@@ -455,7 +460,7 @@ func _tint(v: PackedFloat32Array) -> void:
 	_split = v
 	var img := Image.create_empty(128, 1, false, Image.FORMAT_RGBAH)
 	for i in 128:
-		var x := i / 127.0; var a := 6.75 * x * (1.0 - x) * (1.0 - x); var b := 6.75 * x * x * (1.0 - x)
+		var x := i / 127.0; var a := 6.75 * x * (1.0 - x) * (1.0 - x); var b := 9.48 * x * x * x * (1.0 - x)   # lights peak at three quarters: sky and reflections, not asphalt or paint
 		img.set_pixel(i, 0, Color(x + a * v[0] + b * v[3], x + a * v[1] + b * v[4], x + a * v[2] + b * v[5]))
 	if _split_tex: _split_tex.update(img)
 	else:

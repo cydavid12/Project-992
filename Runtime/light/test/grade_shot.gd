@@ -37,17 +37,17 @@ func _init():
 	quit()
 
 func _drive() -> void:
-	root.size = Vector2i(320, 180); rig.set_time({"year": 2026, "month": 12, "day": 25}, 10.0); rig.set_weather("clear", 0.0)
-	var z := 60.0; var worst := 0.0; var last := INF; var back := 0; var dir := 0.0; var n := 0
+	root.size = Vector2i(160, 90); rig.set_time({"year": 2026, "month": 12, "day": 25}, 10.0); rig.set_weather("clear", 0.0)
+	var z := -40.0; var worst := 0.0; var last := INF; var back := 0; var dir := 0.0; var n := 0
 	_at(z)
 	for i in 30: rig.step(1.0 / 30.0); await process_frame
-	while z > -640.0:
+	while z > -470.0:
 		z -= 0.5; _at(z); rig.step(1.0 / 30.0); await process_frame; n += 1
 		if last != INF:
 			worst = maxf(worst, absf(rig.ev - last))
 			if absf(rig.ev - last) > 0.002 and signf(rig.ev - last) != dir: dir = signf(rig.ev - last); back += 1
 		last = rig.ev
-		if n % 60 == 0: print("z %5.0f  eye %+.2f (wants %+.2f)  ev %.2f" % [z, rig.eye, rig.eye_target, rig.ev])
+		if n % 45 == 0: print("z %5.0f  eye %+.2f (wants %+.2f)  ev %.2f" % [z, rig.eye, rig.eye_target, rig.ev])
 	print("largest step in one picture %.3f stops, turns round %d times in %.0f s" % [worst, back, n / 30.0])
 
 func _tones(img: Image) -> Array:

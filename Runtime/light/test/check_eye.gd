@@ -46,6 +46,8 @@ func _init():
 	bad += ok.call(most <= 0.031, "largest change in one picture %.3f stops" % most)
 	bad += ok.call(swing[1] - swing[0] < 0.12, "under a row of trees, light and dark by the half second, it breathes by %.2f stops" % (swing[1] - swing[0]))
 	bad += ok.call(absf(rig.eye) < 0.1, "back in the open: %.2f" % rig.eye)
-	rig.set_time({"year": 2026, "month": 12, "day": 25}, 23.0); rig.step(0.0); for i in 200: rig.step(0.1)
-	bad += ok.call(absf(rig.eye) < 0.02 and absf(rig.env.tonemap_agx_contrast - 1.25) < 0.001, "night keeps its measured exposure and curve")
+	rig.set_time({"year": 2026, "month": 12, "day": 25}, 23.0); rig.step(0.0)
+	for v in [[0.03, 0.0, "a lit street at night keeps its measured exposure and curve"], [0.0015, 1.5, "a lane without lamps opens by 1.5 stops"]]:
+		for i in 200: rig.air.met = Vector3(log(v[0] * 1.2 * pow(2.0, rig._ev_open) / 1000.0) / log(2.0), 300, 700); rig.air.met_n += 1; rig.step(0.1)
+		bad += ok.call(absf(rig.eye - v[1]) < 0.03 and absf(rig.env.tonemap_agx_contrast - 1.25) < 0.001, "%s (%.2f)" % [v[2], rig.eye])
 	print("%d failed" % bad); quit(bad)
