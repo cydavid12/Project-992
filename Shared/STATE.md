@@ -598,3 +598,17 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **fin/ship** (feb3645 + my one line: light picture at once after two crashes). On the Mac: `Runtime/app/tools/make_app_mac.sh --install`, ends in READY (with fps, preset, scale) or STOP. Combined with governor here, 0 failed: run 160, first start 45, panel 46, steady 100, make_app 27, pack_check 20, skyline ok. `desktop.sh` (20 of 20) ran before the governor was in; repeat it later. Never run on a Mac; list for it: `Runtime/app/SHIP.md`.
 - **Next Mac round** = merge main, rebuild city (P992_MATS=1), causeway commands of job memory, then make_app_mac.sh --install, then drive, night, sleep. Wait for `fin/memory`.
 - `soak` started. Running: speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, memory, soak.
+
+### 26 Dec 2026, 04:30 UTC
+- Merged **fin/bridges** (c2475d3; conflicts in wg_decks.py, main.gd, run.gd settled by hand). Combined: run.gd 175 checks, 0 failed; four real bridge tiles (km 8.0, 11.0, 13.93, 26.55) build with lane coordinates and girders. Walls in the lanes gone in the bench; the full city must confirm (`wg_walls.py` runs inside `wg_check.py`), above all km 24.23. `test_check.py miami <tile>` still to run on the finished city.
+- Open from that job: edge lines slantwise across lanes at km 8.0 and 9.0 (job `street`, started), a car standing for ever on nocturne lane 1284 (job `traffic`), about 200 lane points with a parapet off the Porsche's path (I-395 ramps, 5th Street ramp), I-395 arches missing.
+- Running: speed, sharp, plants, fronts, skyline, porsche, traffic, memory, soak, street.
+
+### 26 Dec 2026, 04:10 UTC (clock time; the headings above dated 04:10 to 04:30 ran ahead)
+- **Stopped by the owner or the app: the city build here and the worker `traffic`. Do not start either again until the owner asks.**
+- City build: stopped in the plants step, one plant left (`heath`); finished steps are kept. Command to go on: `/tmp/x/build2.sh`. No engine picture of the new road, light and bridges exists until it is built, here or on the Mac.
+- `traffic`: last commit 7686f89 on fin/traffic; six small changes in the worktree are neither committed nor reviewed. Nothing of it is on main.
+- Still running: speed, sharp, plants, fronts, skyline, porsche, memory, soak, street.
+
+### 26 Dec 2026, 04:15 UTC
+- The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.

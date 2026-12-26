@@ -71,7 +71,7 @@ func _loop(id: String, bus: String, gain: float, rate := 1.0) -> void:
 func once(id: String, gain := 1.0, bus := "events") -> void:
 	if not has(id) or muted or gain < 0.02: return
 	var p := AudioStreamPlayer.new(); p.stream = _get_stream(id); p.bus = "venue_" + bus; p.volume_linear = gain; add_child(p); p.play(); get_tree().create_timer(float(list[id].get("seconds", 30.0)) + 3.0).timeout.connect(p.queue_free);      # not `finished`: it never comes when the sound device goes away
-	 scene["once"] = id
+	scene["once"] = id
 
 func _settings() -> void:
 	var s: Object = venue.settings; var was := muted

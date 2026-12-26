@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -41,6 +41,38 @@ func _skyline() -> void:
 	var why: String = s.prove()
 	ok(why == "", "skyline handover " + why)
 	s.free()
+
+## Two straight roads over a bridge, one each way, and a car that is somewhere on them.
+class BridgeRoads:
+	var nl := 2; var lane_len := [400.0, 400.0]; var edge_lane0 := [0, 1]; var edge_lanes := [1, 1]; var lane_conn0 := [0, 0, 0]
+	func edges_near(_x: float, _z: float, _r: float) -> PackedInt32Array: return PackedInt32Array([0, 1])
+	func pos(l: int, s: float) -> Vector3: return Vector3(3.0, 9.0, s - 200.0) if l == 0 else Vector3(-3.0, 9.0, 200.0 - s)
+class BridgeTraffic:
+	var on := [1]; var path := [PackedInt32Array([0])]; var ln := [4.5]; var hour := 11.0; var now := 1766145600.0; var at := 60.0; var g: BridgeRoads
+	func ego_xy() -> Vector2: var p := g.pos(0, at); return Vector2(p.x, p.z)
+	func lane_of(_i: int) -> int: return 0
+	func s_of(_i: int) -> float: return at
+## A bridge that opens: everybody stops at the line, the leaves rise only over an empty span, all goes down again; the leaves meet when shut and rise in the middle.
+func _bascule() -> void:
+	var B: GDScript = load("res://director/bascule.gd"); var f := "user://test_bascule.json"; var h := FileAccess.open(f, FileAccess.WRITE)
+	h.store_string(JSON.stringify({"t": [{"name": "far", "centre": [9000, 0], "axis": [0, 1], "leaf": 19, "half": 21, "deck": 9, "pivots": [], "stop": 34}, {"name": "x", "centre": [0, 0], "axis": [0, 1], "leaf": 19, "half": 21, "deck": 9, "pivots": [[0, 8, -19], [0, 8, 19]], "stop": 34}]})); h.close()
+	var g := BridgeRoads.new(); var q := BridgeTraffic.new(); q.g = g; var r := RandomNumberGenerator.new(); r.seed = 5; var b: Object = B.new(g, r, "t", f)
+	ok(b.list.size() == 1 and b.list[0].id == 1 and b.line.size() == 2 and absf(b.line[0][1] - 166.0) < 0.1 and absf(b.line[1][1] - 166.0) < 0.1, "bridge: a stop line on every lane, each way")
+	ok(b.list[0].gates.size() == 2 and absf(b.list[0].gates[0][1] + 4.75) < 0.1 and absf(b.list[0].gates[0][2] - 4.75) < 0.1, "bridge: gates as wide as the lanes")
+	var way := func(v: float) -> float: return b.wall(PackedInt32Array([0]), PackedFloat64Array([0.0]), 0, q.at, v, 1.0)
+	ok(way.call(12.0) > 1e8, "bridge: open to traffic when shut")
+	b.chance = 0.0; b.step(0.1, q); ok(b.list[0].state == B.IDLE and b.list[0].roll and not b.list[0].due, "bridge: one throw per approach"); b.start(b.list[0])
+	ok(absf(way.call(12.0) - 105.6) < 0.1, "bridge: the line holds the car"); q.at = 160.0; ok(way.call(12.0) > 1e8, "bridge: too near to stop, drives on"); q.at = 175.0; ok(way.call(12.0) > 1e8, "bridge: over the line, drives on")
+	q.at = 200.0; for i in 400: b.step(0.1, q)
+	ok(b.list[0].state == B.CLEAR and b.shown()[0].open == 0.0 and b.shown()[0].gate == 1.0, "bridge: stays shut while a car is on it"); q.at = 160.0
+	var most := 0.0; var jump := 0.0; var was := 0.0; var n := 0; var ship := false
+	while b.list[0].state != B.IDLE and n < 4000:
+		b.step(0.1, q); n += 1; var o: float = b.shown()[0].open; jump = maxf(jump, absf(o - was)); was = o; most = maxf(most, o)
+		if b.boats().size() > 0 and absf(b.list[0].boat) < 21.0: ship = true; jump = jump if o > 71.9 else 99.0
+	ok(is_equal_approx(most, B.ANGLE) and jump < 0.6 and was == 0.0, "bridge: rises and sinks smoothly, the boat only under open leaves %s" % jump); ok(ship and n < 1500, "bridge: a boat passes and it ends, %d s" % (n / 10)); ok(way.call(3.0) > 1e8, "bridge: free again")
+	var L: Vector3 = BridgeShow.leaf(Vector3(0, 8, -19), Vector2(0, 1), 0, 72.0) * Vector3(0, 8, 0); var R: Vector3 = BridgeShow.leaf(Vector3(0, 8, 19), Vector2(0, 1), 1, 72.0) * Vector3(0, 8, 0)
+	ok(L.y > 25.0 and R.y > 25.0 and L.z < -12.0 and R.z > 12.0, "bridge: both leaves rise in the middle and give way")
+	b.chance = 1.0; q.at = 0.0; q.hour = 8.0; b.list[0].roll = false; b.step(0.1, q); ok(not b.list[0].due, "bridge: not in the rush hour of a working day")
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
