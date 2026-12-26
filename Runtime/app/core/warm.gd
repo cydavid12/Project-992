@@ -33,7 +33,8 @@ func _process(_d: float) -> void:
 		return
 	while not _files.is_empty() and _asked.size() < 6:
 		var f: String = _files.pop_back()
-		if ResourceLoader.load_threaded_request(f) == OK: _asked.append(f)
+		if ResourceLoader.has_cached(f): var s := load(f) as Shader; if s: kept.append(s); _show(s)      # in memory already; asking a thread for it would also leave the engine's ticket behind
+		elif ResourceLoader.load_threaded_request(f) == OK: _asked.append(f)
 	var burst := now - _began < BURST_S * 1000.0
 	if not burst and now < _next: return
 	_next = now + 1000
@@ -57,3 +58,8 @@ static func triangle() -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); a[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1])
 	a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]); a[Mesh.ARRAY_TEX_UV2] = a[Mesh.ARRAY_TEX_UV]; a[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2]); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
+
+## The engine keeps what was asked for until somebody takes it, also at the very end.
+func _exit_tree() -> void:
+	for f in _asked: ResourceLoader.load_threaded_get(f)
+	_asked.clear(); kept.clear()
