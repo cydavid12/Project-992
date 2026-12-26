@@ -146,7 +146,7 @@ class Tower:
         self.m.quad([(x, y, z0), (x, y, z0), (x, y, z1), (x, y, z1)], [(0, 0, 1)] * 4, [(-1, z0), (1, z0), (1, z1), (-1, z1)], c, self.own)
 
 
-# ---------------------------------------------------------------- the named shapes, from their real outline and published height
+# ---------------------------------------------------------------- the hand shapes: real outline and height, our own simplified form above it
 def sail(b, p, h):
     """The bayfront sail: the outline stays on the river side and draws in from the bay side, slowly, then fast."""
     r = ring_of(rounded(p, 6.0)); m, ax, L, _ = axes_of(p); ax = ax if ax[0] < 0 else -ax; back = m + ax * L / 2
@@ -166,20 +166,11 @@ def saw(b, p, h):
     b.top = h; return e
 
 
-def exo(b, body, h):
-    """The museum tower: glass behind a white outer skeleton whose lines leave the corners low down, cross and close again at the crown."""
-    b.block(poly_of(body[0]["ring"]), 0, body[0]["z1"], GARAGE); big = max(body[1:], key=lambda q: poly_of(q["ring"]).area); p = poly_of(big["ring"]).convex_hull; core = inset(p, 2.0)
-    b.block(core, body[0]["z1"], h, CURTAIN); m, ax, L, W = axes_of(p); si = np.array([-ax[1], ax[0]]); z0 = body[0]["z1"]
-    edge = np.asarray(core.exterior.coords)
-    for face in (si if si[0] > 0 else -si,):          # the long front toward the bay: two lines a side that leave the corners, lean in and out again; the short ones carry only the edge columns
-        along = np.array([-face[1], face[0]]); far = (edge - m) @ face; on = ((edge - m) @ along)[far > far.max() - 5]; L = float(np.ptp(on)); base = m + face * (far.max() + .5) + along * (on.max() + on.min()) / 2
-        for sg in (-1, 1):
-            for a0, a1, k0 in ((.94, .30, 1.0), (.42, .94, 1.0)):
-                last = None
-                for k in range(15):
-                    t = k / 14; x = sg * L / 2 * (a0 + (a1 - a0) * math.sin(t * math.pi) ** 1.3); q = base + along * x; q = (q[0], q[1], z0 + (h - z0) * t)
-                    if last: b.beam(last, q, 2.0 - .8 * math.sin(t * math.pi))
-                    last = q
+def ribs(b, body, h):
+    """The slim glass tower by the park, in a dress of our own: upright white ribs on its real outline, tied by a ring at foot and head."""
+    b.block(poly_of(body[0]["ring"]), 0, body[0]["z1"], GARAGE); big = max(body[1:], key=lambda q: poly_of(q["ring"]).area); p = poly_of(big["ring"]).convex_hull; core = inset(p, 1.6); z0 = body[0]["z1"]
+    b.block(core, z0, h, CURTAIN); n = 14
+    for k in range(n): q = core.exterior.interpolate(k / n, normalized=True); b.beam((q.x, q.y, z0), (q.x, q.y, h), 1.5)
     for z in (z0 + 2, h - 1): b.block(p.buffer(-.8), z, z + 1.8, WHITE)
     return core
 
@@ -210,7 +201,7 @@ def steps(b, p, h):
 
 
 # published heights where the map and the scan were silent or older than the building
-NAMED = {995059087: ("sail", 249.0), 398246359: ("saw", 233.0), 9396621: ("exo", 216.0), 300232867: ("tiers", 191.0), 290629021: ("lantern", 84.0), 51806483: ("steps", 240.0), 283161497: ("plain", 265.0)}
+NAMED = {995059087: ("sail", 249.0), 398246359: ("saw", 233.0), 9396621: ("ribs", 216.0), 300232867: ("tiers", 191.0), 290629021: ("lantern", 84.0), 51806483: ("steps", 240.0), 283161497: ("plain", 265.0)}
 DROP = {9396620}                  # a second outline on the lot of 9396621: a corner of its garage, not a tower
 
 
@@ -257,7 +248,7 @@ def tower(mesh, t, own):
         top = p
         if kind == "sail": top = sail(b, p, h)
         elif kind == "saw": top = saw(b, p, h)
-        elif kind == "exo": top = exo(b, body, h)
+        elif kind == "ribs": top = ribs(b, body, h)
         elif kind == "tiers": top = tiers(b, body, h)
         elif kind == "lantern": lantern(b, body, h); return b, h, [p]
         elif kind == "steps": top = steps(b, p, h)
