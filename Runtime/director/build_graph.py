@@ -218,7 +218,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     spread = 0
     for e in E:
         for l in range(len(e["lanes"]) - 1, 0, -1):
-            a, b = e["lanes"][l - 1], e["lanes"][l]; gapd = cKDTree(resample(b, 0.5)).query(a)[0]
+            a, b = e["lanes"][l - 1], e["lanes"][l]; gapd, near_ = cKDTree(f_ := resample(b, 0.5)).query(a); g_ = np.gradient(f_, axis=0)[near_]; gapd = np.where(((a - f_[near_]) * np.stack([g_[:, 1], -g_[:, 0]], -1)).sum(1) * left < 0, -gapd, gapd)      # below zero: it lies on the wrong side of its neighbour
             if gapd.min() >= 2.85: continue
             h = np.gradient(a, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; m = np.where(gapd < 3.0, 3.0 - gapd, 0); m = np.maximum.reduce([np.roll(m, x) for x in (-2, -1, 0, 1, 2)]); r = np.stack([h[:, 1], -h[:, 0]], -1) * left
             e["lanes"][l - 1] = a + r * m[:, None]; spread += 1
@@ -506,19 +506,29 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     ap = collections.defaultdict(list)
     for c in C:
         if c["tls"]: ap[c["tls"]].append(c)
-    num = {id(c): i for i, c in enumerate(C)}; regrouped = 0
+    num = {id(c): i for i, c in enumerate(C)}; regrouped = together = 0
+    def leads(i):                                             # a turn and those behind it over stubs without a lamp, where nobody can wait
+        L = [i]
+        for x in L:
+            if C[x]["b"] in short: L += [y for y in (num[id(c)] for c in sout[C[x]["b"]] if c["lb"] is not None and c["la"] == C[x]["lb"] and not c["tls"]) if y not in L]
+        return L
+    reach = {num[id(c)]: leads(num[id(c)]) for t in tls for c in ap[t]}; face = {i: tangent(E[C[i]["a"]]["uncut"][C[i]["la"]], 1) for i in reach}; cross = [{k for k, *_ in f} for f in found]
+    def clash(i, k):                                          # they cross or run together, and not as one that turns across the oncoming traffic
+        A, B = reach[i], reach[k]
+        return C[i]["a"] != C[k]["a"] and face[i] @ face[k] > -0.5 and any(b in cross[a] for a in A for b in B if a not in B and b not in A)
     for t in tls:
         ph = [(float(p.get("duration")), p.get("state")) for p in prog[t].findall("phase")]; G0 = [s for _, s in ph if "y" not in s and set(s) != {"r"}]
-        if (cyc - sum(d for d, s in ph if s not in G0)) / max(len(G0), 1) < 14:           # too many short phases: roads that do not cross go together
+        ids = [num[id(c)] for c in ap[t]]; twice = any(clash(i, k) and any(s[C[i]["link"]] in "gGO" and s[C[k]["link"]] in "gGO" for s in G0) for x, i in enumerate(ids) for k in ids[x + 1:]); together += twice
+        if twice or (cyc - sum(d for d, s in ph if s not in G0)) / max(len(G0), 1) < 14:           # too many short phases: roads that do not cross go together. Or green for two streams at once that cross (a lamp moved in front of a stub): then a phase for each
             by_road = collections.defaultdict(list)
             for c in ap[t]: by_road[c["a"]].append(num[id(c)])
-            hard = lambda u, w: any(k in w and not (C[i]["dir"] in (1, 2, 4, 5) and C[k]["dir"] in (0, 3)) and not (C[k]["dir"] in (1, 2, 4, 5) and C[i]["dir"] in (0, 3)) for i in u for k, *_ in found[i])
+            hard = lambda u, w: any(clash(i, k) for i in u for k in w) or any(k in w and not (C[i]["dir"] in (1, 2, 4, 5) and C[k]["dir"] in (0, 3)) and not (C[k]["dir"] in (1, 2, 4, 5) and C[i]["dir"] in (0, 3)) for i in u for k, *_ in found[i])
             groups = []
             for r in sorted(by_road, key=lambda r: (rank(E[r]), -len(by_road[r]), r)):
                 L = by_road[r]; z = next((x for x in groups if not hard(L, x) and not hard(x, L)), None)
                 if z is None: groups.append(list(L))
                 else: z += L
-            if len(groups) < len(G0):
+            if twice or len(groups) < len(G0):
                 regrouped += 1; ph = []
                 for n, i in enumerate(sorted(num[id(c)] for c in ap[t])): C[i]["link"] = n
                 for g in groups:
@@ -531,6 +541,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         h = tangent(e["lanes"][0], 1); toff.append(float((dur[:k].sum() - (e["lanes"][0][-1] @ h) / (e["speed"] * 0.85)) % cyc)); tp.append(len(pdur)); tn.append(len(ph)); to.append(len(st)); W.append(len(ph[0][1]))
         for x, (_, s) in zip(dur, ph): pdur.append(x); st += bytes({"r": 0, "y": 1, "g": 2, "G": 3, "s": 4, "u": 0, "o": 2, "O": 3}[q] for q in s)
     stats["signals_regrouped"] = regrouped
+    stats["green_for_two_that_cross_cured"] = together
     for c in C:
         if c["tls"]: E[c["a"]]["flags"] |= F["signal_end"]
     # ---- destinations with a name people would recognise

@@ -10,6 +10,7 @@ const Clock := preload("sky_clock.gd")
 const Ambient := preload("ambient.gd")
 const Porsche := preload("porsche.gd")
 const Busy := preload("busy.gd")
+const LapPlan := preload("lap_plan.gd")
 const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
 const Bascule := preload("bascule.gd")
@@ -68,6 +69,10 @@ var _last := {}
 var worlds := {}                 # place -> folder of the built world that is shown (world.json); empty: none is shown, nothing to compare
 var branches: Array = []        # {name, leaves, joins (places in path), edges}: other short ways, chosen anew every lap
 var lap := 0
+var story: LapPlan               # what is different about this lap
+var story_on := true             # false: every lap is driven the same way, with the same number of cars for the hour
+var _stretch_no := PackedInt32Array()
+var _lane_t := 30.0              # until the lane this lap likes is looked for again
 var lap_set: Array = []         # those of this lap
 var lap_past: Array = []
 var _detour := PackedInt32Array()   # what is left of the branch being fed to the car
@@ -134,7 +139,7 @@ func _first() -> String:
 
 
 func _enter(p: String, how: String, d = null) -> void:
-	if graph != null:
+	if graph != null and not how in ["resume", "wake"]:        # what was saved is not written over by the fresh start before it: so the app never remembered its weather
 		_remember()
 	if graph == null or graph.slug != p:
 		if solid_world and solids != null:
@@ -154,6 +159,11 @@ func _enter(p: String, how: String, d = null) -> void:
 		push_error(refused)
 		return
 	_detour = PackedInt32Array()
+	story = LapPlan.new(seeds.of("lap"))
+	if places.has(p) and places[p].get("story") is Dictionary:
+		story.restore(places[p].story)
+	if story.plan.is_empty():
+		story.next()
 	lap = int(places[p].get("lap", 0)) if places.has(p) else 0
 	lap_past = places[p].get("laps", []).map(func(x): return (x as Array).map(func(y): return int(y))) if places.has(p) else []
 	lap_set = []
@@ -178,6 +188,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	if m != null and int(m.edges) == graph.ne:
 		planner.restore(m.planner)
 	weather.arrive(p, local, m.weather if m != null else null)
+	if m != null:
+		_same_sky(m.weather)
 	_slow = m.slow if m != null else 2.0
 	leaving = false
 	_conditions()
@@ -249,10 +261,10 @@ func _conditions() -> void:
 	sim.fill = Busy.sim_fill(Busy.park_fill(place, h)) if Busy.life and place == "miami" else Busy.old_fill(h)
 	var i := int(h)
 	var x := lerpf(HOURS[i], HOURS[(i + 1) % 24], h - i)
-	_share = density_scale * busy.factor(place, local) * (0.8 if weather.snow_road > 0.4 else 1.0)
+	_share = density_scale * busy.factor(place, local) * _own("traffic") * (0.8 if weather.snow_road > 0.4 else 1.0)
 	_town = clampi(roundi(DENSITY[place] * x * _share), 2, 118)
 	sim.visible_range = minf(700.0 if graph.urban else 900.0, maxf(weather.visibility * 1.3, 150.0))
-	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
+	sim.ped_rate = (1.0 if graph.urban else 0.25) * clampf(x * 1.1 - 0.15, 0.05, 1.0) * _own("people") * (0.45 if weather.rain > 1.0 or weather.snowfall > 0.5 else 1.0)
 	_causeways()
 
 
@@ -308,6 +320,8 @@ func tick() -> void:
 		_guide()
 	if sim.tick % 10 == 0:
 		weather.step(1.0, local)
+		story.step(1.0)
+		_lane_habit(1.0)
 		_events()
 		if sim.still[0] > report.max_wait:
 			report.max_wait = sim.still[0]
@@ -422,17 +436,20 @@ func _load_path(p: String) -> PackedInt32Array:
 	for i in j.edges.size():
 		plan[Vector2i(int(j.edges[i]), int(j.edges[(i + 1) % j.edges.size()]))] = int(j.turns[i])
 	_stretch = PackedStringArray()
+	_stretch_no = PackedInt32Array()
 	sim_show = PackedFloat32Array()
 	sim_room = {}
 	sim_brisk = {}
 	if j.has("stretches"):
 		_stretch.resize(graph.ne)
+		_stretch_no.resize(graph.ne)
 		sim_show.resize(graph.ne)
 		sim_show.fill(1.0)
 		var S: Array = j.stretches
 		for k in S.size():
 			for i in range(int(S[k].first), int(S[k + 1].first) if k + 1 < S.size() else j.edges.size()):
 				_stretch[int(j.edges[i])] = S[k].style
+				_stretch_no[int(j.edges[i])] = k
 				var usual: float = graph.edge_speed[int(j.edges[i])]
 				sim_show[int(j.edges[i])] = PACE.get(S[k].style, 1.0) if S[k].style != "pull" else clampf(30.5 / usual, 1.0, 1.75)
 				if S[k].style == "pull" and usual < 21.0:
@@ -510,9 +527,9 @@ func _pace(dt: float) -> void:
 		_act = "pull"
 		_act_t = 9.0 if style == "flow" else 25.0
 	elif _act_t <= 0.0 or (_act == "pull" and style not in ["pull", "flow"]):
-		if style == "pull" and _act != "pull" and gap > 60.0 and dry:
+		if style == "pull" and _act != "pull" and gap > 60.0 and dry and r.randf() < 0.55 + 0.4 * _own("pulls"):
 			_act = "pull"
-			_act_t = r.randf_range(16.0, 38.0)
+			_act_t = r.randf_range(16.0, 38.0) * _own("pulls")
 		else:
 			_act = "ease"
 			_act_t = r.randf_range(9.0, 24.0)
@@ -524,14 +541,65 @@ func _pace(dt: float) -> void:
 		aim = 0.74
 	elif style == "cruise":
 		aim = 0.92 + 0.16 * sin(local * 0.021) * sin(local * 0.0083)
-	aim *= lerpf(1.0, speed_choice, 0.5)
+	var own := story.stretch(_stretch_no[_edge]) if story_on and _edge >= 0 else 1.0
+	aim *= lerpf(1.0, speed_choice, 0.5) * (minf(own, 1.02) if _act == "pull" else own)      # the pulls end at the same top speed
 	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / (0.8 if _act == "pull" else 4.0)))
 	sim.push = move_toward(sim.push, clampf(hard, 0.0, 1.0), dt * 2.0)
+
+
+func _own(k: String) -> float: return story.now(k) if story_on else 1.0
+
+
+## A lap has a side of the road it likes. The wish is handed to the simulation as one of its own lane changes, with every check it makes for those.
+func _lane_habit(dt: float) -> void:
+	_lane_t -= dt
+	var want := int(story.plan.get("lane", 0)) if story_on else 0
+	if _lane_t > 0.0 or want == 0 or path.is_empty():
+		return
+	var l: int = sim.lane_of(0)
+	if l >= graph.nl or sim.v[0] < 7.0 or sim.latq[0] < 1.0 or sim.lc_dir[0] != 0 or sim.must_change or sim.over.has(0) or not sim._hazard.is_empty():
+		return
+	var e := graph.lane_edge[l]
+	var t := l + want
+	var s: float = sim.s_of(0)
+	if t < graph.edge_lane0[e] or t >= graph.edge_lane0[e] + graph.edge_lanes[e] or graph.lane_len[l] - s < 60.0 + sim.v[0] * 4.0 or sim.room.get(t, 0.0) - s < 800.0:
+		return
+	var n: int = sim._next_edge(0, e)
+	if n >= 0 and sim._shift(t, n) != 0:
+		return
+	sim.over[0] = [want, 9.0, l, true]
+	_lane_t = seeds.of("lap").randf_range(45.0, 150.0)
+
+
+## The app was closed for a moment: the same sky, not another one of the same name. weather.gd keeps its state, the wet road and the month's mood; this is the rest.
+const SKY := ["held", "hold_min", "burst", "cloud", "rain", "snowfall", "visibility", "wind", "gust", "temp", "lightning_in", "strikes", "_rate", "_w_aim", "_c_aim", "_vis_aim"]
+const SKY_KEEPS := 1800.0        # seconds; after that the sky may look different when it comes back
+
+func _same_sky(was: Dictionary) -> void:
+	var gone: float = local - float(was.get("t", 0.0))
+	if not was.has("sky") or gone < -2.0 or gone > SKY_KEEPS:
+		return
+	for k in SKY:
+		if was.sky.has(k):
+			weather.set(k, bool(was.sky[k]) if k == "burst" else int(was.sky[k]) if k == "strikes" else float(was.sky[k]))
+	weather.aim = int(was.sky.get("aim", weather.state))
+	while gone >= 5.0:                                         # and it went on meanwhile
+		weather.step(5.0, local - gone)
+		gone -= 5.0
+
+
+func _weather_now() -> Dictionary:
+	var d := weather.save(local)
+	d["sky"] = {"aim": weather.aim}
+	for k in SKY:
+		d.sky[k] = weather.get(k)
+	return d
 
 
 ## Which branches the next lap takes: two or more, never the same choice as in the last laps.
 func _new_lap() -> void:
 	lap += 1
+	story.next()
 	if branches.is_empty():
 		return
 	var r := seeds.of("route")
@@ -665,10 +733,11 @@ func _events() -> void:
 ## The Mac slept, or its clock was changed.
 func resync(local_time: float) -> void:
 	var gap := local_time - local
+	if refused == "":
+		_remember()                                         # with the time of the falling asleep
 	local = local_time
 	_behind = 0.0
 	if _first() != place or gap < -5.0 or gap > 1800.0:
-		_remember()
 		_enter(_first(), "wake")
 	else:
 		sim.now = local
@@ -857,7 +926,7 @@ func way_ahead(metres: float, step: float) -> PackedFloat64Array:
 
 # ------------------------------------------------------------------ memory
 func _remember() -> void:
-	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": weather.save(local), "slow": _slow, "lap": lap, "laps": lap_past, "path_i": path.find(_edge) if path.has(_edge) else path_i}
+	places[place] = {"edges": graph.ne, "planner": planner.save(), "weather": _weather_now(), "slow": _slow, "lap": lap, "laps": lap_past, "story": story.save(), "path_i": path.find(_edge) if path.has(_edge) else path_i}
 
 
 func state() -> Dictionary:

@@ -61,6 +61,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	accel = lerpf(sim.a0[0], sim.a[0], u)
 	var o: float = sim.shown(0, u)
 	sim.drawn_at = u
+	sim.nose_at = o
 	var f := _front(o - (NOSE - WB))
 	if not ready or absf(o - last_o) > 30.0:
 		var b: Vector3 = sim._at(0, o - NOSE)
@@ -71,7 +72,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	last_o = o
 	var f1 := _front(o - (NOSE - WB) + 0.4)
 	var f0 := _front(o - (NOSE - WB) - 0.4)
-	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z)) - atan(sim.moves_over(0))      # it steers into the other lane; without this it slid over sideways, 8 degrees at 10 m/s
+	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z))      # over the lane change as well: _at() gives the way over the road
 	var n := maxi(1, ceili(ds / 0.25))
 	for i in n:                                          # the rear axle is towed by the front axle, as on a real car
 		yaw += sin(angle_difference(yaw, course)) * ds / n / WB
@@ -85,6 +86,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	var r := f - fwd * WB
 	var under: Vector3 = sim._at(0, o - NOSE)
 	sim.drawn_at = -1.0
+	sim.nose_at = -1.0
 	r.y = under.y
 	var side := Vector2(r.x - under.x, r.z - under.z)
 	track_error = absf(side.x * fwd.z - side.y * fwd.x)
