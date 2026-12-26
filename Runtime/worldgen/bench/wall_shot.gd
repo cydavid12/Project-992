@@ -7,8 +7,9 @@ const VIEW := {   # eye, target (x east, up, -north), sun height, sun direction,
 func _init() -> void: run.call_deferred()
 func run() -> void:
 	var a := OS.get_cmdline_user_args(); var w := Node3D.new(); root.add_child(w)
+	var at: Vector3 = VIEW[a[2]][0] if a.size() > 2 and VIEW.has(a[2]) else (Vector3(a[2].split_floats("/")[0], 0, a[2].split_floats("/")[2]) if a.size() > 2 else Vector3.ZERO)      # tiles round the first view
 	for t: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(a[0].path_join("world.json"))) as Dictionary).tiles:
-		if int(t.x) < -1 or int(t.x) > 0 or int(t.y) < -1 or int(t.y) > 0: continue
+		if absf((int(t.x) + 0.5) * 256.0 - at.x) > 260.0 or absf((int(t.y) + 0.5) * 256.0 - at.z) > 260.0 or int(t.lods[0].level) > 0: continue
 		var n: Node3D = (load(a[0].path_join(t.lods[0].file)) as PackedScene).instantiate(); n.position = Vector3(int(t.x) * 256, 0, int(t.y) * 256); w.add_child(n)
 	print("loaded ", Time.get_ticks_msec())
 	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_max_distance = 220.0; sun.light_angular_distance = 0.5; w.add_child(sun)

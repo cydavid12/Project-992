@@ -24,6 +24,8 @@ Tools: `tools/shader_cost.py [--old <checkout>]` (instructions of the SPIR-V the
 Every corner runs in the depth pre-pass, the opaque and the motion pass (there twice), and in shadows: 1.1 M plant triangles in Brickell are several million runs a picture. Calm air: same picture (mean difference 0.001 of 255). Wind: other gusts, same strength (mean 0.49, spread 0.135 against 0.50, 0.138).
 Number 12 is the likely cause of the 901,000 shadow triangles in the rain profile (standing car, no sun; dusk and night show 0). While driving the car itself moves, so lamp shadows are still drawn every picture then.
 
+Number 13, walls again (job `grime`): eight wall surfaces instead of one plaster, as layers of one array picked in the vertex; the map of water marks takes the place of the streak noise and is read only within reach of a coping or sill. Near 6 readings, then 3, 2, 1, as before (counted by hand in the source, ALU not counted again). Shared textures 40 to 49 MB.
+
 Counts are static: a branch not taken still counts. Draw calls of the picture rise in the street view from 74 to 172 (cells).
 
 ## What the counts say about the rest
