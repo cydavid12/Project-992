@@ -845,7 +845,7 @@ class Ground:
         M = {"white": (.78, .78, .74), "yellow": (.80, .52, .06), "dash": None, "lane_w": .12, "solid_before_stop": 22.0, "stop_w": .55, "centre": "double_yellow", "centre_wide": "double_yellow",
              "edge": ["trunk", "motorway", "trunk_link", "motorway_link"], "edge_names": ["5th Street"], "edge_left": "yellow", "no_centre": [], "cross_bar": .6, "cross_gap": .6, "cross_len": 3.0, **self.D.get("marks", {})}
         W, Y = tuple(M["white"]), tuple(M["yellow"])
-        R, firm, dashes = [], [], []                            # stop lines and the like; edge and centre lines; lane borders
+        R, firm, dashes, stops = [], [], [], []                  # arrows and the like; edge and centre lines; lane borders
         arm = {}
         inner = {i for j in self.juncs for i in j["inner"]} if M.get("clear_junctions") else ()      # no lane lines on the short pieces inside a crossing
         for j in self.juncs:
@@ -876,7 +876,7 @@ class Ground:
                     d = 1 if e else -1
                     us = [(-u if pf[3] else u, w) for u, w, dr in pf[2]["lanes"] if (-dr if pf[3] else dr) == d]
                     if us and 0 < q < l.length:
-                        R.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
+                        stops.append((l.strip(min(u - w / 2 for u, w in us), max(u + w / 2 for u, w in us), min(q, q - sg * M["stop_w"]), max(q, q - sg * M["stop_w"])), W, .1, l))
             for a, b, p, rev in l.prof:
                 x0, x1 = max(lo, a), min(hi, b)
                 if x1 - x0 < 1:
@@ -933,7 +933,7 @@ class Ground:
             street_paint.along(self, R, l, lo, hi, W)            # rt/streets: cycle tracks, survey marks
             for q in self._across(l, lo, hi, dash, W, Y):
                 (firm if q[1] == Y else dashes).append(q)
-        kept = wg_paint.clear(self, firm, dashes)               # no line runs over the lanes of a road that parts or joins
+        kept = wg_paint.clear(self, firm, dashes, stops)               # no line runs over the lanes of a road that parts or joins
         self.solid = [q[:4] for q in kept if q[4]]
         R += [q[:4] for q in kept]
         for l, s, w in self.cross:                               # ladder crossings

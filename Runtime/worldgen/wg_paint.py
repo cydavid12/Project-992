@@ -72,18 +72,18 @@ class Lanes:
         return out
 
 
-def clear(G, solid, dashes):
-    """The lines that may stay. solid: edge and centre lines, dashes: lane borders; both lists of (polygon, colour, wear, link)."""
+def clear(G, solid, dashes, stops=()):
+    """The lines that may stay. solid: edge and centre lines, dashes: lane borders, stops: stop lines; all lists of (polygon, colour, wear, link)."""
     A, R = Lanes(G), []
-    for kind, M in ((0, solid), (1, dashes)):
+    for kind, M in ((0, solid), (1, dashes), (2, stops)):
         for g, c, w, l in M:
             if g.is_empty:
                 continue
             cut = A.others(g, l, kind) + ([] if kind else A.path(g, l))
             if cut:
                 n = g.difference(shapely.union_all(cut))
-                q = [p for p in getattr(n, "geoms", [n]) if p.geom_type == "Polygon" and p.length > (4.0 if kind else 1.2)]      # no crumbs: half a dash is none
-                if kind and sum(p.area for p in q) < .7 * g.area:
+                q = [p for p in getattr(n, "geoms", [n]) if p.geom_type == "Polygon" and p.length > (4.0 if kind == 1 else 3.2)]      # no crumbs: half a dash is none
+                if kind == 1 and sum(p.area for p in q) < .7 * g.area:
                     q = []
                 R += [(p, c, w, l, not kind) for p in q]
             else:
