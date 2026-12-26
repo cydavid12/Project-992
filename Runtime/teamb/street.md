@@ -1,4 +1,4 @@
-READY @@
+READY 7f4707d
 # Street: painted lines, utility marks, street life (branch fin/street)
 **Lines.** Cause: each road painted its own edge and centre lines from node to node; where roads part or join the carriageways overlap, so the lines of one ran over the lanes of the other. New `Runtime/worldgen/wg_paint.py`: edge and centre lines are cut where they run at a small angle over the lanes of another road on the same level, and in a 2.3 m strip where the set path crosses them; doubled lane dashes and stop lines of the lesser road go too. Hooks: `plan_marks()` in wg_ground.py, state hash in wg_state.py.
 - Check in wg_check.py ("line across a lane", "line under the car"), 60 m to each side of the whole path, counted per road and 100 m: before 86 + 49, after 0 + 0. It measures the paint plan kept in the state, not the paint in the .glb files.
