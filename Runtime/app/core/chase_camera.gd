@@ -1,9 +1,9 @@
 class_name ChaseCamera extends Camera3D
-## Low rear three-quarter tracking shot (ART.md): steady, no shake, the car always in the middle. Frame-rate independent; the same drive gives the same picture. Position is relative to the car, so moving the
+## Low tracking shot from straight behind (the owner, 26 December: "the camera is to the side"): steady, no shake, the car always in the middle. Frame-rate independent; the same drive gives the same picture. Position is relative to the car, so moving the
 ## origin never shakes it.
 var distance := 7.2      # with these three the car takes about a third of the picture's width, road and traffic the rest
 var height := 1.6
-var side := -1.7         # metres to the left, the traffic side: its flank shows, no crown or lamp post comes between, and a car in the next lane passes 0.8 m beside the camera
+var side := 0.0          # metres to the left (minus) of the car's middle. It was -1.7 until 26 December; everything below still works for such an eye
 var _yaw := 0.0
 var _pull := 0.0
 var _fresh := true
@@ -15,9 +15,9 @@ const AIR := 0.45             # metres kept between the eye and their flank
 const NARROW := -0.2         # never nearer to the middle than this
 const CLOSE := 5.0           # nor nearer to the car's middle than this
 var make_room := true
-var _at := -1.7
+var _at := 0.0
 var _slide := 0.0
-var _want := -1.7
+var _want := 0.0
 var _held := 0.0
 var _reach := 7.2             # the same glide for the distance: a tall vehicle right behind (it stood there when the Porsche moved in before it) lets the eye come up to CLOSE
 var _pace := 0.0
@@ -123,4 +123,4 @@ func follow(car: Transform3D, _speed: float, accel: float, delta: float) -> void
 	var b := Basis(Vector3.UP, _yaw)
 	var eye := car.origin + b * Vector3(_at if make_room else side, height, (_reach if make_room else distance) + _pull * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0))
 	eye += _back_in_lane(eye)
-	look_at_from_position(eye, car.origin + b * Vector3(0.35, 0.95, -0.5))
+	look_at_from_position(eye, car.origin + b * Vector3(-0.2 * side, 0.95, -0.5))

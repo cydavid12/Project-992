@@ -208,9 +208,9 @@ class FakeBend extends Node3D:
 	var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var car := Node3D.new()
 	func _init() -> void: add_child(car)
 func _motion() -> void:
-	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side < -1.0 and c.side > -2.0, "low, from the rear quarter, the tail a third of the picture (%.2f)" % share)
+	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side == 0.0, "low, straight behind, the tail a third of the picture (%.2f)" % share)
 	var ends := []; for hz: float in [10.0, 60.0]:        # a van at the left kerb: the eye glides in once, without a jump or overshoot, back later, and alike at every frame rate
-		var e := ChaseCamera.new(); e.cut(); e.room(e.side, 0.0); e._fresh = false; var before := e._at; var fast := 0.0; var over := -9.0
+		var e := ChaseCamera.new(); e.side = -1.7; e.cut(); e.room(e.side, 0.0); e._fresh = false; var before := e._at; var fast := 0.0; var over := -9.0
 		for k in int(9.0 * hz): e.room(-1.1 if k < int(3.0 * hz) else e.side, 1.0 / hz); fast = maxf(fast, absf(e._at - before) * hz); over = maxf(over, e._at); before = e._at; if k == int(3.0 * hz) - 1: ends.append(e._at)
 		ends.append(e._at); ok(fast < 0.7 and over <= -1.09, "camera glides, at most %.2f m/s" % fast); e.free()
 	ok(absf(ends[0] + 1.1) < 0.02 and absf(ends[0] - ends[2]) < 0.005 and absf(ends[1] - ends[3]) < 0.03 and ends[1] < -1.55, "camera makes room and returns %s" % str(ends))
@@ -218,7 +218,7 @@ func _motion() -> void:
 	ok(at.all(func(q: Vector3) -> bool: return q.distance_to(at[0]) < 0.001), "the camera does not shake at speed"); c.free()
 	var bend := FakeBend.new(); var widest := []      # a bend to the right of 12 m radius: the eye stays in the lane the car came along; posts stand from 2.2 m on
 	for on: bool in [true, false]:
-		var e := ChaseCamera.new(); e.make_room = false; var line: Array[Vector2] = []; var wide := 0.0; var jerk := 0.0; var last := Vector3.INF; e.cut()
+		var e := ChaseCamera.new(); e.side = -1.7; e.make_room = false; var line: Array[Vector2] = []; var wide := 0.0; var jerk := 0.0; var last := Vector3.INF; e.cut()
 		for i in 320:
 			var s := i * 0.2; var a := clampf((s - 24.0) / 12.0, 0.0, PI * 0.5); var p := Vector3(12.0 - 12.0 * cos(a), 0.0, -minf(s, 24.0) - 12.0 * sin(a)) if s < 24.0 + 6.0 * PI else Vector3(12.0 + s - 24.0 - 6.0 * PI, 0.0, -36.0)
 			bend.car.transform = Transform3D(Basis(Vector3.UP, -a), p); if on: e.look_round(bend, 1.0 / 30.0)
