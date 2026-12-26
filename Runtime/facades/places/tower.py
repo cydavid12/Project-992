@@ -88,7 +88,9 @@ class Kit:
 
     def cheek(self, c, mat, s, z0, z1, d0, d1, col, sg, U2=None):
         """End faces across the wall at s, looking along it (sg = 1 towards greater s). s, z0, z1: arrays or numbers."""
-        s, z0, z1, d0, d1 = np.broadcast_arrays(*[np.atleast_1d(np.asarray(v, float)) for v in (s, z0, z1, d0, d1)]); A, B = c.at(s, d0), c.at(s, d1); n = np.array([c.nrm(v - 1e-3 * sg) for v in s]); N = np.stack([n[:, 1], 0 * s, -n[:, 0]], -1) * sg
+        s, z0, z1, d0, d1 = np.broadcast_arrays(*[np.atleast_1d(np.asarray(v, float)) for v in (s, z0, z1, d0, d1)])
+        if not len(s): return      # a house without upper storeys has no ledges
+        A, B = c.at(s, d0), c.at(s, d1); n = np.array([c.nrm(v - 1e-3 * sg) for v in s]); N = np.stack([n[:, 1], 0 * s, -n[:, 0]], -1) * sg
         P = np.stack([np.stack([A[:, 0], z0, A[:, 1]], -1), np.stack([B[:, 0], z0, B[:, 1]], -1), np.stack([B[:, 0], z1, B[:, 1]], -1), np.stack([A[:, 0], z1, A[:, 1]], -1)], 1); UV = np.stack([np.stack([d0, z0], -1), np.stack([d1, z0], -1), np.stack([d1, z1], -1), np.stack([d0, z1], -1)], 1)
         if U2 is None: W = np.stack([np.stack([z1 - z0, z0], -1)] * 2 + [np.stack([0 * z1, z1], -1)] * 2, 1)
         else: UV = UV - np.stack([0 * z0, z0], -1)[:, None]; W = U2

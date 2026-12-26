@@ -44,10 +44,35 @@ static func from_director(d: Dictionary) -> Dictionary:
 	var lay := maxf(smoothstep(0.62, 0.95, cloud), smoothstep(0.1, 0.5, wet) * cloud)
 	var vis := 1.0 / (1.0 / lerpf(95.0, 25.0, pow(float(d.get("humidity", 0.5)), 2.0)) + 5.0 * pow(fog, 1.8) + 0.25 * wet + 0.5 * dust)
 	if d.get("visibility_m", 0.0) > 0.0: vis = maxf(d.visibility_m / 1000.0 * lerpf(1.0, 1.0 if fog > 0.05 or wet > 0.05 else 2.0, 1.0 - lay), 0.05)   # the director knows; a dry clear day sees farther than its table
-	return {"base": lerpf(1300.0, 700.0, maxf(wet, 0.5 * lay)), "top": lerpf(lerpf(2500.0, 1900.0, lay), 4200.0, wet * lay), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(1600.0, 2500.0, lay),
-		"layered": lay, "ci_cover": 0.12 + 0.3 * cloud, "ci_od": 0.28, "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
+	# Over Miami heaps start at about 900 m: seen from the road they are twice as large as from the 1300 m of the first version. Towers (before a storm) grow out of the strongest cells.
+	# size, deep, ice, dry, puffs, towers: the character of the day, see day_look().
+	var base := lerpf(900.0 + float(d.get("lift", 0.0)), 550.0, maxf(wet, 0.5 * lay))
+	var heaps := lerpf(lerpf(base + 1900.0 * float(d.get("deep", 1.0)), 2100.0, lay), 3900.0, wet * lay)
+	var top := lerpf(heaps, 9500.0, float(d.get("towers", 0.0)) * (1.0 - lay))
+	cloud = maxf(cloud, cloud + 0.30 * float(d.get("puffs", 0.0)) * smoothstep(0.55, 0.2, cloud))   # a "clear" hour over warm land still grows small heaps
+	var ice := float(d.get("ice", 1.0))
+	return {"base": base, "top": top, "heap": (heaps - base) / (top - base), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(2000.0 * float(d.get("size", 1.0)), 2600.0, lay),
+		"layered": lay, "ci_cover": (0.12 + 0.3 * cloud) * ice, "ci_od": 0.28, "dry": d.get("dry", 1.0), "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
 		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
 		"wet": maxf(wet, wetness), "temp_c": float(d.temperature) if d.has("temperature") else -100.0}
+
+## The character of a day, drawn from its date: the same day always looks the same, no two days alike. Passes into the next one between 1 and 5 in the morning. `days`: local days.
+## size: how wide the heaps are; deep: how tall; lift: base in metres above the usual 900; ice: high thin cloud; dry: how far one sees; puffs, towers: what the sun makes of them.
+static func day_look(days: float, month: int) -> Dictionary:
+	var out := {}
+	var k := smoothstep(1.0 / 24.0, 5.0 / 24.0, days - floorf(days))
+	var i := 0
+	for q in [["size", 0.72, 1.35], ["deep", 0.45, 1.35], ["lift", -150.0, 300.0], ["ice", 0.0, 1.9], ["dry", 0.0, 1.0], ["puffs", -0.15, 1.0], ["towers", -0.4, 1.0]]:
+		i += 1
+		out[q[0]] = lerpf(q[1], q[2], lerpf(_dice(floorf(days) - 1.0, i), _dice(floorf(days), i), k))
+	var h := (days - floorf(days)) * 24.0
+	var warm := 0.5 - 0.5 * cos(TAU * (month - 1) / 12.0)      # 0 January .. 1 July, northern
+	out.puffs = maxf(out.puffs, 0.0) * smoothstep(8.5, 11.5, h) * smoothstep(20.0, 17.5, h)
+	out.towers = maxf(out.towers, 0.0) * lerpf(0.55, 1.0, warm) * smoothstep(12.0, 15.5, h) * smoothstep(21.5, 19.0, h)
+	return out
+
+static func _dice(day: float, i: int) -> float:
+	return float(hash(Vector2i(int(day), i * 7919)) % 10007) / 10006.0
 
 func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float) -> void:
 	if Vector2(lat, lon) != _at:
@@ -68,9 +93,19 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	if absf(unix_utc - _last_utc) > 240.0: snap()
 	_last_utc = unix_utc
 	utc = unix_utc
+	var up := get_parent()
+	if up and "origin" in up and up.origin is PackedFloat64Array: world_origin = Vector3(up.origin[0], up.origin[1], up.origin[2])   # before the sky is worked out: the car already stands at the new origin
 	var g := Time.get_datetime_dict_from_unix_time(int(unix_utc))
 	date = {"year": g.year, "month": g.month, "day": g.day}
-	var to := from_director(d)
+	var local: float = unix_utc / 86400.0 + (place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0))) / 24.0
+	var look := day_look(local, date.month)
+	var clean: Array = place.get("dry", [1.0, 1.0])
+	look.dry = lerpf(clean[0], clean[1], look.dry)
+	if place.lat < 23.0 or place.lat > 32.0: look.towers = 0.0      # storm towers on the horizon belong to the Everglades
+	if _w.is_empty():   # each day begins under another part of the endless sky, not under the one that stood over the last start
+		_low_wind = Vector2(_dice(floorf(local), 91), _dice(floorf(local), 92)) * 60000.0; _high_wind = _low_wind * 1.7
+	look.merge(d, true)
+	var to := from_director(look)
 	if _w.is_empty() or delta <= 0.0: _w = to
 	else:
 		var k := 1.0 - exp(-delta / 15.0)
