@@ -113,7 +113,9 @@ def main(d, out):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); em = lamps(os.path.join(root, "Vehicle", "lights_mats.py"))
     for m in J["materials"]:
         ch, power = em.get(m["name"], ("", 0.0)); info["materials"].append(dict(name=m["name"], view=m.get("view"), channel=ch, power=power, glow=(m.get("glow") or {}).get("color"), rough=m.get("rough"), clear=m["clear"], transmission=m.get("transmission", 0)))
-    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2; true = {}
+    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2; true = {}; known = os.path.exists(os.path.join(d, "raw.npz"))
+    if not known:
+        print("raw.npz is not here: normals only smoothed, reflections on the paint stay ragged (export/make.py final makes it)", flush=True)
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -124,7 +126,7 @@ def main(d, out):
                 for k in [k for k in keys if k.split("|")[0] == node]:
                     P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); cls = k.split("|")[1]
                     if cls in ("paint", "carbon", "glass") and len(P) > 100:
-                        if lod < 2:                      # the levels seen near: the finished car's own normals, and in the chase camera's level more corners where a mirrored line would break
+                        if lod < 2 and known:                      # the levels seen near: the finished car's own normals, and in the chase camera's level more corners where a mirrored line would break
                             if (node, cls) not in true:
                                 true[node, cls] = Truth(d, node, cls)
                             P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls], rounds=5 if lod == 1 else 0, where=chased), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))

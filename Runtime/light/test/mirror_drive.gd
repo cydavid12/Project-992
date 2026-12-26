@@ -1,7 +1,7 @@
 extends SceneTree
 ## Do reflections follow the houses that pass? A street of painted blocks, a smooth car, shop glass and a wet road; the camera behind the car.
 ## args: key=value  out=PREFIX hour=16 wet=0..1 size=800x450 steps=60 by=0.45 (metres a frame) save=10 (every n-th picture)
-## modes=direct,spread   direct: six faces in one frame, chain only (as before); spread: as in the app; +truth: a probe taken exactly where the car stands, for the saved pictures only
+## modes=direct,spread   direct: six faces in one frame, chain only (as before); chain: one face a frame and measured walls, no probe for the car; spread: that and the car's own; +truth: a probe taken exactly where the car stands, for the saved pictures only
 ## stills=ssr            instead: one place, the road's screen reflections with the engine's fades and with ours
 ## Then mirror_drive.py PREFIX.
 var a := {"hour": "16", "wet": "0", "size": "800x450", "steps": "60", "by": "0.45", "save": "10", "modes": "direct,spread,truth", "stills": "", "out": "/tmp/mirror", "from": "0"}
@@ -67,7 +67,7 @@ func _init() -> void:
 	var by := float(a.by); var n := int(a.steps); var times := {}
 	for mode: String in a.modes.split(","):
 		if mode == "truth": await _truth(n, by); continue
-		var pr := P992StreetProbes.new(); pr.spread = mode == "spread"; pr.ahead = 3; pr.mirror = false; pr.car_step = 12.0; rig.add_child(pr)
+		var pr := P992StreetProbes.new(); pr.spread = mode != "direct"; pr.ahead = 3; pr.mirror = false; pr.car_step = 0.0 if mode == "chain" else 12.0; rig.add_child(pr)
 		var i := 0
 		while not pr.settled() and i < 200: _stand(0.0, 0.0); pr.update(car.position, way.call(car.position.z), 0.1); await process_frame; i += 1
 		print("%s settled after %d frames" % [mode, i])

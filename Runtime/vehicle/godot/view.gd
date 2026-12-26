@@ -1,6 +1,6 @@
 extends Node3D
 ## Test stage for the vehicles: a sky photograph, a sun, a road, a fixed camera. Same numbers as test/reference.py, which draws the Cycles picture.
-## godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,rear,... --hdri=/abs/a.hdr [--sun=az,el,power] [--set=wet:1,speed:20] [--lod=1] [--kind=traffic/sedan] [--beside=sedan,suv:p,...]: traffic ahead, two lanes, one every 5 m; :p is parked at the right [--street[=metres]]: houses, trees, pavements and the app's kind of travelling probes, moved back by so many metres (without --hdri a plain sky) [--taa]: as the app, 0.67 of the size and FSR 2 [--quick]: no multisampling [--ssr=old]: reflections from the screen on the car too [--neon]: coloured sign lamps on both sides
+## godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,rear,... --hdri=/abs/a.hdr [--sun=az,el,power] [--set=wet:1,speed:20] [--lod=1] [--kind=traffic/sedan] [--beside=sedan,suv:p,...]: traffic ahead, two lanes, one every 5 m; :p is parked at the right [--street[=metres]]: houses, trees, pavements and the app's kind of travelling probes, moved back by so many metres (without --hdri a plain sky) [--taa]: as the app, 0.67 of the size and FSR 2 [--quick]: no multisampling [--lite]: one probe, small sky, no occlusion, no glow, for a crowded machine [--ssr=old]: reflections from the screen on the car too [--neon]: coloured sign lamps on both sides
 const SHOTS := {"chase": [Vector3(0, 1.75, 6.6), Vector3(0, 0.95, -3.0), 54.0], "chase34": [Vector3(3.3, 1.5, 5.6), Vector3(0, 0.62, -0.1), 40.0], "rear": [Vector3(0.9, 0.95, 4.2), Vector3(0.1, 0.72, 1.0), 38.0],
 	"wheel": [Vector3(2.9, 0.75, 2.6), Vector3(0.75, 0.42, 1.15), 30.0], "side": [Vector3(7.2, 1.15, 0.2), Vector3(0, 0.62, 0.05), 38.0], "front": [Vector3(2.6, 1.05, -5.2), Vector3(0, 0.55, -0.6), 38.0], "lid": [Vector3(0.35, 1.5, 3.9), Vector3(0.1, 0.8, 1.8), 34.0], "pipes": [Vector3(0.25, 0.62, 3.6), Vector3(0.0, 0.3, 2.3), 26.0], "haunch": [Vector3(1.7, 1.5, 4.2), Vector3(0.8, 0.75, 1.3), 30.0], "far": [Vector3(6.0, 2.6, 26.0), Vector3(0, 0.6, 0), 30.0]}
 var opt := {}
@@ -10,15 +10,16 @@ func _ready() -> void:
 	if opt.has("hdri"): var pan := PanoramaSkyMaterial.new(); pan.panorama = ImageTexture.create_from_image(Image.load_from_file(opt.hdri)); pan.energy_multiplier = float(opt.get("skygain", "1")); sky.sky_material = pan
 	else:
 		var ps := ProceduralSkyMaterial.new(); ps.sky_top_color = Color(0.24, 0.42, 0.70); ps.sky_horizon_color = Color(0.74, 0.85, 0.95); ps.ground_horizon_color = Color(0.45, 0.45, 0.44); ps.ground_bottom_color = Color(0.2, 0.2, 0.2); ps.energy_multiplier = float(opt.get("skygain", "1")); ps.sun_angle_max = 0.0; sky.sky_material = ps
-	sky.radiance_size = Sky.RADIANCE_SIZE_512; sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.radiance_size = Sky.RADIANCE_SIZE_128 if opt.has("lite") else Sky.RADIANCE_SIZE_512; sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = float(opt.get("exposure", "1"))
 	env.ssao_enabled = true; env.ssao_radius = 0.6; env.ssao_intensity = 1.5; env.ssr_enabled = true; env.ssr_max_steps = 48; env.ssil_enabled = false; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.4; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_MIX; env.glow_mix = 0.04
+	if opt.has("lite"): env.ssao_enabled = false; env.glow_enabled = false
 	var w := WorldEnvironment.new(); w.environment = env; var physical := bool(ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"))
 	if physical:                   # one unit of the sky photograph is 4000 cd/m2 and is drawn as 1
 		var ca := CameraAttributesPhysical.new(); ca.exposure_aperture = 4.0; ca.exposure_shutter_speed = 60.0; ca.exposure_sensitivity = 28.8; ca.frustum_far = 4000.0; w.camera_attributes = ca; env.background_intensity = 4000.0
 	add_child(w); 
 	if opt.has("taa"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; get_viewport().scaling_3d_scale = 0.67
-	else: get_viewport().msaa_3d = Viewport.MSAA_DISABLED if opt.has("quick") else Viewport.MSAA_4X; get_viewport().use_taa = true
+	else: get_viewport().msaa_3d = Viewport.MSAA_DISABLED if opt.has("quick") else Viewport.MSAA_4X; get_viewport().use_taa = not opt.has("lite")
 	RenderingServer.environment_set_ssr_half_size(true); w.compositor = Compositor.new()
 	get_viewport().mesh_lod_threshold = 0.0
 	var su: PackedStringArray = String(opt.get("sun", "40,35,3")).split(","); var az := deg_to_rad(float(su[0])); var el := deg_to_rad(float(su[1]))
@@ -96,5 +97,5 @@ void fragment() { float u = abs(n.x) > 0.5 ? p.z : p.x; vec2 c = vec2(u / 3.2, p
 			if i % 2: box.call(Vector3(side * 6.8, 2.2, tz + 5.0), Vector3(0.12, 4.4, 0.12), dark)
 	for i in 70: box.call(Vector3(-1.75, 0.004, fposmod(back, 9.0) + 80.0 - i * 9.0), Vector3(0.12, 0.008, 3.0), white)
 	for x: float in [-6.2, 5.4]: box.call(Vector3(x, 0.004, back - 80.0), Vector3(0.12, 0.008, 320.0), white)
-	for i in 3:
+	for i in ([1] if opt.has("lite") else [0, 1, 2]):
 		var p := ReflectionProbe.new(); p.size = Vector3(64, 110, 54); p.blend_distance = 9.0; p.max_distance = 220.0; p.box_projection = true; p.cull_mask = 0xFFFFF & ~2; p.enable_shadows = true; p.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT; p.update_mode = ReflectionProbe.UPDATE_ONCE; p.position = Vector3(0, 4, fposmod(back, 30.0) + 30.0 - i * 30.0); add_child(p)
