@@ -89,8 +89,9 @@ func _ready() -> void:
 	_set_clock()
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
+	if opt.has("shot") and RenderingServer.get_video_adapter_name().contains("llvmpipe"): RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)      # the sun's soft edges are 8 random points a pixel; the Mac's upscaler averages them over many pictures, a still of twelve drawn here shows them as grain on the paint
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
-	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
+	if not opt.has("ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # a lit sign found on the screen for half a panel tore off in the middle of it; the car takes its reflections from the probes
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()

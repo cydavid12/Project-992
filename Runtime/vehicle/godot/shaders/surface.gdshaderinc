@@ -10,9 +10,14 @@ uniform bool turning = false;         // wheels: thrown clean of snow and standi
 uniform vec3 dust_color = vec3(0.115, 0.098, 0.078);
 global uniform float p992_time;
 uniform mat3 body_up = mat3(1.0);      // mesh to world, for "which way is up"
+uniform sampler2D t_pass : filter_nearest;      // no_ssr.gd: red 0 in the pass before the picture, 1 while it is drawn; green the width of that view
+uniform bool two_pass = false;
 varying vec3 v_pos;
 varying flat int v_id;        // whole number per triangle: interpolated, it can leave the table on sliver triangles
 varying vec3 v_nrm;
+
+// 1 in the pass that only fills depth, normals and roughness for the screen effects.
+float before_picture(float width) { if (!two_pass) return 0.0; vec2 now = texelFetch(t_pass, ivec2(0), 0).rg; return now.r < 0.5 && abs(now.g - width) < 0.5 ? 1.0 : 0.0; }
 
 float h13(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
