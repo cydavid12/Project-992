@@ -24,6 +24,7 @@ var fixed_step := 0.0
 var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
+var way_back := BackOnWay.new()      # brings the car back when it has left its drive
 var shown_time := 0.0        # seconds for the shaders (p992_time): starts again behind a cut, because a jump of it moves every leaf
 const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the next cut; at the latest here (after that 32 bits are too coarse)
 var flap := 0.0              # where the flags are in their wave, 0..TAU
@@ -90,6 +91,7 @@ func _ready() -> void:
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
+	way_back.main = self; add_child(way_back)
 	cam.current = true
 	fall.on = not opt.has("no-fall")
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -121,6 +123,7 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
+	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one
 	if not opt.has("no-holiday"): var days := Holiday.new(); days.main = self; add_child(days)      # the season's lights, by the date
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
 	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
@@ -295,9 +298,17 @@ func _rebase(e: Dictionary, force := false) -> void:
 	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
+## What the engine and a greeting do to the car: the tiny shake at a red lamp, and the headlamps for a moment (cast/events.gd).
+const StartShow := preload("res://core/start_show.gd")
+var still_body := false        # the Mac asks for less motion
+var wink := 0.0                # 1: the Porsche flashes its headlamps now
+static func alive_on(e: Dictionary, t: float, engine: float, still: bool, flash: float) -> void:
+	e.shake = Vector3.ZERO if still or engine < 1.0 else StartShow.idle_shake(t, float(e.get("rpm", 800.0)), float(e.speed))
+	if flash > 0.0: var l: Dictionary = e.lamps.duplicate() if e.get("lamps") is Dictionary else {}; l.head = 2.5 * flash; e.lamps = l
+
 ## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
 static func weather_on(e: Dictionary, w: Dictionary) -> void:
-	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0); e.temperature = w.get("temperature", 22.0)
 	e.wipers = maxf(float(e.get("wipers", 0.0)), clampf(float(e.rain), 0.25, 1.0) if float(e.rain) > 0.1 else 0.0)      # the lab's weather has no driver to switch them on
 	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
 
@@ -311,6 +322,7 @@ func _process(delta: float) -> void:
 		var first := _zone > 1e8; _zone = zone
 		if not first and clock_frozen < 0.0: resume_after_gap()
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
+	way_back.watch(delta)
 	if automatic: _govern(delta)
 
 func _frame(delta: float, eager: bool) -> void:
@@ -321,6 +333,7 @@ func _frame(delta: float, eager: bool) -> void:
 	var e: Dictionary = director.ego()
 	if intro.has("lamps"): e.lamps = intro.lamps
 	if held: e.speed = 0.0; e.accel = 0.0
+	alive_on(e, elapsed, float(intro.get("engine", 1.0)), still_body, wink)
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
 	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0 and elapsed - _off_at > 10.0:      # not in every frame: loading everything again freezes the picture
@@ -416,7 +429,7 @@ func set_quality(n: String) -> void:
 		if governed:
 			if governor.tier > governor.ceiling: _climb(Presets.rung_of(governor.ceiling))
 			return
-		governor.recall(GOVERNOR_FILE if not opt.has("shot") else ""); n = Presets.ORDER[governor.tier]
+		governor.recall(GOVERNOR_FILE if not opt.has("shot") else "", _situation()); n = Presets.ORDER[governor.tier]
 	elif not Presets.TABLE.has(n): n = "balanced"
 	preset_name = n; preset = Presets.TABLE[n]
 	if not automatic: governor.tier = Presets.ORDER.find(n)
@@ -435,13 +448,15 @@ func cpu_ms() -> float:
 	return RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu() + _script_ms
 
 const GOVERNOR_FILE := "user://governor.cfg"
+var covered := false          # core/wallpaper.gd: the black of the start show lies over the picture
+func _situation() -> String: return Governor.situation(rig.night, float((weather_fixed if not weather_fixed.is_empty() else director.weather() if director else {}).get("wetness", 0.0)))
 var _heat_in := 0.0
 func _govern(delta: float) -> void:
 	_heat_in -= delta
-	if _heat_in <= 0.0: _heat_in = 10.0; governor.heat = int(maxf(0.0, Mac.ask(Mac.THERMAL))); if resumes > 0 or elapsed > 60.0: governor.remember(GOVERNOR_FILE)
-	governor.waiting = quality.waiting(); governor.arriving = quality.late and not quality.settled()
-	var scale := get_viewport().scaling_3d_scale; var r := governor.observe(governor.cost(gpu_ms(), cpu_ms(), delta * 1000.0), delta, scale, Presets.FLOOR, 1.0)
-	quality.late = governor.pressed
+	if _heat_in <= 0.0: _heat_in = 10.0; governor.heat = int(maxf(0.0, Mac.ask(Mac.THERMAL))); if resumes > 0 or elapsed > 60.0: governor.remember(GOVERNOR_FILE, _situation())
+	governor.covered = covered; quality.covered = covered; governor.waiting = quality.waiting(); governor.arriving = quality.late and not quality.settled()
+	var scale := get_viewport().scaling_3d_scale; var r := governor.observe(governor.cost(gpu_ms(), cpu_ms(), delta * 1000.0), delta, scale, Presets.least(quality.width()), 1.0)
+	quality.late = governor.pressed; quality.rush = governor.pressed and governor.far_over
 	if r.has("scale"): quality.resize(r.scale, r.scale < scale)
 	if r.has("rung"): _climb(r.rung)
 	if r.has("pace"): Engine.max_fps = Pace.limit(governor.pace())

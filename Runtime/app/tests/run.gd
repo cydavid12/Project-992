@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _neon(); _heavens(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _neon(); _heavens(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea(); _landmarks()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The sky's own life (Runtime/cast/godot/sky_plan.gd): right nights, never a strobe, thunder after its flash, a true rainbow, planets where they stood.
@@ -143,6 +143,25 @@ func _sea() -> void:
 	var q := Ocean992.hull_of(Transform3D(Basis(Vector3.UP, 1.0), Vector3(30, 0, -40)), [15.0, 9.0, 2.6], Vector3(1000, 0, 500)); ok(is_equal_approx(q.x, 1030.0) and is_equal_approx(q.z, 460.0) and is_equal_approx(q.yaw, 1.0) and q.speed == 15.0, "a boat of the events leaves its wake where it is")
 	var inc := FileAccess.get_file_as_string("res://ocean/ocean.gdshaderinc"); ok("ring(1.037)" in inc and not "now * .004" in inc and fmod(Ocean992.LOOP, 72.0) == 0.0, "the sea's clock starts again without a jump")
 
+## The known buildings of Miami: placed beside the drive, never on it; models that are packed keep to their sizes and levels; only one of model and far skyline shows.
+func _landmarks() -> void:
+	var up := ProjectSettings.globalize_path("res://").path_join("..")
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(up.path_join("venue/miami/place.json"))); var line: Array = JSON.parse_string(FileAccess.get_file_as_string(up.path_join("director/paths/miami.json"))).line
+	ok(d.landmarks.size() == 6 and "ODbL" in d.credit, "six landmarks and their credit")
+	var L := GDScript.new(); L.source_code = FileAccess.get_file_as_string(up.path_join("venue/godot/landmarks.gd")); ok(L.reload() == OK, "landmark loader compiles")
+	ok(L.shown({}, -2831.0, -830.0, 256.0, false) and not L.shown({}, -2831.0, -830.0, 256.0, true) and L.shown({Vector2i(-12, -4): {}}, -2831.0, -830.0, 256.0, true), "a model gives way to the far skyline until its tile is there")
+	for l: Dictionary in d.landmarks:
+		var f := "res://venue/assets/landmarks/%s.scn" % l.kind; if not ResourceLoader.exists(f): continue
+		var n: Node3D = (load(f) as PackedScene).instantiate(); var t := Transform3D(Basis(Vector3.UP, l.yaw), Vector3(l.at[0], l.y, l.at[1])); var last := 1 << 30; var near := INF
+		for i: MeshInstance3D in n.get_children():
+			var tri := 0; for s in i.mesh.get_surface_count(): tri += i.mesh.surface_get_array_index_len(s) / 3
+			ok(i.mesh.get_surface_count() == 1 and tri < last, "%s %s: one draw call, fewer triangles than the level before (%d)" % [l.kind, i.name, tri]); last = tri
+		ok(last < 9000, "%s: last level is light" % l.kind)
+		for v: Vector3 in (n.get_child(1) as MeshInstance3D).mesh.get_faces():
+			var w := t * v; if w.y > 6.5: continue
+			for k in range(1700, 2000): near = minf(near, Vector2(line[k][0] - w.x, line[k][2] - w.z).length())
+		ok(near > 7.0, "%s stands clear of the drive (%.1f m)" % [l.kind, near]); n.free()
+
 ## Light of the signs: a picture made here is found, copied to the right place, follows the car, goes out by day, and the wave runs once. The shader text is the same in every track.
 func _neon() -> void:
 	var top := ProjectSettings.globalize_path("res://").path_join("../facades/godot/neon"); var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(top.path_join("neon_city.gd"))
@@ -226,9 +245,9 @@ class FakeBend extends Node3D:
 	var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var car := Node3D.new()
 	func _init() -> void: add_child(car)
 func _motion() -> void:
-	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side < -1.0 and c.side > -2.0, "low, from the rear quarter, the tail a third of the picture (%.2f)" % share)
+	var c := ChaseCamera.new(); var share := 1.62 / (2.0 * (c.distance - 2.2) * tan(deg_to_rad(c.fov) * 0.5)); ok(share > 0.29 and share < 0.35 and c.height < 1.9 and c.side == 0.0, "low, straight behind, the tail a third of the picture (%.2f)" % share)
 	var ends := []; for hz: float in [10.0, 60.0]:        # a van at the left kerb: the eye glides in once, without a jump or overshoot, back later, and alike at every frame rate
-		var e := ChaseCamera.new(); e.cut(); e.room(e.side, 0.0); e._fresh = false; var before := e._at; var fast := 0.0; var over := -9.0
+		var e := ChaseCamera.new(); e.side = -1.7; e.cut(); e.room(e.side, 0.0); e._fresh = false; var before := e._at; var fast := 0.0; var over := -9.0
 		for k in int(9.0 * hz): e.room(-1.1 if k < int(3.0 * hz) else e.side, 1.0 / hz); fast = maxf(fast, absf(e._at - before) * hz); over = maxf(over, e._at); before = e._at; if k == int(3.0 * hz) - 1: ends.append(e._at)
 		ends.append(e._at); ok(fast < 0.7 and over <= -1.09, "camera glides, at most %.2f m/s" % fast); e.free()
 	ok(absf(ends[0] + 1.1) < 0.02 and absf(ends[0] - ends[2]) < 0.005 and absf(ends[1] - ends[3]) < 0.03 and ends[1] < -1.55, "camera makes room and returns %s" % str(ends))
@@ -236,7 +255,7 @@ func _motion() -> void:
 	ok(at.all(func(q: Vector3) -> bool: return q.distance_to(at[0]) < 0.001), "the camera does not shake at speed"); c.free()
 	var bend := FakeBend.new(); var widest := []      # a bend to the right of 12 m radius: the eye stays in the lane the car came along; posts stand from 2.2 m on
 	for on: bool in [true, false]:
-		var e := ChaseCamera.new(); e.make_room = false; var line: Array[Vector2] = []; var wide := 0.0; var jerk := 0.0; var last := Vector3.INF; e.cut()
+		var e := ChaseCamera.new(); e.side = -1.7; e.make_room = false; var line: Array[Vector2] = []; var wide := 0.0; var jerk := 0.0; var last := Vector3.INF; e.cut()
 		for i in 320:
 			var s := i * 0.2; var a := clampf((s - 24.0) / 12.0, 0.0, PI * 0.5); var p := Vector3(12.0 - 12.0 * cos(a), 0.0, -minf(s, 24.0) - 12.0 * sin(a)) if s < 24.0 + 6.0 * PI else Vector3(12.0 + s - 24.0 - 6.0 * PI, 0.0, -36.0)
 			bend.car.transform = Transform3D(Basis(Vector3.UP, -a), p); if on: e.look_round(bend, 1.0 / 30.0)

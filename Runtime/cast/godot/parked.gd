@@ -6,8 +6,9 @@ const Busy = preload("res://director/busy.gd")
 const REACH := 230.0                   # beyond it a car is 20 points wide on the Mac's screen, and hazy
 const SIGHT := 200.0                   # nearer than this and inside the lens nothing appears by itself
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van"]
-const EXTRA := ["exotic_gt", "scooter", "motorcycle", "delivery_van"]
-const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(1.95, 4.7), "delivery_van": Vector2(2.2, 6.6)}
+const EXTRA := ["exotic_gt", "exotic_mid", "exotic_open", "classic", "offroad", "scooter", "motorcycle", "delivery_van"]
+const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(2.0, 4.8), "exotic_mid": Vector2(2.0, 4.6), "exotic_open": Vector2(2.0, 5.45), "classic": Vector2(2.0, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
+const TWO := ["scooter", "motorcycle"]; const LEAN := 0.16          # nobody sits on a parked bike: it leans on its side stand (vehicles.py LEAN is the same angle), the bar turned to the left
 var fill := 0.78                       # bays the director does not know: car parks, courts
 var most := 84                         # bays in use at once, the nearest win; far cars are one coarse mesh each
 var _p := PackedVector3Array(); var _yaw := PackedFloat32Array(); var _tilt := PackedVector2Array(); var _cells := {}
@@ -149,7 +150,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		var n := _take(kind, made, cut)
 		if n == null: _wait = 0.05; continue
 		keep[i] = true; used += 1; _on[i] = n; _look[i] = [who[0], who[1]]
-		var solid := _body(i, kind)
+		var solid := _body(i, kind, ctx.get("left_hand", false))
 		if solid.get("dropped", false): _drop(i); _skip[i] = true; continue
 		_nudge[i] = Vector3(float(solid.get("x", _p[i].x)) - _p[i].x, 0.0, float(solid.get("z", _p[i].z)) - _p[i].z) if solid.get("moved", false) else Vector3.ZERO
 		if kind == "scooter" and Busy.life:
@@ -159,7 +160,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		var all: Array = [n] + _more.get(i, [])
 		for k in all.size():
 			var s: int = int(who[1]) + k * 7919; all[k].set_meta("id", s); all[k].show()
-			all[k].drive({"id": s, "seed": s, "speed": 0.0, "steer": ((s >> 4) % 9 - 4) * 0.05, "wetness": ctx.wetness, "occupied": false}, 0.0)
+			all[k].drive({"id": s, "seed": s, "speed": 0.0, "steer": ((s >> 4) % 9 - 4) * 0.05 if not kind in TWO else 0.30 + ((s >> 4) % 9) * 0.03, "wetness": ctx.wetness, "occupied": false}, 0.0)
 		_pose(i, ctx)
 	for i: int in _on.keys(): if not keep.has(i): _drop(i)
 	_new = false
@@ -172,14 +173,15 @@ func _pose(i: int, ctx: Dictionary) -> void:
 		var f := -t.basis.z
 		for k in all.size(): var b := t.basis.rotated(Vector3.UP, (1.0 if left else -1.0) * (1.15 + ((h >> (3 + k)) % 5 - 2) * 0.05)); all[k].transform = Transform3D(b, t.origin + f * ((k - (all.size() - 1) * 0.5) * 1.05))
 	else: _on[i].transform = t
+	if kind in TWO: for n: Node3D in all: n.basis = n.basis * Basis(Vector3.BACK, LEAN)
 
 func _hash():
 	if not ResourceLoader.exists("res://director/solids.gd"): return null
 	return load("res://director/solids.gd").get("world")
 
 ## World metres. Length runs along local Z; the box is centred, so which way the nose points does not move the solid.
-func _body(i: int, k: String) -> Dictionary:
+func _body(i: int, k: String, left: bool) -> Dictionary:
 	var sw = _hash()
 	if sw == null or not sw.has_method("later"): return {}
-	var box: Vector2 = BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", Transform3D(Basis(Vector3.UP, _yaw[i]), _p[i]), Vector3(box.x, 1.45, box.y), "park%d" % i)
+	var box: Vector2 = Vector2(1.6, 2.4) if k in TWO else BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", stand(i, _look[i][1], box.x * 0.5, left), Vector3(box.x, 1.45, box.y), "park%d" % i)      # where it is drawn
 	return v if v is Dictionary else {}

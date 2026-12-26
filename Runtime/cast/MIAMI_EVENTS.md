@@ -26,13 +26,13 @@ Test, no city: `Runtime/director/tests/miami_show.gd`.
 | waterspout | yes | particle column | yes | rare | 7–19h; May–Sep; storm/rain/broken | 1.6–4.2 km, in the slot |
 | boat aground | yes | recipe, crash | yes | rare | shore km above | other cars only; the Porsche is not a guest |
 | rocket | yes | sky point | yes | legendary, ~monthly | clear or broken | a far point, not a body |
-| junction bump | yes | crash | yes | rare | town, when urban | other cars; one crash per lap |
-| load shed, supercar spin | yes | crash | yes | rare | ≥ 2 lanes | same |
+| junction bump | live (crash.gd) | the traffic's own cars | yes | rare, more in the wet | town, away from junctions | rear-end or careless lane change, 75 to 260 m ahead |
+| load shed, supercar spin | live (crash.gd) | the traffic's own cars | yes | rare, more in the wet | ≥ 2 lanes | same |
 | supercar pass / behind | yes | vehicle | yes | common | dry cloud | in the slot if mounted |
 | supercar convoy, classic racer | yes | vehicle | yes | rare | dry cloud | same |
 | police pass | yes | vehicle | yes | uncommon | ≥ 2 lanes | same |
 | headlamp flash | yes | vehicle | yes | uncommon | 20–5h | same |
-| recovery truck | yes | aftermath | yes | uncommon | any | same |
+| recovery truck | live (crash.gd) | police, lorry with a deck, cones | yes | uncommon | 400 m of straight road | the accident long after: winch, police, drivers waiting |
 | bird flock | yes | recipe | yes | common | 7–19h | life gulls and pelicans by day |
 | aircraft lights | yes | recipe | yes | common | any | life approach every ~160 s, low |
 | meteor | yes | sky | yes | rare | 20–5h; clear/broken | far |

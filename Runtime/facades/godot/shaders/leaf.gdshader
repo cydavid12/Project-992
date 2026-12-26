@@ -17,7 +17,7 @@ float cover_ao(vec3 p, vec4 cv) {
 global uniform vec3 p992_origin;
 varying vec3 lp; varying vec3 neon;
 float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-void vertex() { vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); neon = p992_neon_matt(nc, nd, normalize(mat3(MODEL_MATRIX) * NORMAL)); lp = VERTEX; VERTEX += NORMAL * sin(p992_time * 1.9 + VERTEX.x * 2.0 + VERTEX.y * 3.0) * 0.006 * (1.0 + length(p992_wind) * 0.3) * COLOR.a; }
+void vertex() { vec3 nc = vec3(0.0), nd = vec3(0.0); p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); neon = p992_neon_matt(nc, nd, normalize(mat3(MODEL_MATRIX) * NORMAL)); lp = VERTEX; VERTEX += NORMAL * sin(p992_time * 1.9 + VERTEX.x * 2.0 + VERTEX.y * 3.0) * 0.006 * (1.0 + length(p992_wind) * 0.3) * COLOR.a; }
 void fragment() {
 	vec3 g = lp * 42.0; vec3 id = floor(g); float h = h31(id); vec3 f = fract(g) - 0.5;
 	float big = texture(noise_t, lp.xy * 0.6 + lp.zz * 0.5).r;

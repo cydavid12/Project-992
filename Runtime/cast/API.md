@@ -21,6 +21,8 @@ Its `_process` runs after main's. It reads `main.director` (`ego traffic people 
 | sky | `skyshow.gd`, `fx.gd` | fireworks, drone show, beams, meteors, rocket, lightning; smoke, spray, lights |
 | movers | `movers.gd` | the director's trains, boats, aircraft, flocks |
 
+**Nobody in a wall.** `places.py` plans on the map, then `ways.py` lays every line, standing place, bench and stage through the real triangles of the built city (`walls.py`) and leaves out what does not fit. At run time `people.gd` never leaves the free strip of a line (`_at`), goes from line to line only by steps that were tried (`link`), and `foot(p)` answers for shows and crossings where a body can stand and how high. Run `places.py` (or only `python3 Runtime/cast/export/ways.py miami` on a file that has not been through it) after every new build of tiles, fronts or plants. Test: `python3 Runtime/app/tests/walls.py`.
+
 A new actor: one line in `export/actors.py` (`capture.py` plays the library's own `pose(frame)` and records it), run install, one line in `SCENES`.
 
 ## Test

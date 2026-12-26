@@ -9,7 +9,7 @@ instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);
 global uniform vec3 p992_origin;
 varying vec3 lp; varying vec3 neon;      // colour of the signs on this cloth, from both sides
 void vertex() {
-	vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); vec3 gn = normalize(mat3(MODEL_MATRIX) * NORMAL); neon = p992_neon_matt(nc, nd, gn) + 0.5 * p992_neon_matt(nc, nd, -gn);
+	vec3 nc = vec3(0.0), nd = vec3(0.0); p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); vec3 gn = normalize(mat3(MODEL_MATRIX) * NORMAL); neon = p992_neon_matt(nc, nd, gn) + 0.5 * p992_neon_matt(nc, nd, -gn);
 	lp = VERTEX; float free = COLOR.a < 0.99 ? 1.0 - COLOR.a : 0.0;      // loose edges (valances) move in the wind
 	float w = min(length(p992_wind), 14.0) * 0.012 + 0.006, x = VERTEX.x * 3.1 + VERTEX.z * 2.0, gust = 0.6 + 0.4 * sin(p992_time * 0.6 + x * 0.05);      // p992_flap grows with the wind (main.gd), so a storm beats faster, not only farther
 	VERTEX += NORMAL * (0.7 * sin(p992_flap * 2.0 + x) + 0.4 * sin(p992_flap * 5.0 + x * 2.1)) * w * gust * free * 4.0;

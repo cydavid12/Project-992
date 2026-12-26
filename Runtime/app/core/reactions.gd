@@ -14,6 +14,7 @@ const THERMAL_EXTRAS := 0.3
 const LOAD_EXTRAS := 0.5
 const QUIET_EXTRAS := 0.2
 const QUIET_SOUND := 0.35
+const UNDER_MUSIC := 0.5       # our sound while another app plays
 const PLUG_RISE := 2.0   # s to reach full push
 const PLUG_HOLD := 4.0   # s at full push
 const PLUG_FADE := 4.0   # s to fade back to 1.0
@@ -35,7 +36,7 @@ var _had_battery: bool = false
 var _load_high_timer: float = 0.0
 var _load_low_timer: float = 0.0
 
-## {on_battery, battery, thermal, load, quiet, music, light_red, light_m, road, enabled}
+## {on_battery, battery (0..1, below 0: unknown), thermal, load, quiet, music, light_red, light_m, road, enabled}
 func observe(s: Dictionary, delta: float) -> Dictionary:
 	var enabled := bool(s.get("enabled", true))
 	if not enabled:
@@ -43,6 +44,8 @@ func observe(s: Dictionary, delta: float) -> Dictionary:
 
 	var on_battery := bool(s.get("on_battery", false))
 	var battery := float(s.get("battery", 1.0))
+	if battery < 0.0:                    # unknown is not empty
+		battery = 1.0
 	var thermal := int(s.get("thermal", 0))
 	var load := float(s.get("load", 0.0))
 	var quiet := bool(s.get("quiet", false))
@@ -117,6 +120,10 @@ func observe(s: Dictionary, delta: float) -> Dictionary:
 			_load_high_timer = 0.0
 	if _load_high_timer >= LOAD_HIGH_FOR:
 		target_extras = minf(target_extras, LOAD_EXTRAS)
+
+	# Somebody else's sound: ours steps back.
+	if music > 0.0:
+		target_sound = minf(target_sound, UNDER_MUSIC)
 
 	# Quiet: cancel push, reduce extras and sound.
 	if quiet:

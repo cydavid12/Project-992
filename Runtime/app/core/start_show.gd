@@ -73,9 +73,9 @@ func wake(t: float) -> Dictionary:
 		tail = 1.0
 	return {"black": 0.0, "tail": tail, "engine": 1.0, "crank": false, "headlamps": 1.0, "hold": false, "shake": 0.0, "done": t >= 1.2}
 
-## Idle body shake in metres: at most 0.0008, only below 0.5 m/s, faded by 2 m/s,
-## rpm-tied frequency folded below 24 Hz, phase from time so it never matches camera motion.
-func idle_shake(time: float, rpm: float, speed: float) -> Vector3:
+## Idle body shake in metres: at most 0.0008, only below 0.5 m/s, faded by 2 m/s. The slow beat of a flat six at idle, once per turn of its
+## camshaft (6.7 Hz at 800 rpm): 30 pictures a second can show that; the firings (40 Hz) would only shimmer. main.gd hands it to the car.
+static func idle_shake(time: float, rpm: float, speed: float) -> Vector3:
 	if speed >= 2.0:
 		return Vector3.ZERO
 	var amp := 0.0008
@@ -83,7 +83,7 @@ func idle_shake(time: float, rpm: float, speed: float) -> Vector3:
 		amp *= 1.0 - clampf((speed - 0.5) / 1.5, 0.0, 1.0)
 	if amp <= 0.0:
 		return Vector3.ZERO
-	var freq := fmod(rpm / 60.0 * 3.0, 24.0)
+	var freq := fmod(rpm / 120.0, 12.0)
 	var phase := time * freq * TAU
 	var v := Vector3(
 		sin(phase) * amp,

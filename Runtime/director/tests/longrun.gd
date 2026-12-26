@@ -308,7 +308,7 @@ func _overlap(s, all: bool) -> void:
 ## The chase camera's own space: a box 2.0 m long and 1.6 m wide round the camera, from the road to 2.2 m, where Runtime/app/core/chase_camera.gd puts it:
 ## 6.6 m behind the middle of the Porsche, turning after it with the same delay. And who is nearer behind its tail than 11 m (14 m above 1.8 m of height),
 ## measured along the way the Porsche itself has come, so in its own lane also round a bend.
-const HIGH := ["suv_large", "van", "delivery_van", "kei_van", "box_truck", "city_bus", "coach"]
+const HIGH := ["suv_large", "offroad", "van", "delivery_van", "kei_van", "box_truck", "city_bus", "coach"]
 var close_at := {}
 var cam_yaw := 1e9
 var cam_in := {}
