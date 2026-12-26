@@ -1,5 +1,5 @@
 # grime: surfaces of houses and walls (branch fin/grime)
-READY b633bea (needs a fresh pack with `P992_MATS=1`; `build.sh` makes the new textures by itself. New tiles are better but not needed: old ones work)
+READY dd92698 (needs a fresh pack with `P992_MATS=1`; `build.sh` makes the new textures by itself. New tiles are better but not needed: old ones work)
 
 **Better** (`Handoff/renders/grime`, left before, right after, packed test street. The left pictures were taken 1.4 times brighter, and the shop windows are stand-ins: judge streaks and grain, not brightness)
 - The comb of vertical streaks on every wall is gone. Water marks hang only under copings and sills, each house leaks differently, one in five is freshly painted, towers stay clean.
