@@ -1,5 +1,5 @@
 # sharp: the Porsche no longer smears, fewer full-size passes, new camera
-READY COMMIT
+READY 6f3eaf5
 
 **Cause** (engine source 4.8, then proven by a run): when any 3D node is freed (`queue_free`) in a frame, Godot forgets how everything moved in that frame. The Porsche then counts as standing in the world, and lens and upscaler smear it. The city streams all the time, so this hit many frames while driving (km 6.5, 15.6, 24.6).
 **Cure** `core/steady_motion.gd`: only in such frames it sends the Porsche's meshes and the traffic within 90 m to the renderer twice (old place, new place). No draw, no pass; processor cost about 2 small calls per mesh, unmeasured. People and other movers are not covered: they can still blur too much in such a frame.
