@@ -768,7 +768,7 @@ func _people_now() -> Array:
 			var a: Vector2 = q.to if q.back else q.from
 			var b: Vector2 = q.from if q.back else q.to
 			var p := a.lerp(b, u)
-			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
+			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true, "far": a.distance_to(b) * (1.0 - u)})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
 		if h.skip or sim.now < h.t0:
@@ -778,7 +778,7 @@ func _people_now() -> Array:
 		var n := graph.xing0[x + 1] - graph.xing0[x]
 		var u := clampf((sim.now - h.go) / (h.dur - 1.0), 0.0, 1.0) if h.go > 0.0 else 0.0
 		var c := Vector2(graph.xing_x[x], graph.xing_z[x]) + Vector2(-t.y, t.x) * (n * 1.65 + 1.6) * (1.0 - 2.0 * u)
-		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0})
+		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0, "far": (n * 3.3 + 3.2) * (1.0 - u)})
 	return out
 
 

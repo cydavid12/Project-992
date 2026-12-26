@@ -1,7 +1,7 @@
 #!/bin/bash
 # People, creatures, heroes, incidents, boats, trains, aircraft and special moments -> Runtime/app/cast (generated, ignores itself in git).
-#   Runtime/cast/install.sh [place ...]      builds what is missing or older than its sources; places: where people walk (needs Runtime/worldgen/build.sh <place> first)
-# First run about 15 minutes on 4 cores, 1.5 GB in cache/runtime/cast. Needs Blender 5.1.2 (Tools/setup-worker.sh), Godot 4.8, numpy scipy pillow meshoptimizer, curl, and Runtime/vehicle/install.sh for the cars.
+#   Runtime/cast/install.sh [place ...]      builds what is missing or older than its sources; places: where people walk (needs Runtime/worldgen/build.sh <place> with fronts and plants first: they are laid round everything that was built)
+# First run about 15 minutes on 4 cores, 1.5 GB in cache/runtime/cast. Needs Blender 5.1.2 (Tools/setup-worker.sh), Godot 4.8, numpy scipy numba shapely mapbox_earcut pillow meshoptimizer, curl, and Runtime/vehicle/install.sh for the cars.
 set -euo pipefail; cd "$(dirname "$0")/../.."; R=$PWD; X=Runtime/cast/export; C=cache/runtime/cast; A=Runtime/app/cast; mkdir -p $C/{raw,cap,craft} cache/log $A/assets; echo '*' > $A/.gitignore; export R X C
 command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
 new() { for f in "${@:2}"; do [ "$1" -nt "$f" ] || return 0; done; return 1; }; export -f new           # true if $1 is missing or older than a source
