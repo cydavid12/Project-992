@@ -23,9 +23,8 @@ var faint_light := true
 var contact := true                 # soft shade on the ground under cars and street objects; false hides it. The foot blob stays for when the script is missing.
 var _crowd: Node3D; var _first: Variant = null; var _body := 0
 var _pad: Object = null             # res://light/contact.gd, absent until the light track is copied in
-var _feet: Array = []               # per tile: {root, cells: 32 m square of the world -> {rows: FOOT numbers a shade, from the tile's corner; who: its mesh}}: street meshes a shade can sit under
+var _feet: Array = []               # per tile: {root, cells: 32 m square of the world -> {rows: FOOT numbers a shade, from the tile's corner; who: its mesh}, todo: meshes whose places have not been asked for}: street meshes a shade can sit under
 var _resumed := -1                  # after a start or a jump everything is read at once
-var _unread: Array = []             # [mesh, entry of _feet, 0]: its places have not been asked for yet
 var _foot_rows := PackedFloat32Array(); var _foot_origin := Vector3.INF      # the shades of street objects, worked out every fourth frame: they stand still
 var _cover := 0.0                   # 0..1, how much a real sun or moon shadow already covers the ground
 var _sun_mm: Array[MultiMeshInstance3D] = []; var _lamp_mm: Array[MultiMeshInstance3D] = []; var _blob: MultiMeshInstance3D
@@ -166,13 +165,13 @@ static func group(n: GeometryInstance3D, small: float) -> int:
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0
 
 func _tile(t: Node3D) -> void:
-	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0])); _unread = _unread.filter(func(u: Array) -> bool: return is_instance_valid(u[0])); _read = _read.filter(func(u: Array) -> bool: return is_instance_valid(u[0]))      # nobody reads them while the shades are off
-	_feet = _feet.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.root)); var feet := {"root": t, "cells": {}}; _feet.append(feet)
+	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0])); _read = _read.filter(func(u: Array) -> bool: return is_instance_valid(u[0]))      # nobody reads them while the shades are off
+	_feet = _feet.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.root)); var feet := {"root": t, "cells": {}, "todo": []}; _feet.append(feet)
 	for n: GeometryInstance3D in t.find_children("*", "GeometryInstance3D", true, false):
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue
 		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null
 		if mesh == null: continue
-		if _foot_ok(n, mesh): _unread.append([n, feet, 0])
+		if _foot_ok(n, mesh): feet.todo.append(n)
 		var g := group(n, mesh.get_aabb().get_longest_axis_size())
 		if g == 0: continue
 		_parts.append([n, 1, g])
@@ -226,12 +225,13 @@ const CELL_M := 32.0; const REACH := 55.0; const FEET_A_FRAME := 400; const ASK_
 var _read: Array = []                # [mesh, entry of _feet, rows, numbers an instance has, next instance]: come, not sorted yet
 func _read_feet(most: int) -> void:
 	var asks := ASK_A_FRAME if most < 1 << 30 else most
-	while asks > 0 and not _unread.is_empty():
-		var u: Array = _unread.pop_front()
-		if not is_instance_valid(u[0]): continue
-		var n: GeometryInstance3D = u[0]; asks -= 1
-		if n is MultiMeshInstance3D: Rows.ask(n.multimesh, _rows_in.bind(Rows.stride(n.multimesh), weakref(n), u[1]))
-		else: _sort_foot(n, Transform3D.IDENTITY, u[1])
+	for f in _soon():
+		while asks > 0 and not f.todo.is_empty():
+			var n: Variant = f.todo.pop_back()
+			if not is_instance_valid(n): continue
+			asks -= 1
+			if n is MultiMeshInstance3D: Rows.ask(n.multimesh, _rows_in.bind(Rows.stride(n.multimesh), weakref(n), f))
+			else: _sort_foot(n, Transform3D.IDENTITY, f)
 	while most > 0 and not _read.is_empty():
 		var u: Array = _read[0]
 		if not is_instance_valid(u[0]): _read.pop_front(); continue
@@ -239,6 +239,14 @@ func _read_feet(most: int) -> void:
 		for i in range(u[4], end): _sort_foot(u[0], Rows.at(u[2], i * int(u[3])), u[1])
 		most -= maxi(end - int(u[4]), 1); u[4] = end
 		if end >= count: _read.pop_front()
+
+## Tiles with something not asked for that the camera reaches in some seconds. The others may never be driven through.
+func _soon() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []; var eye: Vector3 = main.cam.global_position; var wide: float = main.tiles.tile_size
+	for f: Dictionary in _feet:
+		if f.todo.is_empty() or not is_instance_valid(f.root): continue
+		var c: Vector3 = eye - (f.root as Node3D).global_position; if maxf(maxf(-c.x, c.x - wide), maxf(-c.z, c.z - wide)) < REACH + 90.0: out.append(f)
+	return out
 
 func _rows_in(rows: PackedFloat32Array, stride: int, who: WeakRef, feet: Dictionary) -> void:
 	if who.get_ref(): _read.append([who.get_ref(), feet, rows, stride, 0])
