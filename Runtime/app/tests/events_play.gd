@@ -9,7 +9,7 @@ extends SceneTree
 const STEP := 1.0 / 30.0
 const READABLE := 40.0      # pixels of 2940: about what a coin is at arm's length on the desktop
 const WIDE := 2940.0; const HIGH := 1912.0
-const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "searchlights", "car_meet", "underglow_pass"]
+const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "birthday_drones", "searchlights", "car_meet", "underglow_pass"]
 const DATES := {"heat_lightning": "2026-07-10", "new_year_fireworks": "2026-01-01", "halloween_lights": "2026-10-30", "holiday_lights": "2026-12-18", "meteor_shower": "2026-08-12", "waterspout": "2026-07-10"}
 const HOURS := {"new_year_fireworks": 0.05, "partial_rainbow": 18.3, "rocket_launch": 19.0, "fishing_boat_home": 7.5, "cyclists_pack": 8.0}
 const BRIEF := {"meteor": 0.7, "meteor_shower": 1.5, "police_crosses": 1.5, "dolphins": 1.2}      # seconds that are enough; else 2.5

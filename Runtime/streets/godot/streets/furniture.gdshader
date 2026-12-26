@@ -20,6 +20,7 @@ float man(vec2 p) { float d = length(p - vec2(.06, .72)) - .14; d = min(d, cap(p
 varying vec3 lp; varying vec3 ln; varying vec3 wpos; varying flat vec4 cu;
 void vertex() { if (name_rows > 0. && UV2.y > .5 && street_name(INSTANCE_CUSTOM.b, UV2.y) == 511) VERTEX = vec3(0.); lp = VERTEX; ln = NORMAL; cu = INSTANCE_CUSTOM; wpos = WORLD_POS; }
 void fragment() {
+	vec2 uv_x = dFdx(UV), uv_y = dFdy(UV);       // out here, not in a branch: Metal
 	float nt = max(night, p992_night); int k = int(COLOR.a * 255. + .5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float wr = cu.a, up = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz).y; vec2 q = vec2(lp.x + lp.z, lp.y) + cu.g * 37.;
 	// each noise only for the classes that use it
 	float n2 = vnoise(q * 19.); float n1 = 0.; if (k != 6) n1 = vnoise(q * 3.); float n3 = 0.; if (k == 0) n3 = vnoise(q * 90.); float streak = 0.; if (k == 1 || k == 3 || k == 7 || k == 10) streak = vnoise(vec2((lp.x - lp.z) * 26. + cu.g * 9., lp.y * 1.1)); float m = 0., r = .55, s = .5; vec3 em = vec3(0.);
@@ -29,7 +30,7 @@ void fragment() {
 	else if (k == 3) { r = .88; float g = vnoise(q * 160.); c *= .80 + .22 * n1 + .14 * g; c *= 1. - .16 * smoothstep(.55, .9, streak) * (1. - up); s = .4; }
 	else if (k == 4) { r = .78; float g = vnoise(vec2(UV.y * 90., UV.x * 3.) + cu.g * 11.); float g2 = vnoise(vec2(UV.x * 90., UV.y * 2.)); c *= .68 + .5 * mix(g, g2, .5); c = mix(c, vec3(dot(c, vec3(.4))) * 1.25, .35 * wr); }
 	else if (k == 5) { r = .08; c *= .5; s = .6; }
-	else if (k == 7 && UV2.y > .5 && name_rows > 0. && cu.b > 0.) { int b = street_name(cu.b, UV2.y) - 1; float d = texture(names_tex, (vec2(float(b % 8), float(b / 8)) + UV) / vec2(8., name_rows)).r, w = max(fwidth(d) * .7, .015); vec2 e = min(UV, 1. - UV) * vec2(4., 1.);      // green sheet, white letters and a white line round it, as on a mast in Miami
+	else if (k == 7 && UV2.y > .5 && name_rows > 0. && cu.b > 0.) { int b = street_name(cu.b, UV2.y) - 1; vec2 cells = vec2(8., name_rows); float d = textureGrad(names_tex, (vec2(float(b % 8), float(b / 8)) + UV) / cells, uv_x / cells, uv_y / cells).r, w = max(.055 * max(length(uv_x * vec2(256., 64.)), length(uv_y * vec2(256., 64.))), .015); vec2 e = min(UV, 1. - UV) * vec2(4., 1.);      // green sheet, white letters and a white line round it, as on a mast in Miami
 		float ink = max(smoothstep(.5 - w, .5 + w, d), smoothstep(.02, .03, min(e.x, e.y)) * smoothstep(.06, .05, min(e.x, e.y))); c = mix(vec3(.002, .144, .065), vec3(.84, .84, .79), ink); r = .42; c *= .88 + .1 * n1; c *= 1. - .22 * wr * smoothstep(.5, .85, streak); c = mix(c, vec3(dot(c, vec3(.33))) + .04, .16 * wr); }
 	else if (k == 7) { vec2 u = UV; if (UV2.y > .5) { int b = int(cu.b * 255. + .5); b = b > 0 ? (b - 1) % 16 : int(UV2.y + .5) - 1; u = blades[b].xy + UV * blades[b].zw; } c = texture(signs_tex, u).rgb; r = .42; c *= .88 + .1 * n1; c *= 1. - .22 * wr * smoothstep(.5, .85, streak); c = mix(c, vec3(dot(c, vec3(.33))) + .04, .16 * wr); }
 	else if (k == 8) { m = .15; r = .52 + .2 * n2; c *= .8 + .4 * n1; c = mix(c, vec3(.13, .06, .03), smoothstep(.72, .95, n2 * .6 + n1 * .45) * wr); }

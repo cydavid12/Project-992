@@ -57,7 +57,7 @@ func _ready() -> void:
 		var boot := {"safe": false, "version_changed": false} if test else boot_begin(DIR, app_version())
 		_boot_on = not test
 		_safe = safe_light(boot.safe, main.opt.has("safe"), main.opt.has("no-safe"))
-		Mac.ask(Mac.ACTIVITY_BEGIN); main.still_body = Mac.ask(Mac.REDUCE_MOTION) == 1.0
+		Mac.ask(Mac.ACTIVITY_BEGIN); main.set("still_body", Mac.ask(Mac.REDUCE_MOTION) == 1.0)
 		if not test and (FirstPicture.shipped() or main.opt.has("fake-mac")):      # never for the Godot editor's own binary
 			if first_login(settings.values, Mac.ask): _all_automatic()
 			if boot.version_changed and login_after_update(true, Mac.ask(Mac.LOGIN_STATUS)): Mac.ask(Mac.LOGIN_ON) # a replaced app can lose its login item; off stays off
@@ -262,7 +262,7 @@ func _hush(held: bool) -> void:
 ## The body shake at its idle is the same as at every red light (start_show.gd idle_shake, main.gd).
 func _start_show(wake: bool) -> void:
 	if not desktop or (_show_t >= 0.0 and not _waking): return
-	_waking = wake; _show_t = 0.0; _show.reduced_motion = main.still_body
+	_waking = wake; _show_t = 0.0; _show.reduced_motion = main.get("still_body") == true
 	if not wake:
 		_cover = CanvasLayer.new(); _cover.layer = 100; add_child(_cover)
 		var c := ColorRect.new(); c.color = Color.BLACK; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cover.add_child(c); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
