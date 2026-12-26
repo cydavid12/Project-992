@@ -1,0 +1,454 @@
+{
+  "app": "0.1.0",
+  "complete": false,
+  "cores": 10,
+  "cpu": "Apple M5",
+  "driver": "metal",
+  "engine": "4.8-stable (official)",
+  "gpu": "Apple M5 (Apple9)",
+  "limit_s": 330.0,
+  "memory_mb": 16384,
+  "os": "macOS 27.2.1",
+  "picture": [
+    2940.0,
+    1912.0
+  ],
+  "preset": "balanced",
+  "scale": 0.67,
+  "schema": "p992.profile/1",
+  "seconds": 110.1,
+  "seed": 992,
+  "software_renderer": false,
+  "speed_cuts": [
+    "no_dof",
+    "light_finish",
+    "plain_glow",
+    "no_contact",
+    "fewer_lamps",
+    "far_plain",
+    "once"
+  ],
+  "spots": [
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 3.94,
+          "frame": 35.83,
+          "frame_spread": 0.15,
+          "frames": 30,
+          "gpu": 33.26,
+          "shadow": {
+            "draws": 658,
+            "objects": 663,
+            "triangles": 1102175
+          },
+          "spread": 0.12,
+          "visible": {
+            "draws": 1214,
+            "objects": 1234,
+            "triangles": 1913436
+          }
+        }
+      ],
+      "camera": [
+        3127.18,
+        3.63,
+        -428.98
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 35.83,
+      "gpu_ms": 33.26,
+      "id": "ocean-day",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2191.6,
+        "buffers": 224.3,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.0,
+          "used": 91.0
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 144.9,
+          "used": 144.9
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1290.3,
+        "traffic": {
+          "only_here": 11.8,
+          "used": 26.9
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.59,
+        "lamps_lit": 1,
+        "lamps_with_shadow": 0,
+        "parked": 18,
+        "people": 211,
+        "probes": 7,
+        "sky_klux": 5.71,
+        "sun_klux": 85.5,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 63
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.29,
+          "frame": 45.04,
+          "frame_spread": 0.31,
+          "frames": 30,
+          "gpu": 40.91,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "spread": 0.15,
+          "visible": {
+            "draws": 1281,
+            "objects": 1305,
+            "triangles": 1988270
+          }
+        }
+      ],
+      "camera": [
+        3127.17,
+        3.63,
+        -428.92
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 45.04,
+      "gpu_ms": 40.91,
+      "id": "ocean-dusk",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2319.9,
+        "buffers": 230.6,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.9,
+          "used": 91.9
+        },
+        "parked": {
+          "only_here": 6.2,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 145.7,
+          "used": 145.7
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1336.9,
+        "traffic": {
+          "only_here": 9.6,
+          "used": 20.2
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 4.89,
+        "lamps_lit": 24,
+        "lamps_with_shadow": 3,
+        "parked": 20,
+        "people": 245,
+        "probes": 7,
+        "sky_klux": 0.03,
+        "sun_klux": 0.0,
+        "sun_or_moon": false,
+        "tiles": 76,
+        "traffic": 76
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -4.2,
+      "time": "17:50",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.32,
+          "frame": 45.21,
+          "frame_spread": 0.32,
+          "frames": 30,
+          "gpu": 41.36,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "spread": 0.2,
+          "visible": {
+            "draws": 1275,
+            "objects": 1288,
+            "triangles": 1938658
+          }
+        }
+      ],
+      "camera": [
+        3127.16,
+        3.63,
+        -428.87
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 45.21,
+      "gpu_ms": 41.36,
+      "id": "ocean-night",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2319.9,
+        "buffers": 231.3,
+        "cast": {
+          "only_here": 26.3,
+          "used": 26.3
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.9,
+          "used": 91.9
+        },
+        "parked": {
+          "only_here": 6.2,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.5,
+          "used": 146.5
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1336.9,
+        "traffic": {
+          "only_here": 12.6,
+          "used": 23.2
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 3.37,
+        "lamps_lit": 24,
+        "lamps_with_shadow": 3,
+        "parked": 19,
+        "people": 189,
+        "probes": 7,
+        "sky_klux": 0.01,
+        "sun_klux": 0.0,
+        "sun_or_moon": true,
+        "tiles": 76,
+        "traffic": 53
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -45.3,
+      "time": "21:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 7.39,
+          "frame": 48.9,
+          "frame_spread": 0.39,
+          "frames": 30,
+          "gpu": 40.39,
+          "shadow": {
+            "draws": 312,
+            "objects": 333,
+            "triangles": 901445
+          },
+          "spread": 0.32,
+          "visible": {
+            "draws": 1280,
+            "objects": 1294,
+            "triangles": 1903666
+          }
+        }
+      ],
+      "camera": [
+        3127.18,
+        3.63,
+        -428.98
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 48.9,
+      "gpu_ms": 40.39,
+      "id": "ocean-rain",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2319.9,
+        "buffers": 231.3,
+        "cast": {
+          "only_here": 26.7,
+          "used": 26.7
+        },
+        "city": {
+          "only_here": 281.5,
+          "used": 286.0
+        },
+        "facade_parts": {
+          "only_here": 5.0,
+          "used": 8.3
+        },
+        "ocean": {
+          "only_here": 91.9,
+          "used": 91.9
+        },
+        "parked": {
+          "only_here": 1.6,
+          "used": 16.8
+        },
+        "plants": {
+          "only_here": 146.5,
+          "used": 146.5
+        },
+        "porsche": {
+          "only_here": 72.7,
+          "used": 72.7
+        },
+        "street_parts": {
+          "only_here": 17.8,
+          "used": 19.1
+        },
+        "textures": 1355.0,
+        "traffic": {
+          "only_here": 12.6,
+          "used": 27.8
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 0.0,
+        "enclosed": 0.0,
+        "ev": 3.95,
+        "lamps_lit": 28,
+        "lamps_with_shadow": 3,
+        "parked": 20,
+        "people": 121,
+        "probes": 7,
+        "sky_klux": 0.02,
+        "sun_klux": 0.0,
+        "sun_or_moon": false,
+        "tiles": 76,
+        "traffic": 61
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -25.5,
+      "time": "19:30",
+      "weather": "rain",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    }
+  ],
+  "stand_ins": [],
+  "start_s": 77.9,
+  "time_marks": false,
+  "upscaler": 4,
+  "world": "miami"
+}

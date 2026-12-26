@@ -26,6 +26,8 @@ var _samp_w: RID   # wraps around in x, clamps in y
 var _samp_c: RID
 var _samp_r: RID
 var _reading := false
+var _asked := 0                  # frames drawn when the shade was asked for
+const LOST := 240                # after so many more the answer counts as lost and is asked for again
 
 func setup(size: Vector2i, shadow_res := 512) -> void:
 	map_size = size
@@ -153,16 +155,16 @@ func _r_frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, ta
 	if shadow:
 		var f := _rd.texture_get_format(_rid.shadow)
 		_r_run("cloud_shadow", f.width / 8, f.height / 8)
-		if not _reading:
-			_reading = true
-			_rd.buffer_get_data_async(_buf, _got)
+		if not _reading or Engine.get_frames_drawn() - _asked > LOST:
+			_asked = Engine.get_frames_drawn()
+			_reading = _rd.buffer_get_data_async(_buf, _got) == OK
 	if target >= 0:
 		var side := int(round(sqrt(params[41])))
 		_r_run("clouds%d" % target, ceili(params[44] / float(side * 8)), ceili(params[45] / float(side * 8)))
 
 func _got(data: PackedByteArray) -> void:
 	_reading = false
-	shade_at_camera = data.to_float32_array()[0]
+	if data.size() >= 4: shade_at_camera = data.to_float32_array()[0]
 
 func free_all() -> void:
 	RenderingServer.call_on_render_thread(_r_free)

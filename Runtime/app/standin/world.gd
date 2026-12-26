@@ -29,6 +29,8 @@ func poll(t: Vector2i, _lod: int) -> int: return 1 if WorkerThreadPool.is_task_c
 func take(t: Vector2i, _lod: int) -> Node3D:
 	WorkerThreadPool.wait_for_task_completion(_jobs[t][0]); var n: Node3D = _jobs[t][1][0]; _jobs.erase(t); return n
 
+func forget(t: Vector2i, lod: int) -> void: if _jobs.has(t): take(t, lod).free()      # as WorldSource: the place changes while this tile is still being made
+
 func _strip(st: SurfaceTool, z0: float, z1: float, n: int, a: float, b: float, lift: float, clip: Vector2) -> void:
 	for i in n:
 		var p := lerpf(z0, z1, float(i) / n); var q := lerpf(z0, z1, float(i + 1) / n)

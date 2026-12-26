@@ -16,3 +16,5 @@ p992_night={"type": "float", "value": 0.0}
 p992_time={"type": "float", "value": 0.0}
 p992_wind={"type": "vec2", "value": Vector2(0, 0)}
 p992_origin={"type": "vec3", "value": Vector3(0, 0, 0)}
+p992_puddle={"type": "sampler2D", "value": ""}
+p992_puddle_win={"type": "vec4", "value": Vector4(0, 0, 24, 0)}

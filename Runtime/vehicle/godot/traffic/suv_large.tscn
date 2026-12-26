@@ -4,4 +4,4 @@
 
 [node name="suv_large" type="Node3D"]
 script = ExtResource("1")
-kinds = PackedStringArray("suv_large")
+kinds = PackedStringArray("suv_large", "pickup")

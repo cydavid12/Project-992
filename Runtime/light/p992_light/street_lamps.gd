@@ -6,14 +6,16 @@ extends Node3D
 
 # Every lumen of the fitting reaches the street: beam() turns lumens into candela for the shape 1 - rim^flat inside the cone. `flat` 2.4 is close to
 # an even glowing panel (LED heads, class II or III optics); 4 to 8 with a wide cone is a post-top globe, which throws its light sideways.
-const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn for, head size m
-	"led": {"lm": 11000.0, "k": 4000.0, "cone": 72.0, "flat": 2.4, "height": 9.5, "head": Vector2(0.24, 0.55)},
-	"led_warm": {"lm": 6500.0, "k": 3000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "head": Vector2(0.24, 0.55)},
-	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "head": Vector2(0.24, 0.55)},
-	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 72.0, "flat": 2.4, "height": 8.0, "head": Vector2(0.26, 0.45)},
-	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 70.0, "flat": 2.4, "height": 9.5, "head": Vector2(0.28, 0.6)},
-	"post_top": {"lm": 4500.0, "k": 3000.0, "cone": 82.0, "flat": 8.0, "height": 3.75, "head": Vector2(0.3, 0.3)},   # 45 W LED globe of a town street, about 100 lm/W
-	"path": {"lm": 1300.0, "k": 3000.0, "cone": 80.0, "flat": 4.0, "height": 4.5, "head": Vector2(0.3, 0.3)},
+# reach: metres to where the light has fallen to one or two hundredths of what lies under the lamp. Every pixel within it pays for the lamp, and a cone
+# wider than 60 degrees is sorted into the screen as a whole ball of this radius, so 42 m for all made each street pixel compute 7 to 12 lamps.
+const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn for, reach, head size m
+	"led": {"lm": 11000.0, "k": 4000.0, "cone": 72.0, "flat": 2.4, "height": 9.5, "reach": 34.0, "head": Vector2(0.24, 0.55)},
+	"led_warm": {"lm": 6500.0, "k": 3000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "reach": 32.0, "head": Vector2(0.24, 0.55)},
+	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "reach": 34.0, "head": Vector2(0.24, 0.55)},
+	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 72.0, "flat": 2.4, "height": 8.0, "reach": 30.0, "head": Vector2(0.26, 0.45)},
+	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 70.0, "flat": 2.4, "height": 9.5, "reach": 34.0, "head": Vector2(0.28, 0.6)},
+	"post_top": {"lm": 6500.0, "k": 3000.0, "cone": 82.0, "flat": 8.0, "height": 3.75, "reach": 24.0, "head": Vector2(0.3, 0.3)},   # 65 W LED globe of a town street, about 100 lm/W
+	"path": {"lm": 1300.0, "k": 3000.0, "cone": 80.0, "flat": 4.0, "height": 4.5, "reach": 17.0, "head": Vector2(0.3, 0.3)},
 }
 @export var real_lights := 28          ## spot lights in use at most
 @export var shadowed := 2              ## of these, with shadows (nearest first)
@@ -38,7 +40,7 @@ const _SUB_N := [0, 1, 4, 16, 64, 256, 1024]         # Viewport quadrant subdiv 
 func _ready() -> void:
 	for i in real_lights:
 		var l := SpotLight3D.new()
-		l.spot_range = 42.0; l.spot_attenuation = 2.0; l.light_size = 0.0   # a size here makes grainy soft shadows; shadow_blur softens them quietly
+		l.spot_attenuation = 2.0; l.light_size = 0.0   # a size here makes grainy soft shadows; shadow_blur softens them quietly
 		l.shadow_enabled = i < shadowed; l.shadow_blur = 1.4; l.visible = false
 		l.light_volumetric_fog_energy = 1.0
 		add_child(l); _pool.append(l)
@@ -74,7 +76,7 @@ func add_group(id: Variant, lamps: Array[Transform3D], kind := "led", height := 
 		m.set_shader_parameter("near_m", real_range * 0.75 if part == 0 else 0.0)
 		m.set_shader_parameter("near_full_m", real_range if part == 0 else 0.1)
 		m.set_shader_parameter("far_m", far_range)
-		m.set_shader_parameter("beam", Vector3(cos(deg_to_rad(k.cone)), k.flat, POOL * 0.5))
+		m.set_shader_parameter("beam", Vector4(cos(deg_to_rad(k.cone)), k.flat, POOL * 0.5, k.reach / k.height))
 		n.material_override = m
 		g.add_child(n)
 	add_child(g)
@@ -119,9 +121,8 @@ func shift(d: Vector3) -> void:
 func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	level = lamp_level
 	_rig = rig
-	var far := 1.0 if rig.physical else rig.kcd_to_picture() / 1000.0   # nits, or picture values when the project has no physical units
+	var far: float = rig.kcd_to_picture() / 1000.0   # nits to picture values: the drawn pools and halos are unshaded, the engine does not expose them
 	var eye := camera.global_position
-	var fwd := -camera.global_basis.z
 	var dt := minf(get_process_delta_time(), 0.1)
 	_reach = _reach_to if _reach == 0.0 else move_toward(_reach, _reach_to, 25.0 * dt)
 	for id in _groups:
@@ -130,7 +131,10 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
 		g.node.visible = g.on > 0.0
 		g.cd = beam(g.kind) * g.on
-		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
+		var told := Vector2(far * g.on, _reach)   # written only when it changes: each write uploads the material again, for hundreds of groups a frame
+		if g.get("told") == told: continue
+		g.told = told
+		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", told.x)
 		var pool: ShaderMaterial = g.node.get_child(0).material_override
 		pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
 	_tick -= 1
@@ -143,14 +147,15 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 	_tick = 6
 	var near := []
 	if level > 0.0:
+		var planes := camera.get_frustum()
 		for id in _groups:
 			var g: Dictionary = _groups[id]
 			if g.on <= 0.0: continue
+			var over: float = g.kind.reach + 8.0   # 8 m: what the picture may turn towards until the next choice
 			for t: Transform3D in g.at:
 				var d := t.origin.distance_to(eye)
 				if d > real_range: continue
-				# Lamps behind the camera matter only while their pool reaches the picture.
-				if d > 45.0 and (t.origin - eye).dot(fwd) < 0.0: continue
+				if not reaches(planes, t.origin, over): continue
 				near.append([d, t, g])
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	# More lamps in range than lights: the drawn pools take over nearer, so no lamp is left without its light.
@@ -164,10 +169,15 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		var g: Dictionary = near[i][2]
 		l.global_transform = near[i][1] * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3.DOWN * 0.35)   # under the fitting, which would otherwise ring the road with its own shadow
 		l.light_color = Color(g.color.r, g.color.g, g.color.b).linear_to_srgb()
-		l.spot_angle = g.kind.cone
+		l.spot_angle = g.kind.cone; l.spot_range = g.kind.reach
 		l.spot_angle_attenuation = 1.0 / g.kind.flat   # the engine uses the inverse as its exponent
 		l.set_meta("group", g)
 		_fade(l, eye)
+
+## Can light within r metres of p fall into the picture? planes: Camera3D.get_frustum(), which look outwards. Lamps that cannot take no light from the pool.
+static func reaches(planes: Array, p: Vector3, r: float) -> bool:
+	for i in planes.size(): if i != 1 and (planes[i] as Plane).distance_to(p) > r: return false      # 1 is the far plane
+	return true
 
 func _fade(l: SpotLight3D, eye: Vector3) -> void:
 	if not l.visible: return
@@ -184,16 +194,15 @@ static func slot_px(vp: Viewport) -> int:
 		best = maxi(best, int(float(atlas) / 2.0 / float(maxi(s, 1))))
 	return best
 
-## shadow_bias, shadow_normal_bias. Depth bias is not scaled by the slot inside the engine, and the positional map is 16-bit, so a smaller slot bands on paint unless the bias rises. Normal bias is already multiplied by 1/px.
-## Anchor: an LED at 9.5 m, 72°, 1024 px, blur 1.4, filter 2. light_size stays 0 (a size here is grainy; blur softens instead).
+## shadow_bias, shadow_normal_bias. The engine compares near / z with near = 0.025 m and adds shadow_bias / 100 x blur x filter radius to it, so a
+## bias of 0.1 at 9.5 m reached 5 m up: nothing lower than that threw a shadow in lamp light. Here the bias is asked for in metres of height.
+## That needs the 32-bit atlas (core/shadow_plan.gd): in 16 bits one step at 9.5 m is 5.5 cm, which was the stripes on paint.
 static func shadow_fit(cone: float, height: float, px: int, blur: float, quality: int) -> Vector2:
-	var dist := clampf(height, 2.2, 18.0); var ang := deg_to_rad(clampf(cone, 20.0, 80.0))
-	var texel := 2.0 * dist * tan(ang) / float(maxi(px, 32))
-	var ref := 2.0 * 9.5 * tan(deg_to_rad(72.0)) / 1024.0
+	var dist := clampf(height, 2.2, 18.0); var ang := deg_to_rad(clampf(cone, 20.0, 82.0))
+	var texel := 2.0 * dist * tan(ang) / float(maxi(px, 32))      # metres of ground a shadow pixel covers
 	var soft := maxf(blur * _FILTER_R[clampi(quality, 0, 5)], 1.0)
-	var bias := clampf(0.10 * (texel / ref) * (2.8 / soft), 0.03, 0.8)
-	var normal := clampf(1.0 * sqrt(float(maxi(px, 32)) / 1024.0) * tan(ang) / tan(deg_to_rad(72.0)), 0.45, 3.0)
-	return Vector2(bias, normal)
+	var lift := clampf(0.35 * texel * soft, 0.02, 0.30)           # metres
+	return Vector2(100.0 * 0.025 * lift / (dist * dist) / soft, clampf(texel * soft * 0.5 / (dist * 10.0 / float(maxi(px, 32))), 0.6, 6.0))
 
 func _fit(l: SpotLight3D) -> void:
 	if not l.visible or not l.has_meta("group"): return
