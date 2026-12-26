@@ -8,7 +8,7 @@ void street_light(float cover, vec3 L, vec3 N, vec3 V, vec3 lc, float atten, boo
 	if (sun) { vec3 up = view[1].xyz; diff += lc * vec3(1.0, 0.93, 0.82) * (max(dot(L, up), 0.0) * 0.14 / PI * (0.5 - 0.5 * dot(N, up))); }
 	if (nl > 0.0 && (sun || rough < 0.5)) {
 		vec3 h = normalize(V + L);
-		float a = max(rough * rough, 0.002), nh = max(dot(N, h), 0.0), nv = max(dot(N, V), 0.001), vh = max(dot(V, h), 0.0);
+		float a = max(rough * rough, 0.002), nh = max(dot(N, h), 0.0), nv = max(dot(N, V), 0.001), vh = clamp(dot(V, h), 0.0, 1.0);
 		float a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0, f = 1.0 - vh, f2 = f * f;
 		spe += beam * (min(a2 / (PI * q * q), 400.0) * 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001) * (0.04 + 0.96 * f2 * f2 * f));
 	}

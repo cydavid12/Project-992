@@ -27,7 +27,7 @@ void vertex() {
 	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { moved += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, eye, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); }
 	if (bake == 0) VERTEX += n_local(moved, MODEL_MATRIX);
 	if (f == 0.) VERTEX = vec3(0.);
-	if (card && far_ > p992_plain - 20.) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
+	v_mean = vec2(.5, 1.); if (card && far_ > p992_plain - 20.) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
 void fragment() {
