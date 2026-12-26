@@ -239,7 +239,8 @@ def furniture(R, slug, fix, log):
 def walls(R, slug, log):
     """Upright faces of the built meshes beside the path, at the height of the car."""
     from wg_check import read
-    line = shapely.union_all(R.g[:R.n]) if R.n else None
+    from scipy.spatial import cKDTree
+    line, near = (shapely.union_all(R.g[:R.n]), cKDTree(R.p[:, :2])) if R.n else (None, None)
     for f in sorted(glob.glob(C.out(slug, "tiles", "tile_*_lod0.glb"))) if R.n else []:
         i, j = map(int, os.path.basename(f)[5:-9].split("_"))
         if not line.intersects(shapely.box(i * T, -(j + 1) * T, (i + 1) * T, -j * T).buffer(2)):
@@ -254,7 +255,10 @@ def walls(R, slug, log):
                 continue
             g = shapely.convex_hull(shapely.multipoints(np.stack([q[..., 0], -q[..., 2]], -1).reshape(-1, 2), indices=np.repeat(np.arange(len(q)), 3)))
             a, b = R.tree.query(g, predicate="intersects")
-            k = (b < R.n) & (q[a][..., 1].min(1) < R.z[b] + CAR) & (q[a][..., 1].max(1) > R.z[b] + .45)      # 0.45: a 10 m piece of a 5 % slope rises 0.25 m to either side
+            # Height of the drive beside each face, not of its 20 m piece: on a ramp of 9 % (km 13.90) girders below the car stood 0.5 m over the piece's mean. .30: kerbs are lower
+            c = q[a].mean(1)
+            z = R.p[near.query(np.c_[c[:, 0], -c[:, 2]])[1], 2] if len(a) else np.zeros(0)
+            k = (b < R.n) & (q[a][..., 1].min(1) < z + CAR) & (q[a][..., 1].max(1) > z + .30)
             for w in {(R.kind[p]) for p in b[k]}:
                 o = a[k][[R.kind[p] == w for p in b[k]]][0]
                 log.append({"what": mat, "how": "wall", "path": True, "km": round(w, 2), "at": [round(float(q[o, 0, 0]), 1), round(float(-q[o, 0, 2]), 1)], "did": "left"})
