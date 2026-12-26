@@ -33,3 +33,5 @@
 **Off switch:** `opening_bridges := false` in `world_director.gd`.
 
 Files of others changed: `wg_ground.py`, `wg_tiles.py`, `wg_drive.py`, `wg_check.py`, `wg_state.py`, `test_check.py`, `districts/miami.json`, `pack.gd`, `traffic_sim.gd`, `traffic_sim_next.gd`, `world_director.gd`, `main.gd`, `tests/run.gd`.
+
+READY c2475d3
