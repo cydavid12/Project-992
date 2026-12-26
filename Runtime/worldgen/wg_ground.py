@@ -771,6 +771,8 @@ class Ground:
         ds = (s - s[:, :1] + w / 2) % w - w / 2                    # a ring closes somewhere
         far = np.hypot(*(t - t[:, :1]).transpose(2, 0, 1))
         band = (r == r[:, :1]).all(1) & (d < SLAB + .02).all(1) & (np.abs(ds) < 1.3 * far + .25).all(1)
+        cr = lambda u, v: np.abs((u[:, 1] - u[:, 0]) * (v[:, 2] - v[:, 0]) - (u[:, 2] - u[:, 0]) * (v[:, 1] - v[:, 0]))
+        band &= cr(ds, d) > .3 * cr(t[..., 0], t[..., 1])          # inside a sharp corner the nearest kerb is one point: a slab squeezed to nothing would be all joint
         a = self.grain(xy)[0]
         g = np.stack([t[..., 0] * np.cos(a) + t[..., 1] * np.sin(a), -t[..., 0] * np.sin(a) + t[..., 1] * np.cos(a)], -1)
         s = s[:, :1] - np.floor(s[:, :1] / STONES) * STONES + ds
@@ -835,12 +837,13 @@ class Ground:
         for p in (at(j / n[i]), at((j + 1) / n[i])):
             r, c = v(p, 0), np.clip(v(p, 1) * 1.6 - .75, 0, 1)      # creeping out in some places only
             x = x0[i] + .035 * r - .10 * c * (.4 + .6 * r)
-            rows.append([h(p + o[i] * w[:, None], z) for w, z in ((x, .003 + 0 * r), (x + .025, .016 + .014 * r), (x0[i] + .20 + .10 * r, .030 + .016 * v(p, 2)), (x0[i] + .52 + .22 * r, -.03 + 0 * r))])
+            rows.append([h(p + o[i] * w[:, None], z) for w, z in ((x, .003 + 0 * r), (x + .025, .016 + .014 * r), (x0[i] + .14 + .08 * r, .028 + .016 * v(p, 2)), (x0[i] + .26 + .24 * v(p, 3), -.02 + 0 * r))])
         for k in range(3):
             q = np.stack([rows[1][k], rows[0][k], rows[0][k + 1], rows[1][k + 1]], 1)
             nn = np.cross(q[:, 1] - q[:, 0], q[:, 3] - q[:, 0])
             nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
-            nn *= np.where(nn[:, 2:] < 0, -1, 1)
+            nn = nn * np.where(nn[:, 2:] < 0, -1, 1) + [0, 0, 1.2]      # grass is lit softly: single steep pieces stood out black
+            nn /= np.linalg.norm(nn, axis=1, keepdims=True)
             m.quads("verge", q, n=nn, uv=np.array([[0, k], [0, k], [0, k + 1], [0, k + 1]], float) / 3, col=(.5, .5, .5, 1))
         g = C.rng(self.seed, "verge", *[round(w) for w in B.bounds])
         L = np.hypot(*(b - a).T)

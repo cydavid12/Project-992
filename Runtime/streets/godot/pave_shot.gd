@@ -40,12 +40,13 @@ func _initialize() -> void:
 	var todo: Array = Array(a.get("shots", "drive,low,median,corner,kerb,grass,drain,night").split(",")).map(func(s: String) -> Array: return [s, s, a.glb])
 	if a.has("town"):          # tiles of the real town, made with wg_ground.py: JSON list of {name, glb, org: [x, z], eye, at, sun: [height, side, energy], fov}
 		todo = []; for h: Node in vp.get_children(): if h is MeshInstance3D: h.visible = false
-		for t: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(a.town)): shots[t.name] = [t.eye, t.at, t.get("fov", 62.), t.get("sun", [38., -60., 2.6]), 0.]; todo.append([t.name, t.name, t.glb, t.org])
+		for t: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(a.town)): shots[t.name] = [t.eye, t.at, t.get("fov", 62.), t.get("sun", [38., -60., 2.6]), 0.]; todo.append([t.name, t.name, t.glb, t.org, float(t.get("wet", 0.))])
 	var shown: String = a.glb
 	for job: Array in todo:
 		var s: String = job[0]
 		if job[2] != shown: scene.free(); shown = job[2]; scene = _street(shown, mats, plain); vp.add_child(scene)
-		mats.grass.set_shader_parameter("has_mask", job.size() < 4)
+		if job.size() > 4: wet = job[4]; RenderingServer.global_shader_parameter_set("p992_wetness", wet); RenderingServer.global_shader_parameter_set("p992_rain", 1. if wet > .8 else 0.)
+		mats.grass.set_shader_parameter("has_mask", shown == a.glb)
 		if job.size() > 3: scene.position = Vector3(job[3][0], 0, job[3][1])
 		var q: Array = shots[s].duplicate(true)
 		if s == "drain": var c: PackedStringArray = a.get("drain", "140,60").split(","); q[0][2] = float(c[1]) - 3.; q[1][2] = float(c[1])
