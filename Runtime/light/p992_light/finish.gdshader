@@ -10,6 +10,9 @@ float h(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz
 // eight neighbours by a clear step takes that second darkest value; lines one pixel wide have two such neighbours and stay.
 vec3 no_specks(vec2 uv, vec2 px) {
 	vec3 c = textureLod(screen, uv, 0.0).rgb, a = vec3(9.0), b = vec3(9.0);
+	// Two gathers bring the four direct neighbours. Unless three of them are brighter there can be no speck, and the other eight reads are saved.
+	vec4 u = textureGather(screen, uv - 0.5 * px, 1), v = textureGather(screen, uv + 0.5 * px, 1);
+	if (dot(step(vec4(c.g + 0.004), vec4(u.x, u.z, v.x, v.z)), vec4(1.0)) < 2.5) return c;
 	for (int i = 0; i < 9; i++) {
 		if (i == 4) continue;
 		vec3 n = textureLod(screen, uv + (vec2(float(i % 3), float(i / 3)) - 1.0) * px, 0.0).rgb;

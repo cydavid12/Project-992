@@ -9,13 +9,13 @@ var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GD
 
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
-	if DisplayServer.get_name() == "headless": push_error("pack.gd needs a renderer, not --headless"); quit(1); return
+	if DisplayServer.get_name() == "headless" and OS.get_environment("P992_NO_INSTANCES") == "": push_error("pack.gd needs a renderer, not --headless"); quit(1); return      # tools/bench_tile.py makes tiles without instances
 	var a := OS.get_cmdline_user_args(); slug = a[0]; src = a[1]; out = a[2].path_join(a[0]); here = (get_script() as Script).resource_path.get_base_dir()
 	DirAccess.make_dir_recursive_absolute(out.path_join("shared"))
 	var part: Array = []
 	for s in a.slice(3):
 		if "," in s: part = Array(s.split(",")).map(func(v: String) -> int: return int(v))
-	var fresh := "--mats" in a or not FileAccess.file_exists(out.path_join("shared/wall.res"))
+	var fresh := "--mats" in a or not FileAccess.file_exists(out.path_join("shared/wall_1.res"))
 	_materials(fresh)
 	var tp := out.path_join("shared/tile.gd"); DirAccess.copy_absolute(here.path_join("tile.gd"), tp); _tile_script = load(tp)
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
@@ -36,7 +36,7 @@ func _run() -> void:
 		var lods: Array = []
 		for l: Dictionary in t.lods:
 			var b := _tile(t, l)
-			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}); total += b
+			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}.merged({"far_towers": true} if l.get("far_towers", false) else {})); total += b
 		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods} if int(t.lods[0].level) == 0 else {"x": k.x, "y": k.y, "lods": lods, "scenery": true})
 	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "network_md5": net, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
@@ -46,14 +46,17 @@ func _run() -> void:
 ## File of the place's own folder, Runtime/places/<slug>/.
 func _place(f: String) -> String: return here.get_base_dir().get_base_dir().path_join("places").path_join(slug).path_join(f)
 
-func _shader(n: String) -> Shader:
-	var p := out.path_join("shared/%s.gdshader" % n)
+## Defines go in after the first line, before the inlined includes: P992_LOD is the tile level (wall, facade, pane, trim), P992_KIND the kind of ground. A far or single-kind program is shorter than one that branches.
+const LEVELS := ["wall", "facade", "pane", "trim"]
+func _shader(n: String, lod := 0, kind := -1) -> Shader:
 	var dir := here.path_join("shaders")
 	if FileAccess.file_exists(_place("shaders/%s.gdshader" % n)): dir = _place("shaders")
 	var s := FileAccess.get_file_as_string(dir.path_join(n + ".gdshader"))
 	for i in ["common", "wallfn", "roomfn", "bounce"]: s = s.replace("#include " + i, FileAccess.get_file_as_string(here.path_join("shaders").path_join(i + ".inc")))
+	var first := s.find("shader_type spatial;") + 20      # shader_type stays first: Godot rejects it anywhere else
+	s = s.substr(0, first) + "\n#define P992_LOD %d\n#define P992_KIND %d\n" % [lod, kind] + s.substr(first)
 	var sh := Shader.new(); sh.code = s
-	p = out.path_join("shared/%s_shader.res" % n)
+	var p := out.path_join("shared/%s%s%s_shader.res" % [n, "_l%d" % lod if lod else "", "_k%d" % kind if kind >= 0 else ""])
 	ResourceSaver.save(sh, p); sh.take_over_path(p); return sh
 
 func _texture(n: String) -> Texture2D:
@@ -69,6 +72,39 @@ func _texture(n: String) -> Texture2D:
 	tex_bytes += im.get_data_size()
 	var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
 
+func _image(n: String) -> Image:
+	var own := src.path_join(slug).path_join("tex").path_join(n + ".png"); var im := Image.load_from_file(own if FileAccess.file_exists(own) else src.path_join("shared/tex").path_join(n + ".png"))
+	im.convert(Image.FORMAT_RGBA8); return im
+func _save_tex(im: Image, n: String, srgb := false) -> Texture2D:
+	im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if srgb else Image.COMPRESS_SOURCE_GENERIC); tex_bytes += im.get_data_size()
+	var p := out.path_join("shared/%s.res" % n); var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
+## Colour and relief of a plaster in one texture, one reading instead of two: rg slope, b brightness, a roughness. The hue is the wall's paint; what the scan itself has is thrown away (see CHEAP.md).
+var _packs := {}
+func _packed(n: String) -> Array:
+	if _packs.has(n): return _packs[n]
+	var a := _image(n + "_a"); var r := _image(n + "_n"); if r.get_size() != a.get_size(): r.resize(a.get_width(), a.get_height(), Image.INTERPOLATE_LANCZOS)
+	var A := a.get_data(); var N := r.get_data(); var lin := PackedFloat32Array(); lin.resize(256); var sum := [0.0, 0.0]
+	for i in 256: lin[i] = Color(i / 255.0, 0, 0).srgb_to_linear().r
+	for i in range(0, A.size(), 4):
+		var l := (lin[A[i]] + lin[A[i + 1]] + lin[A[i + 2]]) / 3.0 / 0.4; sum[0] += l; sum[1] += A[i + 3]
+		N[i + 2] = mini(255, int(sqrt(l / 2.5) * 255.0 + 0.5)); N[i + 3] = A[i + 3]
+	var k := 4.0 / A.size(); _packs[n] = [_save_tex(Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_RGBA8, N), n + "_p"), Vector4(0.5, 0.5, sqrt(sum[0] * k / 2.5), sum[1] * k / 255.0)]
+	return _packs[n]
+## Grime (rgb) and the finer clouds of the noise (a), both at 5 m; and the slope of the soft clouds, which three readings used to measure at every pixel.
+func _dirt() -> Texture2D:
+	var g := _image("grime_a"); var n := _image("noise_a"); n.resize(g.get_width(), g.get_height(), Image.INTERPOLATE_CUBIC); var G := g.get_data(); var N := n.get_data()
+	for i in range(0, G.size(), 4): G[i + 3] = N[i + 1]
+	return _save_tex(Image.create_from_data(g.get_width(), g.get_height(), false, Image.FORMAT_RGBA8, G), "dirt", true)
+func _waves() -> Texture2D:
+	var n := _image("noise_a"); n.resize(64, 64, Image.INTERPOLATE_TRILINEAR); n.convert(Image.FORMAT_RGBAF); var h := PackedFloat32Array(); h.resize(64 * 64)
+	for y in 64: for x in 64: var c := n.get_pixel(x, y); h[y * 64 + x] = c.r + 0.5 * c.g
+	var at := func(u: float, v: float) -> float:            # smooth between the 64 texels: the slope must not show steps
+		var x := floori(u); var y := floori(v); var fx := smoothstep(0.0, 1.0, u - x); var fy := smoothstep(0.0, 1.0, v - y)
+		return lerpf(lerpf(h[posmod(y, 64) * 64 + posmod(x, 64)], h[posmod(y, 64) * 64 + posmod(x + 1, 64)], fx), lerpf(h[posmod(y + 1, 64) * 64 + posmod(x, 64)], h[posmod(y + 1, 64) * 64 + posmod(x + 1, 64)], fx), fy)
+	var im := Image.create(256, 256, false, Image.FORMAT_RGBA8); const D := 0.16 / 5.3 * 64.0
+	for y in 256: for x in 256: var a: float = at.call(x * 0.25, y * 0.25); im.set_pixel(x, y, Color((at.call(x * 0.25 + D, y * 0.25) - a) / 0.6 + 0.5, (at.call(x * 0.25, y * 0.25 + D) - a) / 0.6 + 0.5, 0.5))
+	return _save_tex(im, "waves")
+
 func _materials(fresh: bool) -> void:
 	var ground := {   # material: [texture set, metres, kind, albedo, second albedo, relief, roughness shift, slab]
 		"asphalt": ["asphalt", 2.6, 1, Color(0.128, 0.126, 0.122), null, 0.9, 0.0, 1.5], "asphalt_lot": ["asphalt", 2.6, 0, Color(0.115, 0.113, 0.11), null, 0.9, 0.05, 1.5],
@@ -79,31 +115,39 @@ func _materials(fresh: bool) -> void:
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
 	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "plaster"], "barrier": ["wall", "cwall"], "facade": ["facade", "plaster"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
-		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""]}
+		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""], "grating": ["grating", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
 	var names := ground.keys() + plain.keys() + ["furniture", "furniture_pane"] + extra.keys()
+	for n: String in plain.keys() + extra.keys(): for l in [1, 2, 3]: names.append("%s_%d" % [n, l])
 	if not fresh:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
 	var sh := {}; var tx := {}
-	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool"]: sh[n] = _shader(n)
+	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool", "grating"]: sh[n] = _shader(n)
+	for k in 5: sh["ground%d" % k] = _shader("ground", 0, k)
+	for n: String in LEVELS: for l in [1, 2, 3]: sh[n + str(l)] = _shader(n, l)
 	var noise := _texture("noise_a")
 	var get_t := func(s: String) -> Texture2D:
 		if not tx.has(s): tx[s] = _texture(s)
 		return tx[s]
+	var dirt := _dirt(); var waves := _waves()
+	var plaster := func(m: ShaderMaterial, tex: String) -> void:
+		var p := _packed(tex); m.set_shader_parameter("p_t", p[0]); m.set_shader_parameter("p_mean", p[1]); m.set_shader_parameter("d_t", dirt); m.set_shader_parameter("wave_t", waves)
 	for n: String in ground:
-		var g: Array = ground[n]; var m := ShaderMaterial.new(); m.shader = sh.ground
+		var g: Array = ground[n]; var m := ShaderMaterial.new(); m.shader = sh["ground%d" % int(g[2])]
 		for kv: Array in [["noise_t", noise], ["a_t", get_t.call(g[0] + "_a")], ["n_t", get_t.call(g[0] + "_n")], ["size", g[1]], ["kind", g[2]], ["tint", (g[3] as Color).linear_to_srgb()], ["tint2", ((g[4] if g[4] != null else g[3]) as Color).linear_to_srgb()], ["bumpiness", g[5]], ["rough", g[6]], ["slab", g[7]]]: m.set_shader_parameter(kv[0], kv[1])
 		_keep(n, m)
 	for n: String in plain:
 		var g: Array = plain[n]; var m := ShaderMaterial.new(); m.shader = sh[g[0]]
 		m.set_shader_parameter("noise_t", noise)
-		if g[1] != "":
+		if n == "roof": m.shader = sh.ground0
+		if g[0] in ["wall", "facade"]: plaster.call(m, g[1])
+		elif g[1] != "":
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))
 		if g[0] in ["pane", "facade"]: m.set_shader_parameter("shops_t", get_t.call("shops_a"))
-		if g[0] in ["wall", "facade"]: m.set_shader_parameter("g_t", get_t.call("grime_a"))
+		if g[0] == "pane": m.set_shader_parameter("wave_t", waves)
 		if n == "roof_tile": m.set_shader_parameter("size", 2.0); m.set_shader_parameter("bumpiness", 1.4)
 		if n == "roller": m.set_shader_parameter("kind", 1)
 		if n == "roof": m.set_shader_parameter("size", 3.2); m.set_shader_parameter("tint", Color(0.42, 0.41, 0.385).linear_to_srgb()); m.set_shader_parameter("kind", 0)
@@ -113,12 +157,14 @@ func _materials(fresh: bool) -> void:
 		var g: Dictionary = extra[n]; var m := ShaderMaterial.new()
 		if not sh.has(g.shader): sh[g.shader] = _shader(g.shader)
 		m.shader = sh[g.shader]; m.set_shader_parameter("noise_t", noise); m.set_shader_parameter("g_t", get_t.call("grime_a"))
-		if g.has("tex"): m.set_shader_parameter("a_t", get_t.call(g.tex + "_a")); m.set_shader_parameter("n_t", get_t.call(g.tex + "_n"))
+		if g.has("tex") and "wall_colour" in (m.shader as Shader).code: plaster.call(m, g.tex)
+		elif g.has("tex"): m.set_shader_parameter("a_t", get_t.call(g.tex + "_a")); m.set_shader_parameter("n_t", get_t.call(g.tex + "_n"))
 		for u: String in g.get("maps", {}): m.set_shader_parameter(u, get_t.call(g.maps[u]))
 		for u: String in g.get("params", {}):
 			var v: Variant = g.params[u]; m.set_shader_parameter(u, Color(v[0], v[1], v[2]) if v is Array else v)
 		_keep(n, m)
-	_streets()
+	get_t.call("plaster_a"); get_t.call("plaster_n")            # Runtime/facades reads these three from the shared folder
+	_streets(); _far(sh)
 
 ## Surfaces and furniture of rt/streets, used straight from res://streets when that part is plugged in. Without it the plain ones above stay.
 func _streets() -> void:
@@ -133,6 +179,7 @@ func _streets() -> void:
 			var k: String = t + ("_tex" if t == "wear" else "")
 			if k in names: m.set_shader_parameter(k, load("res://streets/gen/%s.res" % t))
 		var p: Dictionary = cfg.get(row[2], {}).duplicate(); p.merge(row[3], true)
+		if row[0] == "road_concrete": p.merge(cfg.get("concrete", {}), true)      # rt/streets: slabs with joints
 		if row[2] == "pave" and slug == "miami": p.merge({"main_a": [0.72, 0.60, 0.53], "main_b": [0.77, 0.67, 0.60], "band_a": [0.76, 0.66, 0.60]}, true)     # FACTS_miami.md: pale pink-beige, not red
 		for k: String in p:
 			if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
@@ -152,6 +199,14 @@ func _streets() -> void:
 			ResourceSaver.save(mats[n], mats[n].resource_path)
 	_keep("furniture", sk.mats.furniture); _keep("furniture_pane", sk.mats.pane)
 
+## The same material for the tile levels 1 to 3, with the program of that level: wall_1, wall_2, wall_3 and so on.
+func _far(sh: Dictionary) -> void:
+	for n: String in mats.keys():
+		var m := mats[n] as ShaderMaterial; if m == null: continue
+		for b: String in LEVELS:
+			if m.shader != sh[b]: continue
+			for l in [1, 2, 3]: var f: ShaderMaterial = m.duplicate(); f.shader = sh[b + str(l)]; _keep("%s_%d" % [n, l], f)
+
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n
 	ResourceSaver.save(m, p); m.take_over_path(p); mats[n] = m
@@ -161,18 +216,21 @@ var _deck_m: ShaderMaterial
 func _deck() -> Material:
 	if _deck_m == null:
 		var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(0.35, 0.1, 1.0, 0.0))
-		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _keep("road_deck", _deck_m)
+		_deck_m = (mats.road_concrete as ShaderMaterial).duplicate(); _deck_m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im)); _deck_m.set_shader_parameter("deck", 1.0); _keep("road_deck", _deck_m)
 	return _deck_m
 
 ## Meshes of a .glb by node name, with the shared materials. Positions keep full precision for the ground, half size for the rest.
-func read_glb(path: String, own := {}) -> Dictionary:
+func read_glb(path: String, own := {}, level := 0) -> Dictionary:
 	var d := GLTFDocument.new(); var st := GLTFState.new(); var r := {}
 	if d.append_from_file(path, st) != OK: push_error("cannot read " + path); return r
 	var root := d.generate_scene(st)
 	if root == null: return r
 	for n: Node in root.find_children("*", "ImporterMeshInstance3D", true, false) + root.find_children("*", "MeshInstance3D", true, false):
 		var im: Resource = n.mesh; if im is ImporterMesh: im = (im as ImporterMesh).get_mesh()
-		var m := ArrayMesh.new(); var bytes := 0
+		var m := ArrayMesh.new(); var bytes := 0; var nn := String(n.name); var lv := maxi(level, 1) if nn.ends_with("_far") else level
+		if nn.ends_with("_body") or nn.ends_with("_plain"):        # throws a shadow and nothing else: 12 bytes a corner, one surface, one draw call
+			var from := (im as ArrayMesh).surface_get_arrays(0); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = from[Mesh.ARRAY_VERTEX]; a[Mesh.ARRAY_INDEX] = from[Mesh.ARRAY_INDEX]
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, _shade()); r[nn] = [m, a[Mesh.ARRAY_VERTEX].size() * 12 + a[Mesh.ARRAY_INDEX].size() * 4]; continue
 		for i in im.get_surface_count():
 			var arr := (im as ArrayMesh).surface_get_arrays(i); var name := (im as ArrayMesh).surface_get_name(i); var mat := (im as ArrayMesh).surface_get_material(i)
 			if mat and mat.resource_name != "": name = mat.resource_name
@@ -181,17 +239,45 @@ func read_glb(path: String, own := {}) -> Dictionary:
 			if arr[Mesh.ARRAY_CUSTOM0] != null:
 				fl = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 				if (arr[Mesh.ARRAY_CUSTOM0] as PackedFloat32Array).size() < (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4: fl = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-			if n.name == "houses": fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES       # 4 mm steps are fine on houses, not between paint and road
+			if nn.begins_with("houses"): fl |= Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES       # 4 mm steps are fine on houses, not between paint and road
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fl)
 			var k := m.get_surface_count() - 1
 			m.surface_set_name(k, name)
-			var use: Variant = own.get(name, mats.get(name)) if not (n.name == "bridges" and name == "road_concrete") else _deck()
+			var use: Variant = own.get(name, mats.get("%s_%d" % [name, lv], mats.get(name))) if not (n.name == "bridges" and name == "road_concrete") else _deck()
 			if use == null: push_error("no material " + name + " in " + path)
 			else: m.surface_set_material(k, use)
 			var vf := RenderingServer.mesh_surface_get_format_vertex_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_normal_tangent_stride(m.surface_get_format(k), 1) + RenderingServer.mesh_surface_get_format_attribute_stride(m.surface_get_format(k), 1)
 			var nv := m.surface_get_array_len(k); bytes += nv * vf + m.surface_get_array_index_len(k) * (4 if nv > 65535 else 2)
 		r[String(n.name)] = [m, bytes]
 	root.free(); return r
+
+var _shade_m: StandardMaterial3D
+## Both sides count: the bodies are not closed everywhere, and light that got in must not come out on the far side of the house.
+func _shade() -> Material:
+	if _shade_m == null: _shade_m = StandardMaterial3D.new(); _shade_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _shade_m.cull_mode = BaseMaterial3D.CULL_DISABLED; _keep("shade_body", _shade_m)
+	return _shade_m
+
+## Houses of a level 0 tile stand in cells of 64 m (wg_tiles.py: houses). Near: real openings, and a shadow body with every reveal; beyond FAR_AT and BODY_AT metres of the nearest corner: drawn windows, and flat walls.
+const FAR_AT := 170.0; const BODY_AT := 45.0
+func _cells(root: Node3D) -> void:
+	var by := {}
+	for c in root.get_children():
+		var n := String(c.name)
+		if not n.begins_with("houses"): continue
+		var part := n.get_slice("_", n.get_slice_count("_") - 1); var shade := part in ["body", "plain"]
+		if shade: (c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; (c as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		elif n != "houses_own": (c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if n.get_slice_count("_") < 2 or n in ["houses_own", "houses_plain"]: continue
+		var k := n.get_slice("_", 1); if not by.has(k): by[k] = {}
+		by[k][part if n.get_slice_count("_") > 2 else "near"] = c
+	for k: String in by:
+		var box := AABB(); for c: MeshInstance3D in by[k].values(): box = c.mesh.get_aabb() if not box.has_volume() else box.merge(c.mesh.get_aabb())
+		var reach := Vector2(box.size.x, box.size.z).length() * 0.5
+		for part: String in by[k]:
+			var c: MeshInstance3D = by[k][part]; c.custom_aabb = box      # one middle for all four, or a cell would vanish a step before its twin appears
+			var at := reach + (BODY_AT if part in ["body", "plain"] else FAR_AT)
+			if part in ["near", "body"] and (part == "body" or by[k].has("far")): c.visibility_range_end = at; c.visibility_range_end_margin = 6.0
+			elif part in ["far", "plain"]: c.visibility_range_begin = at; c.visibility_range_begin_margin = 6.0
 
 func _tile(t: Dictionary, l: Dictionary) -> int:
 	var root := Node3D.new(); root.name = l.file; var bytes := 0; var own := {}; var level := int(l.level)
@@ -203,12 +289,13 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 		if t.has("tone"): m.set_shader_parameter("lane_tone", float(t.tone))      # rt/streets: worn downtown streets
 		var m2: ShaderMaterial = (mats.road_concrete as ShaderMaterial).duplicate(); m2.set_shader_parameter("wear_t", m.get_shader_parameter("wear_t")); m2.resource_path = ""; own["road_concrete"] = m2
 		own["asphalt"] = m; bytes += im.get_data_size()
-	var g := read_glb(d.path_join(l.file + ".glb"), own)
+	var g := read_glb(d.path_join(l.file + ".glb"), own, level)
 	for n: String in g:
 		var mi := MeshInstance3D.new(); mi.name = n; mi.mesh = g[n][0]; bytes += g[n][1]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "ground" and level > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		root.add_child(mi); mi.owner = root
+	_cells(root)
 	var ij := FileAccess.get_file_as_string(d.path_join(l.file + ".json"))
 	var inst: Dictionary = JSON.parse_string(ij) if ij != "" else {}
 	if inst.has("plants"):                                         # only places with their own tree data; elsewhere res://nature/nature_world.gd loads the plants

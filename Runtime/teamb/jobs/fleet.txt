@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `fleet`, worktree /home/user/wt/fleet, branch fin/fleet. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Emergency and service vehicles with working lights: police, fire engine, ambulance, tow truck, road works, street sweeper, bin lorry; own markings. New files in Runtime/vehicle traffic; cars owns the shader.

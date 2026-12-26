@@ -1,11 +1,32 @@
 {
-  "make": ["make_murals.py"],
+  "make": [
+    "make_murals.py"
+  ],
   "materials": {
     "mural": {
       "shader": "mural",
       "tex": "plaster",
-      "maps": {"mural_t": "murals_a"},
-      "params": {"size": 2.4, "bumpiness": 0.55}
+      "maps": {
+        "mural_t": "murals_a"
+      },
+      "params": {
+        "size": 2.4,
+        "bumpiness": 0.55
+      }
+    },
+    "keystone": {
+      "shader": "keystone",
+      "tex": "keystone",
+      "params": {
+        "size": 2.0
+      }
     }
+  },
+  "textures": {
+    "keystone": [
+      "coral_stone_wall",
+      1024,
+      0.6
+    ]
   }
 }
