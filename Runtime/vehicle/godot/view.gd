@@ -9,8 +9,8 @@ func _ready() -> void:
 	var env := Environment.new(); var sky := Sky.new(); 
 	if opt.has("hdri"): var pan := PanoramaSkyMaterial.new(); pan.panorama = ImageTexture.create_from_image(Image.load_from_file(opt.hdri)); pan.energy_multiplier = float(opt.get("skygain", "1")); sky.sky_material = pan
 	else:
-		var ps := ProceduralSkyMaterial.new(); ps.sky_top_color = Color(0.16, 0.36, 0.74); ps.sky_horizon_color = Color(0.74, 0.85, 0.95); ps.ground_horizon_color = Color(0.45, 0.45, 0.44); ps.ground_bottom_color = Color(0.2, 0.2, 0.2); ps.energy_multiplier = float(opt.get("skygain", "1")); ps.sun_angle_max = 0.0; sky.sky_material = ps
-	 sky.radiance_size = Sky.RADIANCE_SIZE_512; sky.process_mode = Sky.PROCESS_MODE_QUALITY
+		var ps := ProceduralSkyMaterial.new(); ps.sky_top_color = Color(0.24, 0.42, 0.70); ps.sky_horizon_color = Color(0.74, 0.85, 0.95); ps.ground_horizon_color = Color(0.45, 0.45, 0.44); ps.ground_bottom_color = Color(0.2, 0.2, 0.2); ps.energy_multiplier = float(opt.get("skygain", "1")); ps.sun_angle_max = 0.0; sky.sky_material = ps
+	sky.radiance_size = Sky.RADIANCE_SIZE_512; sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = float(opt.get("exposure", "1"))
 	env.ssao_enabled = true; env.ssao_radius = 0.6; env.ssao_intensity = 1.5; env.ssr_enabled = true; env.ssr_max_steps = 48; env.ssil_enabled = false; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.4; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_MIX; env.glow_mix = 0.04
 	var w := WorldEnvironment.new(); w.environment = env; var physical := bool(ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"))
@@ -20,7 +20,7 @@ func _ready() -> void:
 	if opt.has("taa"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; get_viewport().scaling_3d_scale = 0.67
 	else: get_viewport().msaa_3d = Viewport.MSAA_4X; get_viewport().use_taa = true
 	RenderingServer.environment_set_ssr_half_size(true); w.compositor = Compositor.new()
-	 get_viewport().mesh_lod_threshold = 0.0
+	get_viewport().mesh_lod_threshold = 0.0
 	var su: PackedStringArray = String(opt.get("sun", "40,35,3")).split(","); var az := deg_to_rad(float(su[0])); var el := deg_to_rad(float(su[1]))
 	var sun_: DirectionalLight3D; var sun_power := 0.0
 	if float(su[2]) > 0.0:
@@ -52,6 +52,8 @@ func _ready() -> void:
 		for kv in take.split("/").slice(1): st[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		if sun_: sun_.light_energy = sun_power * float(st.get("_sun", 1.0)); sun_.visible = sun_.light_energy > 0.0
 		if physical: env.background_intensity = 4000.0 * float(st.get("_sky", 1.0)); (w.camera_attributes as CameraAttributesPhysical).exposure_sensitivity = 28.8 * float(st.get("_gain", 1.0))
+		for q: ReflectionProbe in find_children("*", "ReflectionProbe", true, false): q.position.y += 0.002          # moved: drawn anew in this light
+		env.ssr_enabled = float(st.get("_ssr", 1.0)) > 0.0
 		var c: Array = SHOTS[s]; cam.fov = c[2]; cam.look_at_from_position(c[0], c[1])
 		for i in int(opt.get("frames", "14")):
 			car.drive(st, 1.0 / 30.0)

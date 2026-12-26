@@ -46,18 +46,19 @@ void weather(inout Skin s, vec4 mark, vec3 p, vec3 n, float px) {
 	if (car_wet > 0.01 && !turning) {
 		// Water beads on lacquer: domes of 4 to 9 mm on level parts, longer ones on the sides, and there a few that run down. Each is a small lens with its own reflection; one too small for the picture only blurs the gloss.
 		float side = 1.0 - smoothstep(0.35, 0.75, abs(up)); float big = shows(0.0060, px), little = shows(0.0032, px); vec3 lean = vec3(0.0); float cover = 0.0;
-		vec3 w = p + (h33(floor(p * 190.0)) - 0.5) * 0.0006;
+		vec3 an = abs(n); vec3 U = an.x > max(an.y, an.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), V = an.y > 0.62 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0); vec2 w = vec2(dot(p, U), dot(p, V)); if (an.y > 0.62) w = vec2(p.x, p.z);
+		if (an.y > 0.62) U = vec3(1.0, 0.0, 0.0);
+		w += (vec2(vnoise(p * 60.0), vnoise(p * 60.0 + 7.0)) - 0.5) * 0.006;         // no rows
 		for (int k = 0; k < 3; k++) {
-			if (k == 0 && little < 0.01 || k == 2 && side < 0.01) continue;
-			vec3 q = k == 0 ? w * 260.0 : k == 1 ? w * 112.0 : w * 46.0; q.y *= k == 2 ? 0.30 : mix(1.0, 0.62, side); float seen = k == 0 ? little : big;
-			if (k == 2) { vec2 col = floor(q.xz); q.y += h13(vec3(col, 3.0)) * 20.0 + p992_time * (0.25 + 1.2 * h13(vec3(col, 7.0))) * smoothstep(0.0, 0.05, car_rain); }
-			vec3 c0 = floor(q); vec3 o = fract(q) - 0.5 - (h33(c0) - 0.5) * 0.36; float keep = k == 0 ? 0.62 : k == 1 ? 0.55 : 0.16 * side;
-			if (h13(c0 + 4.0) > keep * min(car_wet * 1.6, 1.0)) continue;
-			float rad = mix(0.18, 0.40, h13(c0 + 9.0)); if (k == 2) { o.y *= 1.0 + 1.2 * step(0.0, o.y); rad *= 0.55; o.xz *= 1.6; }
-			o -= n * dot(o, n) * 0.85; float d = length(o) / rad; if (d > 1.0) continue;
-			lean = o / rad * seen; cover = max(cover, smoothstep(1.0, 0.86, d) * seen);
+			float seen = k == 0 ? little : big; if (seen < 0.01 || k == 2 && side < 0.01) continue;
+			vec2 q = w * (k == 0 ? 230.0 : k == 1 ? 95.0 : 42.0); q.y *= k == 2 ? 0.30 : mix(1.0, 0.66, side);
+			if (k == 2) { float col = floor(q.x); q.y += h13(vec3(col, 3.0, 1.0)) * 20.0 + p992_time * (0.25 + 1.2 * h13(vec3(col, 7.0, 2.0))) * smoothstep(0.0, 0.05, car_rain); }
+			vec3 h = h33(vec3(floor(q), float(k) + 5.0)); if (h.x > (k == 0 ? 0.42 : k == 1 ? 0.38 : 0.12 * side) * min(car_wet * 1.6, 1.0)) continue;
+			float rad = mix(0.14, 0.40, h.x * h.y * 2.4 + 0.1 * h.z); vec2 o = fract(q) - 0.5 - (h.yz - 0.5) * (1.0 - 2.0 * min(rad, 0.45)); if (k == 2) { o.y /= 1.0 + 1.6 * step(0.0, o.y); rad = min(rad, 0.2); }
+			float d = length(o) / rad; if (d > 1.0) continue;
+			lean = (U * o.x + V * o.y) / rad * seen; cover = smoothstep(1.0, 0.82, d) * seen;
 		}
-		s.bead = cover * smoothstep(0.02, 0.2, car_wet); s.bead_lean = lean * 0.95; s.coat_lean += s.bead_lean * s.bead * 0.9; s.fuzz = car_wet * (1.0 - big);
+		s.bead = cover * smoothstep(0.02, 0.2, car_wet); s.bead_lean = lean * 0.8; s.coat_lean += s.bead_lean * s.bead * 0.9; s.fuzz = car_wet * (1.0 - big);
 		float rim = dot(lean, lean); c *= 1.0 - s.bead * mix(0.10, 0.55, rim * rim);        // light that enters near the edge is bent away
 	}
 	s.color = mix(c, vec3(0.80, 0.84, 0.88), sm); s.ao = mix(s.ao, 1.0, sm * 0.3);
