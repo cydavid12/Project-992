@@ -423,7 +423,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 						return false
 					if slow_wait > 25.0 and v[j] < 4.0:
 						continue
-					var need := (d + g.lane_len[L] * 0.6 + ln[i]) / clampf(v[i], 4.0, 12.0) + 1.6
+					var need := (d + g.lane_len[L] * 0.6 + ln[i]) / clampf(v[i], 4.0, 12.0) + lerpf(1.6, 0.6, clampf((slow_wait - 10.0) / 20.0, 0.0, 1.0))      # who has waited long takes a smaller gap
 					if dj / v[j] < need:
 						why[i] = "yield" + str([j, f])
 						return false
@@ -747,7 +747,7 @@ func _drive(i: int, dt: float) -> void:
 					else:
 						wall = off
 						var long := maxf(wait[i], still[i])
-						if long > 25.0 and off < 4.0 and (fmod(long, 30.0) > 18.0 or lamp or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
+						if long > (25.0 if lamp else 15.0) and off < 4.0 and (fmod(long, 30.0) > 18.0 or lamp or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
 							for m2 in range(m, mini(m + 6, p.size())):
 								if p[m2] >= g.nl:
 									claims[p[m2] - g.nl] = [i, now]

@@ -181,19 +181,21 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     # lanes no legal turn leaves from: a lane that ends. Its cars must merge; the runtime treats the end as a wall and changes lane before it.
     new = {o: n for n, o in enumerate(keep)}; E = [E[i] for i in keep]; C = [dict(c, a=new[c["a"]], b=new[c["b"]]) for c in C if c["a"] in new and c["b"] in new]
     # ---- a lane no legal turn leaves from is dropped; turns into it use the nearest lane that goes on
-    gone = 0
-    while True:
-        live = {(c["a"], c["la"]) for c in C}; m = 0
-        for i, e in enumerate(E):
-            ok = [l for l in range(len(e["lanes"])) if (i, l) in live]
-            if len(ok) == len(e["lanes"]) or not ok: continue
-            m += len(e["lanes"]) - len(ok); to = {l: min(range(len(ok)), key=lambda k: abs(ok[k] - l)) for l in range(len(e["lanes"]))}
-            for c in C:
-                if c["a"] == i: c["la"] = to[c["la"]]
-                if c["b"] == i: c["lb"] = to[c["lb"]]
-            e["lanes"] = [e["lanes"][l] for l in ok]; e["width"] = [e["width"][l] for l in ok]
-        gone += m
-        if not m: break
+    gone = 0; wall = json.load(open(f"{HERE}/paths/{slug}.blocked.json"))["lanes"] if os.path.exists(f"{HERE}/paths/{slug}.blocked.json") else []; wall = {tuple(x) for x in wall}
+    for again_ in (0, 1):
+        if again_: C = [c for c in C if (E[c["a"]]["id"], c["la"]) not in wall or len({o["la"] for o in C if o["a"] == c["a"]}) < 2]     # a lane that something of the built city stands in ends as well
+        while True:
+            live = {(c["a"], c["la"]) for c in C}; m = 0
+            for i, e in enumerate(E):
+                ok = [l for l in range(len(e["lanes"])) if (i, l) in live]
+                if len(ok) == len(e["lanes"]) or not ok: continue
+                m += len(e["lanes"]) - len(ok); to = {l: min(range(len(ok)), key=lambda k: abs(ok[k] - l)) for l in range(len(e["lanes"]))}
+                for c in C:
+                    if c["a"] == i: c["la"] = to[c["la"]]
+                    if c["b"] == i: c["lb"] = to[c["lb"]]
+                e["lanes"] = [e["lanes"][l] for l in ok]; e["width"] = [e["width"][l] for l in ok]
+            gone += m
+            if not m: break
     seen = {}
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone

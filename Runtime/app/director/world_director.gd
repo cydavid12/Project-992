@@ -242,6 +242,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.clear_others()
 	_causeways(true)
 	car = Porsche.new(sim)
+	_load_lie(p)
 	opened = Clock.place_at(local)
 	events.arrive(local)
 	if path.is_empty():
@@ -438,6 +439,7 @@ func _load_path(p: String) -> PackedInt32Array:
 	if String(j.graph.get("network_md5", "")) != String(graph.meta.get("network", {}).get("md5", "")):
 		refused = "director: the drive for %s was made on other built roads than its road graph; run Runtime/director/build_all.sh %s" % [p, p]
 		return PackedInt32Array()
+	_path_md5 = String(j.graph.get("md5", ""))
 	for k in j.get("signal_offsets", {}):
 		graph.tls_offset[int(k)] = float(j.signal_offsets[k])
 	plan = {}
@@ -760,6 +762,47 @@ func _tunnel() -> void:
 		sim.route = PackedInt32Array([graph.edge_of(sim.lane_of(0))])
 		sim.ridx = 0
 		car.ready = false
+
+
+## How the drawn road lies under the driven line (paths/<place>.tilt.json, made by Runtime/director/tests/wheels_on_road.py for exactly this drive): without it the Porsche stood level on a road that
+## falls to the side, and one tyre was up to 14 cm in the asphalt.
+var _lie := []
+
+func _load_lie(p: String) -> void:
+	_lie = []
+	var f: String = get_script().resource_path.get_base_dir() + "/paths/" + p + ".tilt.json"
+	if path.is_empty() or not FileAccess.file_exists(f):
+		return
+	var j = JSON.parse_string(FileAccess.get_file_as_string(f))
+	if j is Dictionary and String(j.path_md5) == _path_md5:
+		_lie = [float(j.step), PackedFloat32Array(j.up_mm), PackedFloat32Array(j.lean_mm_per_m)]
+		car.lie = _lies
+
+
+func _lies(o: float) -> Vector2:
+	var m := along(o)
+	if m < 0.0 or _lie.is_empty():
+		return Vector2.ZERO
+	var x: float = m / _lie[0]
+	var n: int = _lie[1].size()
+	var i := posmod(int(x), n)
+	var k := (i + 1) % n
+	var u := x - floorf(x)
+	return Vector2(lerpf(_lie[1][i], _lie[1][k], u), lerpf(_lie[2][i], _lie[2][k], u)) * 0.001
+
+
+## Metres along the drive of the place that the Porsche's odometer had at `o` (turns belong to the road they lead away from); -1 off the drive.
+func along(o: float) -> float:
+	var k: int = sim.start[0].size() - 1
+	while k > 0 and sim.start[0][k] > o:
+		k -= 1
+	var l: int = sim.path[0][k]
+	var i := path.find(graph.edge_of(l))
+	if i < 0 or i >= _from_m.size():
+		return -1.0
+	var m: float = _from_m[i] + o - sim.start[0][k] - (graph.lane_len[l] if l >= graph.nl else 0.0)
+	return m if m >= 0.0 else m + _from_m[_from_m.size() - 1]
+var _path_md5 := ""
 
 
 ## Metres along the set drive, roads and turns, pulled to the figures of the drive's own street list (the same ruler as core/set_path.gd); -1 off it.

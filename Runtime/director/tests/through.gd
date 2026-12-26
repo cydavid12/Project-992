@@ -10,6 +10,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args(): if "=" in a: A[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
 	if not DirAccess.dir_exists_absolute(OS.get_user_data_dir().path_join("worlds")): DirAccess.open("user://").create_link(A.worlds, "worlds")
+	_only = A.get("only", "")                                 # only=ground: just that (wheels_on_road.py)
+	if _only != "": SKIP = []
 	var raw := FileAccess.get_file_as_bytes(A.cells).to_int32_array()
 	var tiles := {}
 	for i in range(0, raw.size(), 2):
@@ -42,12 +44,13 @@ func _init() -> void:
 
 var _cells := {}
 var _all := {}
-const SKIP := ["ground", "verge", "water", "sea"]      # what one drives on
+var SKIP := ["ground", "verge", "water", "sea"]      # what one drives on
+var _only := ""
 func _walk(x: Node, at: Transform3D, f: FileAccess) -> int:
 	var n := 0
 	var here := at * (x as Node3D).transform if x is Node3D else at
-	if x is MeshInstance3D and x.mesh and x.visible and not SKIP.any(func(q: String) -> bool: return String(x.name).begins_with(q)): _put(f, x.name, here * x.mesh.get_faces()); n += 1
-	elif x is MultiMeshInstance3D and x.multimesh and x.multimesh.mesh and x.visible and not String(x.name).ends_with("_s"):
+	if x is MeshInstance3D and x.mesh and x.visible and (_only == "" or String(x.name).begins_with(_only) or String(x.name).begins_with("bridge")) and not SKIP.any(func(q: String) -> bool: return String(x.name).begins_with(q)): _put(f, x.name, here * x.mesh.get_faces()); n += 1
+	elif _only == "" and x is MultiMeshInstance3D and x.multimesh and x.multimesh.mesh and x.visible and not String(x.name).ends_with("_s"):
 		var b: PackedFloat32Array = x.multimesh.buffer
 		var m: MultiMesh = x.multimesh
 		var step := 12 + (4 if m.use_colors else 0) + (4 if m.use_custom_data else 0)

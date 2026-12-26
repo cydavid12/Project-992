@@ -30,6 +30,7 @@ var at := Transform3D()
 var speed := 0.0
 var accel := 0.0
 var last_o := 0.0
+var lie := Callable()       # odometer -> metres up, metres higher on the right for each metre across (world_director.gd)
 var track_error := 0.0      # rear axle from the middle of its lane
 
 
@@ -102,6 +103,10 @@ func frame(u: float, dt: float) -> Dictionary:
 	_gears(dt)
 	var road := (f - r).normalized()
 	at = Transform3D(Basis.looking_at(road, Vector3.UP), r)
+	if lie.is_valid():                                       # as the drawn road lies: its fall to the side, and what it is higher or lower than the line of the lane
+		var q: Vector2 = lie.call(o - NOSE + WB * 0.5)
+		at.basis *= Basis(Vector3.BACK, atan(q.y))
+		at.origin.y += q.x
 	return {"pose": at, "speed": speed, "accel": accel, "lateral": lat, "steer": steer, "steering_wheel": steer * 13.0, "steer_left": atan(WB * tan(steer) / maxf(WB - 0.815 * tan(steer), 0.5)), "steer_right": atan(WB * tan(steer) / maxf(WB + 0.815 * tan(steer), 0.5)),
 		"spin_front": spin_f, "spin_rear": spin_r, "heave": heave.x, "pitch": pitch.x, "roll": roll.x, "brake": brake, "indicator": blink, "indicator_lit": blink != 0 and fposmod(blink_t, 0.667) < 0.36, "gear": gear, "rpm": rpm}
 
