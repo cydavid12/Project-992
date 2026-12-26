@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `wet`, worktree /home/user/wt/wet, branch fin/wet. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Everything gets wet and dries believably: walls darken from above, pavements before roads, under awnings dry, leaves shine, puddles in low spots, streaks of light. Shared include file with one call per material, cost named.

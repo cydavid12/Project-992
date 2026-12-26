@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `shrubs`, worktree /home/user/wt/shrubs, branch fin/shrubs. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Hedges, flower beds, lawns, bougainvillea, ground cover, fallen leaves, planters: natural edges, varied, cheap. Data and meshes in Runtime/nature for low plants only.

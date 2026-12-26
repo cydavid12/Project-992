@@ -22,6 +22,7 @@ const EGO_LEN := 4.57
 const TALL := {"suv_large": 1.86, "van": 1.95, "delivery_van": 2.52, "kei_van": 1.85, "box_truck": 3.1, "city_bus": 3.1, "coach": 3.5}      # higher than 1.8 m; heights of the models in World/traffic_cars.py and traffic_large.py, the last four rounded
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
+const VIEW := 4.2               # metres more that whoever follows the Porsche leaves: there the camera stands (chase_camera.gd: 7.2 m behind its middle)
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -88,6 +89,7 @@ var pace := 1.0
 var target := 40
 var visible_range := 700.0
 var ped_rate := 1.0
+var bascule = null                       # bascule.gd: bridges that open, or null
 var hidden_fill := false                 # inside the dark part of a tunnel everything outside may be set up
 var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
@@ -293,7 +295,7 @@ func _extend(i: int, horizon: float) -> void:
 		var c := -1
 		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
 			var t: int = plan.get(Vector2i(e, n), -1)
-			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 230.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
+			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and still[0] < 230.0) or (m != pi[0] and g.lane_len[l] > 34.0)):
 				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
@@ -301,7 +303,7 @@ func _extend(i: int, horizon: float) -> void:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
-				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 230.0):
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and still[0] < 230.0:      # it waits for its lane 24 m before the line: nearly four minutes, then it goes on from the lane it is in
 					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
@@ -688,6 +690,7 @@ func _drive(i: int, dt: float) -> void:
 	var gap := 1e9
 	var gv := 0.0
 	var foe_gap := 1e9
+	var behind_ego := false
 	var fj := -1
 	# --- the vehicle ahead, on this lane and further along the way
 	var m := k
@@ -707,6 +710,7 @@ func _drive(i: int, dt: float) -> void:
 				if d < foe_gap:
 					foe_gap = d
 					gv = v[j]
+					behind_ego = j == 0
 					fj = j
 		if p[m] >= g.nl and off < foe_gap:      # others leaving the same lane by another turn, still side by side
 			var c := p[m] - g.nl
@@ -746,7 +750,7 @@ func _drive(i: int, dt: float) -> void:
 	if foe_gap < 1e8:
 		gap = foe_gap
 		var T := (1.7 if ego else 1.25) / (0.4 + 0.6 * mu)
-		var ss := (2.6 if ego else 2.0) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
+		var ss := (2.6 if ego else 2.0 + (VIEW if behind_ego else 0.0)) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
 		var q := ss / maxf(gap, 0.3)
 		acc = am2 * (1.0 - q * q) if gap > 25.0 else am * (1.0 - q * q)
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
@@ -794,7 +798,7 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
-			if ego and has and lamp and off > 0.0:                 # too late to stop: then it does not slow down of its own accord either before it is over the line
+			if has and lamp and off > 0.0:                         # too late to stop: then it does not slow down of its own accord either before it is over the line
 				var left := g.until_red(c, now) - 0.6
 				if left < 12.0:
 					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
@@ -850,6 +854,8 @@ func _drive(i: int, dt: float) -> void:
 			pause.erase(i)
 		else:
 			wall = 0.0
+	if bascule != null:
+		wall = minf(wall, bascule.wall(p, st, k, f, vi, mu))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
@@ -899,7 +905,10 @@ func _drive(i: int, dt: float) -> void:
 		vs = minf(vs, -bm * (0.15 + dt) + sqrt(bm * bm * (0.15 + dt) * (0.15 + dt) + 2.0 * bm * maxf(wall - 0.05, 0.0)))
 	if wall < 0.12 and vi < 0.05:
 		na = minf(na, 0.0)
-	if vi + na * dt > vs and vi < 0.5 and wall > 0.0:         # the last centimetres: no jolt
+	if ego and vi + na * dt > vs and vi < 2.5 and wall + 0.3 < wall0 and not (free < 1e8 and free <= wall + 0.05):
+		var ease := minf(3.0 * mu, maxf(1.5, vi * vi / (2.0 * maxf(wall, 0.15)) + 0.35))   # the early stop for a lane change is not a body: one tick must not out-brake it
+		vs = maxf(vs, vi - ease * dt)
+	elif vi + na * dt > vs and vi < 0.5 and wall > 0.0:      # the last centimetres: no jolt
 		vs = maxf(vs, vi - 1.5 * dt)
 	if vi + na * dt > vs:
 		na = maxf((vs - vi) / dt, -9.5 * mu)
@@ -1057,8 +1066,10 @@ func _sweeps(i: int, vi: float) -> float:
 		if Vector2(q.x, q.z).distance_squared_to(me[0]) > pow(reach + 14.0, 2.0):
 			return 1e9
 		var now_b := _box(i, odo[i])
-		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0 and ln[i] < 6.0:     # the Porsche is behind it
-			return 1e9
+		if (me[0] - now_b[0]).dot(now_b[1]) < 0.0:             # the Porsche is behind it; a long one swings out, but not when the Porsche follows it in its lane
+			var k0: int = path[0].rfind(lane_of(i))
+			if ln[i] < 6.0 or k0 >= pi[0] and start[0][k0] + s_of(i) - ln[i] > odo[0] - 0.5:
+				return 1e9
 		var both := still[i] >= 4.0 and still[0] >= 4.0
 		var spare := 0.15 if both and (i != blocker or still[0] < 20.0) else 1.0                   # both standing: squeeze past slowly rather than wait for each other for ever
 		if _meet(now_b, ln[i], wd[i], me, ln[0], wd[0]):
@@ -1071,15 +1082,28 @@ func _sweeps(i: int, vi: float) -> float:
 					goes = clampf(w[0] - odo[0], 0.0, goes)
 			for t in [0.7, 1.4]:
 				ways.append(_box(0, odo[0] + minf(v[0] * t, goes)))
+		var touch := (ln[i] + wd[i] + ln[0] + wd[0]) * 0.5 + 1.0
+		var skip := -1.0                                     # up to here it cannot get there, however the road runs: nothing to work out
+		for w in ways:
+			var d: float = (w[0].distance_to(now_b[0]) - touch) / 1.25 - 0.5
+			skip = d if skip < 0.0 else minf(skip, d)
 		var x := 0.35
 		while x < reach:
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var b := _box(i, odo[i] + x)
+			var clear := 1e9
 			for w in ways:
+				clear = minf(clear, w[0].distance_to(b[0]))
+			skip = x + (clear - touch) / 1.25 - 0.5
+			for w in ways if clear < touch else []:
 				if _meet(b, ln[i], wd[i] + 0.3 * spare, w, ln[0] + 0.5 * spare, wd[0] + 0.3 * spare):
 					return x - 0.35 - 0.4 * spare
 			x += 0.6 if x < 4.0 else 1.2
 		return 1e9
 	var best := 1e9
+	var ahead := {}                                             # its own boxes further on, the same for every other vehicle
 	blocker = -1
 	for j in range(1, CAP):
 		if on[j] == 0:
@@ -1096,13 +1120,30 @@ func _sweeps(i: int, vi: float) -> float:
 		for q in side.get(j, []):
 			if q[2] == 0:                                        # it has agreed to let the Porsche go first
 				stops = clampf(q[0] - odo[j], 0.0, stops)
+		if same and in_front and v[j] > vi - 0.5:                  # ordinary following distance: nothing below would count
+			continue
+		var touch := (ln[0] + wd[0] + ln[j] + wd[j]) * 0.5 + 1.0
+		var near_by := 1.25 * (1.0 + maxf(v[j], -3.0 * a[j]) / maxf(vi, 1.0))      # metres by which the two can come nearer for each metre of its own
+		var skip := 0.0                                      # up to here they cannot meet
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, stops) if v[j] > 0.5 else 0.0
-			var mine := _box(0, odo[0] + x)
+			var mine = ahead.get(x)
+			if mine == null:
+				mine = _box(0, odo[0] + x)
+				ahead[x] = mine
+			var there := _box(j, odo[j] + go) if go > 0.3 else b
+			var clear: float = mine[0].distance_to(there[0]) if same else minf(mine[0].distance_to(there[0]), mine[0].distance_to(b[0]))
+			if clear > touch + 1.0:
+				skip = x + (clear - touch - 0.5) / near_by
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
-			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
+			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, there, ln[j], wd[j] + m)):
 				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
 					var free := x - 0.75
 					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic
@@ -1200,15 +1241,18 @@ func _related(i: int, j: int) -> bool:
 
 
 func _side_by_side() -> void:
-	var all := tick % 3 == 0
 	var who := PackedInt32Array()
 	var at := PackedVector2Array()
 	var turns := PackedByteArray()
 	for i in CAP:
 		if on[i] == 0:
 			continue
-		if all or far[i] == 0:
-			side.erase(i)
+		if side.has(i):                                          # what holds between two far ones is looked at every third step and stays until then
+			var stay: Array = side[i].filter(func(w): return far[i] == 1 and far[w[2]] == 1 and tick - w[3] < 3)
+			if stay.is_empty():
+				side.erase(i)
+			else:
+				side[i] = stay
 		if park[i] > 0.0 or leave[i] > 0.0:
 			continue
 		var t := 1 if ln[i] >= 7.5 and lane_of(i) < g.nl and g.edge_lanes[g.lane_edge[lane_of(i)]] > 1 else 0      # long ones also in a bend between two lanes of one road
@@ -1235,7 +1279,7 @@ func _side_by_side() -> void:
 			if t == 0 or absf(at[x].x - at[y].x) > r or absf(at[x].y - at[y].y) > r:
 				continue
 			var j := who[y]
-			if (not all and far[i] == 1 and far[j] == 1):
+			if far[i] == 1 and far[j] == 1 and (tick + i + j) % 3 != 0:      # a third of the far pairs each step, not all of them in one
 				continue
 			if t == 2 and absi(lane_of(i) - lane_of(j)) < 6 and lane_of(i) < g.nl and lane_of(j) < g.nl and g.lane_edge[lane_of(i)] == g.lane_edge[lane_of(j)]:
 				continue
@@ -1244,6 +1288,35 @@ func _side_by_side() -> void:
 		for k in side_mem.keys():
 			if side_mem[k].t < tick - 40:
 				side_mem.erase(k)
+
+
+## Do the two stretches of way lie clear beside each other, as two carriageways do? A look every 4 m, across the first one's heading; what a body may swing out in between is added.
+func _apart(i: int, x0: int, x1: int, j: int, y0: int, y1: int, la: float, wa: float, lb: float, wb: float) -> bool:
+	var o: Array = _body(i, x0)
+	var n := Vector2(-o[1].y, o[1].x)
+	var lo := 0.0
+	var hi := 0.0
+	var turn := 0.0
+	var x := x0
+	while x < x1:
+		x = mini(x + 4, x1)
+		var b := _body(i, x)
+		var d: float = (b[0] - o[0]).dot(n)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+		turn = maxf(turn, absf(b[1].dot(n)))
+	var near := 1e9
+	var far_ := -1e9
+	var turn2 := 0.0
+	x = y0 - 4
+	while x < y1:
+		x = mini(x + 4, y1)
+		var b := _body(j, x)
+		var d: float = (b[0] - o[0]).dot(n)
+		near = minf(near, d)
+		far_ = maxf(far_, d)
+		turn2 = maxf(turn2, absf(b[1].dot(n)))
+	return maxf(near - hi, lo - far_) > (wa + wb) * 0.5 + (la * 0.5 + 5.0) * turn + (lb * 0.5 + 5.0) * turn2 + 0.3
 
 
 func _who_first(i: int, j: int) -> void:
@@ -1291,6 +1364,10 @@ func _who_first(i: int, j: int) -> void:
 	var wa := wd[i] + spare
 	var wb := wd[j] + spare
 	var high := 2.2 if mm.rel else 3.1 if storey(lane_of(i)) == storey(lane_of(j)) else 1.1
+	if _apart(i, x0, x1, j, y0, y1, la, wa, lb, wb):
+		mm.lead = -1
+		mm.sleep = tick + 3
+		return
 	var r2 := pow((la + lb) * 0.5 + 1.6, 2.0)
 	var li := 1 << 30
 	var lj := 1 << 30
@@ -1301,9 +1378,15 @@ func _who_first(i: int, j: int) -> void:
 			mm.rows[x] = w
 		if w[1] < y1:
 			var mine := _body(i, x)
-			for y in range(w[1] + 1, y1 + 1):
+			var y: int = w[1]
+			while y < y1:
+				y += 1
 				var o := _body(j, y)
-				if (o[0] - mine[0]).length_squared() < r2 and _meet(mine, la, wa, o, lb, wb, high):
+				var apart: float = (o[0] - mine[0]).length_squared()
+				if apart > r2 * 4.0:                               # far off: on by as many metres as it needs at least to come near
+					y += maxi(int((sqrt(apart) - sqrt(r2)) / 1.25) - 1, 0)
+					continue
+				if apart < r2 and _meet(mine, la, wa, o, lb, wb, high):
 					w[2] = mini(w[2], y)
 					w[3] = maxi(w[3], y)
 					var z = mm.cols.get(y)
@@ -1351,7 +1434,7 @@ func _who_first(i: int, j: int) -> void:
 			mm.free = 0.0
 			if not side.has(u):
 				side[u] = []
-			side[u].append([odo[u], 0.0, b])
+			side[u].append([odo[u], 0.0, b, tick])
 			return
 	if still[u] > 6.0 and still[b] > 3.0:                       # b does not come: the other way round, and if that does not help each looks after itself
 		if mm.swap or (gj if b == j else gi) < 0.0:
@@ -1390,7 +1473,7 @@ func _who_first(i: int, j: int) -> void:
 	var may := sqrt((4.0 if u == 0 else 5.0) * maxf(first - 1.4 - odo[u], 0.0) + (v[b] * v[b] * 0.8 if along > 0.9 else 0.0))
 	if v[u] > may:
 		most = minf(most, (may - v[u]) / 0.5)
-	side[u].append([first - 1.4, most, b])
+	side[u].append([first - 1.4, most, b, tick])
 
 
 func _release_from(i: int, m: int) -> void:
@@ -2001,7 +2084,17 @@ func ego_xy() -> Vector2:
 
 ## Could the chase camera see a car here? Wide cone with margin, everything near the Porsche counts, side streets behind the
 ## street wall of a built-up downtown block do not.
+## The picture the test calls "in view": from 7 m behind the Porsche, ±28°. Spawn and removal have to count that too, or a car pops or vanishes there.
+func _lens(q: Vector2, at: Vector2, h: Vector2, town: bool, spare: float) -> bool:
+	var d := q - (at - h * 7.0)
+	var r := d.length()
+	var f := d.dot(h)
+	return f > r * (0.883 if spare <= 0.0 else 0.85) and r < visible_range + spare and not (town and absf(d.cross(h)) > 48.0 + spare and f > 50.0 + spare)
+
+
 func visible_from(q: Vector2, at: Vector2, h: Vector2, town: bool, spare := 0.0) -> bool:
+	if _lens(q, at, h, town, spare):
+		return true
 	var d := q - at
 	var r := d.length()
 	if r < 55.0:
@@ -2044,6 +2137,11 @@ func _populate() -> void:
 		var xy := Vector2(q.x, q.z)
 		var r := xy.distance_to(at)
 		far[i] = 1 if r > 140.0 else 0
+		if still[0] > 180.0 and still[i] > 150.0 and lane_of(i) >= g.nl:      # last resort against a knot nobody gets out of: longer than any red light, and it stands in the junction. Better one car gone in sight than a street shut for good
+			stat["cleared"] = stat.get("cleared", 0) + 1
+			remove(i)
+			count -= 1
+			continue
 		if r < 60.0:
 			continue
 		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town) or visible_from(xy, at, h3, town) or visible_from(xy, at, h4, town)
@@ -2059,10 +2157,13 @@ func _populate() -> void:
 		_near = g.edges_near(at.x, at.y, rim - 100.0)
 		_near_w.resize(_near.size())
 		var t := 0.0
+		var mine := {}                                        # the streets the Porsche is on or comes to next: cars belong there first, both ways
+		for m in range(ridx, mini(route.size(), ridx + 14)):
+			mine[g.edge_name[route[m]]] = true
 		for k in _near.size():
 			var e := _near[k]
 			var c := g.edge_class[e]
-			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25)
+			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25) * (1.0 if not g.urban else (3.0 if g.edge_name[e] >= 0 and mine.has(g.edge_name[e]) else 1.0) * remap(clampf(_off(e, at), 150.0, 450.0), 150.0, 450.0, 4.0, 1.0))      # in town rather near than far: round the corner, not a kilometre away
 			_near_w[k] = t
 	if _near.is_empty() or _near_w[_near.size() - 1] <= 0.0:
 		return
@@ -2101,6 +2202,11 @@ func _populate() -> void:
 		count += 1
 		if count >= target:
 			return
+
+
+func _off(e: int, at: Vector2) -> float:
+	var q := g.pos(g.edge_lane0[e], g.edge_len[e] * 0.5)
+	return at.distance_to(Vector2(q.x, q.z))
 
 
 func _draw_kind(e: int) -> String:

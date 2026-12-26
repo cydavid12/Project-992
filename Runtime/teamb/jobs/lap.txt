@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `lap`, worktree /home/user/wt/lap, branch fin/lap. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Headless integration test: one full lap of 29.8 km at several hours and weathers with every part of the repository that runs here: no error lines, no contact, no hole, position continuous; short enough to run after every merge (under 3 minutes). File Runtime/app/tests/lap.gd.

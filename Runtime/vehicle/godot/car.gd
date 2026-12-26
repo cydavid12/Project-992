@@ -2,6 +2,7 @@ class_name PorscheCar extends Node3D
 ## The Porsche: detail levels, wheels, steering, springs, lamps, weather states and spray. Interface: Runtime/vehicle/API.md.
 ## Origin on the road between the axles, front to -Z. drive(state, delta) once per frame with the director's ego dictionary plus night and wetness.
 const CAR := 2                    # render layer of the car: the app's reflection probe leaves it out
+const Headlamps := preload("headlamps.gd")
 const DIR := "res://vehicle/assets/"
 const WB := 2.457
 const RADIUS := {"F": 0.342, "R": 0.359}          # rolling radius: wheel turns = road covered / this
@@ -16,6 +17,7 @@ var force_lod := -1
 var lamp_gain := 1.0
 var physical := bool(ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"))
 var wet := 0.0
+var rain := 0.0
 var dirt := 0.04
 var snow := 0.0
 var channels := {"running": 0.0, "head": 0.0, "brake": 0.0, "high_stop": 0.0, "indicator_l": 0.0, "indicator_r": 0.0, "plate": 0.0, "fog": 0.0}
@@ -33,6 +35,7 @@ var _lamp: Array[ShaderMaterial] = []
 var _glow := PackedVector4Array()
 var _info := {}
 var _beams: Array[SpotLight3D] = []
+var _patch: Decal
 var _small := {}
 var _angle := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
 var _spring := {"heave": Vector2.ZERO, "pitch": Vector2.ZERO, "roll": Vector2.ZERO}
@@ -46,6 +49,11 @@ var _spray: Array[GPUParticles3D] = []
 var _shade: Array[MeshInstance3D] = []
 var _wipe := 0.0
 var _wiping := false
+var _noise := FastNoiseLite.new()      # the unevenness every road has, felt by the springs
+var _metres := 0.0
+var habits := CarHabits.new()
+var _flash: Array = []                 # exhaust: one light, two sprites
+var _no_ssr: Array = []
 var _travel := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
 
 func _init() -> void: set_meta("own_beams", true)
@@ -61,10 +69,14 @@ func _ready() -> void:
 		var k := tree.find_child(n, true, false) as Node3D
 		if k: _rest[n] = k.transform; hubs[n] = k
 	_rest["body"] = body.transform
-	_lights(); _shadow()
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX; _noise.frequency = 0.16; _noise.fractal_octaves = 2; _noise.seed = 992;
+	_lights(); _shadow(); _flames()
 	if emitters: _make_spray()
 	if probe: _make_probe()
 	set_lod(force_lod); _push()
+
+## Hand over the compositor of the view: the engine's screen reflections then leave the car alone (no_ssr.gd). Without this call nothing changes.
+func no_ssr(c: Compositor) -> void: _no_ssr = CarNoSSR.add_to(c, _mats)
 
 func _fetch(lod: int, first: int) -> void:
 	var src: Node3D = _tree if lod == first else (load(DIR + "car_L%d.glb" % lod) as PackedScene).instantiate()
@@ -79,7 +91,7 @@ func _fetch(lod: int, first: int) -> void:
 
 func _dress(m: MeshInstance3D, lod: int, cache: Dictionary) -> void:
 	m.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; m.layers = CAR; m.set_meta("lod", lod)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lod < 2 or "Wiper" in String(m.get_parent().name) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON      # a moving blade made every lamp near it draw its whole shadow again
 	if lod == 2 and not String(m.get_parent().name) in ["P992_Head", "P992_Hand_L", "P992_Hand_R", "P992_SteeringWheel", "P992_Details_WiperPivot_L", "P992_Details_WiperPivot_R"]:
 		var sh := CarShade.make(m.mesh, 0.005)          # shadows of the near levels come from this one: a quarter of the triangles in one draw per part
 		if sh: sh.transform = m.transform; sh.name = "Shade_" + m.name; sh.layers = m.layers; m.get_parent().add_child(sh); _shade.append(sh)
@@ -109,6 +121,7 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
 			if kind == "tyre": _tyres.append(s)
 			if kind == "rotor": _discs.append(s)
+	if not _no_ssr.is_empty(): s.set_shader_parameter("t_pass", _no_ssr[0].texture); s.set_shader_parameter("two_pass", true)
 	_mats.append(s); return s
 
 func _number(n: String) -> int:
@@ -133,23 +146,12 @@ func set_lod(lod: int) -> void:
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 
 func _lights() -> void:
-	for side: float in [1.0, -1.0]:
-		var b := SpotLight3D.new(); b.position = Vector3(0.70 * side, 0.685, -(3.02 - WB / 2)); b.rotation = Vector3(deg_to_rad(-1.6), deg_to_rad(-1.5 * side), 0)
-		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 2.0 if physical else 1.3; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = _beam(); b.shadow_enabled = side > 0
-		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~CAR; body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
-	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.95, 0.88), 0.5]]:
+	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
+	_patch = Headlamps.patch(3.02 - WB / 2, CAR); add_child(_patch)
+	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 2.6], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.89, 0.76), 0.5]]:
 		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] in ["tail", "plate"] else 0.3;       # a lamp strip and a plate lamp mirrored as one dot give themselves away
 		if d[0] == "tail": o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
 		body.add_child(o); _small[d[0]] = o
-
-## Dipped beam: flat cut-off with the raised step on the right, bright just under the line.
-static func _beam() -> ImageTexture:
-	var im := Image.create(256, 256, false, Image.FORMAT_L8)
-	for y in 256: for x in 256:
-		var u := (x - 127.5) / 127.5; var v := (y - 127.5) / 127.5; var cut := -clampf(u, 0.0, 0.25) * 0.26
-		var i := smoothstep(cut - 0.008, cut + 0.012, v) * (exp(-absf(u) * 2.2) * exp(-maxf(v - cut, 0.0) * 7.0) + 0.16 * exp(-u * u * 2.5) * exp(-maxf(v, 0.0) * 2.6)) + 0.004
-		im.set_pixel(x, y, Color(i, i, i) * smoothstep(1.0, 0.75, Vector2(u, v).length()))
-	im.generate_mipmaps(); return ImageTexture.create_from_image(im)
 
 func _shadow() -> void:
 	var d := Decal.new(); d.texture_albedo = load(DIR + "ground.png"); d.size = Vector3(3.4, 0.5, 6.4); d.position = Vector3(0, 0.0, 0); d.cull_mask = 0xFFFFFFFF & ~CAR; d.upper_fade = 0.01; d.lower_fade = 0.01; d.albedo_mix = 0.92; d.name = "GroundShade"; add_child(d)
@@ -179,9 +181,11 @@ static func _pull(s: Vector2, goal: float, hz: float, damp: float, dt: float) ->
 func drive(s: Dictionary, delta: float) -> void:
 	_clock += delta; _speed = float(s.get("speed", 0.0)); var steer := float(s.get("steer", 0.0)); var brake := float(s.get("brake", 0.0)); var acc := float(s.get("accel", 0.0))
 	var curve := tan(steer) / WB; var lat := clampf(_speed * _speed * curve, -14.0, 14.0)      # + to the left
+	# The road under each corner, a few millimetres: the rear wheels meet the same wave as the front ones 2.46 m later. The tyres swallow it, the body on its springs follows.
+	_metres = fposmod(_metres + _speed * delta, 100000.0); var deep := 0.011 * smoothstep(0.5, 9.0, _speed) * float(s.get("rough", 1.0)); var fl := _noise.get_noise_2d(_metres + WB, -4.0) * deep; var fr := _noise.get_noise_2d(_metres + WB, 4.0) * deep; var rl := _noise.get_noise_2d(_metres, -4.0) * deep; var rr := _noise.get_noise_2d(_metres, 4.0) * deep
 	# Bodywork: 1.5 degrees per g of roll, 1 of pitch, stiff springs.
-	_spring.roll = _pull(_spring.roll, -lat / 9.81 * deg_to_rad(1.5), 2.1, 0.75, delta); _spring.pitch = _pull(_spring.pitch, acc / 9.81 * deg_to_rad(1.0), 2.0, 0.75, delta)
-	var road: Dictionary = s.get("travel", {}); var mean := 0.0
+	_spring.roll = _pull(_spring.roll, -lat / 9.81 * deg_to_rad(1.5) + (fr + rr - fl - rl) / 3.2, 2.1, 0.75, delta); _spring.pitch = _pull(_spring.pitch, acc / 9.81 * deg_to_rad(1.0) + (fl + fr - rl - rr) / (2.0 * WB), 2.0, 0.75, delta)
+	var road: Dictionary = s.get("travel", {}); var mean := (fl + fr + rl + rr) * 0.25
 	for w: String in _angle: mean += float(road.get(w, 0.0)) * 0.25
 	_spring.heave = _pull(_spring.heave, mean + clampf(-(_speed / 83.0) * (_speed / 83.0) * 0.012, -0.015, 0.0), 2.2, 0.6, delta)
 	var turn := Transform3D(Basis.from_euler(Vector3(_spring.pitch.x, 0, _spring.roll.x)), Vector3.ZERO); var pivot := Vector3(0, 0.30, 0); var rest: Transform3D = _rest["body"]
@@ -193,8 +197,8 @@ func drive(s: Dictionary, delta: float) -> void:
 		var path := _speed * (1.0 + side * half * curve) * (1.0 / cos(a) if front else 1.0)
 		_angle[w] = fposmod(_angle[w] + path * delta / RADIUS[w[0]], TAU)
 		var home: Transform3D = _rest[w]; hub.transform = back * Transform3D(Basis(Vector3.UP, a) * home.basis, home.origin + Vector3(0, up, 0)); (spins[w] as Node3D).rotation = Vector3(-_angle[w], 0, 0); _travel[w] = up
-	_pose("P992_SteeringWheel", Vector3.UP, steer * 13.0); _pose("P992_WingHinge", Vector3.RIGHT, float(s.get("wing", 0.0)) * 0.30)
-	wet = float(s.get("wetness", wet)); dirt = float(s.get("dirt", dirt)); snow = float(s.get("snow", snow)); _wipers(float(s.get("wipers", 0.0)), delta)
+	_pose("P992_SteeringWheel", Vector3.UP, steer * 13.0); _pose("P992_WingHinge", Vector3.RIGHT, (float(s.wing) if s.has("wing") else habits.blade(_speed, acc, brake, lat, delta)) * 0.30); _crackle(habits.crackle(_speed, acc, delta))
+	wet = float(s.get("wetness", wet)); rain = float(s.get("rain", 0.0)); dirt = float(s.dirt) if s.has("dirt") else habits.soil(_speed, wet, rain, delta); snow = float(s.get("snow", snow)); _wipers(float(s.get("wipers", 0.0)), delta)
 	var night := float(s.get("night", 0.0)); var given: Variant = s.get("lamps"); var blink := 1.0 if fposmod(_clock * 1.5, 1.0) < 0.5 else 0.0; var ind := int(s.get("indicator", 0)); if s.has("indicator_lit"): blink = 1.0 if s.indicator_lit else 0.0
 	channels.running = 1.0 if not given is Dictionary else float(given.get("running", 1.0)); channels.head = maxf(clampf(night * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0); channels.plate = channels.head
 	channels.brake = 1.0 if brake > 0.05 else 0.0; channels.indicator_l = blink if ind == -1 or ind == 2 else 0.0; channels.indicator_r = blink if ind == 1 or ind == 2 else 0.0
@@ -205,6 +209,16 @@ func drive(s: Dictionary, delta: float) -> void:
 	if _probe:
 		_probe_at -= delta
 		if _probe_at <= 0.0: _probe_at = 0.5 if _speed > 1.0 else 2.0; _probe.position.y = 0.0 if _probe.position.y != 0.0 else 0.001        # moving it asks for a new picture
+
+func _crackle(pop: float) -> void:
+	var on := pop > 0.02; if not on and not _flash[0].visible: return
+	for n: Node3D in _flash: n.visible = on
+	if on: _shine(_flash[0], 0.5, 260.0, pop); for i in [1, 2]: (_flash[i] as MeshInstance3D).set_instance_shader_parameter("level", pop * (900.0 if physical else 2.0) * lamp_gain); _flash[i].scale = Vector3.ONE * (0.6 + 0.55 * pop)
+
+func _flames() -> void:
+	var o := OmniLight3D.new(); o.position = Vector3(0, 0.27, 2.36) - (_rest["body"] as Transform3D).origin; o.omni_range = 1.8; o.light_color = Color(1.0, 0.55, 0.22); o.light_specular = 0.2; o.visible = false; body.add_child(o); _flash.append(o)
+	var q := QuadMesh.new(); q.size = Vector2(0.17, 0.17); var m := ShaderMaterial.new(); m.shader = load("res://vehicle/shaders/pop.gdshader"); q.material = m
+	for x: float in [-0.0605, 0.0605]: var f := MeshInstance3D.new(); f.mesh = q; f.position = Vector3(x, 0.277, 2.285) - (_rest["body"] as Transform3D).origin; f.layers = CAR; f.visible = false; f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; body.add_child(f); _flash.append(f)
 
 func _pose(n: String, axis: Vector3, a: float) -> void:
 	if hubs.has(n): (hubs[n] as Node3D).transform = (_rest[n] as Transform3D) * Transform3D(Basis(axis, a), Vector3.ZERO)
@@ -233,19 +247,22 @@ func _push(night := 0.0) -> void:
 	if _new("glow", _glow): for l in _lamp: l.set_shader_parameter("glow", _glow)
 	var web := 0.8 * float(channels.running) * dim * lamp_gain * (NITS if physical else 1.0)
 	if _new("side_glow", web): for s in _mats: s.set_shader_parameter("side_glow", web)
+	var shed := snappedf((0.95 * float(channels.running) * dim + 3.0 * lerpf(1.0, 0.6, night) * float(channels.brake)) * lamp_gain * (NITS if physical else 1.0) * 0.0076, 0.001)      # bar 12 mm high: 2 / pi x height x its brightness
+	if _new("tail_glow", shed): for s in _mats: s.set_shader_parameter("tail_glow", shed)
 	if _new("gain", lamp_gain): for l in _lamp: l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
 	var up := global_basis if is_inside_tree() else Basis()
-	var now := {"silver": silver, "car_wet": wet, "car_dirt": dirt, "car_snow": snow}
+	var now := {"silver": silver, "car_wet": wet, "car_rain": rain, "car_dirt": dirt, "car_snow": snow}
 	for k: String in now: if _new(k, now[k]): for s in _mats: s.set_shader_parameter(k, now[k])
 	if wet + dirt + snow > 0.0 and _new("body_up", up): for s in _mats: s.set_shader_parameter("body_up", up)
 	var low := snappedf(global_position.y, 0.0005) if is_inside_tree() else 0.0
 	if _new("contact_y", low): for t in _tyres: t.set_shader_parameter("contact_y", low)
 	if _new("disc_heat", snappedf(_heat, 0.002)): for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
-	for b in _beams: _shine(b, 14.0, 78500.0, channels.head); b.visible = channels.head > 0.01
-	_shine(_small.tail, 0.25, 1000.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
+	for b in _beams: _shine(b, 23.0, Headlamps.PEAK * PI, channels.head); b.visible = channels.head > 0.01
+	_patch.visible = channels.head > 0.01 and physical; _patch.emission_energy = Headlamps.patch_energy(channels.head * lamp_gain, wet)
+	_shine(_small.tail, 0.12, 330.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
 	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001
 
-## A lamp in picture units, or in real lumens (the beam: 25 000 candela at its brightest point, as a good dipped beam) when the project is physical.
+## A lamp in picture units, or in real lumens (headlamps.gd: candela at its brightest point times PI, as the engine wants it) when the project is physical.
 func _shine(l: Light3D, energy: float, lumens: float, level: float) -> void:
 	l.set_meta("level", level)
 	if physical: l.light_intensity_lumens = lumens; l.light_energy = level * lamp_gain

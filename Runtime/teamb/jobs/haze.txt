@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `haze`, worktree /home/user/wt/haze, branch fin/haze. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Humid Miami air: distance haze that separates near, middle and far by hour and weather, never a grey veil over near things, fog mornings, haze coloured by low sun and city light. Owns aerial.glsl (its last imageStore keeps imageLoad(img, px).a).

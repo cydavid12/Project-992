@@ -36,7 +36,7 @@ def read(path):
     out = {}
     for m in j["meshes"]:
         for p in m["primitives"]:
-            out[(m["name"], j["materials"][p["material"]]["name"])] = (acc(p["attributes"]["POSITION"]), acc(p["indices"]).reshape(-1, 3).astype(int), acc(p["attributes"]["NORMAL"]), acc(p["attributes"]["TEXCOORD_0"]))
+            out[(m["name"], j["materials"][p["material"]]["name"])] = (acc(p["attributes"]["POSITION"]), acc(p["indices"]).reshape(-1, 3).astype(int), acc(p["attributes"]["NORMAL"]), acc(p["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in p["attributes"] else np.zeros((j["accessors"][p["attributes"]["POSITION"]]["count"], 2), np.float32))      # the shadow bodies of the house cells have none
     return out, len(b)
 
 
@@ -106,6 +106,7 @@ def main():
         B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
         for l in r["lods"]:
             M, nb = read(C.out(a.slug, "tiles", l["file"] + ".glb"))
+            M = {k: v for k, v in M.items() if not k[0].endswith(C.EXTRA)}      # far twins and shadow bodies are never drawn with the rest
             lv, w = l["level"], l["file"]
             t = sum(len(f) for _, f, _, _ in M.values())
             tris.setdefault(lv, []).append(t)
@@ -199,6 +200,12 @@ def main():
     # ---- the set path: surface under the car, steps, parapets
     import wg_drive
     drive = wg_drive.check(a.slug, [(r["x"], r["y"]) for r in R if r["lods"][0]["level"] == 0], read, fault)
+    # ---- walls, parapets, piers where the car or the traffic drives
+    import wg_walls
+    ways = wg_walls.check(a.slug, [(r["x"], r["y"]) for r in R if r["lods"][0]["level"] == 0], read, fault)
+    # ---- painted edge and centre lines stay out of lanes that go on
+    import wg_paint
+    lines = wg_paint.faults(G, G.solid, fault, area)
     # ---- furniture and plants
     try:
         lim = {(r["x"], r["y"]) for r in R}
@@ -229,9 +236,9 @@ def main():
                         fault("object in a house", x.round().tolist(), P[m][0])
     except FileNotFoundError:
         pass
-    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
+    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "walls": ways, "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
            "triangles": {k: {"median": int(np.median(v)), "max": max(v)} for k, v in sorted(tris.items())}, "MB": {k: {"median": round(float(np.median(v)) / 1e6, 1), "max": round(max(v) / 1e6, 1)} for k, v in sorted(size.items())},
-           "set path": drive, "counts": {k: len(v) for k, v in F.items()}, "faults": F}
+           "set path": drive, "lines": lines, "counts": {k: len(v) for k, v in F.items()}, "faults": F}
     json.dump(rep, open(C.out(a.slug, "validation.json"), "w"), indent=1, default=str)
     print(json.dumps({k: v for k, v in rep.items() if k != "faults"}, indent=1))
     for k, v in F.items():

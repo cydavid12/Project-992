@@ -6,7 +6,7 @@ uniform vec4 tints[96];                // rgb what passes straight through, a ro
 void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95); }
 void fragment() {
 	vec4 t = tints[v_id]; float px = max(length(dFdx(v_pos)), length(dFdy(v_pos))); vec3 n = normalize(v_nrm);
-	Skin s; s.color = vec3(0.0); s.rough = 0.0; s.metal = 0.0; s.ao = 1.0; s.coat = 0.0; s.coat_rough = 0.0; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0;
+	Skin s; s.color = vec3(0.0); s.rough = 0.0; s.metal = 0.0; s.ao = 1.0; s.coat = 0.0; s.coat_rough = 0.0; s.lean = vec3(0.0); s.coat_lean = vec3(0.0); s.dry = 1.0; s.bead = 0.0; s.bead_lean = vec3(0.0); s.fuzz = 0.0;
 	weather(s, vec4(0.0, 0.0, 0.05, COLOR.a), v_pos, n, px);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 pass_ = pow(t.rgb, vec3(1.0 / max(facing, 0.55)));
 	float steep = smoothstep(0.35, 0.65, normalize(body_up * n).y); float cover = (1.0 - s.dry) * mix(1.0 - step(0.02, car_snow), 1.0, steep);      // snow slides off side windows
