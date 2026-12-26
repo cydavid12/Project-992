@@ -247,7 +247,7 @@ func prepare(slug: String) -> void:
 		var d: Node = brain.new(); d.setup(ctx)
 		if d.core and not st.is_empty(): d.load_state(st)
 		job.director = d)
-	for f in Link.files(slug): ResourceLoader.load_threaded_request(f)
+	for f in Link.files(slug): Loads.ask(f)
 
 func _keep_time(core: Object) -> void: core.local = main.civil_unix(); core.sim.now = core.local; core._saved_at = core.local
 

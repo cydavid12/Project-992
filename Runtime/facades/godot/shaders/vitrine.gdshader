@@ -17,6 +17,7 @@ void fragment() {
 	vec2 size = UV2; float seed = COLOR.r * 251.0 + 3.0, trade = COLOR.b; vec3 a = h31(seed), b = h31(seed + 11.0); bool door = COLOR.a < 0.5;
 	vec2 g = UV * size; float px = max(length(dFdx(g)), length(dFdy(g))); vec3 d = normalize(vt); d.z = min(d.z, -0.06);
 	float open = step(h11(seed + 5.0), p992_lit_shop * 1.02); float shut = (1.0 - open) * step(a.z, 0.22);
+	vec3 warm = mix(vec3(1.72, 0.80, 0.28), vec3(1.34, 0.88, 0.58), b.z);      // 3000 to 4200 K as light; the night picture is balanced to 3900 K, so (1, 0.88, 0.7) was a blue-white sheet
 	float dep = 5.0 + 5.0 * a.x, H = size.y + 0.55, base = door ? 0.0 : 0.45; vec3 p = vec3(g.x, g.y, 0.0);
 	vec3 brand = mix(vec3(0.05, 0.16, 0.30), mix(vec3(0.42, 0.07, 0.06), vec3(0.08, 0.26, 0.16), step(0.66, b.x)), step(0.33, b.x));
 	// the room
@@ -24,7 +25,7 @@ void fragment() {
 	vec3 wall = mix(vec3(0.74, 0.72, 0.67), mix(vec3(0.60, 0.55, 0.47), brand * 1.4 + 0.1, step(0.75, a.y)), step(0.45, a.y)); vec3 col; vec3 lamp = vec3(0.0); float far_fade = smoothstep(0.25, 0.04, w);
 	if (t == tA.y && d.y > 0.0) {      // ceiling: rows of panels or small spots
 		col = vec3(0.66); vec2 c2 = fract(vec2(q.x, q.z) / vec2(2.4, 1.8)) - 0.5; float pan = a.x > 0.45 ? box(c2, vec2(-0.25, -0.12), vec2(0.25, 0.12), w * 0.4) : smoothstep(0.08 + w, 0.08 - w, length(c2 * vec2(1.0, 0.75)));
-		lamp = vec3(1.0, 0.95, 0.86) * mix(0.07, pan, far_fade) * 7.0;
+		lamp = warm * mix(0.07, pan, far_fade) * 7.0;
 	} else if (t == tA.y) { col = mix(vec3(0.42, 0.40, 0.37), vec3(0.30, 0.19, 0.11) * (0.8 + 0.4 * h11(floor(q.x * 5.0))), step(0.5, b.y)); }
 	else {      // shelves along back and side walls
 		vec2 s2 = t == tA.z ? q.xy : vec2(-q.z, q.y); col = wall; float sh = (s2.y + base - 0.3) / 0.46; float row = floor(sh); vec2 it = vec2(fract(s2.x * 3.1 + row * 0.37), fract(sh)); float id = floor(s2.x * 3.1 + row * 0.37) + row * 17.0 + seed;
@@ -32,7 +33,7 @@ void fragment() {
 		vec3 rack = mix(wall * 0.45, goods(id, brand), box(it, vec2(0.08, 0.06), vec2(0.92, tall), w * 1.5)); col = mix(col, mix(wall * 0.55, rack, far_fade), on);
 	}
 	float sky = 0.55 / (1.0 + depth * depth * 0.5) + 0.018;      // daylight reaches a metre or two behind the glass
-	vec3 inside = col * sky, glow = col * vec3(1.0, 0.88, 0.70) * (0.55 + 0.45 * smoothstep(dep, 0.0, depth)) + lamp;
+	vec3 inside = col * sky, glow = col * warm * (0.55 + 0.45 * smoothstep(dep, 0.0, depth)) + lamp;
 	// things in the middle of the shop, then the display close to the glass: two flat layers that slide against each other
 	for (int i = 0; i < 2; i++) {
 		if (door && i == 1) break;
@@ -48,10 +49,10 @@ void fragment() {
 			float ph = 0.25 + 0.55 * h.y; float pl = box(vec2(fx, y), vec2(-0.48, -1.0), vec2(0.48, ph), lw_); vec2 it = vec2(fract(fx * 3.4), (y - ph) / 0.27); float rr = floor(it.y); float cnt = floor(3.0 * h.z + 0.5) - abs(floor(fx * 3.4)) * 0.8;
 			float gd = step(0.0, it.y) * step(rr, cnt) * step(abs(fx), 0.46) * box(vec2(it.x, fract(it.y)), vec2(0.06, 0.02), vec2(0.94, 0.90), lw_ * 3.4); cov = max(pl, gd); oc = mix(vec3(0.62, 0.60, 0.55), goods(floor(fx * 3.4) + rr * 9.0 + cid * 5.0 + seed, brand), gd);
 		}
-		inside = mix(inside, oc * (0.55 / (1.0 + z * z * 0.5)), cov); glow = mix(glow, oc * vec3(1.0, 0.9, 0.76) * (i == 0 ? 1.0 : 1.6), cov);
+		inside = mix(inside, oc * (0.55 / (1.0 + z * z * 0.5)), cov); glow = mix(glow, oc * warm * (i == 0 ? 1.0 : 1.6), cov);
 	}
 	// blinds of an office, a paper poster, the block of opening hours by the door
-	if (trade > 0.8 && !door) { float sl = 0.62 + 0.38 * smoothstep(0.25, 0.5, abs(fract(g.y * 20.0) - 0.5) * 2.0); sl = mix(0.8, sl, smoothstep(0.03, 0.012, px)); float bl = step(size.y * (0.12 + 0.75 * a.x * step(0.3, b.z)), g.y); inside = mix(inside, vec3(0.62, 0.60, 0.55) * sl * 0.45, bl * 0.92); glow = mix(glow, vec3(0.8, 0.7, 0.52) * sl * 0.6, bl * 0.92); }
+	if (trade > 0.8 && !door) { float sl = 0.62 + 0.38 * smoothstep(0.25, 0.5, abs(fract(g.y * 20.0) - 0.5) * 2.0); sl = mix(0.8, sl, smoothstep(0.03, 0.012, px)); float bl = step(size.y * (0.12 + 0.75 * a.x * step(0.3, b.z)), g.y); inside = mix(inside, vec3(0.62, 0.60, 0.55) * sl * 0.45, bl * 0.92); glow = mix(glow, warm * 0.72 * sl * 0.6, bl * 0.92); }
 	vec3 stick = vec3(0.0); float sc = 0.0;
 	if (!door && b.z > 0.62) { vec2 pc = g - vec2((0.12 + 0.6 * a.y) * size.x, size.y * (0.25 + 0.2 * a.z)); vec2 ps = vec2(0.34, 0.48); sc = box(pc, -ps * 0.5, ps * 0.5, px); float ln2 = step(0.55, fract(pc.y * 14.0)) * step(abs(pc.x), 0.12) * step(pc.y, 0.05); stick = mix(mix(vec3(0.72), brand * 1.6 + 0.05, step(0.0, pc.y + 0.02)), vec3(0.15), ln2 * smoothstep(0.02, 0.008, px)); }
 	if (door) { vec2 pc = g - vec2(size.x * 0.5, 1.45); float hrs = step(0.4, fract(pc.y * 26.0)) * step(abs(pc.x), 0.11 - 0.03 * step(0.5, fract(pc.y * 13.0))) * step(abs(pc.y), 0.15); sc = max(sc, hrs * 0.8 * smoothstep(0.014, 0.006, px)); stick = vec3(0.75); }
