@@ -16,7 +16,7 @@ float cover_ao(vec3 p, vec4 cv) {
 #include "neon_light.gdshaderinc"
 global uniform vec3 p992_origin;
 varying vec3 lp; varying vec3 ln; varying vec3 neon;
-void vertex() { vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); neon = p992_neon_matt(nc, nd, normalize(mat3(MODEL_MATRIX) * NORMAL)); lp = VERTEX; ln = NORMAL; }
+void vertex() { vec3 nc = vec3(0.0), nd = vec3(0.0); p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); neon = p992_neon_matt(nc, nd, normalize(mat3(MODEL_MATRIX) * NORMAL)); lp = VERTEX; ln = NORMAL; }
 void fragment() {
 	float n = texture(noise_t, lp.xy * 0.9 + lp.zz * 0.7).r; float n2 = texture(noise_t, lp.xz * 0.23 + lp.yy * 0.31).g;
 	vec3 c = COLOR.rgb * (1.0 - dirt * 0.5 * smoothstep(0.4, 0.75, n2)) * (0.94 + 0.12 * n);

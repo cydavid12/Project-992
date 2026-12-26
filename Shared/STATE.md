@@ -785,3 +785,10 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 15:58 UTC
 - Owner: "the miami city skyline should actually be whats in miami, make it real": job **realskyline** started (real towers by shape, far and near, with Freedom Tower and arena). Job **lanes** paused for its slot (work folder kept, nothing handed in): start it again when a slot is free.
+
+### 26 Dec 2026, 18:10 UTC
+- The usage limit stopped all ten workers from 16:32 to 17:40 UTC, and the machine restarted; nothing lost. Fewer at a time from now on (six), so that the next window lasts.
+- **The owner watched the app on the Mac** (round 5 test window, code ce2e02d): "pretty good, but the wheels are off, the camera is to the side, always the same speed, it turned through a building, people go through buildings, some buildings are above the ground". These come first: **lanes** (speeds with real bursts, body swept against the packed city, wheels), **ground** (floating houses, holes, seen_miami.json measured anew), **walls** (people against real triangles). Camera: now straight behind (side 0). Our stills never showed these faults: tests on the packed city must find them.
+- Merged: **metal** (3776adb: false movement of everything that appears, the likely cause of the flashing plants), **speed2** (governor reaches 33 ms in seconds in the simulation; last resort 58 percent size, below the agreed 67: take back if the Mac does not need it), **neon** (b2ad6fb, shaders guarded for Metal; needs `Runtime/facades/install.sh miami`; preview looks right, not seen in the city).
+- City of 15:00 seen: km 1.2 night (warm windows good), 17.6, 18.2, 19.1 (Wynwood very good), 10.2 evening good, 28.2 (thin arcs on the road still there).
+- Waiting with their work saved: exotics, crash, rails (step 1 ready), sound, solids, bcollins. Running: lanes, ground, walls, rain2, details, realskyline.

@@ -13,7 +13,7 @@ const float FACE = 24.0;
 varying flat float kind; varying flat float on;
 void vertex() { kind = floor(UV2.x + 0.0001); on = kind < 0.5 ? 0.0 : neon_on(fract(UV2.x), UV2.y, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz + p992_origin.xz); }
 void fragment() {
-	const vec2 SIZE = vec2(4096.0, 8192.0); vec2 q = UV * SIZE; vec2 scale = vec2(1.0, v_scale) / SIZE; float ppm = COLOR.a * 512.0; vec3 gas = COLOR.rgb;
+	const vec2 SIZE = vec2(4096.0, 8192.0); vec2 q = UV * SIZE; vec2 scale = vec2(1.0, v_scale) / SIZE; float ppm = max(COLOR.a * 512.0, 1.0); vec3 gas = COLOR.rgb;
 	vec2 qx = dFdx(q), qy = dFdy(q); float wide = max(length(qx), length(qy)), slim = max(min(length(qx), length(qy)), 0.02);
 	vec2 t = texture(sign_t, q * scale).rg; ROUGHNESS = 0.3; SPECULAR = 0.4; PREMUL_ALPHA_FACTOR = 1.0;
 	if (kind > 0.5 && kind < 1.5) {

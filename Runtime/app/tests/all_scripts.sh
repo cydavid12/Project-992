@@ -7,7 +7,7 @@ set -uo pipefail; cd "$(dirname "$0")/../../.."; R=$PWD; python3 Runtime/app/tes
 code() { mkdir -p "$T/$2"; rsync -a --include '*/' --include '*.gd' --include '*.gdshader' --include '*.gdshaderinc' --include '*.glsl' --include '*.tscn' --include '*.json' --exclude '*' "$R/$1/" "$T/$2/"; }
 code Runtime/app .; for d in cast venue vehicle nature streets light skyline world package build; do rm -rf "${T:?}/$d"; done; cp Runtime/app/project.godot "$T/"; rm -rf "$T/native"
 code Runtime/cast/godot cast; code Runtime/venue/godot venue; code Runtime/vehicle/godot vehicle; code Runtime/nature/godot nature; code Runtime/streets/godot/streets streets; code Runtime/light/p992_light light; code Runtime/skyline skyline; rm -rf "$T/skyline/light" "$T/skyline/test"
-mkdir -p "$T/walls"; for d in worldgen/godot/shaders facades/godot/shaders places/miami/shaders; do cp Runtime/$d/*.* "$T/walls/"; done; rm -f "$T"/walls/*.uid; cp Runtime/worldgen/godot/shaders/facade.gdshader "$T/walls/wg_facade.gdshader"; cp Runtime/scans/impostor.gdshader "$T/walls/scan_impostor.gdshader"
+mkdir -p "$T/walls"; for d in worldgen/godot/shaders facades/godot/shaders places/miami/shaders; do cp Runtime/$d/*.* "$T/walls/"; done; cp Runtime/facades/godot/neon/neon_light.gdshaderinc "$T/walls/"; rm -f "$T"/walls/*.uid; cp Runtime/worldgen/godot/shaders/facade.gdshader "$T/walls/wg_facade.gdshader"; cp Runtime/scans/impostor.gdshader "$T/walls/scan_impostor.gdshader"
 cat > "$T/all_scripts.gd" <<'G'
 extends SceneTree
 func _init() -> void:
