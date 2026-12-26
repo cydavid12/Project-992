@@ -36,9 +36,11 @@ var eye_target := 0.0
 var _ev_open := 15.0                 # exposure for open ground, without the eye
 var _eye_direct := 0                 # answers of the meter still to be taken at once (after a jump)
 var _met_n := 0
+var _split := PackedFloat32Array()   # the split tone now in the colour table
+var _split_tex: ImageTexture
 var _eye_soft := 0.0                 # the wish, smoothed once more: trees passing twice a second must not make the picture breathe
 var ev_bias := 0.0                   ## stops, plus = brighter picture
-var day_lift := 0.80                  ## stops, by day only (1.05 until the grade of 25 December: open roads stood at 0.64 of the picture, driving films at 0.40 to 0.45)
+var day_lift := 1.0                   ## stops, by day only
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
 var night_lift := 0.85                ## stops, after dusk
@@ -371,11 +373,12 @@ func _update(dt: float) -> void:
 	total /= total.dot(LUMA)
 	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
-	day.y *= 1.0 - 0.045 * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
+	day.y *= 1.0 - (0.085 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * smoothstep(-8.0, -2.0, alt)   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	var g := grade(alt, closed, w.rain, vis, eye) if grade_on else {"contrast": 1.25, "veil": 0.035, "colour": 1.25}
 	env.tonemap_agx_contrast = lerpf(g.contrast, 1.25, lamp_level)   # inside the engine's own tone curve, so it costs nothing; night stays as it was measured
+	_tint(split(alt, closed) if grade_on else PackedFloat32Array([0, 0, 0, 0, 0, 0]))
 	env.tonemap_agx_white = lerpf(6.0 if grade_on else 16.29, 16.29, lamp_level)   # by day whites are reached sooner: bright cloud rims; lamps need the room
 	lens.colour = lerpf(g.colour, 1.15, lamp_level)   # by day the real pictures carry more colour than ours did (13 against 10)
 	env.glow_mix = lerpf(g.veil, 0.05, lamp_level)   # the veil round lamps in night pictures of real cameras is stronger: open aperture, front glass never clean
@@ -402,14 +405,16 @@ func _update(dt: float) -> void:
 ## pictures: 0.07 to 0.10; pale causeways 0.21 and 0.28; under trees and between towers 0.02 to 0.05). Shade is opened by most of what it lacks, not all: shade must stay shade.
 static func eye_stops(lum: float, lux: float) -> float:
 	var m := log(maxf(lum * PI * 1000.0 / maxf(lux, 1e-3), 1e-5) / 0.09) / log(2.0)
-	if m < 0.0: return minf(0.8 * (-m - 0.5 * (1.0 - exp(m))), 2.0)
+	if m < 0.0: return minf((-m - 0.5 * (1.0 - exp(m))), 2.2)
 	return -minf(0.25 * maxf(0.0, m - 0.25), 0.4)
 
 func _look_round(lux: float, alt: float, dt: float, jumped: bool) -> void:
 	air.meter_on = use_meter and alt > -5.0
 	if jumped: _eye_direct = 6
 	var day := smoothstep(-5.0, 4.0, alt) * (1.0 - enclosed)   # after dusk lamps decide, and night has its own exposure
-	if not air.meter_on: eye_target = 0.0
+	if not air.meter_on:
+		eye_target = 0.0
+		if dt <= 0.0: eye = 0.0
 	elif air.met_n != _met_n:
 		_met_n = air.met_n
 		if air.met.z >= 40.0: eye_target = eye_stops(pow(2.0, air.met.x), lux)   # too few points: the car looks at sky or water only, keep what was
@@ -426,9 +431,37 @@ static func grade(alt: float, closed: float, rain: float, vis_m: float, shade: f
 	var c := lerpf(1.42, 1.50, high)
 	c = lerpf(c, 1.36, closed)                                   # under a deck the light itself is soft
 	c = lerpf(c, 1.30, maxf(0.6 * rain, smoothstep(9000.0, 2000.0, vis_m)))   # thick air must stay milky
-	c = lerpf(c, 1.36, smoothstep(0.3, 2.0, shade))              # crowns and doorways stay readable once the eye is open
+	c = lerpf(c, 1.28, smoothstep(0.2, 1.8, shade))              # crowns and doorways stay readable once the eye is open
 	c = lerpf(1.25, c, smoothstep(-6.0, 2.0, alt))
-	return {"contrast": c, "veil": lerpf(0.026, 0.013, high), "colour": lerpf(1.14, 1.16, high)}
+	return {"contrast": c, "veil": lerpf(0.026, 0.013, high), "colour": lerpf(1.12, 1.20, high)}
+
+## Split tone: what the hour adds to shade (first three, rgb) and to lights (last three), in shares of the finished picture. Black, white and the exposure stay.
+## High sun: cool shade, warm lights. Low sun: peach lights, violet shade. After sunset: pink over purple. Night: a trace of violet. A closed deck takes most of it away.
+const SPLIT := [[-90.0, [.006, -.002, .022, .012, .0, -.004]], [-9.0, [.006, -.002, .022, .012, .0, -.004]], [-3.0, [.022, -.014, .055, .028, -.012, .022]], [2.0, [.018, -.012, .036, .032, -.006, .008]], [8.0, [.010, -.006, .024, .026, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
+static func split(alt: float, closed: float) -> PackedFloat32Array:
+	var o := PackedFloat32Array([0, 0, 0, 0, 0, 0])
+	for i in SPLIT.size() - 1:
+		if alt >= SPLIT[i][0] and alt <= SPLIT[i + 1][0]:
+			var t := smoothstep(SPLIT[i][0], SPLIT[i + 1][0], alt)
+			for k in 6: o[k] = lerpf(SPLIT[i][1][k], SPLIT[i + 1][1][k], t) * lerpf(1.0, 0.35, closed)
+			break
+	return o
+
+## Writes the split tone into the engine's colour table (one curve for each channel, three texture reads a pixel in the tone pass that runs anyway).
+func _tint(v: PackedFloat32Array) -> void:
+	var same := _split.size() == 6
+	if same: for k in 6: same = same and absf(v[k] - _split[k]) < 0.0004
+	if same: return
+	_split = v
+	var img := Image.create_empty(128, 1, false, Image.FORMAT_RGBAH)
+	for i in 128:
+		var x := i / 127.0; var a := 6.75 * x * (1.0 - x) * (1.0 - x); var b := 6.75 * x * x * (1.0 - x)
+		img.set_pixel(i, 0, Color(x + a * v[0] + b * v[3], x + a * v[1] + b * v[4], x + a * v[2] + b * v[5]))
+	if _split_tex: _split_tex.update(img)
+	else:
+		_split_tex = ImageTexture.create_from_image(img)
+		env.adjustment_color_correction = _split_tex
+		env.adjustment_enabled = true
 
 ## Rec.709 gains that make light of this colour temperature neutral, brightness kept (as World/sky_atmosphere.py).
 static func white_gains(k: float) -> Vector3:

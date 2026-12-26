@@ -4,14 +4,14 @@ func _init():
 	var bad := 0; var ok := func(c: bool, w: String): print(("ok    " if c else "FAIL  ") + w); return 0 if c else 1
 	var card := func(a: float, lux: float) -> float: return a * lux / PI / 1000.0   # kcd/m2 of a grey `a` in `lux`
 	bad += ok.call(absf(P992Light.eye_stops(card.call(0.09, 60000.0), 60000.0)) < 0.01, "an open street changes nothing")
-	bad += ok.call(absf(P992Light.eye_stops(card.call(0.02, 60000.0), 60000.0) - 1.4) < 0.2 and P992Light.eye_stops(card.call(0.02, 900.0), 900.0) > 1.2, "a street in deep shade opens by about 1.4 stops, in sun or gloom")
+	bad += ok.call(absf(P992Light.eye_stops(card.call(0.02, 60000.0), 60000.0) - 1.7) < 0.2 and P992Light.eye_stops(card.call(0.02, 900.0), 900.0) > 1.2, "a street in deep shade opens by about 1.7 stops, in sun or gloom")
 	bad += ok.call(P992Light.eye_stops(card.call(0.28, 60000.0), 60000.0) < -0.2, "a pale causeway closes a little")
 	var worst := 0.0; var last := INF; var lo := 9.0; var hi := -9.0; var falls := true
 	for i in 2000:
 		var v: float = P992Light.eye_stops(card.call(pow(2.0, -12.0 + i * 0.007), 60000.0), 60000.0)
 		if last != INF: worst = maxf(worst, absf(v - last)); falls = falls and v <= last + 1e-6
 		last = v; lo = minf(lo, v); hi = maxf(hi, v)
-	bad += ok.call(worst < 0.01 and falls and lo >= -0.4 and hi <= 2.0, "no step, always the right way, between %.2f and %.2f stops" % [lo, hi])
+	bad += ok.call(worst < 0.01 and falls and lo >= -0.4 and hi <= 2.2, "no step, always the right way, between %.2f and %.2f stops" % [lo, hi])
 	bad += ok.call(is_finite(P992Light.eye_stops(0.0, 0.0)), "no light at all is a number")
 	# the grade over every sun height, deck, rain, air and shade
 	var step := 0.0; var out := false
@@ -23,11 +23,17 @@ func _init():
 			if not was.is_empty(): step = maxf(step, absf(g.contrast - was.contrast))
 			was = g
 	bad += ok.call(not out and step < 0.01, "grade stays in its limits, largest step %.4f per 0.1 degrees of sun" % step)
+	var jump := 0.0; var falls2 := true; var pt := P992Light.split(-30.0, 0.0)
+	for k in 1200:
+		var t := P992Light.split(-30.0 + k * 0.1, 0.0)
+		for c in 6: jump = maxf(jump, absf(t[c] - pt[c])); if absf(t[c]) > 0.06: falls2 = false
+		pt = t
+	bad += ok.call(jump < 0.002 and falls2, "split tone: no step over the day, small everywhere (largest step %.4f)" % jump)
 	# a drive: open, dark, a row of trees every second, open again
 	var rig := P992Light.new(); rig.manual = true; rig.use_meter = true; root.add_child(rig)
 	await process_frame
 	rig.set_time({"year": 2026, "month": 12, "day": 25}, 12.0); rig.set_weather("clear", 0.0); rig.step(0.0)
-	var lux := (rig.sky_klux.dot(P992Light.LUMA) + rig.sun_klux.dot(P992Light.LUMA) * maxf(rig.state.sun_dir.y, 0.0)) * 1000.0
+	var up: float = maxf(rig.state.sun_dir.y, 0.0); var lux := (rig.sky_klux.dot(P992Light.LUMA) + rig.sun_klux.dot(P992Light.LUMA) * (up + 0.3 * (1.0 - up))) * 1000.0   # as the rig counts it
 	rig._snap = 0; rig._eye_direct = 0   # without a renderer the jump of the start never ends
 	var ev := rig.ev; var most := 0.0; var swing := [9.0, -9.0]; var at_dark := 0.0
 	for i in 1800:
