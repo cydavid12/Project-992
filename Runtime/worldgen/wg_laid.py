@@ -46,6 +46,9 @@ def read(path, only=None):
                     continue
                 f = acc(p["indices"]).reshape(-1, 3).astype(int)
                 v = acc(p["attributes"]["POSITION"]).astype(float)
+                if j["materials"][p["material"]]["name"] == "kerb" and "TEXCOORD_1" in p["attributes"]:
+                    x = np.abs(acc(p["attributes"]["TEXCOORD_1"])[f][..., 0])
+                    f = f[~((np.abs(x - .55) < .01) | (x > 19)).all(1)]          # the gap of a street drain and its chamber: open on purpose
                 out[m["name"], j["materials"][p["material"]]["name"]] = np.stack([v[..., 0], -v[..., 2], v[..., 1]], 1)[f], acc(p["attributes"]["COLOR_0"])[f[:, 0], :3] / 65535.
     return out
 
@@ -99,6 +102,19 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
     where = where or C.out(slug, "tiles")
     tiles = sorted({(int((x + a) // T), int((-y + b) // T)) for x, y in way[::4, :2] for a in (-REACH, 0, REACH) for b in (-REACH, 0, REACH)})
     out, spots, total, missing = {}, [], {}, []
+    import wg_tiles
+    seen = (wg_tiles.load_seen(slug) or (0, None))[1]
+
+    def both(p, ax):
+        """Are the cells on both sides of a tile's border built? What the camera never sees is left out on purpose."""
+        if seen is None:
+            return True
+        r = []
+        for e in (-1, 1):
+            x, y = (p[0] + e * (ax == 0)) // 16, (-p[1] + e * (ax == 1)) // 16
+            c = seen.get((int(x // 16), int(y // 16)), {}).get("ground")
+            r.append(c is not None and bool(c[int(y % 16), int(x % 16)]))
+        return all(r)
     for lod in lods:
         cells = collections.defaultdict(set)
         rim, yellow = {}, []
@@ -134,6 +150,7 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
             if not len(road):
                 continue
             R0, R, RG, A = Top(own), Top(road), Top(np.concatenate([road, gut])), Top(np.concatenate([road, gut, pave]))
+            OVER = Top(np.concatenate([pave, get("kerb")]))
             for name, t, on in (("paint", get("paint"), RG), ("gutter", gut, R)):
                 if not len(t):
                     continue
@@ -145,7 +162,10 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
                 k = ~(np.isnan(h) & (far < 0))
                 p, h = p[k], h[k]
                 total[lod, name] = total.get((lod, name), 0) + len(np.unique(np.floor(p[:, :2]), axis=0))
-                note(name + " with no road under it", p[np.isnan(h)])
+                k = np.isnan(h)
+                if name == "gutter" and k.any():                               # in a tight corner a pan runs on under the kerb stone, out of sight
+                    k[k] = ~(OVER.near(p[k], .3) > p[k][:, 2])
+                note(name + " with no road under it", p[k])
                 note(name + " sunk", p[h < 0], h[h < 0])
                 k = (h >= 0) & (h < CLOSE)
                 note(name + " too close", p[k], h[k])
@@ -156,13 +176,12 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
                     t, c = M[n, "paint"]
                     yellow.append(t[(c[:, 2] < .1) & (c[:, 0] > .6)])
             t = get("kerb")
-            if len(t):                                                     # feet: the lowest edge of every upright face, 1 cm before the stone
+            if len(t):                                                     # feet: the lowest edges of the upright faces, 1 cm before the stone
                 n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
                 n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
                 k = np.abs(n[:, 2]) < .5
                 t, n = t[k], n[k]
-                o = np.argsort(t[..., 2], 1)
-                a, b = t[np.arange(len(t)), o[:, 0]], t[np.arange(len(t)), o[:, 1]]
+                a, b, n = t.reshape(-1, 3), np.roll(t, -1, 1).reshape(-1, 3), np.repeat(n, 3, 0)      # all their edges; of those over one spot the lowest counts
                 l = np.hypot(*(b - a)[:, :2].T)
                 k = (np.abs(a[:, 2] - b[:, 2]) < .08 * l) & (l > .05)
                 m, n = (a + b)[k] / 2, n[k]
@@ -204,7 +223,8 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
                 if len(z) == 2:
                     a, b = z[0][0], z[1][0]
                     if np.isnan(a) != np.isnan(b):
-                        note("tile border: road ends", z[0][1][None])
+                        if both(z[0][1], ax):
+                            note("tile border: road ends", z[0][1][None])
                     elif abs(a - b) > .004:
                         note("tile border: step", z[0][1][None], np.array([abs(a - b)]))
         for x, s, side in [] if lod else broken(np.concatenate(yellow) if yellow else np.zeros((0, 3, 3)), q, way, head):

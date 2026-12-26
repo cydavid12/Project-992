@@ -6,6 +6,8 @@ uniform int kind = 0;
 uniform sampler2D t_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool has_normal = false;
 uniform float silver = 1.0;
+uniform float coat = 0.9;               // the lacquer of the paint
+uniform float coat_soft = 0.12;         // its reflections are read this soft: a probe has one point per third of a degree, sharper than that its points show as steps
 uniform int mirror_id = -1;            // numbers of the few materials that need a rule of their own
 uniform int latch_id = -1;
 uniform int script_id = -1;
@@ -15,14 +17,12 @@ uniform vec3 paint_color = vec3(0.585, 0.665, 0.730);      // linear, measured f
 uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
 uniform float disc_heat = 0.0;
 uniform float nits = 1.0;
-uniform sampler2D t_pass : filter_nearest;      // no_ssr.gd: 0 in the pass before the picture, 1 while it is drawn
-uniform bool two_pass = false;
 uniform float tail_glow = 0.0;         // light of the tail bar on the panels beside it, cd/m2 on white
 varying flat float v_first;
 
 void vertex() {
 	v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95);
-	v_first = two_pass ? 1.0 - step(0.5, texelFetch(t_pass, ivec2(0), 0).r) : 0.0;
+	v_first = before_picture(VIEWPORT_SIZE.x);
 	if (kind == 3) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float low = contact_y + 0.0005 - w.y;
 		if (low > 0.0 && low < 0.05) { w.y += low; float side = sign(VERTEX.x); vec3 ax = normalize(MODEL_MATRIX[0].xyz); w += ax * side * low * 0.35 * smoothstep(0.06, 0.13, abs(VERTEX.x)); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz; }
@@ -55,8 +55,8 @@ void fragment() {
 		float cloud_on = shows(0.006, px); vec3 cl = vec3(vnoise(v_pos * 330.0), vnoise(v_pos * 330.0 + 5.0), vnoise(v_pos * 330.0 + 11.0)) - 0.5;
 		s.lean = a * 0.20 * f1 + b * 0.15 * f2 + cl * 0.045 * cloud_on;
 		s.color *= mix(vec3(1.0), vec3(0.573, 0.602, 0.630), pow(1.0 - facing, 1.7)) * mix(1.0, mix(0.82, 1.16, a.y + 0.5), f1);
-		// Frozen silver as in Vehicle/materials.py: the flake layer is satin and carries the colour; the lacquer is a thin sharp gloss. 0.85 was tried: hardly better from the camera by day, and the ragged reflection borders on the haunches show more.
-		s.color *= silver; s.rough = mix(0.52, 0.48, f1); s.metal = 0.78; s.coat = 0.36; s.coat_rough = 0.02; spec = 0.4;
+		// The flake layer is satin and carries the colour; over it lies lacquer, which mirrors 4 % seen straight on and everything at a flat angle, as on any car. (0.36 hid the splinters in its reflections; they came from the reduced body's normals, export/gloss.py.)
+		s.color *= silver; s.rough = mix(0.52, 0.48, f1); s.metal = 0.78; s.coat = coat; s.coat_rough = 0.02; spec = 0.4;
 	} else if (kind == 2) {
 		float show; vec4 t = twill(v_pos, n, px, view, show, adir); bool matte = s.rough > 0.0 && v_id == 1;
 		s.color = vec3(0.95, 0.985, 1.03) * 0.085 * t.w; s.lean = t.xyz; s.rough = mix(0.50, 0.40, show); s.metal = 0.62; s.coat = matte ? 0.75 : 0.85; s.coat_rough = matte ? 0.33 : 0.045; aniso = 0.7 * show;
@@ -89,7 +89,7 @@ void fragment() {
 	float open_ = clamp(pow(facing + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao, 0.0, 1.0); open_ = mix(kind == 2 ? 0.30 : 0.04, 1.0, smoothstep(0.0, 0.55, open_));
 	s.color *= mix(1.0, open_, s.metal); spec *= open_; s.coat *= open_;
 	ALBEDO = s.color; ROUGHNESS = clamp(s.rough, 0.03, 1.0); METALLIC = s.metal; SPECULAR = spec; AO = s.ao; AO_LIGHT_AFFECT = 0.15;
-	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
+	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = kind == 1 ? max(s.coat_rough, coat_soft) : s.coat_rough;
 	// The dark webs between the rows of the light bar are thinner than a pixel from the chase camera: lit red like their surroundings, or the bar breaks into dashes.
 	if (kind == 0 && v_id == side_id) EMISSION = vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
 	if (tail_glow > 0.0 && kind < 2 && v_pos.z > 0.55) {          // the tail bar as a line of light: the bumper that stands out below it catches some of it

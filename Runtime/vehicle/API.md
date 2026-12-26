@@ -52,7 +52,7 @@ The camera shows level 1 of the Porsche, now made with a third of the former tol
 `godot --headless --path Runtime/app --script res://vehicle/check.gd`: wheel spin, steering, springs, lamps, sizes of the Porsche and all 26 traffic kinds. Pictures: `Handoff/renders/vehicle_rt/`.
 
 ## What still gives the car away
-1. Reflections still have a ragged border on the haunches and lid corners. Screen reflections are now kept off the paint (`no_ssr.gd`), but the border is there with them on or off, so that was not the (only) cause; the cause is not found.
+1. (Solved 26 December in the bench, not yet seen on the Mac: ragged reflection borders. Two causes: the reduced body's normals, up to a degree off and straight across long triangles, `export/gloss.py`; and half-size screen reflections on the paint, `no_ssr.gd`, now on.) Left: small saw teeth along the lower rim of the bumper.
 2. Sign lamps leave small sharp dots in the clear coat; weaker than before, not gone.
 3. A thin line in the colour of the horizon runs along the roof edge: a real reflection at a flat angle, weaker than before.
 4. Short pale dashes on the lid's shut lines.
@@ -64,7 +64,7 @@ The camera shows level 1 of the Porsche, now made with a third of the former tol
 **Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, the real Miami world (pictures here come from the stand-in world and the test stage).
 
 ## Habits, weather and reflections
-`car.no_ssr(compositor)` once after the car is in the tree: paint takes no screen reflections (leave the call out to switch it off). `habits.gd` works out wing angle, dirt by kilometre (rain washes it) and exhaust pops; `drive(e, dt)` reads `wetness`, `rain`, `snow`, `loose`, `rough` from `e`; `main.gd weather_on()` fills the first four. `export/pack.py calm()` smooths the normals of paint, carbon and glass: run `pack.py` again to get it into `car_L*.glb`.
+`car.no_ssr(compositor)` once after the car is in the tree: paint, carbon and lamps take no screen reflections; the app calls it unless started with `--ssr-on-car`. `habits.gd` works out wing angle, dirt by kilometre (rain washes it) and exhaust pops; `drive(e, dt)` reads `wetness`, `rain`, `snow`, `loose`, `rough` from `e`; `main.gd weather_on()` fills the first four. `export/pack.py` gives paint, carbon and glass of levels 0 and 1 the normals of the finished car and level 1 more corners where a mirrored line would break (300 k to 342 k triangles, budget 345 k); levels 2 and 3 keep `calm()`. Run `pack.py` again to get it into `car_L*.glb` (15 s, `make.py` does it by itself). See the shape of a panel: `--shots=haunch/_debug:1` (zebra), the lacquer alone: `_debug:2`.
 
 ## Test pictures
 Test street without the world: `--street --quick --sun=az,el,strength "--shots=lid/_gain:1.6,chase/wetness:1/rain:0.7"`; each shot carries its own state, `--ssr=old` leaves screen reflections on the paint.

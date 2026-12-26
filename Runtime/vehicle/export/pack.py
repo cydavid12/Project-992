@@ -5,8 +5,17 @@ Vertex colour: R material number / 255, G porosity, B dirt a used car always has
 import ast, json, os, struct, sys
 import numpy as np
 from atlas import SIZE, group
+from gloss import Truth, refine
 from mesh import LEVELS
 WB = 2.457
+SHIFT = dict(paint=.008, carbon=.016, glass=.012)          # metres a mirrored edge may stand beside its place; a pixel of the chase camera is two to three millimetres
+
+
+def chased(P, N, eye=(0., -5.4, 1.75)):
+    """Points the chase camera can see, with room for its swings to the side: what looks away from it keeps its corners."""
+    v = np.array(eye) - P; return (v * N).sum(1) > -.25 * np.linalg.norm(v, axis=1)
+
+
 LIFT = (.0006, .0014, .004, .008)          # graphics are laid this far above the paint (metres), or the two reduced surfaces cut through each other
 C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)       # Blender (right, forward, up) -> Godot (right, up, back)
 
@@ -104,7 +113,9 @@ def main(d, out):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); em = lamps(os.path.join(root, "Vehicle", "lights_mats.py"))
     for m in J["materials"]:
         ch, power = em.get(m["name"], ("", 0.0)); info["materials"].append(dict(name=m["name"], view=m.get("view"), channel=ch, power=power, glow=(m.get("glow") or {}).get("color"), rough=m.get("rough"), clear=m["clear"], transmission=m.get("transmission", 0)))
-    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2
+    film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2; true = {}; known = os.path.exists(os.path.join(d, "raw.npz"))
+    if not known:
+        print("raw.npz is not here: normals only smoothed, reflections on the paint stay ragged (export/make.py final makes it)", flush=True)
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -115,7 +126,12 @@ def main(d, out):
                 for k in [k for k in keys if k.split("|")[0] == node]:
                     P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); cls = k.split("|")[1]
                     if cls in ("paint", "carbon", "glass") and len(P) > 100:
-                        N = calm(P.astype(float), N.astype(float)).astype(N.dtype)
+                        if lod < 2 and known:                      # the levels seen near: the finished car's own normals, and in the chase camera's level more corners where a mirrored line would break
+                            if (node, cls) not in true:
+                                true[node, cls] = Truth(d, node, cls)
+                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls], rounds=5 if lod == 1 else 0, where=chased), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
+                        else:
+                            N = calm(P.astype(float), N.astype(float)).astype(N.dtype)
                     P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
                     if "Spin_" in node:
                         h = np.full(len(P), .15)                     # turns: the same film all round
