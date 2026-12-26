@@ -19,19 +19,20 @@ Members: `silver` (the one paint knob: 1 as built, below darker, above lighter; 
 Hooks for sound: read `_heat`, `channels`, `spins`; nothing plays here (engine sound is in `Audio/`).
 
 ## Traffic: `res://vehicle/traffic/<kind>.tscn`
-All kinds of `World/TRAFFIC_API.md`. `exotic_mid` and `exotic_gt` show our own supercars (wedge, hyper; gt, roadster). `drive(state, delta)`: `id` and `seed` choose paint, plate, dirt and variant (a node may become another car at any time); `speed steer brake indicator night lights wetness dirt` as above.
+All kinds of `World/TRAFFIC_API.md`. `exotic_mid` and `exotic_gt` both show `concept`, a ready-made car (CC BY 4.0, `export/ready.py`, row in `ASSETS.csv`); our own wedge, hyper, gt and roadster were thrown out for crumpled bodies, and whoever still asks for one gets `concept` (`TrafficCar.GONE`). `drive(state, delta)`: `id` and `seed` choose paint, plate, dirt and variant (a node may become another car at any time); `speed steer brake indicator night lights wetness dirt` as above.
 A car is empty until it has moved or its state has the key `brake` (every car of the director has it); a third of the others carry a passenger. `occupied` (bool) in the state decides otherwise. Riders of two-wheelers and people in buses always stay.
 Equal kinds share meshes and two materials, differences are instance uniforms, so they are drawn together. Four levels (12, 32, 85 m), **one mesh each, wheels included**: the shader turns and steers them at every level, there are no wheel nodes. Shadows come from one coarse mesh without glass (`shade.gd`). Instance uniforms are sent only when they change; set one with `_put(name, value)`.
-Real head-lamp light only within `TrafficCar.beams_near` (45 m). There is no pickup.
+Real head-lamp light only within `TrafficCar.beams_near` (45 m). `pickup` and `sedan_old` come from `export/more.py`; the `sedan` and `suv_large` scenes mix them in. A car of level 0 to 2 carries its own soft shade on the road: two triangles in its glass surface, no draw of its own.
 Set `TrafficCar.plate_style` once per place: 0 American, 1 European, 2 Japanese, 3 Gulf.
 
 ## How the export works (`export/`)
 `make.py` runs: dump (Blender, the six parts at once) > join > turn (parts whose faces look inward are turned: Blender draws both sides, the app does not) > cull (rays: what no light from outside reaches goes) > mesh (first `chase.py`: what the chase camera can see, 4 minutes; then meshoptimizer, bound to the finished car's normals) > atlas > bake (Blender: colour, roughness, metal, wheel normals from the Cycles materials) > ao (rays) > pack (glTF).
-No panel or part is named anywhere, so a changed car needs only a new run. `check_shading.py DIR` measures how far the reduced normals are from the finished car's.
+No panel or part is named anywhere, so a changed car needs only a new run. Traffic (`vehicles.py`): paint, glass and plates have their own strict tolerance (`groups`, `thinner`); when a level is over its budget the cabin, tyres and underside pay. The coarse reducer tears what it touches, so it never sees paint nearer than 85 m. Panel gaps, pressed shapes and plate hollows are one picture per kind (`lines.py`).
+`check_shading.py DIR` measures how far the reduced normals are from the finished car's.
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
 ## Light units
-The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 25 000 candela at its brightest point. If the project setting is off, the same lamps fall back to picture units.
+The project works in physical units, so lamps are real: tail about 3 800 cd/m2 (a twentieth of that at night: brighter, the bar burns out to pink and its edge shows steps), brake about 9 000, daytime lamps about 60 000, dipped beam 42 000 candela for both lamps together (headlamps.gd). If the project setting is off, the same lamps fall back to picture units.
 
 ## What it costs
 Counted by the renderer: `count.tscn` (command at the top of `godot/count.gd`). Triangles, without shadows; before = 25 December, morning.
@@ -51,16 +52,21 @@ The camera shows level 1 of the Porsche, now made with a third of the former tol
 `godot --headless --path Runtime/app --script res://vehicle/check.gd`: wheel spin, steering, springs, lamps, sizes of the Porsche and all 26 traffic kinds. Pictures: `Handoff/renders/vehicle_rt/`.
 
 ## What still gives the car away
-1. Reflections from the screen have a ragged border on the haunches when a bright sky and a pale road meet there (screen-space reflection of the app; the material cannot switch it off).
+1. Reflections still have a ragged border on the haunches and lid corners. Screen reflections are now kept off the paint (`no_ssr.gd`), but the border is there with them on or off, so that was not the (only) cause; the cause is not found.
 2. Sign lamps leave small sharp dots in the clear coat; weaker than before, not gone.
 3. A thin line in the colour of the horizon runs along the roof edge: a real reflection at a flat angle, weaker than before.
 4. Short pale dashes on the lid's shut lines.
 5. The car does not mirror itself (wing in the rear glass, sills in the blades). The door mirrors show the sky and the surroundings from the probe, not the traffic behind.
-6. The clear coat shares its normal with the base (engine limit), so raindrops look softer than in Cycles. Dirt hardly shows on the silver panels.
+6. The clear coat shares its normal with the base (engine limit), so raindrops are drawn into the paint and look flat close up. Dirt hardly shows on the silver panels.
 7. Snow is a coating without thickness.
 8. Traffic: tyres have no tread, wheel arches are plain; a turning wheel gives no motion vector of its own, so spokes may smear a little under temporal upscaling.
 
 **Never checked:** a Mac, frame times, the look of GPU-compressed textures (the import itself works), detail-level changes while moving, spray, wipers and indicators in motion, the head-lamp beam on a real road, the real Miami world (pictures here come from the stand-in world and the test stage).
 
+## Habits, weather and reflections
+`car.no_ssr(compositor)` once after the car is in the tree: paint takes no screen reflections (leave the call out to switch it off). `habits.gd` works out wing angle, dirt by kilometre (rain washes it) and exhaust pops; `drive(e, dt)` reads `wetness`, `rain`, `snow`, `loose`, `rough` from `e`; `main.gd weather_on()` fills the first four. `export/pack.py calm()` smooths the normals of paint, carbon and glass: run `pack.py` again to get it into `car_L*.glb`.
+
 ## Test pictures
+Test street without the world: `--street --quick --sun=az,el,strength "--shots=lid/_gain:1.6,chase/wetness:1/rain:0.7"`; each shot carries its own state, `--ssr=old` leaves screen reflections on the paint.
+
 `godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,chase34,wheel --hdri=/abs/sky.hdr` (options at the top of `godot/view.gd`); the Cycles picture with the same camera and light: `test/reference.py`.

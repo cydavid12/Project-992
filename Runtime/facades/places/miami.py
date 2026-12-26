@@ -3,6 +3,7 @@ Sizes, heights and positions come from the map; storeys, massing and colour from
 All names and signs are invented."""
 from .deco import deco_hotel
 from .mimo import mimo_slab, shop_row
+from .downtown import auto as _downtown, rows_load, rows_save
 STREET = "Ocean Drive"
 REMOVE = ["598ae893"]      # generated one-storey block on the pavement in front of AZALEA: the porches and terraces here take its place
 def H(**k): return dict(make=deco_hotel, set_back=3.0, **k)
@@ -43,11 +44,11 @@ BUILDINGS = {
 NAMES = ("MARISOL COQUINA ALBACORE SANDPIPER LAGUNITA ZEPHYR MARIGOLD PELAGIA SIROCCO TAMARIND NAUTILA CORALINE OLEANDER SUNDIAL MIRAMONTE ESPUMA KESTREL BRISA "
          "CAYENNE DORADO ISLAVERA JACARANDA LANTANA MANGROVE NERINE ORQUIDEA PAPILLON QUETZAL RIVAGE SOLSTICE TOPAZ UMBRA VERBENA YARROW ZINNIA ALMADRA BELAMAR "
          "CIRRUS DELMARA ESTRELLA FARO GALATEA JUNO LUCERNA NIMBUS OPALINE PRIMAVERA RIALTA SERENA VELA WISTERIA ANEMONE BARCAROLE CITRINE DAMASK ELAN").split()
-PAL = [  # body, accent, second accent, plinth, neon, flood
-    ("#f4f2ea", "#3f8fbf", "#f2c9a0", "#8f9aa0", "#4fd0ff", "#3c8cff"), ("#f6e9c8", "#d9743c", "#6fb7a8", "#a8946c", "#ffb04a", "#ff9a3c"), ("#f3d3cf", "#6fbfb6", "#f7f5ee", "#b79a98", "#ff6fb8", "#ff4fa8"),
-    ("#d6e9e4", "#e8876a", "#f7f5ee", "#8aa69e", "#5ff0d0", "#2fd6a8"), ("#eee9f3", "#7d6fc0", "#f1cf70", "#8e8aa2", "#c79cff", "#9a5cff"), ("#f7f5ee", "#d8453c", "#f2c230", "#a9a59a", "#ff5a48", "#ff6a3a"),
-    ("#f3ecd0", "#2f8f88", "#e9a85a", "#9c957a", "#48ffc0", "#35d67a"), ("#dfeaf3", "#f0a050", "#ffffff", "#8898a8", "#7fd0ff", "#4f9cff"), ("#f7dcc2", "#4f79b8", "#f7f1e3", "#b29680", "#ffd65a", "#ffb050"),
-    ("#f2f0e4", "#7fb069", "#e6c36a", "#93a088", "#9cff7a", "#5fe06a")]
+PAL = [  # body, accent, second accent, plinth, neon, flood. Bodies are the painted colours of the district (pink, mint, butter, sky, peach, lilac), not off-whites; every third house is white (below)
+    ("#f7f4ea", "#3f8fbf", "#f2c9a0", "#8f9aa0", "#4fd0ff", "#3c8cff"), ("#f6df9c", "#d9743c", "#6fb7a8", "#b39a5c", "#ffb04a", "#ff9a3c"), ("#f3b9b2", "#4fa9a2", "#f7f5ee", "#b08480", "#ff6fb8", "#ff4fa8"),
+    ("#b4dccb", "#e8876a", "#f7f5ee", "#7fa494", "#5ff0d0", "#2fd6a8"), ("#d2c5e8", "#6f5fb8", "#f1cf70", "#8a80a6", "#c79cff", "#9a5cff"), ("#f9f7f0", "#d8453c", "#f2c230", "#a9a59a", "#ff5a48", "#ff6a3a"),
+    ("#f1e3a8", "#2f8f88", "#e9a85a", "#a2965c", "#48ffc0", "#35d67a"), ("#b3d3e8", "#f0a050", "#ffffff", "#7f98ac", "#7fd0ff", "#4f9cff"), ("#f6c79a", "#4f79b8", "#f7f1e3", "#b08c66", "#ffd65a", "#ffb050"),
+    ("#d9e6b8", "#5f9a55", "#f3ecd0", "#8f9f74", "#9cff7a", "#5fe06a")]
 CANVAS = ["#f2efe6", "#7c2430", "#1f4fa8", "#2f6b3f", "#e3a82b", "#c8322c", "#2f8f88", "#f08a6c", "#27406e", "#f3c0c8"]
 
 
@@ -63,27 +64,47 @@ OVER = {"e5edafa1": dict(style="deco", body="#f3f1ea", accent="#b9c7cc", accent2
 def auto(B, street_of, taken):
     import random, zlib
     import numpy as np
-    out = _ocean(B, street_of(STREET), taken, random, zlib, np); out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); return out
+    from . import collins      # 41st Street, Indian Creek Drive, Collins Avenue, km 25.3 to 29.7
+    out = _ocean(B, street_of(STREET), taken, random, zlib, np); mid = collins.auto(B, street_of, set(taken) | set(out)); out.update(mid)
+    if mid: out.update(collins.behind(B, set(taken) | set(out)))
+    out.update(_collins(B, street_of("Collins Avenue"), set(taken) | set(out), random, zlib, np)); out.update(collins.grouped(_downtown(B, set(taken) | set(out)))); return out
+
+
+def mass(b, parts, front, np):
+    """(height, storeys, volumes the front takes in) of a house with upper volumes: one that stands flush over the pavement and covers most of the house is part of the front,
+    a small flush one is dropped, all that stand back stay city houses behind it. front: metres from the street line for a list of points, larger = farther back."""
+    area = lambda f: abs(float(np.dot(f[:, 0], np.roll(f[:, 1], -1)) - np.dot(f[:, 1], np.roll(f[:, 0], -1)))) / 2
+    fp = np.array(b["footprint"], float)[:, :2]; f0, a0 = float(front(fp).min()), max(area(fp), 1.0); top, n, gone = b["top"], b["storeys"], []
+    for q in sorted(parts, key=lambda q: q["base"]):
+        g = np.array(q["footprint"], float)[:, :2]
+        if float(front(g).min()) - f0 > 3.2: continue
+        gone.append(q["id"])
+        if area(g) > 0.45 * a0 and q["base"] < top + 1.5: top = max(top, q["top"]); n += q["storeys"]
+    return top - b["base"], n, gone
 
 
 def _ocean(B, street, taken, random, zlib, np):
+    parts = {}
+    for q in B.values():
+        if "#" in q["id"]: parts.setdefault(q["id"].split("#")[0], []).append(q)
     def odx(y): return street[int(np.argmin(np.abs(street[:, 1] - y)))][0]
     C = []
     for b in B.values():
+        if "#" in b["id"]: continue      # an upper volume is no house: a hotel with a cafe would stand on a roof
         fp = np.array(b["footprint"]); cy = float(fp[:, 1].mean()); gap = odx(cy) - float(fp[:, 0].max())
         if -935 < cy < 1085 and 0 < gap < 22: C.append((cy, gap, float(fp[:, 1].min()), float(fp[:, 1].max()), b))
     out = {}; names = list(NAMES)
     for cy, gap, y0, y1, b in sorted(C, key=lambda c: -c[0]):      # driving order: north to south
-        hgt = b["top"] - b["base"]
-        if any(b["id"].startswith(t) for t in taken) or b["storeys"] > 7 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
+        hgt, floors, absorbed = mass(b, parts.get(b["id"], []), lambda f: odx(float(np.mean(f[:, 1]))) - f[:, 0], np)
+        if any(b["id"].startswith(t) for t in taken) or floors > 7 or hgt > 25 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
         if any(o[4] is not b and o[1] < gap - 6 and min(y1, o[3]) - max(y0, o[2]) > 0.5 * (y1 - y0) for o in C): continue      # stands behind another front
-        r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(b["storeys"], int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
+        r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(floors, int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
         body, acc, acc2, plinth, neon, flood = r.choice(PAL)
-        if r.random() < 0.35: body = "#f5f3ec"
+        if r.random() < 0.2: body = "#f8f5ec"
         centre = "plain" if W < 12.5 else r.choice(["fin", "blade", "crown", "plain"] if n >= 3 else ["blade", "crown", "plain", "plain"])
         porch = r.choice(["round", "round", "square", "piers", "none", "terrace", "terrace"]); mode = r.choice(["wash", "wash", "wash", "neon", "neon", "dark"])
         c1, c2 = r.choice(CANVAS), r.choice(CANVAS)
-        s = H(name=names.pop(r.randrange(len(names))), storeys=n, body=body, trim=W_, accent=acc, accent2=acc2, plinth=plinth, neon=neon, flood=flood, centre=centre, flood_mode=mode,
+        s = H(name=names.pop(r.randrange(len(names))), storeys=n, height=hgt, absorbed=absorbed, body=body, trim=W_, accent=acc, accent2=acc2, plinth=plinth, neon=neon, flood=flood, centre=centre, flood_mode=mode,
               posts=porch if porch != "terrace" else "round", porch="terrace" if porch == "terrace" else "porch", motif=r.choice(["rings", "bands"]), porch_floor=r.choice([0.42, 0.55, 0.7]),
               bars=r.choice([1, 2, 3]), win_h=r.choice([1.25, 1.35, 1.5]), eyebrow=r.choice([0.5, 0.7, 0.9]), eyebrow_th=r.choice([0.09, 0.09, 0.16]), eyebrow_stepped=r.random() < 0.3,
               stripes=r.random() < 0.7, frieze=r.random() < 0.4, flood_step=r.choice([2.4, 3.2, 4.2]), steps_w=3.4 if W > 13 else 2.6, font=r.choice(["Limelight-Regular", "BebasNeue-Regular", "Pacifico-Regular", "Lobster-Regular"]),
@@ -111,6 +132,7 @@ MPAL = [("#f4f2ea", "#2f9fb0", "#f0e2c0"), ("#f6efe0", "#e0703c", "#cfe4e8"), ("
 def _collins(B, street, taken, random, zlib, np):
     out = {}; names = list(MIMO); dnames = [n for n in NAMES][::-1]
     for b in B.values():
+        if "#" in b["id"]: continue
         fp = np.array(b["footprint"]); c = fp.mean(0)
         if not (1085 < c[1] < 2600) or any(b["id"].startswith(t) for t in taken): continue
         k = int(np.argmin(np.linalg.norm(street - c, axis=1))); near = street[np.linalg.norm(street - street[k], axis=1) < 70.0]

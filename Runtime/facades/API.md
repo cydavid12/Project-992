@@ -83,3 +83,11 @@ Needs worldgen's build of the place, and for the cafe furniture these scans (`/o
 - Lettering uses the open fonts that `World/stores_tex.py` fetches (SIL OFL, Google Fonts), only as pixels in the sign sheet; they have no row in `Runtime/ASSETS.csv` yet.
 - Never run on a Mac. Pictures here come from a software rasteriser; the full light preset works in `shot.gd` when `P992_LIGHT` is unset (set but empty breaks the rig).
 - Not scored by the lab.
+
+## Mid-Beach: 41st Street, Indian Creek Drive, Collins Avenue (km 24.3 to 29.7)
+- `places/collins.py`: `auto()` picks the houses beside the drive (seen list, nearer than 60 m) and their style by street, height and size; `behind()` gives every other seen house of the island to the tower kit
+  (families `court` for low flats, `slab` for the resort block, and the old condominiums), all of one 256 m tile in one mesh a material (`Group`; key `also` in a spec: houses that share the mesh of the first and leave the city with it).
+  `twins()`: a volume the scan saw on a podium although the map has it as a house of its own is not built twice.
+- `fx/coast.py`: the kit on the true outline. Faces `ribbon balcony cells gallery punched curtain framed screen blades`, ground floors `shops lobby flats garage`, `crest` (step, tower with upright letters, fin, band).
+  Sides that bend less than 24 degrees at a time are one side. A part tagged `(0, 0.5)` belongs to level 0 only and is not one of the near parts.
+- `build.py miami --list` writes only `replace_miami.json`. `bench/real.py` builds this stretch alone from the real outlines; `bench/test_collins.py` tests its rules without a built city.

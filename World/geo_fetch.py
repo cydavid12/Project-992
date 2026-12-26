@@ -276,28 +276,55 @@ def split(nodes, ways, areas):
 
 
 # ---------------------------------------------------------------- Overture Maps (buildings with heights; ODbL)
+def overture_bucket(rel, theme, typ):
+    """Every file of one theme, listed by Overture's own public bucket. Slower than the index: each file's footer then says whether it touches the box."""
+    host = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com"
+
+    def ls(q):
+        out, tok = [], ""
+        while True:
+            t = _open(f"{host}/?list-type=2&{q}" + (f"&continuation-token={urllib.parse.quote(tok, safe='')}" if tok else "")).read().decode()
+            out += re.findall(r"<(?:Key|Prefix)>([^<]+)</", t)
+            m = re.search(r"<NextContinuationToken>([^<]+)<", t)
+            if not m:
+                return out
+            tok = m[1]
+    files = [k for k in ls(f"prefix=release/{rel}/theme={theme}/type={typ}/") if k.endswith(".parquet")]
+    if not files:
+        new = sorted(m[1] for k in ls("prefix=release/&delimiter=/") if (m := re.search(r"release/(\d{4}-\d\d-\d\d\.\d+)/$", k)))[-1]
+        print(f"note: Overture release {rel} is gone, using {new}")
+        files = [k for k in ls(f"prefix=release/{new}/theme={theme}/type={typ}/") if k.endswith(".parquet")]
+    return [f"{host}/{urllib.parse.quote(k)}" for k in files]
+
+
 def overture(theme, typ, bb, columns):
     """Rows of one Overture release whose box meets bb (lon0, lat0, lon1, lat1). Falls back to the newest release."""
     import pyarrow.parquet as pq
     import pyarrow.compute as pc
     rel = SRC["overture"]["release"]
     stac = "https://stac.overturemaps.org"
+    hit = None
     try:
         col = json.load(_open(f"{stac}/{rel}/{theme}/{typ}/collection.json"))
     except OSError:
-        cat = json.load(_open(f"{stac}/catalog.json"))
+        try:
+            cat = json.load(_open(f"{stac}/catalog.json"))
+        except OSError:                                                # the index is out of reach: the public bucket itself lists the same files
+            hit = overture_bucket(rel, theme, typ)
+    if hit is None and "col" not in locals():
         rel = sorted(m[0] for l in cat["links"] if (m := re.search(r"\d{4}-\d\d-\d\d\.\d", l["href"])))[-1]
         print(f"note: Overture release {SRC['overture']['release']} is gone, using {rel}")
         col = json.load(_open(f"{stac}/{rel}/{theme}/{typ}/collection.json"))
-    boxes = col["extent"]["spatial"]["bbox"]
-    items = [l["href"] for l in col["links"] if l["rel"] == "item"]
-    boxes = boxes[1:] if len(boxes) == len(items) + 1 else boxes
-    hit = [u for u, b in zip(items, boxes) if b[0] < bb[2] and b[2] > bb[0] and b[1] < bb[3] and b[3] > bb[1]]
+    if hit is None:
+        boxes = col["extent"]["spatial"]["bbox"]
+        items = [l["href"] for l in col["links"] if l["rel"] == "item"]
+        boxes = boxes[1:] if len(boxes) == len(items) + 1 else boxes
+        hit = [u for u, b in zip(items, boxes) if b[0] < bb[2] and b[2] > bb[0] and b[1] < bb[3] and b[3] > bb[1]]
     rows = []
 
     def one(item):
-        it = json.load(_open(item))
-        url = next(a["href"] for a in it["assets"].values() if a["href"].startswith("https") and "amazonaws" in a["href"])
+        url = item if item.endswith(".parquet") else next(
+            a["href"] for a in json.load(_open(item))["assets"].values() if a["href"].startswith("https") and "amazonaws" in a["href"])
         f = pq.ParquetFile(io.BufferedReader(HttpFile(url), 1 << 20))
         names = [f.schema.column(i).path for i in range(len(f.schema))]
         ix = {k: names.index(f"bbox.{k}") for k in ("xmin", "xmax", "ymin", "ymax")}

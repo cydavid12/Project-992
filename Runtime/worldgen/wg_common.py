@@ -177,6 +177,9 @@ class Mesh:
         return sum(len(p[1]) for l in self.parts.values() for p in l)
 
 
+EXTRA = ("_far", "_body", "_plain")                                        # nodes that stand for others: never drawn together with them
+
+
 def weld(v, f, attrs, tol=1e-4):
     """Merge equal vertices (position and all attributes)."""
     key = np.round(np.concatenate([v / tol] + [a / 1e-3 for a in attrs], 1)).astype(np.int64)
@@ -213,19 +216,24 @@ def write_glb(path, meshes, origin=(0, 0, 0), extras=None):
     for name, m in meshes.items():
         prims = []
         for mat, (v, f, n, uv, uv2, col, c0) in m.joined().items():
-            v, f, (n, uv, uv2, col, c0) = weld(v - np.asarray(origin), f, [n, uv, uv2, col, c0])
+            bare = name.endswith(EXTRA[1:])                                # throws a shadow and nothing else: places, joined wherever two faces meet. A normal is written because Godot would make one per face
+            v, f, q = weld(v - np.asarray(origin), f, [] if bare else [n, uv, uv2, col, c0], 2e-3 if bare else 1e-4)
             if not len(f):
                 continue
+            n, uv, uv2, col, c0 = q or [a[:len(v)] for a in (n, uv, uv2, col, c0)]
             tris += len(f)
             y = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype(np.float32)
-            at = {"POSITION": acc(y(v), "VEC3", 5126, 34962, True), "NORMAL": acc(y(n), "VEC3", 5126, 34962), "TEXCOORD_0": acc(uv.astype(np.float32), "VEC2", 5126, 34962)}
+            at = {"POSITION": acc(y(v), "VEC3", 5126, 34962, True), "NORMAL": acc(y(n), "VEC3", 5126, 34962)}
+            if not bare:
+                at["TEXCOORD_0"] = acc(uv.astype(np.float32), "VEC2", 5126, 34962)
             if np.any(uv2) or np.any(c0):
                 at["TEXCOORD_1"] = acc(uv2.astype(np.float32), "VEC2", 5126, 34962)
             if np.any(c0):
                 at["TEXCOORD_2"] = acc(c0[:, :2].astype(np.float32), "VEC2", 5126, 34962)
                 at["TEXCOORD_3"] = acc(c0[:, 2:].astype(np.float32), "VEC2", 5126, 34962)
-            at["COLOR_0"] = acc((np.clip(col, 0, 1) * 65535 + .5).astype(np.uint16), "VEC4", 5123, 34962)
-            j["accessors"][-1]["normalized"] = True
+            if not bare:
+                at["COLOR_0"] = acc((np.clip(col, 0, 1) * 65535 + .5).astype(np.uint16), "VEC4", 5123, 34962)
+                j["accessors"][-1]["normalized"] = True
             ix = f.astype(np.uint32 if len(v) > 65535 else np.uint16).ravel()
             i = acc(ix, "SCALAR", 5125 if len(v) > 65535 else 5123, 34963)
             if mat not in mats:

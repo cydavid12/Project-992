@@ -62,7 +62,7 @@ func _process(_d: float) -> bool:
 	if o.far != "": var b := v("far"); var f := Vector2(-sin(b[2]), -cos(b[2])) * b[3] * ((t - float(shots[0] if shots.size() else t)) if views.is_empty() else 0.0); ocean.boats = [{"x": b[0] + f.x, "z": b[1] + f.y, "yaw": b[2], "speed": b[3], "length": 9.0, "beam": 2.8, "draught": .5}]      # far=x,z,yaw,speed at the first picture
 	RenderingServer.global_shader_parameter_set("p992_rain", float(o.rain))
 	rig.update(float(Time.get_unix_time_from_datetime_string(o.utc)) + t, float(o.lat), float(o.lon), {"cloud": float(o.cloud), "rain": float(o.rain), "fog": float(o.fog), "humidity": .6, "wetness": 0.0, "snow": 0.0, "snowfall": 0.0, "wind_x": w[0], "wind_z": w[1], "city_glow": 0.0}, dt)
-	ocean.set_state({"time": t, "level": 0.0, "wind": Vector2(w[0], w[1]), "camera": c, "origin_x": 0.0, "origin_y": 0.0, "origin_z": 0.0}); log_h.append(ocean.height_at(c.x - cam.global_basis.z.x * 60, c.z - cam.global_basis.z.z * 60))
+	ocean.set_state({"time": t, "level": 0.0, "wind": Vector2(w[0], w[1]), "camera": c, "sun_dir": rig.sun_dir, "origin_x": 0.0, "origin_y": 0.0, "origin_z": 0.0}); log_h.append(ocean.height_at(c.x - cam.global_basis.z.x * 60, c.z - cam.global_basis.z.z * 60))
 	if o.get("modes", "0") == "1" and t > 2.0 and line.size() < 6 and ocean._gpu.cpu.size() > 0 and (line.is_empty() or line[-1] != ocean._gpu.cpu_t[0]):
 		line.append(ocean._gpu.cpu_t[0])
 		for q in 2: var f := FileAccess.open("%s/%s_modes_%d_%d.f16" % [o.out, o.name, q, line.size()], FileAccess.WRITE); f.store_float(ocean._gpu.cpu_t[q]); f.store_buffer(ocean._gpu.cpu[q].get_data())

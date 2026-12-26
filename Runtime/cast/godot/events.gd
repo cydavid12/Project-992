@@ -147,6 +147,7 @@ func _on_spot(id: String) -> bool:
 func _offer(e: Dictionary) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
 	if _done.has(k): return
+	if _done.size() > 400: for q: String in _done.keys().slice(0, 200): _done.erase(q)      # long past
 	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; var spot: bool = SPOTS.get(ctx.slug, {}).has(e.id) or NEEDS.has(e.id)
@@ -412,7 +413,7 @@ func _hydrant(a: CastActor) -> Vector3:
 func _open_sea(s: Dictionary) -> String:
 	var p := water_near(clampf(float(s.e.distance), 70.0, float(s.most)), float(s.most), 0.42)
 	if not _sees(p): return "no water in view"
-	var out := Vector2(p.x - ctx.x, p.z - ctx.z).normalized(); var turn := out.orthogonal() * float(s.e.side); s.actor = _actor(s, p, yaw_of(Vector3(turn.x, 0, turn.y))); s.spray = {}; return ""
+	var out := Vector2(p.x - ctx.x, p.z - ctx.z).normalized(); var turn := out.orthogonal() * float(s.e.side); s.actor = _actor(s, p, yaw_of(Vector3(turn.x, 0, turn.y))); s.spray = {}; s.actor.add_to_group("wakes"); s.actor.set_meta("wake", [3.0, 3.0, 1.2]); return ""
 
 func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
 	var a: CastActor = s.actor; a.at(s.t); var lift := 0.0
@@ -438,6 +439,7 @@ func _open_boat(s: Dictionary) -> String:
 	s.d = best; s.boats = []; s.p0 = p
 	for k in n:
 		var q := p - best * 38.0 * k + Vector3(-best.z, 0, best.x) * 14.0 * (k % 2); var a := _actor(s, q, yaw_of(best)); s.boats.append([a, q])
+		if float(s.v) > 0.0: a.add_to_group("wakes"); a.set_meta("wake", [float(s.v), float(a.info.box[1][2]) - float(a.info.box[0][2]), float(a.info.box[1][0]) - float(a.info.box[0][0])])      # the sea draws its waves (ocean.gd)
 		if float(s.v) > 0.0: var big: float = absf(a.info.box[0][2]) ; var w := CastFx.cloud({"color": Color(0.86, 0.90, 0.92), "size": 0.9 + big * 0.42, "grow": 3.5, "life": clampf(float(s.v) * 0.7, 3.0, 11.0), "n": 70, "speed": Vector3(0, 0.15, 0.4), "spread": 40.0, "box": Vector3(big * 0.16, 0.05, 0.4), "alpha": 0.5, "reach": 260.0}); a.add_child(w); w.position = Vector3(0, 0.12, float(a.info.box[1][2]) * 0.92); w.emitting = true
 		if s.id == "speedboat" and float(s.v) > 0.0: var plume := CastFx.cloud({"color": Color(0.92, 0.94, 0.95), "size": 1.6, "grow": 2.2, "life": 1.1, "n": 18, "speed": Vector3(0, 7.5, 0.2), "spread": 14.0, "gravity": Vector3(0, -6.0, 0), "alpha": 0.55, "reach": 80.0}); a.add_child(plume); plume.position = Vector3(0, 0.5, float(a.info.box[1][2]) * 0.7); plume.emitting = true ## spray to about 4.7 m, over the wall; the only extra texture is the existing puff
 	if s.get("shore", false): s.boats[0][0].rotation.z = 0.16

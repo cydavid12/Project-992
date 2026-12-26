@@ -7,10 +7,11 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform sampler2D bed;
 layout(set = 0, binding = 1, rgba16f) uniform restrict readonly image2D src;
 layout(set = 0, binding = 2, rgba16f) uniform restrict writeonly image2D dst;
+layout(set = 0, binding = 3) uniform sampler2D open_map;
 layout(push_constant, std430) uniform PC { vec4 rect; vec2 corner; vec2 tide; float level; float dx; int mode; int step; } pc;
 vec2 world(ivec2 p) { return pc.corner + (vec2(p) + .5) * pc.dx; }
 float bed_h(vec2 w) { return textureLod(bed, (w - pc.rect.xy) / pc.rect.zw, 0.0).r - pc.level; }
-float bed_ex(vec2 w) { return textureLod(bed, (w - pc.rect.xy) / pc.rect.zw, 0.0).g; }
+float bed_ex(vec2 w) { return textureLod(open_map, (w - pc.rect.xy) / pc.rect.zw, 0.0).g; }
 bool inside(vec2 w) { vec2 u = (w - pc.rect.xy) / pc.rect.zw; return all(greaterThanEqual(u, vec2(0.0))) && all(lessThanEqual(u, vec2(1.0))); }
 bool land(vec2 w) { return inside(w) && bed_h(w) > -.05; }
 void main() {

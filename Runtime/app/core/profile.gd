@@ -22,10 +22,15 @@ const LABEL := {
 	"mirror": "sea mirror off (night)", "film": "air, blur and film passes off", "upscaler": "temporal upscaler off (plain scaling)", "cut_people": "shadow cut undone: whole people in sun and moon light", "cut_near": "shadow cut undone: all people in lamp light", "cut_lamps": "shadow cut undone: fixed lamps, large atlas", "cut_parts": "shadow cut undone: ground, houses, small parts, distant cars in lamp light",
 	"cut_cars": "shadow cut undone: finest car models", "cut_faint": "shadow cut undone: moon or sun too weak to see", "cut_all": "all shadow cuts undone (as before them)",
 	"cut_dof": "speed cut turned round: no depth of field", "cut_finish": "speed cut turned round: vignette and grain without reading the screen (day)", "cut_glow": "speed cut turned round: glare enlarged simply", "cut_contact": "speed cut turned round: no contact shadows (SSCS)",
-	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer", "cut_speed": "all speed cuts that are on: undone",
+	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer",
+	"cut_split": "speed cut turned round: one sun map a pixel, not two", "cut_sun": "speed cut turned round: a sun without size (hard shadows)", "cut_prepass": "speed cut turned round: no SSAO, no SSR, no depth pre-pass", "cut_clouds": "speed cut turned round: cloud maps over 144 frames",
+	"cut_aniso": "speed cut turned round: anisotropic filter 2x, not 4x", "cut_sunmap": "speed cut turned round: sun map in 16 bits", "cut_sky": "speed cut turned round: sky reflection 128, not 256", "cut_speed": "all speed cuts that are on: undone",
 	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn", "skyline": "far skyline hidden"}
 const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
-const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves"}      # core/speed_plan.gd; on ones are taken off, off ones put on
+const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves",
+	"cut_split": "one_split", "cut_sun": "plain_sun", "cut_prepass": "no_prepass", "cut_clouds": "slow_clouds", "cut_aniso": "less_aniso", "cut_sunmap": "thin_sun", "cut_sky": "small_sky"}      # core/speed_plan.gd; on ones are taken off, off ones put on
+## --switches=new: what has never been measured on a Mac yet, dearest guess first.
+const FRESH := ["cut_prepass", "cut_split", "cut_sun", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky", "cut_contact", "ssao", "ssr", "clouds", "mirror", "probes", "sun_far"]
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
 const COMPILED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
@@ -90,7 +95,7 @@ func _process(_d: float) -> void:
 
 func _run() -> void:
 	limit = main.opt.num("limit", limit); var mac := OS.get_name() == "macOS"
-	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position()
+	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position(); get_window().always_on_top = true      # macOS draws no covered window
 	Mac.ask(Mac.ACTIVITY_BEGIN); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; main.automatic = false
 	dir = main.opt.text("out", OS.get_user_data_dir().path_join("benchmarks/profile-" + Time.get_datetime_string_from_system().replace(":", "").replace("T", "-"))); DirAccess.make_dir_recursive_absolute(dir)
 	var comp: Compositor = main.rig.world_env.compositor
@@ -184,7 +189,7 @@ func _spot(s: Dictionary) -> void:
 	if not out.right_place: printerr("P992 ERROR spot %s should be on %s but is on %s at km %.2f" % [s.id, s.street, where.street, where.km])
 	report.spots.append(out)
 	var want: Array = [] if main.opt.text("profile") == "passes" else LABEL.keys()
-	if main.opt.has("switches"): want = want.filter(func(k: String) -> bool: return k in main.opt.text("switches").split(","))
+	if main.opt.has("switches"): want = want.filter(func(k: String) -> bool: return k in main.opt.text("switches").replace("new", ",".join(FRESH)).split(","))
 	var todo := []; var rows := []
 	for id: String in want:
 		var e := _entries(id)
@@ -308,7 +313,7 @@ func _entries(id: String) -> Array:
 		"glow": return _sets([env], "glow_enabled", false)
 		"probes": return _sets(_probes(), "visible", false)
 		"sun_size":
-			var was: int = Presets.TABLE[main.preset_name].shadow; return [] if _suns().is_empty() else [[func(v: int) -> void: RenderingServer.directional_shadow_atlas_set_size(v, false), null, was / 2, was]]
+			var was: int = Presets.TABLE[main.preset_name].shadow; return [] if _suns().is_empty() else [[func(v: int) -> void: RenderingServer.directional_shadow_atlas_set_size(v, main.speed.thin_sun), null, was / 2, was]]
 		"sun_far":
 			var out := []
 			for l: DirectionalLight3D in _suns():
@@ -328,7 +333,9 @@ func _entries(id: String) -> Array:
 				for k: String in f.sets: if k.ends_with("|s") or k.ends_with("|t"): if f.sets[k].visible: out.append(f.sets[k])
 			return [] if _suns().is_empty() and _lamps().filter(func(q: Light3D) -> bool: return q.shadow_enabled).is_empty() else _sets(out, "visible", false)
 		"cast", "parked", "traffic", "facade_parts", "street_parts": return _sets(nodes(id), "visible", false)
-		"city_shadows": return _sets(nodes("city"), "cast_shadow", off)
+		"city_shadows": 
+			var body := func(q: GeometryInstance3D) -> bool: return q.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # shadow bodies are hidden: without the setting they would be drawn
+			var all := nodes("city"); return _sets(all.filter(body), "visible", false) + _sets(all.filter(func(q: GeometryInstance3D) -> bool: return not body.call(q)), "cast_shadow", off)
 		"small_shadows": return _sets(nodes("street_parts") + nodes("facade_parts"), "cast_shadow", off)
 		"clouds": return [] if not rig.gpu.ready or rig.weather.cover <= 0.0 and rig.weather.ci_cover <= 0.0 else [[rig, "gpu", Cloudless.new(rig.gpu), rig.gpu], [rig.sky_mat, "shader_parameter/has_clouds", 0.0, 1.0], [rig.air, "shade", 0.0, rig.air.shade]]
 		"ocean": var sea := nodes("ocean"); return [] if sea.is_empty() else [[main, "ocean", _still, sea[0]], [sea[0], "visible", false, true]]
@@ -349,7 +356,7 @@ func _entries(id: String) -> Array:
 			var out := []
 			for k: String in SPEED: out.append_array(_sets([main.speed], SPEED[k], false))
 			return out
-		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
+		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves", "cut_split", "cut_sun", "cut_prepass", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
 		"brighter": return _sets([rig], "ev_bias", rig.ev_bias + 1.5)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
 		"skyline": var far := main.get_node_or_null("Skyline"); return [] if far == null else _sets([far], "visible", false)
@@ -372,6 +379,13 @@ func _memory() -> Dictionary:
 			if owner[r] == 1: own += by[part][r]
 		out[part] = {"used": snappedf(all / 1048576.0, 0.1), "only_here": snappedf(own / 1048576.0, 0.1)}
 	for q: Array in [["textures", RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED], ["buffers", RenderingServer.RENDERING_INFO_BUFFER_MEM_USED], ["all", RenderingServer.RENDERING_INFO_VIDEO_MEM_USED]]: out[q[0]] = snappedf(RenderingServer.get_rendering_info(q[1]) / 1048576.0, 0.1)
+	var size := {}; var whose := {}
+	for part: String in by: for q: Variant in by[part]: size[q] = by[part][q]; whose[q] = part if owner[q] == 1 else "shared"
+	var all := size.keys(); all.sort_custom(func(a: Variant, b: Variant) -> bool: return size[a] > size[b]); var counted := 0.0; for q: Variant in all: counted += size[q]
+	out.largest = all.slice(0, 25).map(func(q: Resource) -> Array: return [snappedf(size[q] / 1048576.0, 0.1), whose[q], "%s %s" % [q.resource_path.get_file() if q.resource_path != "" else q.get_class(), "%d x %d" % [q.call("get_width"), q.call("get_height")] if q.has_method("get_width") else ""]])
+	# What no part owns: screen buffers, shadow maps, probes, sky, sea simulation, and what is loaded but not placed. Then what the driver holds beyond textures
+	# and buffers: heaps with free room (they come in blocks of 128 MB), Apple's upscaler, staging.
+	out.engine_own = snappedf(out.textures + out.buffers - counted / 1048576.0, 0.1); out.driver_extra = snappedf(out.all - out.textures - out.buffers, 0.1); out.tiles_may_use = snappedf(minf(main.tiles.room(), 99999.0), 0.1)
 	_tex_of.clear()          # it holds the textures of tiles that are gone
 	return out
 
@@ -514,4 +528,6 @@ static func markdown(r: Dictionary) -> String:
 		var mem := PackedStringArray()
 		for p: String in s.memory_mb: if s.memory_mb[p] is Dictionary: mem.append("%s %.0f (%.0f only there)" % [p.replace("_", " "), s.memory_mb[p].used, s.memory_mb[p].only_here])
 		o.append_array(["Graphics memory of the parts in MB, counted from their meshes and textures: " + ", ".join(mem) + ".", ""])
+		var y: Dictionary = s.memory_mb
+		if y.has("largest"): o.append_array(["Textures %.0f, buffers %.0f; of these %.0f belong to no part (screen buffers, shadows, probes, sky, sea, spare). The driver holds %.0f more (heap room, upscaler, staging). Largest: %s." % [y.textures, y.buffers, y.engine_own, y.driver_extra, ", ".join(y.largest.slice(0, 12).map(func(q: Array) -> String: return "%s: %s, %.0f" % [q[1], q[2].strip_edges(), q[0]]))], ""])
 	return "\n".join(o)
