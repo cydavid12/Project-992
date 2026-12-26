@@ -10,14 +10,6 @@ uniform float dry = .12; uniform float through = .55; uniform float rough = .6; 
 instance uniform float shade_far = 0.; instance uniform float field_q = 0.;       // the detail factor of the plant's own field (0: nature_lod)
 uniform int bake = 0;                     // for impostors: 1 colour, 2 normal, 3 occlusion, 4 and 5 light through the crown (CUSTOM1)
 varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open; varying flat vec2 v_mean;
-#ifdef N_CORE
-// The closed inside of a crown (plants.py core): the same shoots painted on its faces, two layers and darkness behind them. No hole, no discard: the depth pass reads no texture.
-uniform float cell_m = .48; varying vec3 v_at; varying vec3 v_side;
-vec4 shoot(vec2 q, vec2 gx, vec2 gy, float salt) {
-	vec2 i = floor(q), f = fract(q); float r = n_hash(i + salt); if (r > .5) f = vec2(1. - f.x, f.y); if (fract(r * 7.) > .5) f = f.yx; if (fract(r * 13.) > .5) f.y = 1. - f.y; float k = floor(fract(r * 29.) * 3.);
-	return textureGrad(tex_a, (vec2(mod(k, 2.), floor(k * .5)) + clamp(f, .01, .99)) * .5, gx * .5, gy * .5);
-}
-#endif
       // v_mean: thinness and shade of the whole atlas, for leaves beyond p992_plain
 
 void vertex() {
@@ -31,9 +23,6 @@ void vertex() {
 	v_open = vec4(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * CUSTOM1.xyz / length(MODEL_MATRIX[1].xyz), CUSTOM1.w);
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
 	v_up = VERTEX.y / height; v_soft = NORMAL;
-#ifdef N_CORE
-	v_at = VERTEX / cell_m; v_side = NORMAL;
-#endif
 	if (bake == 0) { w += n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc); VERTEX = n_local(MODEL_MATRIX, w); }
 	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { w += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = n_local(MODEL_MATRIX, w); }
 	if (f == 0.) VERTEX = vec3(0.);
@@ -45,11 +34,6 @@ void fragment() {
 	if (bake == 0 && n_hidden(v_fade, FRAGCOORD.xy)) discard;
 #endif
 	vec3 c; float thin = 1., ao = COLOR.g; vec3 n = normalize(NORMAL);
-#ifdef N_CORE
-	vec3 an = abs(v_side); vec2 q = an.y > max(an.x, an.z) * 1.2 ? v_at.xz : an.x > an.z ? v_at.zy : v_at.xy, gx = dFdx(q), gy = dFdy(q); if (max(dot(gx, gx), dot(gy, gy)) > .25) { gx = vec2(.05, 0.); gy = vec2(0., .05); }
-	vec4 a = shoot(q, gx, gy, 0.), b = shoot(q * 1.13 + vec2(.5, .43), gx, gy, 17.); float on_a = smoothstep(.35, .6, a.a), on_b = smoothstep(.35, .6, b.a); c = mix(mix(b.rgb * .30, b.rgb * .62, on_b), a.rgb, on_a) * mix(.68, 1.08, COLOR.r); ao *= mix(.55, 1., on_a);
-	n = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(v_soft, 0.)).xyz + (vec3(a.g, b.g, a.r) - .3) * .5); thin = on_a * .8;
-#else
 	if (card) {
 		vec4 a = texture(tex_a, UV, -1.); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));
 		if (bake > 0) { if (a.a < .4) discard; }
@@ -65,7 +49,6 @@ void fragment() {
 		float fib = sin(UV.x * 60. + r * 20.) * .5 + .5; c *= .90 + .14 * fib; c = mix(c, c * 1.25 + .02, smoothstep(.10, .0, abs(UV.x - .5)));
 		c = mix(c, col_dry * (.7 + .6 * r), smoothstep(1. - dry * (.4 + 1.6 * r), 1.02, UV.y) * .9); ao *= mix(1., .8, smoothstep(.3, 0., UV.y));
 	}
-#endif
 	float dead = v_inst.y; c = mix(c, vec3(dot(c, vec3(.45, .5, .05))) * vec3(1.35, 1.08, .62), clamp(dead * 1.3 - .3 + (COLOR.r - .5) * .4, 0., .85) * step(.001, dead));
 	c *= 1.35;          // the ramps and atlases hold colours as photographs show whole crowns, shade included; a single leaf in the sun reflects more
 	c *= mix(vec3(.88, .95, .90), vec3(1.13, 1.05, .98), v_inst.x);

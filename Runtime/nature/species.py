@@ -8,7 +8,6 @@ def ramp(old, mid, new, **p): return dict(shader="leaf", p=dict(card=False, col_
 TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .45, "liveoak": .35, "ficus": .3, "olive": .25, "maquis": .25, "bougain": .7}
 ROUGH = {"ficus": .48, "lemon": .48, "liveoak": .52, "seagrape": .48, "bougain": .75}
 M = {f"twig.{t}": dict(shader="leaf", t=dict(tex_a=f"twig_{t}_a", tex_n=f"twig_{t}_n"), p=dict(card=True, through=TW.get(t, .55), rough=ROUGH.get(t, .62))) for t in json.load(open(f"{C}/twigs/twigs.json"))}
-M.update({f"twig.core_{t}": dict(shader="core", t=M[f"twig.{t}"]["t"], p=dict(card=True, cell_m=json.load(open(f"{C}/twigs/twigs.json"))[t]["m"] * 1.15, through=M[f"twig.{t}"]["p"]["through"] * .5, rough=M[f"twig.{t}"]["p"]["rough"])) for t in ("liveoak", "seagrape", "bougain") if f"twig.{t}" in M})
 M.update({f"bark.{k}": dict(shader="bark", t=dict(tex_a=f"bark_{k}", tex_n=f"bark_{k}_n"), p=dict(tile=v, moss={"oak": .5, "spruce": .3}.get(k, 0.), ring={"palm_ring": .34, "palm_royal": .22}.get(k, 0.))) for k, v in json.load(open(f"{C}/tex/bark_scale.json")).items()})
 plain = lambda c: dict(shader="bark", p=dict(plain=True, tint="#" + c))
 M.update({"leaf.palm_coconut": ramp("77692f", "566a30", "7f9a45", dry=.14, rough=.42, through=.5), "leaf.palm_royal": ramp("5a5a2a", "4b6130", "64803f", dry=.08, rough=.45, through=.45), "leaf.palm_date": ramp("6a6c4c", "667052", "7d8a66", dry=.10, rough=.5, through=.3),
