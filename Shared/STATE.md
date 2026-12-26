@@ -680,3 +680,11 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 06:35 UTC
 - **Owner:** quality of what they see, no lag, and "the events features weather environment and all those things to be added and working". Runtime/FEATURES.csv: 467 rows, 392 open, 52 built. `events` audits the Miami rows and makes every event play with a test (events_play.gd).
 - **Order of the next free places:** weather, skyshow, laps (weather over the year, no two laps alike), holiday, reflect, water, rooms. Never more than ten at once.
+
+### 26 Dec 2026, 07:55 UTC
+- Usage limit 06:55 to 07:40 UTC and a restart of the machine; nothing lost. All ten night workers were resumed at 07:50 with deadlines: cars and stutter 09:00; wynwood, collins, pavement 09:15 (the city is built with them); clouds, grime, shops 09:30; events, people 09:45.
+- **Tiles are finished in the main checkout** (1,059, built from 24ab2b4-time code with the old drive); now `/tmp/x/run_pack.sh` packs them (log `cache/log/pack.log`): it proves tonight's pack code and gives the first pictures of the city.
+- **Plan for the morning:** 09:45 merge everything READY, test (run, lap, steady, soak, first start, desktop), push, order **Round 5 (FINAL)** for the Mac at about 10:15 UTC; the build there takes 60 to 80 minutes.
+- Mac: no push since round 3 (c5b3227). Round 4 has probably not been started by the owner.
+- Disk: worktrees of merged jobs removed (branches stay). The shared road graph lies in `/home/user/share/director`, bays in `/home/user/share/worldgen_miami`.
+- A background command may run two hours at most here: long builds in steps.
