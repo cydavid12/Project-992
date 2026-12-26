@@ -56,7 +56,7 @@ void vertex() {
 		if (mood == 11) share *= 0.12;          // a building site
 		if (layer < 8.5 || layer > 11.5) lit = vec4(smoothstep(0.0, 0.12, share), smoothstep(0.08, 0.32, share), smoothstep(0.26, 0.55, share), smoothstep(0.48, 0.85, share)) * smoothstep(0.02, 0.5, night);
 		if (mood > 0 && mood < 7) crown = vec4(GELS[mood - 1], 1.0);
-		else if (mood == 7) crown = vec4(1.0, 0.70, 0.40, -0.65); else if (mood == 8) crown = vec4(0.72, 0.86, 1.0, -1.0);
+		else if (mood == 7) crown = vec4(1.0, 0.66, 0.34, -0.38); else if (mood == 8) crown = vec4(0.72, 0.86, 1.0, -1.0);
 		else if (mood == 9) crown = vec4(pow(wheel(p992_time / 180.0), vec3(1.9)), -0.75); else if (mood == 12) crown = vec4(pow(wheel(p992_time / 240.0 + 0.1), vec3(1.7)), -0.32); else if (mood == 10) crown = vec4(0.10, 0.35, 1.0, 3.0);
 		crown.a *= smoothstep(0.2, 0.7, night);
 		// Houses opposite, in eight directions from north clockwise, as angles above the horizon.
@@ -82,7 +82,7 @@ void fragment() {
 		float dark = (smoothstep(-up, up, over - belt) - smoothstep(-up, up, over - belt - 4.0)) * 0.6, rim = layer < 7.5 || layer > 11.5 ? smoothstep(-up, up, over - kind.y + 1.3) : 0.0;
 		wall = mix(mix(wall, vec3(0.085), dark), 0.60 * paint, rim); g *= (1.0 - dark) * (1.0 - rim);
 		// Tower glass is coated: it throws back a sixth of the sky, tinted, and lets little out. Colour and metal are chosen so that the mean of wall and glass comes out right.
-		vec3 sheen = coat * g;
+		vec3 sheen = coat * g * mix(1.0, 0.35, night);      // eyes used to the dark see a night sky in the glass too bright and too blue
 		ALBEDO = wall * mix(1.0, 0.78, p992_wetness * (1.0 - g)) + sheen; METALLIC = dot(sheen, vec3(0.34)) / max(dot(ALBEDO, vec3(0.34)), 1e-3);
 		ROUGHNESS = mix(0.85, 0.16, g); AO = open_sky.x; AO_LIGHT_AFFECT = 0.0;
 		// After dark: rooms by floor and flat, the lamps of the street on the lowest floors, light on the crown.

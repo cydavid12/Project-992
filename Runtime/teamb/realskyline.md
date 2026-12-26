@@ -17,7 +17,7 @@ MacArthur: halls at the foot, Marquis, Casa Bella, Melody, 900 Biscayne, Ten Mus
 
 | cost | before | after |
 | --- | --- | --- |
-| far triangles | 81,926 | 93,530 (limit 120,000) |
+| far triangles | 81,926 | 93,554 (limit 120,000) |
 | draws | 5 | 5 |
 | texture reads a pixel | 1 by day, 2 after dark | the same |
 | memory | about 15 MB | about 17 MB |

@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = json.load(open(os.path.join(HERE, "known.json")))
 CURTAIN, FINS, SLABS, STACKS, STUCCO, WAVE, RIBBON, PRECAST, GARAGE, PLANT, WHITE, LEAVES, GLASSY, FRAMES = range(14)
 # wall paint, times the picture's own colour
-W, C, SAND, TAN, PEACH, GREY, SLATE, ROSE, YELLOW, BARE, COPPER, GREEN = ((1.16, 1.18, 1.20), (1.10, 1.06, .98), (.98, .89, .77), (.80, .70, .58), (1.06, .85, .74), (.78, .82, .87), (.46, .49, .54), (.86, .77, .73), (1.20, 1.02, .66), (.62, .60, .57), (.80, .50, .32), (.34, .62, .52))
+W, C, SAND, TAN, PEACH, GREY, SLATE, ROSE, YELLOW, BARE, COPPER, GREEN = ((1.16, 1.18, 1.20), (1.10, 1.06, .98), (.98, .89, .77), (.80, .70, .58), (1.06, .85, .74), (.78, .82, .87), (.46, .49, .54), (.86, .77, .73), (1.20, 1.02, .66), (.62, .60, .57), (.62, .45, .34), (.34, .62, .52))
 # glass, see COATS in facade.gdshader
 STEEL, SEA, BRONZE, BLUE, TEAL, SILVER, ROSEGOLD, BLACK = range(8)
 # after dark: 0 rooms only, 1 warm crown, 2 white crown, 3 blue, 4 magenta, 5 teal, 6 amber, 7 whole house warm, 8 whole house white, 9 whole house in slowly changing colours, 10 moving light from foot to crown, 11 building site, 12 arena
@@ -235,7 +235,7 @@ KNOWN = {
     468023480: (plain, None, GLASSY, W, BLUE, 0),
     435238579: (plain, None, STACKS, PEACH, SEA, 0), 435234049: (plain, None, STACKS, SAND, SEA, 0),
     255191962: (plain, 198.0, SLABS, W, BLUE, 2), 435730634: (plain, 198.0, SLABS, W, STEEL, 2),
-    1099368834: (plain, 198.0, FINS, W, TEAL, 0),
+    1099368834: (plain, 198.0, FINS, W, SEA, 0),
     954741754: (waist, 198.0, GLASSY, GREY, SILVER, 0),
     6: (plain, 198.0, FRAMES, COPPER, ROSEGOLD, 11),
     1201845149: (plain, 213.0, GLASSY, SLATE, BLACK, 4),

@@ -49,7 +49,7 @@ class Near:
         if layer == K.WHITE or b - a < 3.0:
             self.solid(p, a, b, PAINT, self.white()); return
         fh = 4.0 if layer in (K.CURTAIN, K.FINS, K.RIBBON, K.PRECAST) else 3.2; deep = 1.45 if layer in (K.SLABS, K.WAVE, K.GLASSY) and b - a > 6 else 0.0
-        q = p.simplify(.35 if deep else .1); q = K.less(q, deep) if deep else q; ring = K.ccw(q); g = min(5.6, b - a) if ground and b > 7 else 0.0; n = max(1, int(round((b - a - g) / fh))) if b - a - g > 2 else 0
+        q = p.simplify(.35 if deep else .1); q = K.less(q, deep) if deep else q; ring = K.ccw(q); g = min(5.6, b - a) if ground and b > 3 else 0.0; n = max(1, int(round((b - a - g) / fh))) if b - a - g > 2 else 0
         H = House(self.kit, self.local(ring), a, g, (b - a - g) / max(n, 1), n, b, *self.sides(ring), None); H.roof = b
         if n: self.face(H, layer, deep)
         col = self.white(); self.S.m.lod = (0, 3); roof = kind(lin("#8f8d88"), ROOF); self.kit.lid(H.ring, b, roof)
@@ -75,7 +75,7 @@ class Near:
                 H.balconies(c, 0, c.L, zs, f, white, 1, [.62, .80, .82], wrap=True, th=.34 if layer != K.GLASSY else .24, step=6.0 if layer == K.WAVE else None)
                 if layer != K.WAVE and lv != 2 and c.L > 10: k.m.lod = NEAR; [k.block(c, x - .09, x + .09, float(zs[0]), H.top, 0.0, D - .03, kind(white, PAINT), "fe") for x in np.linspace(0, c.L, max(2, int(round(c.L / (9.0 if layer == K.SLABS else 17.0)))) + 1)[1:-1]]
             elif layer in (K.CURTAIN, K.FINS):
-                H.wall(c, 0, c.L, g0, H.top, row(bw, fh, rec=.05 if layer == K.CURTAIN else .14, n=1 if layer == K.CURTAIN else 2, mull=.06, sp=.26, F=F, rough=.04, frame=fr, use=1, second=[v * .5 for v in F]), met, u)
+                H.wall(c, 0, c.L, g0, H.top, row(bw, fh, rec=.05 if layer == K.CURTAIN else .14, n=1 if layer == K.CURTAIN else 2, lo=0.0, hi=fh, streak=.12, mull=.06, sp=.26, F=F, rough=.04, frame=fr, use=1, second=[v * .5 for v in F]), met, u)
                 if layer == K.FINS and lv != 2 and c.L > 3: k.m.lod = NEAR; [k.block(c, x - .22, x + .22, g0, H.top, 0.0, .42, kind(white, PAINT), "fe") for x in np.clip(np.arange(nb + 1) * bw, .22, c.L - .22)]; k.m.lod = (1, 1); [k.block(c, x - .22, x + .22, g0, H.top, 0.0, .42, kind(white, PAINT), "f") for x in np.clip(np.arange(nb + 1) * bw, .22, c.L - .22)]
             elif layer == K.RIBBON: H.wall(c, 0, c.L, g0, H.top, row(bw, fh, a=0.0, b=1.0, lo=1.7, hi=fh - .28, rec=.32, n=3, mull=.05, F=F, frame=fr, use=1, streak=.4), white, u)
             elif layer == K.PRECAST: H.wall(c, 0, c.L, g0, H.top, row(bw, fh, a=.2, b=.8, lo=1.0, hi=3.2, rec=.45, n=1, F=F, frame=fr, use=1, panel=(2.0, fh / 3), streak=.6, speck=.1), self.white(.46), u)
