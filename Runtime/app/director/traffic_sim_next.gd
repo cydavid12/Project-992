@@ -47,6 +47,7 @@ var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
 var latq0 := PackedFloat32Array()
+var drawn_at := -1.0                     # set by porsche.gd, not used here yet: see traffic_sim.gd
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_old := PackedInt32Array()         # lane being left
@@ -2267,3 +2268,11 @@ func _at(i: int, o: float) -> Vector3:
 func lateral(i: int) -> float:
 	var x := latq[i]
 	return 0.0 if x >= 1.0 else lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
+
+
+## How fast it moves over compared with how fast it goes on (+ right), while it changes lanes.
+func moves_over(i: int) -> float:
+	var x := latq[i]
+	if x >= 1.0 or v[i] < 0.3:
+		return 0.0
+	return -lat0[i] * 30.0 * x * x * (1.0 - x) * (1.0 - x) * minf(1.0, v[i] / 6.5) / latT[i] / v[i]

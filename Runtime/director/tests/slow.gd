@@ -1,7 +1,7 @@
 extends SceneTree
 ## A Mac that needs 0.14 s for each picture while the app hands over at most 0.1 s (core/pace.gd): the road must never be wiped clean, and the sky's clock keeps up. And a drive that
 ## begins on a road too short to change lane stands in the lane its next turn leaves from.
-##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/slow.gd        about 40 s
+##   godot --headless --path Runtime/app --script <repo>/Runtime/director/tests/slow.gd        about three minutes
 const World := preload("res://director/world_director.gd")
 var bad := 0
 func ok(good: bool, what: String) -> void:
@@ -35,4 +35,20 @@ func _init() -> void:
 		st.edge = e; st.path_i = i; st.s = 6.0; D.resume(st); short += 1; var turn: int = D.plan.get(Vector2i(e, D.path[(i + 1) % D.path.size()]), -1)
 		if turn >= 0 and D.sim.lane_of(0) != D.graph.conn_from[turn]: wrong += 1
 	ok(short > 0 and wrong == 0, "%d short roads of the drive, begun in the wrong lane on %d" % [short, wrong])
+	_over()
 	print("P992 slow: %d failed" % bad); quit(1 if bad else 0)
+
+## Changing lanes at 60 pictures a second: no step sideways beyond what the lane change itself is (at most about 1.5 m/s), and the Porsche points where it goes.
+func _over() -> void:
+	var D := _start(float(Time.get_unix_time_from_datetime_string("2026-12-23T17:00:00"))); var S = D.sim; var was := {}; var worst := {true: 0.0, false: 0.0}; var changes := 0; var slip := 0.0; var on := false
+	for n in 36000:
+		var f: Dictionary = D.frame(1.0 / 60.0, false)
+		for i in range(0, 128):
+			if S.on[i] != 1 or S.far[i] == 1 or S.latq0[i] >= 1.0 or S.latq0[i] > S.latq[i] or S.park[i] > 0.0 or S.leave[i] > 0.0: was.erase(i); continue
+			var p: Vector3 = f.car.pose.origin if i == 0 else f.traffic.filter(func(t: Dictionary) -> bool: return t.id == i)[0].pose.origin; var h := Vector2(S.g.dir(S.lane_of(i), S.s_of(i)))
+			if was.has(i):
+				var d := Vector2(p.x - was[i].x, p.z - was[i].z); worst[i == 0] = maxf(worst[i == 0], absf(d.cross(h)) * 60.0)
+				if i == 0 and d.length() > 0.01: var fwd := Vector2(-f.car.pose.basis.z.x, -f.car.pose.basis.z.z).normalized(); slip = maxf(slip, absf(rad_to_deg(d.angle_to(fwd))))
+			was[i] = p
+		if (S.latq[0] < 1.0) != on: on = not on; changes += int(on)
+	ok(changes > 0 and worst[true] < 2.2 and worst[false] < 2.6, "%d lane changes of the Porsche: sideways at most %.1f m/s, others %.1f" % [changes, worst[true], worst[false]]); ok(slip < 4.0, "the Porsche's rear axle rolls where it points, at most %.1f degrees off" % slip)
