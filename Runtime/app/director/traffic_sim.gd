@@ -1676,6 +1676,11 @@ func _populate() -> void:
 		var xy := Vector2(q.x, q.z)
 		var r := xy.distance_to(at)
 		far[i] = 1 if r > 140.0 else 0
+		if still[0] > 180.0 and still[i] > 150.0 and lane_of(i) >= g.nl:      # last resort against a knot nobody gets out of: longer than any red light, and it stands in the junction. Better one car gone in sight than a street shut for good
+			stat["cleared"] = stat.get("cleared", 0) + 1
+			remove(i)
+			count -= 1
+			continue
 		if r < 60.0:
 			continue
 		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)
