@@ -18,6 +18,7 @@ from shapely.strtree import STRtree
 import wg_common as C
 import wg_bridge
 import wg_decks
+import wg_paint
 import wg_net as N
 
 sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
@@ -844,7 +845,7 @@ class Ground:
         M = {"white": (.78, .78, .74), "yellow": (.80, .52, .06), "dash": None, "lane_w": .12, "solid_before_stop": 22.0, "stop_w": .55, "centre": "double_yellow", "centre_wide": "double_yellow",
              "edge": ["trunk", "motorway", "trunk_link", "motorway_link"], "edge_names": ["5th Street"], "edge_left": "yellow", "no_centre": [], "cross_bar": .6, "cross_gap": .6, "cross_len": 3.0, **self.D.get("marks", {})}
         W, Y = tuple(M["white"]), tuple(M["yellow"])
-        R = []
+        R, firm, dashes = [], [], []                            # stop lines and the like; edge and centre lines; lane borders
         arm = {}
         inner = {i for j in self.juncs for i in j["inner"]} if M.get("clear_junctions") else ()      # no lane lines on the short pieces inside a crossing
         for j in self.juncs:
@@ -901,21 +902,21 @@ class Ground:
                                 if k == 0 and s0 < g and (d == -1):
                                     R += [(q, W, .15, l) for q in self.line(l, e, s0, min(g, s1), M["lane_w"])]
                                     s0 = min(g, s1)
-                        R += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
+                        dashes += [(q, W, .15, l) for q in self.line(l, e, s0, s1, M["lane_w"], dash=dash)]
                     elif d == -d2:
                         c = "none" if l.kind in M["no_centre"] else M["centre_wide" if len(ln) > 2 else "centre"]
                         if c == "double_yellow":
                             for o in (-.13, .13):
-                                R += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
+                                firm += [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1)]
                         elif c != "none":                        # one line: "solid_white", "dash_white", "solid_yellow"
-                            R += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
+                            firm += [(q, Y if "yellow" in c else W, .15, l) for q in self.line(l, e, x0, x1, .15, dash=(5.0, 10.0) if "dash" in c else None)]
                     else:
                         o = .13 if d2 == 0 else -.13
-                        R += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
+                        firm += [(q, Y, .2, l) for q in self.line(l, e - o, x0, x1)] + [(q, Y, .2, l) for q in self.line(l, e + o, x0, x1, dash=(3.0, 9.0))]
                 if l.kind in M["edge"] or l.name in M["edge_names"] or steady.flag(self.D["slug"], l, "edge_lines"):
                     eu = np.full(len(l.s), ln[0][0] - ln[0][1] / 2)
-                    R += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
-                    R += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
+                    firm += [(q, Y if l.oneway and M["edge_left"] == "yellow" else W, .15, l) for q in self.line(l, eu + .05, x0, x1, .15)]
+                    firm += [(q, W, .15, l) for q in self.line(l, ln[-1][0] + ln[-1][1] / 2 - .05, x0, x1, .15)]
                 for u, st in p.get("lines", ()):                 # measured extra lines, for example a cycle track (rt/streets)
                     R += [(q, Y if st.startswith("yellow") else W, .25, l) for q in self.line(l, u, x0, x1, dash=(.9, 3.6) if st.endswith("dash") else (2.7, 3.66) if st.endswith("bike") else None)]
                 for side, on in ((-1, p["pr"] if rev else p["pl"]), (1, p["pl"] if rev else p["pr"])):
@@ -930,7 +931,11 @@ class Ground:
                                 pos = l.at(q + 3.35, e + side * 1.12)
                                 self.bays.append({"xy": pos.round(2).tolist(), "yaw": round(float(math.atan2(*(-l.heading(q) * np.array([1, -1]) * (1 if (l.oneway or side > 0) else -1)))), 4), "link": l.id})
             street_paint.along(self, R, l, lo, hi, W)            # rt/streets: cycle tracks, survey marks
-            R += self._across(l, lo, hi, dash, W, Y)
+            for q in self._across(l, lo, hi, dash, W, Y):
+                (firm if q[1] == Y else dashes).append(q)
+        kept = wg_paint.clear(self, firm, dashes)               # no line runs over the lanes of a road that parts or joins
+        self.solid = [q[:4] for q in kept if q[4]]
+        R += [q[:4] for q in kept]
         for l, s, w in self.cross:                               # ladder crossings
             u0, u1 = float(np.interp(s, l.s, l.ul)) + .5, float(np.interp(s, l.s, l.ur)) - .5
             n = max(2, int(round((u1 - u0) / (M["cross_bar"] + M["cross_gap"]))))
