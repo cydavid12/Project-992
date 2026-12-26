@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `rooftops`, worktree /home/user/wt/rooftops, branch fin/rooftops. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Roof line of all houses the camera sees: machinery, tanks, stairs, aerials, parapets, pool decks, cranes and building sites, window cleaning cradles. Levels, few draws. Own new folder Runtime/rooftops with loader.

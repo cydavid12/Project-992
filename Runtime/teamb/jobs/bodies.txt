@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `bodies`, worktree /home/user/wt/bodies, branch fin/bodies. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+How other cars move: pitch on braking, roll in curves, wheels that turn and steer right, settling at stops, speed bumps, tyre contact. In the drawing side of traffic, not the simulation.

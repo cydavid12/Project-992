@@ -30,14 +30,15 @@ func count() -> int:
 ## quad: metres, yaw: radians around Y (same sign as Node3D), wide: 0..1, kind: 0 blob / 1 car, frac: body width and length over the quad.
 func put(at: Vector3, quad: Vector2, yaw: float, wide: float, kind: float, frac: Vector2) -> void:
 	var b := Basis(Vector3.UP, yaw); var x := b.x * quad.x; var y := b.y; var z := b.z * quad.y
-	_rows.append_array([x.x, x.y, x.z, at.x, y.x, y.y, y.z, at.y, z.x, z.y, z.z, at.z, clampf(wide, 0.0, 1.0), kind, frac.x, frac.y])
+	_rows.append_array([x.x, y.x, z.x, at.x, x.y, y.y, z.y, at.y, x.z, y.z, z.z, at.z,      # row by row, as a MultiMesh wants it
+		 clampf(wide, 0.0, 1.0), kind, frac.x, frac.y])
 
 func close() -> void:
 	var mm := multimesh
 	var n := count()
 	visible = n > 0
 	if n == 0: return
-	if mm.instance_count < n or mm.instance_count > n * 3 + 8: mm.instance_count = n + 4
+	if mm.instance_count < n or mm.instance_count > n * 3 + 64: mm.instance_count = n + n / 4 + 16   # with room: every new count is a new buffer on the graphics chip
 	var q := _rows.duplicate()
 	q.resize(mm.instance_count * 16)
 	mm.buffer = q
