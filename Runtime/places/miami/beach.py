@@ -200,6 +200,20 @@ def ribbon(m, h, w, lod, rk):
             w.box(m, "trim", np.array([0, L - .03]), np.array([.03, L]), v0 + a, v0 + b, 0, .045, fr, "flr")
 
 
+def attic(m, w, L, a, b, fr, tc, c0, rk, lod):
+    """Strip windows of 2.6 m, almost flush, and a flat rib beside each."""
+    n = max(1, int((L - 1.0) // 4.2))
+    c = (np.arange(n) + .5) * L / n
+    u0, u1 = c - 1.3, c + 1.3
+    m.quads("pane", w.rect(u0, u1, a, b, .012), uv=np.array([[.7, a], [3.3, a], [3.3, b], [.7, b]]), uv2=(4.0, 2.6), col=np.c_[np.tile(srgb("e9e4d8"), (n, 1)), rk.random(n)], c0=np.c_[np.floor(rk.random(n) * 997), np.full(n, 1.0), np.full(n, 4.2), rk.random(n)])
+    for v in (a - .04, b - .02):
+        w.box(m, "trim", u0 - .04, u1 + .04, v, v + .06, 0, .05, fr, "flrtb")
+    if lod == 0:
+        x = np.concatenate([u0 - .04, u1 - .02, c - .02])
+        w.box(m, "trim", x, x + .06, a, b, 0, .045, fr, "flr")
+        w.box(m, "wall", (c[1:] + c[:-1]) / 2 - .12, (c[1:] + c[:-1]) / 2 + .12, 0, b + .3, 0, .07, tc, "flr", c0=c0) if n > 1 else None
+
+
 def balconies(m, h, w, rows, lod, wc, tc, ac, c0):
     """Shallow balconies with a rounded-off solid front and a rail, one pair of windows wide, the same bays on every upper floor."""
     for f, a, b, n, cw, hw, kind, v0, fh in rows:
@@ -255,6 +269,8 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
             rail(m, w, top)
     if not rows and curve and L > .45:
         ribbon(m, h, w, lod, rk)
+    if h.z_min and not h.n and L > 5 and top - h.par > 1.9:              # a low set-back floor without storeys: strip windows between ribs, or it is one long blank box
+        attic(m, w, L, .62, min(top - h.par - .4, 1.95), np.array([*h.frame, .3]), tc, c0, rk, lod)
     up = [r for r in rows if r[0] > 0 or h.z_min]
     st = h.st
     if h.style == "condo":
