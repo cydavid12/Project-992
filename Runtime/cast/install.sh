@@ -7,7 +7,7 @@ command -v rsync >/dev/null || apt-get install -y -qq rsync >/dev/null
 new() { for f in "${@:2}"; do [ "$1" -nt "$f" ] || return 0; done; return 1; }; export -f new           # true if $1 is missing or older than a source
 # People and dogs: fetched once (2.9 GB pass through, 0.4 GB stay), dressed and set in motion here
 rm -f $C/raw/people_{summer,autumn,winter}.p9ca $A/assets/people_{summer,autumn,winter}.res
-if new $C/raw/people_folk.p9ca $X/folk{,_dog,_move,_skin,_read}.py $X/folk_files.txt; then
+if new $C/raw/people_folk.p9ca $X/folk{,_acts,_dog,_move,_skin,_read}.py $X/acts.py $X/folk_files.txt; then
   python3 $X/folk_fetch.py > cache/log/folk_fetch.log 2>&1 && P992_JOBS=${P992_JOBS:-4} python3 $X/folk.py > cache/log/folk.log 2>&1 || echo "FAILED people: cache/log/folk_fetch.log, cache/log/folk.log (run this again: it goes on where it stopped)"; fi
 if [ ! -f $C/craft/craft_water.py ]; then git fetch -q origin lib/craft; for f in core rail water; do git show FETCH_HEAD:World/craft_$f.py > $C/craft/craft_$f.py; done; fi      # trains and boats: finished parts of lib/craft
 one() { n=$1; z=$C/cap/$n.npz; r=$C/raw/$n.p9ca

@@ -37,7 +37,8 @@ def main():
         os.environ["P992_MURAL_TEX"] = out
         load().generate()
     elif os.path.abspath(CACHE) != os.path.abspath(dst):
-        shutil.copyfile(CACHE, dst)
+        if not (os.path.exists(dst) and os.path.samefile(CACHE, dst)):                # a hard link made by a cache that shares files
+            shutil.copyfile(CACHE, dst + ".part"); os.replace(dst + ".part", dst)     # never write into a file somebody else holds
 
 
 if __name__ == "__main__":

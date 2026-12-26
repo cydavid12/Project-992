@@ -72,6 +72,7 @@ func spots(id: String) -> Array:
 	return [0.15, 0.5, 0.8, 0.35].map(func(u: float) -> float: return out[int(u * (out.size() - 1))])
 
 func one(id: String) -> void:
+	if id in ["fireworks_bay", "new_year_fireworks", "heat_lightning", "partial_rainbow"]: print("---- %-24s drawn by cast/heavens.gd, which needs the real light: tests/sky_play.gd" % id); return
 	var clock := Time.get_ticks_msec()
 	start(id, 0.5); var places := spots(id); var tries := 0; var say := ""
 	for km: float in places:
