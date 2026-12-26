@@ -100,5 +100,6 @@ func _copy_light() -> void:
 		if _look == null: _look = CameraAttributesPhysical.new()
 		_look.exposure_aperture = a.exposure_aperture; _look.exposure_shutter_speed = a.exposure_shutter_speed; _look.exposure_sensitivity = a.exposure_sensitivity; _look.exposure_multiplier = a.exposure_multiplier
 		RenderingServer.camera_attributes_set_dof_blur(_look.get_rid(), false, 10.0, 1.0, false, 10.0, 1.0, 0.0)
-	for c in _cams: c.attributes = _look if a else null
+	# Handed to the server, not to the node: a Camera3D with physical attributes takes its opening angle from their 35 mm lens, 38 degrees instead of 90.
+	for c in _cams: RenderingServer.camera_set_camera_attributes(c.get_camera_rid(), _look.get_rid() if a else RID())
 	_gain = _exposure()
