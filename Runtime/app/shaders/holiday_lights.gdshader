@@ -49,21 +49,21 @@ void fragment() {
 	if (who.y > .5 && who.y < 1.5) {
 		float r = max(length(at), .3); light = (pal[0] + pal[1] + pal[2] + pal[3]) * .25 * max(1.0 / r - 1.0 / 3.0, 0.0) * 6.0 * cd * give.x * who.w;      // a glowing column over a pavement of 30 % white
 	} else {
-		float du, dv, cu, cv, id, f, y = at.y;
-		if (who.y < .5) {
-			if (at.y > who.w) discard;
-			f = max(dot(normalize(n), normalize(-VERTEX)), .3); float u = at.y / PITCH - turn, row = floor(u + .5); float s = (row + turn) * who.z; id = floor(s); cu = at.x / who.z * f; cv = PITCH;
-			dv = (u - row) * PITCH; dark = 1.0 - smoothstep(.0015, .0015 + max(pm, .002), abs(dv)); dark *= .0035 / max(pm, .0035); du = (fract(s) - .5 + (h1(id + who.x) - .5) * .3) * cu; dv += (h1(id * 1.3 + who.x) - .5) * .035;
-		} else {
-			f = give.z; float s = at.x / who.z; id = floor(s); cu = who.z * f; cv = 0.0; dv = at.y; dark = 1.0 - smoothstep(.0015, .0015 + max(pm, .002), abs(dv)); dark *= .0035 / max(pm, .0035); du = (fract(s) - .5) * cu; dv += .02;
+		// The four lamps round this pixel (two on a string), so that no halo ends at the border of its lamp's field.
+		bool sleeve = who.y < .5, old = !sleeve && who.w < 0.0; if (sleeve && at.y > who.w) discard;
+		float f = sleeve ? max(dot(normalize(n), normalize(-VERTEX)), .3) : give.z, u = at.y / PITCH - turn, cu = sleeve ? at.x / who.z * f : who.z * f, power = sleeve ? cd : cd * abs(who.w);
+		float re = max(.010, .8 * pm), near = sleeve ? min(cu, PITCH) : cu, wire = sleeve ? abs(u - floor(u + .5)) * PITCH : abs(at.y); dark = (1.0 - smoothstep(.0015, .0015 + max(pm, .002), wire)) * .0035 / max(pm, .0035);
+		float apart = smoothstep(1.6, 3.2, near / re); vec3 many = old ? vec3(.55, .37, .29) : order == 1 ? hue(0.0, at.y) : (pal[0] + pal[1] + pal[2] + pal[3]) * .25;
+		if (apart < 1.0) light = many * power * (sleeve ? 1.6 / (cu * PITCH) : 1.2 / cu * exp(-at.y * at.y / (re * re)) / (1.7725 * re)) * (1.0 - apart);
+		if (apart > 0.0) for (int j = 0; j < (sleeve ? 2 : 1); j++) {
+			float row = floor(u) + float(j), s = sleeve ? (row + turn) * who.z : at.x / who.z, first = floor(s - .5);
+			for (int i = 0; i < 2; i++) {
+				float id = first + float(i), du = (s - id - .5 + (sleeve ? (h1(id + who.x) - .5) * .3 : 0.0)) * cu, dv = sleeve ? (u - row) * PITCH + (h1(id * 1.3 + who.x) - .5) * .035 : at.y + .02, d2 = du * du + dv * dv;
+				float point = exp(-d2 / (re * re)) / (3.1416 * re * re) + .22 * exp(-sqrt(d2) / .022) / (6.2832 * .022 * .022); if (sleeve) point += .0015 / ((.000625 + d2) * sqrt(.000625 + d2));      // the lamp, its halo in lens and air, its light on the bark
+				light += (old ? OLD[int(mod(id, 4.0))] : hue(id, at.y)) * power * (.7 + .6 * h1(id + who.x * 3.0)) * point * apart;
+			}
 		}
-		float re = max(.010, .8 * pm), d2 = du * du + dv * dv, one = cd * abs(who.w) * (.7 + .6 * h1(id + who.x * 3.0)); if (who.y < .5) one = cd * (.7 + .6 * h1(id + who.x * 3.0));
-		float point = exp(-d2 / (re * re)) / (3.1416 * re * re) + .22 * exp(-sqrt(d2) / .022) / (6.2832 * .022 * .022);      // the lamp, and its halo in lens and air
-		float q; float mean;
-		if (who.y < .5) { q = .025; point += .06 * q / pow(q * q + d2, 1.5); mean = 1.6 / (cu * cv); }      // light on the bark
-		else mean = 1.2 / cu * exp(-dv * dv / (re * re)) / (1.7725 * re);
-		float apart = smoothstep(1.6, 3.2, (cv > 0.0 ? min(cu, cv) : cu) / re); bool old = who.y > 1.5 && who.w < 0.0; vec3 many = old ? vec3(.55, .37, .29) : (pal[0] + pal[1] + pal[2] + pal[3]) * .25; vec3 mine = old ? OLD[int(mod(id, 4.0))] : hue(id, y);
-		light = mix(many * mean * (who.y < .5 ? cd : cd * abs(who.w)), mine * one * point, apart) * give.x; if (order == 1) light = mix(hue(id, y) * mean * cd, hue(id, y) * one * point, apart) * give.x;
+		light *= give.x;
 		dark = dark * .55 * give.y;
 	}
 	// The colour is already what is added (premultiplied); ALPHA is only the wire in front of the bark, and stays small: it also tells the upscaler to forget the past.
