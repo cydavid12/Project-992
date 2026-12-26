@@ -206,7 +206,7 @@ KNOWN = {
     300491451: (ripple, 258.5, WAVE, W, SILVER, 11),
     995059087: (sail, 249.0, GLASSY, SLATE, BLUE, 3),
     51806483: (steps, 240.0, FINS, C, STEEL, 2),
-    398246359: (staircase, 233.0, PRECAST, (1.0, .93, .89), BRONZE, 1),
+    398246359: (staircase, 233.0, PRECAST, (.98, .95, .93), BRONZE, 1),
     283161497: (laser, 160.7, SLABS, W, SEA, 1),
     995060605: (plain, None, CURTAIN, GREY, SILVER, 2),
     9396621: (exo, 216.0, CURTAIN, W, BLACK, 2),

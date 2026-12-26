@@ -22,7 +22,7 @@ varying vec2 open_sky;         // share of the sky seen, how far the sun stands 
 varying vec2 card;
 varying float over;            // metres above the ground
 // Kinds of glass, the order of known.py: steel, sea green, bronze, blue, teal, silver, rose gold, black.
-const vec3 COATS[8] = { vec3(0.10, 0.14, 0.17), vec3(0.075, 0.145, 0.135), vec3(0.135, 0.115, 0.09), vec3(0.055, 0.135, 0.22), vec3(0.05, 0.16, 0.175), vec3(0.20, 0.225, 0.24), vec3(0.24, 0.15, 0.095), vec3(0.04, 0.05, 0.06) };
+const vec3 COATS[8] = { vec3(0.13, 0.18, 0.215), vec3(0.10, 0.185, 0.175), vec3(0.15, 0.13, 0.105), vec3(0.085, 0.185, 0.29), vec3(0.07, 0.21, 0.23), vec3(0.28, 0.33, 0.365), vec3(0.24, 0.15, 0.095), vec3(0.04, 0.05, 0.06) };
 // Light on a crown: warm, white, blue, magenta, teal, amber.
 const vec3 GELS[6] = { vec3(1.0, 0.72, 0.42), vec3(0.86, 0.94, 1.0), vec3(0.22, 0.45, 1.0), vec3(0.95, 0.14, 0.70), vec3(0.08, 0.85, 0.80), vec3(1.0, 0.52, 0.16) };
 vec3 wheel(float t) { return 0.52 + 0.48 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }     // pink, blue, green, gold, one after the other
@@ -32,9 +32,11 @@ void vertex() {
 	float layer = mod(CUSTOM0.x, 16.0), seed = CUSTOM0.y, night = clamp(p992_night, 0.0, 1.0);
 	float tx = floor(CUSTOM0.z / 1024.0); vec2 tile = vec2(tx, CUSTOM0.z - tx * 1024.0) - 512.0;
 	ivec2 ih = ivec2(tile - hide_origin), hs = textureSize(hide_map, 0);
-	float gone = any(lessThan(ih, ivec2(0))) || any(greaterThanEqual(ih, hs)) ? 0.0 : texelFetch(hide_map, ih, 0).r;
+	vec4 held = any(lessThan(ih, ivec2(0))) || any(greaterThanEqual(ih, hs)) ? vec4(0.0) : texelFetch(hide_map, ih, 0);      // green: also the towers younger than the map
+	float gone = any(lessThan(ih, ivec2(0))) || any(greaterThanEqual(ih, hs)) ? 0.0 : held.r;
 	kind = vec4(layer, CUSTOM0.w, seed, layer < 1.5 || (layer > 5.5 && layer < 7.5) ? 1.0 : 0.0);
-	int code = int(COLOR.a * 255.0 + 0.5), mood = code % 16; coat = COATS[code / 16]; paint = COLOR.rgb * 1.5; lit = vec4(0.0); crown = vec4(0.0); open_sky = vec2(1.0); card = UV; over = VERTEX.y - 1.4;
+	int code = int(COLOR.a * 255.0 + 0.5), mood = code % 16; bool young = code > 127; coat = COATS[(code % 128) / 16];
+	if (young) gone = held.g; paint = COLOR.rgb * 1.5; lit = vec4(0.0); crown = vec4(0.0); open_sky = vec2(1.0); card = UV; over = VERTEX.y - 1.4;
 	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = length(at), pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	if (layer > 13.5) {        // light or mast: a card toward the eye, never thinner than a pixel, so it neither flickers nor crawls
 		vec3 side = normalize(cross(at, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), rise = normalize(cross(side, at));
@@ -54,8 +56,8 @@ void vertex() {
 		if (mood == 11) share *= 0.12;          // a building site
 		if (layer < 8.5 || layer > 11.5) lit = vec4(smoothstep(0.0, 0.12, share), smoothstep(0.08, 0.32, share), smoothstep(0.26, 0.55, share), smoothstep(0.48, 0.85, share)) * smoothstep(0.02, 0.5, night);
 		if (mood > 0 && mood < 7) crown = vec4(GELS[mood - 1], 1.0);
-		else if (mood == 7) crown = vec4(1.0, 0.72, 0.42, -1.0); else if (mood == 8) crown = vec4(0.72, 0.86, 1.0, -1.0);
-		else if (mood == 9) crown = vec4(wheel(p992_time / 180.0), -2.2); else if (mood == 12) crown = vec4(wheel(p992_time / 240.0 + 0.1), -0.8); else if (mood == 10) crown = vec4(0.10, 0.35, 1.0, 3.0);
+		else if (mood == 7) crown = vec4(1.0, 0.70, 0.40, -0.65); else if (mood == 8) crown = vec4(0.72, 0.86, 1.0, -1.0);
+		else if (mood == 9) crown = vec4(pow(wheel(p992_time / 180.0), vec3(1.9)), -0.75); else if (mood == 12) crown = vec4(pow(wheel(p992_time / 240.0 + 0.1), vec3(1.7)), -0.32); else if (mood == 10) crown = vec4(0.10, 0.35, 1.0, 3.0);
 		crown.a *= smoothstep(0.2, 0.7, night);
 		// Houses opposite, in eight directions from north clockwise, as angles above the horizon.
 		float hz[8] = { CUSTOM1.x, CUSTOM1.y, CUSTOM1.z, CUSTOM1.w, CUSTOM2.x, CUSTOM2.y, CUSTOM2.z, CUSTOM2.w }; float see = 0.0, all = 0.0;
@@ -87,8 +89,8 @@ void fragment() {
 		if (night > 0.02) {
 			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w)) * lit;
 			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.95, 0.80, 0.64) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.95, 0.72, 0.50);
-			float glass = layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
-			EMISSION = warm * (kind.w > 0.5 ? 60.0 : 110.0) * glass * (1.0 - dark);
+			float glass = layer > 11.5 ? 0.62 * g : layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
+			EMISSION = warm * (kind.w > 0.5 ? 42.0 : 66.0) * glass * (1.0 - dark);
 			EMISSION += wall * night * vec3(1.0, 0.70, 0.42) * (1.0 + 14.0 * exp(-over / 18.0));      // glow of the lit city, strongest above the street
 			if (crown.a > 2.0 * smoothstep(0.2, 0.7, night) + 0.01) {      // lamps in the glass from foot to crown: slow waves of blue, violet and white running up, brightest at the top
 				float run = sin(over * 0.055 - p992_time * 0.7 + UV.x * 0.02), top = smoothstep(0.55, 1.0, over / kind.y); vec3 hue = mix(vec3(0.05, 0.25, 1.0), wheel(over / 260.0 - p992_time / 40.0), 0.5 + 0.5 * sin(p992_time * 0.09 + over * 0.012));

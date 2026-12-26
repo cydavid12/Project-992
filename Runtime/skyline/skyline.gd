@@ -18,6 +18,7 @@ var _ny := 1
 var _main: Node
 var _loaded := {}
 var _moving := false
+var _young := {}               # tiles whose near level also has the towers that are younger than the map
 
 ## Beside this script: res://skyline in the app and in the package, res:// in its own test project.
 func _dir() -> String: return (get_script() as Script).resource_path.get_base_dir()
@@ -49,7 +50,7 @@ func setup(main: Node = null) -> bool:
 	buildings.clear()
 	for i in nbuild:
 		buildings.append({"id": b.decode_s32(at), "tx": b.decode_s32(at + 4), "ty": b.decode_s32(at + 8), "h": b.decode_float(at + 12), "cx": b.decode_float(at + 16), "cz": b.decode_float(at + 20), "mark": b.decode_s32(at + 24), "scan": b.decode_s32(at + 28)}); at += 32
-	_hide = Image.create(_nx, _ny, false, Image.FORMAT_R8); _hide_tex = ImageTexture.create_from_image(_hide); _fade.resize(_nx * _ny); _fade.fill(0.0)
+	_hide = Image.create(_nx, _ny, false, Image.FORMAT_RG8); _hide_tex = ImageTexture.create_from_image(_hide); _fade.resize(_nx * _ny); _fade.fill(0.0)
 	_mat.set_shader_parameter("hide_map", _hide_tex); _mat.set_shader_parameter("hide_origin", Vector2(_x0, _y0))
 	var text := FileAccess.get_file_as_string(dir.path_join("meta.json"))
 	if text != "": meta = JSON.parse_string(text)
@@ -69,7 +70,7 @@ func follow(origin: PackedFloat64Array, loaded: Dictionary, delta := 0.0) -> voi
 	if _main != null and _main.get("rig") != null and _main.rig.get("sun_dir") != null: _mat.set_shader_parameter("sun_dir", _main.rig.sun_dir)
 	var near := {}
 	for t: Vector2i in loaded:
-		if not _left_out(t, loaded[t]): near[t] = true
+		if not _left_out(t, loaded[t]): near[t] = _knows(t, loaded[t])
 	var same := near.size() == _loaded.size() and _loaded.has_all(near.keys())
 	if same and not _moving: return
 	_loaded = near
@@ -77,8 +78,15 @@ func follow(origin: PackedFloat64Array, loaded: Dictionary, delta := 0.0) -> voi
 	for i in _fade.size():
 		var goal := 1.0 if _loaded.has(Vector2i(_x0 + i % _nx, _y0 + i / _nx)) else 0.0
 		if _fade[i] == goal: continue
-		_fade[i] = move_toward(_fade[i], goal, step); _hide.set_pixel(i % _nx, i / _nx, Color(_fade[i], 0, 0)); _moving = _moving or _fade[i] != goal
+		_fade[i] = move_toward(_fade[i], goal, step); var at := Vector2i(_x0 + i % _nx, _y0 + i / _nx); if goal > 0.0: _young[at] = _loaded[at]
+		_hide.set_pixel(i % _nx, i / _nx, Color(_fade[i], _fade[i] if _young.get(at, false) else 0.0, 0)); _moving = _moving or _fade[i] != goal
 	_hide_tex.update(_hide)
+
+## worldgen marks near levels that hold the towers built after the map was drawn (`known_towers`); without the mark those stay ours.
+func _knows(t: Vector2i, held: Variant) -> bool:
+	if _main == null or not held is Dictionary or _main.get("tiles") == null or _main.tiles.source == null: return false
+	var lods: Array = _main.tiles.source.lods(t); var n := int(held.get("lod", 0))
+	return n < lods.size() and bool((lods[n] as Dictionary).get("known_towers", false))
 
 ## A tile shown at a far level that worldgen built without these towers (`far_towers` in world.json) leaves them to us until its near level comes.
 func _left_out(t: Vector2i, held: Variant) -> bool:

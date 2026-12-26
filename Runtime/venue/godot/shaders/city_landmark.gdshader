@@ -17,11 +17,13 @@ float no(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 // Share of a line of width w (in cells) at the edges of cell f that this pixel covers; a: cells per pixel. Far away it becomes the line's average, so nothing shimmers.
 float line(float f, float w, float a) { float d = min(f, 1.0 - f) * 2.0; float s = 1.0 - smoothstep(w - a, w + a, d); return mix(s, w, smoothstep(0.35, 1.0, a)); }
 // Relief from a height in metres that the shader has worked out: needs no tangents.
-vec3 relief(vec3 n, vec3 p, float h) { vec3 a = dFdx(p), b = dFdy(p); vec3 r = cross(b, n), s = cross(n, a); float d = dot(a, r); vec3 g = (dFdx(h) * r + dFdy(h) * s) * sign(d); return normalize(abs(d) * n - g); }
+vec3 unit(vec3 v, vec3 other) { float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : other; }
+vec3 relief(vec3 n, vec3 p, float h) { vec3 a = dFdx(p), b = dFdy(p); vec3 r = cross(b, n), s = cross(n, a); float d = dot(a, r); vec3 g = (dFdx(h) * r + dFdy(h) * s) * sign(d); return unit(abs(d) * n - g, n); }
 void vertex() { own = CUSTOM0; kd = UV2; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
 void fragment() {
 	int k = int(kd.x + 0.5); float num = kd.y; vec3 c = own.rgb * own.rgb; float ro = own.a, metal = COLOR.a, spec = 0.5, rise = 0.0, deep = 1.0; vec3 glow = vec3(0.0);
 	vec2 q = UV; vec2 fw = max(fwidth(q), vec2(1e-5)); float px = max(fw.x, fw.y); float near = 1.0 - smoothstep(0.012, 0.05, px), mid = 1.0 - smoothstep(0.15, 0.6, px); float night = smoothstep(0.05, 0.6, p992_night);
+	float hub = 0.0;
 	bool wall = abs(wn.y) < 0.6; float above = COLOR.r * 64.0;
 	float big = no(q * vec2(0.31, 0.22) + house), fine = mid > 0.0 ? no(q * 1.7) : 0.5;
 	if (k == 3) {
@@ -32,7 +34,7 @@ void fragment() {
 		else grid = false;
 		vec2 p = vec2(q.x, y), id = floor(p / pane), f = grid ? fract(p / pane) : vec2(0.5); float frame = 0.0;
 		if (grid) { vec2 a = fw / pane; frame = max(line(f.x, bar / pane.x, a.x), line(f.y, bar / pane.y, a.y)); }
-		vec3 v = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz), n = normalize(wn), t = normalize(cross(vec3(0.0, 1.0, 0.0), n)); vec3 d = vec3(dot(v, t), v.y, max(-dot(v, n), 0.05)); float on = 0.0;
+		vec3 v = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz), n = normalize(wn), t = unit(cross(vec3(0.0, 1.0, 0.0), n), vec3(1.0, 0.0, 0.0)); vec3 d = vec3(dot(v, t), v.y, max(-dot(v, n), 0.05)); float on = 0.0;
 		float small = smoothstep(0.25, 0.9, max(fw.x / cell.x, fw.y / cell.y));
 		vec3 room = p992_room(p, d, vec3(cell, depth), house * 17.0 + float(st), share, night, on);
 		room = mix(room, vec3(1.0, 0.72, 0.45) * 22.0 * share * night, small);                      // rooms smaller than a pixel: their average
@@ -42,7 +44,7 @@ void fragment() {
 		vec3 g = mix(c, vec3(0.20, 0.195, 0.18) * mix(0.7, 1.1, r2), blind * 0.55 * (1.0 - night)); g = mix(g, vec3(0.055, 0.075, 0.08), spandrel > 0.0 ? line(f.y, spandrel, fw.y / pane.y) * 0.8 : 0.0);
 		c = mix(g, vec3(0.16, 0.165, 0.17), frame); ro = mix(own.a + 0.02 * r2, 0.4, frame); glow = room * 0.30 * (1.0 - frame); spec = mix(1.0, 0.5, frame);
 		if (grid && mid > 0.0) {                                                            // no two panes hang quite straight: the mirrored sky breaks at every joint
-			vec2 e = (vec2(h1(id), h1(id + 7.7)) - 0.5) * 0.010 + (f - 0.5) * 0.006; vec3 vt = normalize((VIEW_MATRIX * vec4(t, 0.0)).xyz), vu = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); NORMAL = normalize(NORMAL + (vt * e.x + vu * e.y) * mid);
+			vec2 e = (vec2(h1(id), h1(id + 7.7)) - 0.5) * 0.010 + (f - 0.5) * 0.006; vec3 vt = unit((VIEW_MATRIX * vec4(t, 0.0)).xyz, NORMAL), vu = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); NORMAL = normalize(NORMAL + (vt * e.x + vu * e.y) * mid);
 		}
 	} else if (k == 6) {                                                                             // mesh of lamp rows: grey by day, slow sheets of colour at night
 		float rows = line(fract(q.y / 0.32), 0.45, fw.y / 0.32); c = mix(vec3(0.02, 0.026, 0.03), c, rows); float w1 = no(vec2(q.x * 0.045 + p992_time * 0.05, q.y * 0.10 - p992_time * 0.03)), w2 = no(vec2(q.x * 0.09 - p992_time * 0.04, q.y * 0.07 + 9.0));
@@ -63,9 +65,10 @@ void fragment() {
 			float run = no(vec2(q.x * 1.3 + house, q.y * 0.07)) * 0.6 + no(vec2(q.x * 4.1, q.y * 0.16)) * 0.4; float stain = smoothstep(0.55, 0.95, run) * 0.16 + exp(-above * 1.4) * 0.16; tone *= mix(vec3(1.0), vec3(0.72, 0.68, 0.62), stain * mix(0.6, 1.4, big)); ro += stain * 0.2;
 		} else if (wn.y > 0.6) tone *= mix(0.72, 0.98, big);
 		c *= tone * mix(0.95, 1.04, big); deep = wall ? 1.0 - 0.28 * exp(-above * 2.6) : 1.0;
-		if (mid > 0.0 && abs(rise) + near > 0.0) NORMAL = relief(NORMAL, VERTEX, rise * mid);
+		hub = rise * mid;
 		float wet = p992_wetness * (wall ? 0.45 : 1.0) * mix(0.6, 1.0, big); c *= mix(1.0, 0.66, wet * step(0.25, own.a)); ro = mix(ro, wall ? 0.38 : 0.12, wet * 0.75);
 	}
+	NORMAL = relief(NORMAL, VERTEX, hub);      // here and not in a branch: its slopes compare neighbouring pixels
 	// flood lamps on the ledges: a bright foot, scallops where the beams start, a long fall upwards
 	if (COLOR.g > 0.0 && night > 0.0 && k != 7 && k != 6) {
 		float lamps = 0.72 + 0.28 * cos(q.x * TAU / 3.4), foot = mix(1.0, lamps, exp(-above * 0.22)); float up = wall ? 1.0 : wn.y < 0.0 ? 1.0 : 0.12; vec3 lc = mix(vec3(1.0, 0.72, 0.42), vec3(0.62, 0.74, 1.0), COLOR.b);
@@ -77,6 +80,6 @@ void fragment() {
 void light() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz; float nl = max(dot(NORMAL, LIGHT), 0.0); vec3 lc = LIGHT_COLOR;
 	vec3 body = nl * ATTENUATION * lc / PI; if (LIGHT_IS_DIRECTIONAL) body += lc / PI * vec3(1.0, 0.93, 0.82) * max(dot(LIGHT, up), 0.0) * 0.14 * (0.5 - 0.5 * dot(NORMAL, up));
-	vec3 h = normalize(VIEW + LIGHT); float a = max(ROUGHNESS * ROUGHNESS, 0.002), nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), 0.001), vh = max(dot(VIEW, h), 0.0), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0;
-	float vis = 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001); DIFFUSE_LIGHT += body; SPECULAR_LIGHT += min(a2 / (PI * q * q), 400.0) * vis * (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * nl * ATTENUATION * lc;
+	vec3 h = unit(VIEW + LIGHT, NORMAL); float a = max(ROUGHNESS * ROUGHNESS, 0.002), nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), 0.001), vh = max(dot(VIEW, h), 0.0), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0;
+	float vis = 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001); DIFFUSE_LIGHT += body; SPECULAR_LIGHT += min(a2 / (PI * q * q), 400.0) * vis * (0.04 + 0.96 * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0)) * nl * ATTENUATION * lc;
 }

@@ -8,7 +8,7 @@ from . import tower as T
 from .tower import House, Kit, NEAR, PAINT, PRECAST, METAL, ROOF, LOUVRE, SOFFIT, kind, row, lin
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))); FAR = os.path.join(ROOT, "Runtime/skyline"); REACH = 650.0
 _s = importlib.util.spec_from_file_location("p992_known", os.path.join(FAR, "known.py")); K = importlib.util.module_from_spec(_s); _s.loader.exec_module(K)
-COAT = [(.10, .14, .17), (.075, .145, .135), (.135, .115, .09), (.055, .135, .22), (.05, .16, .175), (.20, .225, .24), (.24, .15, .095), (.04, .05, .06)]      # COATS in Runtime/skyline/facade.gdshader
+COAT = [(.13, .18, .215), (.10, .185, .175), (.15, .13, .105), (.085, .185, .29), (.07, .21, .23), (.28, .33, .365), (.24, .15, .095), (.04, .05, .06)]      # COATS in Runtime/skyline/facade.gdshader
 GEL = {1: (1.0, .72, .42), 2: (.86, .94, 1.0), 3: (.22, .45, 1.0), 4: (.95, .14, .70), 5: (.08, .85, .80), 6: (1.0, .52, .16), 7: (1.0, .72, .42), 8: (.72, .86, 1.0), 9: (.9, .2, .75), 10: (.10, .35, 1.0), 12: (.9, .2, .5)}
 UNBUILT = ["f875a9e2"]      # drawn on the map with its planned height, still an empty lot in December 2026
 MODELS = {9396621, 25312625, 290629021, 314061996}      # these have a finer model of their own: Runtime/venue/miami
@@ -132,7 +132,7 @@ def build(S, P):
 
 class Site(T.Site):
     def __init__(self, b, street, spec, signs):
-        super().__init__(b, street, spec, signs); c = spec["c"]; self.o = np.array(c, float); self.origin = [float(c[0]), float(b["base"]), float(-c[1])]; self.tile = [math.floor(c[0] / 256), math.floor(c[1] / 256)]
+        super().__init__(b, street, spec, signs); c = spec["c"]; self.o = np.array(c, float); self.origin = [float(c[0]), float(b["base"]), float(-c[1])]; self.tile = [math.floor(c[0] / 256), math.floor(-c[1] / 256)]
 
 
 def records():

@@ -4,7 +4,7 @@ Miami only: 612 towers over 35 m within 9 km of the drive, the low houses and th
 
 `tools/plug_in.sh` copies `skyline.gd`, `facade.gdshader`, `pack.bin`, `meta.json` to `res://skyline`; `main.gd` loads it from there and calls `skyline.follow(origin, tiles.loaded, delta)` each frame. `tools/package_mac.sh` stops when it is missing.
 
-**Who draws a tower.** worldgen's two far levels (beyond 600 m) leave out every house whose middle lies in one of our outlines and mark the level `far_towers` in `world.json`. While a tile shows such a level, our tower stays; at the near level it draws back inside the real house within 0.35 s and is gone. Towers newer than the map (`was: fact`) never give way: nothing stands on their lot in a world built before them. An older world has no mark: there every loaded tile hides our towers, as before.
+**Who draws a tower.** worldgen's two far levels (beyond 600 m) leave out every house whose middle lies in one of our outlines and mark the level `far_towers` in `world.json`. While a tile shows such a level, our tower stays; at the near level it draws back inside the real house within 0.35 s and is gone. Towers newer than the map (`was: fact`) give way only where the tile's level carries the mark `known_towers`: a world built before has nothing on their lots. An older world has no mark: there every loaded tile hides our towers, as before.
 
 | file | what |
 | --- | --- |

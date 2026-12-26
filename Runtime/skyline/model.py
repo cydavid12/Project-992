@@ -92,12 +92,12 @@ class Tower:
     """Everything of one building: mesh, tile, seed, own number for the shade."""
     def __init__(self, mesh, t, own):
         self.m, self.seed, self.own, self.top = mesh, float(own % 997) + 0.5, own, float(t["h"])
-        self.place = (math.floor(t["c"][0] / 256.0), math.floor(-t["c"][1] / 256.0)); self.tile = FREE if t.get("was") == "fact" else self.place; self.look = K.paint_code(K.W, 0, 0)
+        self.place = (math.floor(t["c"][0] / 256.0), math.floor(-t["c"][1] / 256.0)); self.tile = self.place; self.young = 128 * (t.get("was") == "fact"); self.look = K.paint_code(K.W, 0, 0)
 
     def colour(self, paint): self.look = K.paint_code(paint, self.look[3] // 16, self.look[3] % 16)
 
     def c(self, layer):
-        self.m.look = self.look; return (float(layer), self.seed, float((self.tile[0] + 512) * 1024 + self.tile[1] + 512), self.top)
+        self.m.look = self.look[:3] + (self.look[3] + self.young,); return (float(layer), self.seed, float((self.tile[0] + 512) * 1024 + self.tile[1] + 512), self.top)
 
     def wall(self, lower, upper, z0, z1, layer, smooth=False):
         """Between two rings with equal counts. Bays are stretched so that no window is cut at a corner."""
@@ -340,7 +340,7 @@ def facades():
     # 6 white bands and dark strips of windows
     f, fy = np.floor(y / 4), y % 4; im = new((.52, .515, .50)); col, g = glass(np.floor(x / 1.33), f, 61); q = fy > 1.7; put(im, q, col, g); put(im, q & (fy > 3.7), (.05, .05, .05), .3); put(im, q & ((x % 1.333) < .09), (.12, .12, .12), 0.0); put(im, q & ((x % 8) < .5), (.42, .415, .40), 0.0); out.append(im)
     # 7 deep stone grid
-    im = new((.44, .415, .375)); bx = x % 2; q = (np.abs(bx - 1) < .62) & (fy > 1.0) & (fy < 3.3); col, g = glass(np.floor(x / 2), f, 71); put(im, q, col, g * .9); put(im, q & (fy > 2.95), (.035, .035, .035), .1); put(im, q & (bx < .6), (.20, .19, .17), 0.0); out.append(im)
+    im = new((.43, .42, .40)); bx = x % 2; q = (np.abs(bx - 1) < .62) & (fy > 1.0) & (fy < 3.3); col, g = glass(np.floor(x / 2), f, 71); put(im, q, col, g * .9); put(im, q & (fy > 2.95), (.035, .035, .035), .1); put(im, q & (bx < .6), (.20, .19, .17), 0.0); out.append(im)
     # 8 garage: open decks behind bands and ribs
     fy, f = y % 3.2, np.floor(y / 3.2); im = new((.46, .45, .43)); q = fy > 1.25; put(im, q, grey(.05 + .05 * h2(np.floor(x / 4), f, 81)), 0.0); put(im, (x % 4) < .4, (.40, .39, .37), 0.0); put(im, q & (x % .8 < .22) & (h2(np.floor(x / 16), 0 * f, 83) > .5), (.36, .35, .33), 0.0); out.append(im)
     # 9 plant behind louvres

@@ -50,6 +50,12 @@ def load_seen(slug):
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
 
 
+def known_towers():
+    """True when Runtime/facades builds the towers that are younger than the map: then the far skyline may let go of them near the drive."""
+    try: return bool(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))).get("known"))
+    except OSError: return False
+
+
 def far_towers(slug, _keep={}):
     """Outlines of the towers that Runtime/skyline draws in this place, by tile: the two far levels leave them out, or two different towers would stand in one spot."""
     if slug not in _keep:
@@ -308,7 +314,7 @@ def tile(ij):
         C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
         n = sum(m.tris() for k, m in nodes.items() if not k.endswith(C.EXTRA))
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
+        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), **({"known_towers": True} if lod < 2 and known_towers() else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail and cells.get("ground") is not None:
         w = wear(i, j, 1024 if (i, j) in FINE else 512)
         if w is not None:
