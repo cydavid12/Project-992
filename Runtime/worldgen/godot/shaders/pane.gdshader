@@ -27,7 +27,7 @@ void fragment() {
 	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * room_nits;
 	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 #if P992_LOD < 2
-	vec2 wob = (texture(wave_t, UV / 4.0 + seed * 0.13).rg - 0.5) * (tower ? 0.018 : 0.033);   // glass is never flat; a 2 cm warp is gone by 620 m
+	vec2 wob = (texture(wave_t, UV / 6.3 + seed * 0.13).rg - 0.5) * (tower ? 0.0107 : 0.0196);   // glass is never flat; a 2 cm warp is gone by 620 m
 #else
 	vec2 wob = vec2(0.0);
 #endif
