@@ -1,0 +1,255 @@
+# Places tests/shader_check.py reports and somebody has looked at: file | rule | code as reported (* = all of that file) | why it is safe. New ones only with a reason; better is a guard in the shader.
+app/ocean/blur.glsl | div | s / all | sum of 13 positive weights
+app/ocean/fft.glsl | div | -a * a / (2.0 * sd * sd) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | div | -w - wp * (w - wp) / (2.0 * s * s * wp * wp) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | div | 2.0 * kd / sinh(2.0 * kd) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | div | q.x * q.x / 16.0 * peaked(w, wp, 5.0) * pow(wp, 4.0) / .3716 * exp(-a * a / (2.0 * sd * sd)) / (sd * sqrt(TAU)) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | dom | sqrt(-2.0 * log(rnd(h))) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | dom | sqrt(G * K * tanh(kd) * (1.0 + K * K / 136900.0)) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | dom | sqrt(P / 2.0) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/fft.glsl | pow | pow(wp / w, 4.0) | waves of length zero are left out two lines above; rnd() lies strictly between 0 and 1
+app/ocean/ocean.gdshaderinc | deriv | texture(slope, vec3(w / len, i)) | the share is 0 (keep) or both readings give the same mean (px 3) where the branch begins
+app/ocean/ocean.gdshaderinc | div | -dot(ds, ds) / (5.0 * mss) | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | div | -max(dot(n, V), 0.0) / sv | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | div | .54 * bc / (1.0 - .48 * bc) | colour of the bed is below 1, so the divisor stays above .52
+app/ocean/ocean.gdshaderinc | div | 2.0 * B.y / (x + 2.0 * B.y) | half length of a boat, set above zero with it (boat_n counts only real ones); x is above .5
+app/ocean/ocean.gdshaderinc | div | 6.2832 / (k * px) | width of a pixel on the water, above zero for every drawn triangle
+app/ocean/ocean.gdshaderinc | div | abs(idx) / n | numbers of the mesh, set by ocean.gd, above zero
+app/ocean/ocean.gdshaderinc | div | eye / (2.0 * cell) | numbers of the mesh, set by ocean.gd, above zero
+app/ocean/ocean.gdshaderinc | dom | sqrt(2.0 * B.y / (x + 2.0 * B.y)) | half length of a boat, set above zero with it (boat_n counts only real ones); x is above .5
+app/ocean/ocean.gdshaderinc | dom | sqrt(2.0 * mss * (1.0 - spark)) | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | dom | sqrt(2.0 * mss) | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | dom | sqrt(mss * .5 * spark) | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | dom | sqrt(mss * .5) | mss starts at .0001 and only non-negative parts are added
+app/ocean/ocean.gdshaderinc | dom | sqrt(var) | mss starts at .0001 and only non-negative parts are added
+app/ocean/shore.glsl | div | 2.0 * a * b / (a + b) | both have the same sign and are not zero
+app/ocean/shore.glsl | div | min(1.0, (1.5 + 2.2 * sqrt(G * h)) / max(sp, 1e-6)) / f | f is 1 plus something positive
+app/shaders/fall.glsl | div | big * f / d | what is nearer than .6 m is hidden before
+app/shaders/fall.glsl | div | c.xy / c.w | depth is held above 1e-7 or the point is at least .6 m ahead: hide() before it
+app/shaders/fall.glsl | div | c4.xy / c4.w | depth is held above 1e-7 or the point is at least .6 m ahead: hide() before it
+app/shaders/fall.glsl | div | rel / len | depth is held above 1e-7 or the point is at least .6 m ahead: hide() before it
+app/shaders/fall.glsl | div | u.proj[3][2] / (z + u.proj[2][2]) | depth is held above 1e-7
+app/shaders/fall.glsl | div | w.xyz / w.w | depth is held above 1e-7 or the point is at least .6 m ahead: hide() before it
+app/shaders/fall.glsl | norm | normalize(p) | points nearer than .6 m are hidden before
+app/shaders/holiday_green.gdshader | jump | VERTEX = INSTANCE_CUSTOM.x < .5 != kind < 4.5 | a fixed property of the mesh and its instance, never changes while it stands
+app/shaders/holiday_green.gdshader | norm | normalize(inverse(mat3(MODEL_MATRIX)) * (kind < .5 ? out3 * VERTEX.z + vec3(0.0, NORMAL.y, 0.0) + out3 * .3 : out3)) | direction of a string or of a point on a ring, longer than zero for everything holiday.gd builds
+app/shaders/holiday_green.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+app/shaders/holiday_lights.gdshader | div | (w - axis) / slim | radius, pitch and length of a string of lamps, held above zero in core/holiday.gd
+app/shaders/holiday_lights.gdshader | div | 1.2 / cu | radius, pitch and length of a string of lamps, held above zero in core/holiday.gd
+app/shaders/holiday_lights.gdshader | div | 1.6 / (cu * PITCH) | radius, pitch and length of a string of lamps, held above zero in core/holiday.gd
+app/shaders/holiday_lights.gdshader | div | light / (1.0 + max(light.r, max(light.g, light.b)) * .18) | 1 plus something that is never below zero
+app/shaders/holiday_lights.gdshader | norm | normalize(-VERTEX) | direction of a string or of a point on a ring, longer than zero for everything holiday.gd builds
+app/shaders/holiday_lights.gdshader | norm | normalize(VIEW_MATRIX * vec4(dir, 0.0).xyz) | direction of a string or of a point on a ring, longer than zero for everything holiday.gd builds
+app/shaders/holiday_lights.gdshader | norm | normalize(mat3(MODEL_MATRIX) * vec3(VERTEX.x, 0.0, VERTEX.z)) | direction of a string or of a point on a ring, longer than zero for everything holiday.gd builds
+app/shaders/holiday_lights.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+cast/godot/shaders/behind.gdshaderinc | dom | sqrt(el / (PI * 0.5)) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+cast/godot/shaders/behind.gdshaderinc | norm | normalize(d * (sh.w / max(d.y, 0.015)) + vec3(sh.x, 0.0, sh.y)) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+cast/godot/shaders/bolt.gdshader | div | mix(0.35, 1.3, UV.y) * PROJECTION_MATRIX[0][0] / p.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/bolt.gdshader | div | p.xy / p.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/bolt.gdshader | div | q.xy / q.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/contrail.gdshader | div | (28.0 + 170.0 * pow(along, 0.7)) / length(p) | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/contrail.gdshader | div | a.xy / a.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/contrail.gdshader | div | b.xy / b.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/contrail.gdshader | norm | normalize(p) | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/fans.gdshader | norm | normalize(d) | from the eye to a point on the surface, never zero long
+cast/godot/shaders/fans.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+cast/godot/shaders/far_storm.gdshader | norm | normalize(dir) | from the eye to a point on the surface, never zero long
+cast/godot/shaders/far_storm.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+cast/godot/shaders/flag.gdshader | norm | normalize(vec3(-dir.y, 0.15, dir.x) + vec3(dir.x, 0.0, dir.y) * cos(x * 5.0 - t * 2.0) * 0.45) | from the eye to a point on the surface, never zero long
+cast/godot/shaders/folk.gdshaderinc | div | VERTEX.y / q.x | height of a person from the table, above 1 m; a normal packed in two numbers never unpacks to zero
+cast/godot/shaders/folk.gdshaderinc | div | abs(VERTEX.x) / q.x | height of a person from the table, above 1 m; a normal packed in two numbers never unpacks to zero
+cast/godot/shaders/folk.gdshaderinc | norm | normalize(n) | height of a person from the table, above 1 m; a normal packed in two numbers never unpacks to zero
+cast/godot/shaders/rainbow.gdshader | norm | normalize(d) | from the eye to a point on the surface, never zero long
+cast/godot/shaders/shell.gdshader | div | p.xy / p.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/shell.gdshader | div | q.xy / q.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/shell.gdshader | div | width * PROJECTION_MATRIX[0][0] / p.w | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/shell.gdshader | dom | sqrt(1.0 - z * z) | z runs from -1 to 1 over the 120 stars
+cast/godot/shaders/shell.gdshader | norm | normalize(cross(n, vec3(0.3, 0.1, 1.0))) | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/shell.gdshader | norm | normalize(vec3(cos(b * 0.483 + seed), y * 1.6 - 0.45 + 0.5 * rnd(b * 3.1 + seed), sin(b * 0.483 + seed)) + 0.055 * (vec3(r1, r2, rnd(k + 0.5)) - 0.5)) | far things on a shell in front of the eye; those behind it are moved out of the picture in the last line
+cast/godot/shaders/shell.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+facades/godot/shaders/bulb.gdshader | div | big / px | radius of a halo in pixels, above zero for every bulb
+facades/godot/shaders/rail.gdshader | div | (floor(b) * w + min(fract(b), w) - floor(a) * w - min(fract(a), w)) / k | spacing of bars, fixed above zero
+facades/godot/shaders/rail.gdshader | div | max(px, 1e-4) / period | spacing of bars, fixed above zero
+facades/godot/shaders/rail.gdshader | div | width / period | spacing of bars, fixed above zero
+facades/godot/shaders/rail.gdshader | div | x / period | spacing of bars, fixed above zero
+facades/godot/shaders/rail.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)) | only on standing surfaces; the direction is horizontal, never straight up
+facades/godot/shaders/stucco.gdshader | deriv | texture(a_t, m * 0.5) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+facades/godot/shaders/stucco.gdshader | deriv | texture(a_t, m.yx * 0.31 + 0.4) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+facades/godot/shaders/stucco.gdshader | deriv | texture(g_t, lp.xz * 0.7) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+facades/godot/shaders/stucco.gdshader | deriv | texture(n_t, m * 0.5) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+facades/godot/shaders/stucco.gdshader | deriv | texture(n_t, m.yx * 0.31 + 0.4) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+facades/godot/shaders/tower_face.gdshader | div | R.y / R.z | held at -.06 at least
+facades/godot/shaders/tower_face.gdshader | div | Rw.y / length(Rw.xz) | straight up only; the roofs it is compared with then leave the pane plain
+facades/godot/shaders/tower_face.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), wn)) | only on standing surfaces; the direction is horizontal, never straight up
+facades/godot/shaders/tower_face.gdshader | norm | normalize(vt) | from the eye to a point on the surface, never zero long
+facades/godot/shaders/tower_face.gdshader | norm | normalize(wn + (T * tilt.x + vec3(0.0, tilt.y, 0.0)) * G) | a unit direction plus a tilt of a few hundredths; T is replaced in the line above when it would be zero
+facades/godot/shaders/tower_rail.gdshader | div | zf / D | spacing of bars, fixed above zero
+facades/godot/shaders/tower_rail.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+facades/godot/shaders/tower_rail.gdshader | norm | normalize(vt) | from the eye to a point on the surface, never zero long
+facades/godot/shaders/vitrine.gdshader | div | (vec3(d.x > 0.0 ? size.x + 0.3 : -0.3, d.y > 0.0 ? H : -base, -dep) - p) / d | no part of the ray is nearer to zero than 1e-5 or .05: the line above
+facades/godot/shaders/vitrine.gdshader | div | d.xy / -d.z | no part of the ray is nearer to zero than 1e-5 or .05: the line above
+facades/godot/shaders/vitrine.gdshader | div | g.x / pw | size of a window or balcony from the mesh, above zero
+facades/godot/shaders/vitrine.gdshader | norm | normalize(NORMAL + VIEW_MATRIX * vec4(0.0, tilt, 0.0, 0.0).xyz + VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0).xyz * tilt) | a unit direction plus a tilt of a few hundredths; T is replaced in the line above when it would be zero
+facades/godot/shaders/vitrine.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)) | only on standing surfaces; the direction is horizontal, never straight up
+facades/godot/shaders/vitrine.gdshader | norm | normalize(vt) | from the eye to a point on the surface, never zero long
+facades/godot/shaders/window.gdshader | div | (cu.y * rh - sill) / size.y | size of a window or balcony from the mesh, above zero
+facades/godot/shaders/window.gdshader | div | (p.xy + d.xy / -d.z * 0.12) / vec2(rw, rh) | no part of the ray is nearer to zero than 1e-5 or .05: the line above
+facades/godot/shaders/window.gdshader | div | (vec3(d.x > 0.0 ? rw : 0.0, d.y > 0.0 ? rh : 0.0, -dep) - p) / d | no part of the ray is nearer to zero than 1e-5 or .05: the line above
+facades/godot/shaders/window.gdshader | div | 0.45 / rw | size of a window or balcony from the mesh, above zero
+facades/godot/shaders/window.gdshader | div | hit.xy / vec2(rw, rh) | size of a window or balcony from the mesh, above zero
+facades/godot/shaders/window.gdshader | norm | normalize(N + T * tilt + B * lean) | a unit direction plus a tilt of a few hundredths; T is replaced in the line above when it would be zero
+facades/godot/shaders/window.gdshader | norm | normalize(T) | a unit direction plus a tilt of a few hundredths; T is replaced in the line above when it would be zero
+facades/godot/shaders/window.gdshader | norm | normalize(cross(N, T)) | a unit direction plus a tilt of a few hundredths; T is replaced in the line above when it would be zero
+facades/godot/shaders/window.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL)) | only on standing surfaces; the direction is horizontal, never straight up
+facades/godot/shaders/window.gdshader | norm | normalize(vt) | from the eye to a point on the surface, never zero long
+facades/godot/shaders/window.gdshader | norm | normalize(wv) | from the eye to a point on the surface, never zero long
+light/p992_light/lamp_far.gdshader | div | 90.0 / dist | distance to a lamp that is far away; near ones have no area
+light/p992_light/shaders/aerial.glsl | div | a.xyz / a.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/aerial.glsl | div | b.xyz / b.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/aerial.glsl | div | d * (1.0 - exp(-clamp(k, -30.0, 30.0))) / k | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/aerial.glsl | div | rel / d | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/aerial.glsl | div | w.xyz / w.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/aerial.glsl | norm | normalize(texelFetch(normal_t, px, 0).xyz * 2.0 - 1.0) | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/atmo_common.glslinc | div | (1.0 - g * g) / (4.0 * 3.14159265 * pow(1.0 + g * g - 2.0 * g * c, 1.5)) | (1 - g)^2 at least, and g stays below .9
+light/p992_light/shaders/atmo_common.glslinc | pow | pow(1.0 + g * g - 2.0 * g * c, 1.5) | (1 - g)^2 at least, and g stays below .9
+light/p992_light/shaders/atmo_march.glslinc | div | P / rr | distance from the middle of the earth
+light/p992_light/shaders/clouds.glsl | div | amb * (0.40 + 0.60 * exp(-od * 0.05)) / (1.0 + p.cl0.w * above * 0.05) | 1 plus something positive, or a point far from the middle of the earth
+light/p992_light/shaders/clouds.glsl | div | dot(Pl, S) / rr | distance from the middle of the earth
+light/p992_light/shaders/clouds.glsl | norm | normalize(Pl) | 1 plus something positive, or a point far from the middle of the earth
+light/p992_light/shaders/lens.glsl | pow | pow(1.0 - air.corner.x * 0.55 * pow(dot(q, q), 1.5), 2.2) | corner is at most .17
+light/p992_light/shaders/lens_blur.glsl | div | q.xy / q.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/lens_blur.glsl | div | rel.y / d | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/lens_blur.glsl | norm | normalize(rel.xz) | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/lens_tiles.glsl | div | q.xy / q.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/lens_tiles.glsl | equal | kind == 1.0 | kind is only ever set to 0, 1 or 2
+light/p992_light/shaders/meter.glsl | div | 35.0 / d | distance of something that was drawn, above the near plane; the sky is left out before
+light/p992_light/shaders/meter.glsl | div | w.xyz / w.w | w is the distance ahead of the eye; the lines around it leave out what is behind
+light/p992_light/shaders/multiscatter.glsl | div | dot(P, S) / rr | distance from the middle of the earth
+light/p992_light/shaders/noise.glsl | div | f / t | worked out in whole numbers on a fixed grid: the same on every machine as here
+light/p992_light/shaders/noise.glsl | norm | normalize(rnd(i + o, n, s) * 2.0 - 1.0) | worked out in whole numbers on a fixed grid: the same on every machine as here
+light/p992_light/shaders/probe_depth.glsl | div | c.lens.x * c.lens.y / (c.lens.x + d * (c.lens.y - c.lens.x)) | between the near and the far plane
+light/p992_light/shaders/transmittance.glsl | dom | sqrt(r * r + s * s + 2.0 * r * mu * s) | distance from the middle of the earth
+light/p992_light/sky.gdshader | div | e / (abs(e.x) + abs(e.y) + abs(e.z)) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/sky.gdshader | dom | sqrt(el / (PI * 0.5)) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/sky.gdshader | norm | normalize(d * (sh.w / max(d.y, 0.015)) + vec3(sh.x, 0.0, sh.y)) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/sky.gdshader | norm | normalize(side * min(mr, 1.0) - moon_dir * sqrt(max(0.0, 1.0 - min(mr, 1.0) * min(mr, 1.0)))) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/sky.gdshader | norm | normalize(star_basis * d) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/sky.gdshader | norm | normalize(v) | the direction of the look has length one and the sums are held above zero; elevation is clamped at 0
+light/p992_light/windows.gdshaderinc | div | (mix(vec3(0.0), room, step(vec3(0.0), d)) - p) / ((step(vec3(0.0), d) * 2.0 - 1.0) * max(abs(d), vec3(1e-4))) | sign written as -1 or 1, size at least 1e-4
+nature/godot/shaders/bark_body.gdshaderinc | jump | VERTEX = gone | gone: hidden for 2 m already (n_fade)
+nature/godot/shaders/bark_body.gdshaderinc | norm | normalize(cross(u, NORMAL)) | u is chosen so that it never lies along the normal
+nature/godot/shaders/cover_body.gdshaderinc | dom | sqrt(s) | size of a tuft, at least .4 x .001
+nature/godot/shaders/cover_body.gdshaderinc | jump | VERTEX = k >= den | a tuft stands or not for good; grass keeps its buffer, so its last place is never asked for
+nature/godot/shaders/ground.gdshader | norm | normalize(vec3(n.x + gn.x, max(gn.y, .05) * n.y, n.z + gn.z)) | unit normal with y held above zero, plus a lean below it
+nature/godot/shaders/ground.gdshaderinc | deriv | texture(ground_a, vec3(u2, float(i))) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+nature/godot/shaders/ground.gdshaderinc | deriv | texture(ground_a, vec3(uv, float(i))) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+nature/godot/shaders/ground.gdshaderinc | deriv | texture(ground_n, vec3(u2, float(i))) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+nature/godot/shaders/ground.gdshaderinc | deriv | texture(ground_n, vec3(uv, float(i))) | the share of what is read there is about 0 where the branch begins, so a wrong mip level cannot be seen
+nature/godot/shaders/impostor_body.gdshaderinc | div | a.rgb / a.a | .01 is added to every reading
+nature/godot/shaders/impostor_body.gdshaderinc | div | o / a.a | .01 is added to every reading
+nature/godot/shaders/impostor_body.gdshaderinc | div | t / a.a | .01 is added to every reading
+nature/godot/shaders/impostor_body.gdshaderinc | norm | normalize(VIEW_MATRIX * vec4(n, 0.).xyz) | from the eye to a point on the surface, never zero long
+nature/godot/shaders/leaf_body.gdshaderinc | deriv | texture(tex_n, UV) | the mean of the whole picture takes over at p992_plain, where this read gives nearly the same
+nature/godot/shaders/leaf_body.gdshaderinc | dom | log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))) | a leaf that is drawn has an area; occlusion lies between 0 and 1
+nature/godot/shaders/leaf_body.gdshaderinc | jump | VERTEX = gone | gone: hidden for 2 m already (n_fade)
+nature/godot/shaders/leaf_body.gdshaderinc | norm | normalize(cross(u, NORMAL)) | u is chosen so that it never lies along the normal
+nature/godot/shaders/nature.gdshaderinc | div | 2.6 / sqrt(1. + .22 * height) | height above the foot of a plant and pixels per metre, both above zero; a blade without a direction returned before
+nature/godot/shaders/nature.gdshaderinc | div | across * (drawn - real) / px | height above the foot of a plant and pixels per metre, both above zero; a blade without a direction returned before
+nature/godot/shaders/nature.gdshaderinc | dom | sqrt(1. + .22 * height) | height above the foot of a plant and pixels per metre, both above zero; a blade without a direction returned before
+nature/godot/shaders/nature.gdshaderinc | norm | normalize(mat3(model) * side.xyz) | height above the foot of a plant and pixels per metre, both above zero; a blade without a direction returned before
+nature/godot/shaders/rock.gdshader | div | a / (a.x + a.y + a.z) | unit normal with y held above zero, plus a lean below it
+nature/godot/shaders/rock.gdshader | jump | VERTEX = gone | gone: hidden for 2 m already (n_fade)
+nature/godot/shaders/terrain.gdshader | dom | log2(d / 38.) | unit normal with y held above zero, plus a lean below it
+nature/godot/shaders/terrain.gdshader | norm | normalize(mix(wn, normalize(n + vec3(W.n.x, 0., -W.n.y) * .35), s)) | unit normal with y held above zero, plus a lean below it
+nature/godot/shaders/terrain.gdshader | norm | normalize(n + rn * mix(.55, 1.05, rock)) | unit normal with y held above zero, plus a lean below it
+nature/godot/shaders/terrain.gdshader | norm | normalize(n + vec3(W.n.x, 0., -W.n.y) * .35) | unit normal with y held above zero, plus a lean below it
+places/miami/shaders/mural.gdshader | deriv | texture(noise_t, m / vec2(2.3, 1.1)) | a field of the wall, the edge is given by the same reading .16 wide
+places/miami/shaders/shopart.gdshader | norm | normalize(cross(NORMAL, abs(up.y) > 0.9 ? VIEW_MATRIX[0].xyz : VIEW_MATRIX[1].xyz)) | two directions that never lie along each other, or the width of a pixel, above zero
+places/miami/shaders/shopcut.gdshader | div | (ux * dot(r1, s) + uy * dot(r2, s)) / (abs(det) < 1e-12 ? 1e-12 : det) | replaced by 1e-12 when smaller
+places/miami/shaders/shopcut.gdshader | init | varying B is not always written in vertex() | of common.inc, not read in this shader
+places/miami/shaders/shopcut.gdshader | init | varying T is not always written in vertex() | of common.inc, not read in this shader
+places/miami/shaders/shopglass.gdshader | deriv | fwidth(z) | one row of pixels at the lower edge of a shutter; clamped to its mean
+places/miami/shaders/shopglass.gdshader | div | d.x / d.z | d.z is held at .03
+places/miami/shaders/shopglass.gdshader | div | d.xy / d.z | d.z is held at .03
+places/miami/shaders/shopglass.gdshader | div | d.y / d.z | d.z is held at .03
+places/miami/shaders/shopglass.gdshader | dom | log2(px / 2.7 * float(textureSize(noise_t, 0).x)) | two directions that never lie along each other, or the width of a pixel, above zero
+places/miami/shaders/shopglass.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+places/miami/shaders/shopglass.gdshader | norm | normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)) | unit normal with a lean of a few hundredths
+places/miami/shaders/shopglass.gdshader | norm | normalize(vec3(d.x * mix(1.0, sx, 0.5), d.y, d.z)) | two directions that never lie along each other, or the width of a pixel, above zero
+places/miami/shaders/wyn_glass.gdshader | div | a2 / (PI * q * q) | q is at least a * a, and a is held at .002 or by the roughness of far glass
+places/miami/shaders/wyn_glass.gdshader | norm | normalize(VIEW + LIGHT) | zero only if light and eye look exactly at each other, and there the surface gets no light
+places/miami/shaders/wyn_glass.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+places/miami/shaders/wyn_glass.gdshader | norm | normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)) | unit normal with a lean of a few hundredths
+places/miami/shaders/wyn_wire.gdshader | norm | normalize(inverse(MODELVIEW_MATRIX) * vec4(cross(s, d), 0.0).xyz) | two directions that never lie along each other, or the width of a pixel, above zero
+scans/impostor.gdshader | norm | normalize(VIEW_MATRIX * MODEL_MATRIX * vec4(b.x, b.z, -b.y, 0.0).xyz) | octahedral unpacking and from the eye to a point on the surface, never zero long
+scans/impostor.gdshader | norm | normalize(cam) | octahedral unpacking and from the eye to a point on the surface, never zero long
+scans/impostor.gdshader | norm | normalize(cross(up, d)) | octahedral unpacking and from the eye to a point on the surface, never zero long
+scans/impostor.gdshader | norm | normalize(vec3(a, 1.0 - abs(a.x) - abs(a.y))) | octahedral unpacking and from the eye to a point on the surface, never zero long
+skyline/facade.gdshader | div | a * a / (PI * q * q) | q is at least a * a, and a is held at .002 or by the roughness of far glass
+skyline/facade.gdshader | norm | normalize(LIGHT + VIEW) | zero only if light and eye look exactly at each other, and there the surface gets no light
+skyline/facade.gdshader | norm | normalize(cross(at, VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0).xyz)) | lights and masts far away, never straight above the eye
+skyline/facade.gdshader | norm | normalize(cross(side, at)) | lights and masts far away, never straight above the eye
+skyline/facade.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+streets/godot/streets/furniture.gdshader | deriv | fwidth(UV.x) | the same for every pixel of one triangle: neighbours take the same branch
+streets/godot/streets/furniture.gdshader | deriv | texture(signs_tex, u) | the same for every pixel of one triangle: neighbours take the same branch
+streets/godot/streets/marks.gdshader | div | m / sz | size of a mark from the mesh, above zero
+streets/godot/streets/marks.gdshader | div | m.y / sz.y | size of a mark from the mesh, above zero
+streets/godot/streets/paint_wg.gdshader | norm | normalize(gn * 1.6 + vec3(n.x, 0., -n.y)) | unit normal times 1.6 plus a lean below it
+streets/godot/streets/pave.gdshaderinc | deriv | texture(pave_ah, u) | kind of surface, the same for every pixel of one triangle
+streets/godot/streets/pave.gdshaderinc | deriv | texture(pave_nra, u) | kind of surface, the same for every pixel of one triangle
+streets/godot/streets/pave.gdshaderinc | deriv | texture(wear_tex, p.yx / 5.3 + .4) | distance 25 m: the second reading only adds to a stain that is a pixel wide there
+streets/godot/streets/pave.gdshaderinc | div | vec2(-wx.z, wx.x) / (abs(det) < 1e-12 ? 1e-12 : det) | replaced by 1e-12 when smaller
+streets/godot/streets/pave.gdshaderinc | div | vec2(wy.z, -wy.x) / (abs(det) < 1e-12 ? 1e-12 : det) | replaced by 1e-12 when smaller
+streets/godot/streets/pave.gdshaderinc | norm | normalize(cross(vec3(0., 1., 0.), wn0)) | only on standing surfaces; the direction is horizontal, never straight up
+streets/godot/streets/pave.gdshaderinc | norm | normalize(gn * 1.6 + t1 * n.x + t2 * n.y + (ts * tilt.x + tx * tilt.y) * 1.6) | unit normal times 1.6 plus a lean below it
+streets/godot/streets/surface.gdshaderinc | deriv | fwidthFine(v) | quad_all itself; where only part of a quad asks it answers no and all is read
+streets/godot/streets/surface.gdshaderinc | deriv | texture(ah, u1) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+streets/godot/streets/surface.gdshaderinc | deriv | texture(ah, ua) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+streets/godot/streets/surface.gdshaderinc | deriv | texture(ah, ub) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+streets/godot/streets/surface.gdshaderinc | deriv | texture(nra, u1) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+streets/godot/streets/surface.gdshaderinc | deriv | texture(nra, ua) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+streets/godot/streets/surface.gdshaderinc | deriv | texture(nra, ub) | one ring of pixels at 80 m, where a scan is its mean; inside scan() quad_all decides for all four pixels
+vehicle/godot/shaders/body.gdshader | norm | normalize(F - n * dot(F, n)) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/body.gdshader | norm | normalize(t - NORMAL * dot(t, NORMAL)) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/glass.gdshader | norm | normalize(body_up * n) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/spray.gdshader | div | p.z / p.w | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/spray.gdshader | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+vehicle/godot/shaders/surface.gdshaderinc | div | (U * o.x + V * o.y) / rad | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/surface.gdshaderinc | div | length(o) / rad | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/surface.gdshaderinc | norm | normalize(body_up * n) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/traffic.gdshader | deriv | texture(lines, vec3(uv / 1024.0, float(l))) | OPEN: the sheet changes side at an edge of the body; one pixel there takes the mean of the sheet (also on Vulkan)
+vehicle/godot/shaders/traffic.gdshader | norm | normalize(NORMAL - VIEW_MATRIX * (MODEL_MATRIX * vec4(lean, 0.0)).xyz) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/traffic.gdshaderinc | deriv | texture(marks, (at + uv * size) / 1024.0) | OPEN: the sheet changes side at an edge of the body; one pixel there takes the mean of the sheet (also on Vulkan)
+vehicle/godot/shaders/traffic.gdshaderinc | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+vehicle/godot/shaders/traffic_glass.gdshader | div | 0.25 / length(to) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
+vehicle/godot/shaders/traffic_glass.gdshader | pow | pow(t, vec3(1.0 / max(f, 0.55))) | tint of glass, 0 to 1 from the table
+venue/godot/shaders/film.gdshaderinc | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
+venue/godot/shaders/landmark.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), nn)) | only on standing surfaces; the direction is horizontal, never straight up
+venue/godot/shaders/tunnel.gdshader | deriv | fwidth(x) | one pixel at the edge of a sign, clamped 0 to 1
+venue/godot/shaders/tunnel.gdshader | div | (dp1 * d2.y - dp2 * d1.y) / det | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | div | (dp2 * d1.x - dp1 * d2.x) / det | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | div | a * a / (3.14159 * q * q) | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | div | a * a / (3.14159 * q * q) * 0.25 / mix(n_l * n_v, 1.0, 0.25 + a * 0.5) | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | norm | normalize(LIGHT + VIEW) | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | norm | normalize(NORMAL - far * clamp(slope.x, -1.2, 1.2) * normalize(tu) - far * clamp(slope.y, -1.2, 1.2) * normalize(tv)) | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | norm | normalize(tu) | det is asked in the same line; roughness at least .05
+venue/godot/shaders/tunnel.gdshader | norm | normalize(tv) | det is asked in the same line; roughness at least .05
+worldgen/godot/shaders/bounce.inc | div | a2 / (PI * q * q) | q is at least a * a, and a is held at .002 or by the roughness of far glass
+worldgen/godot/shaders/bounce.inc | norm | normalize(V + L) | zero only if light and eye look exactly at each other, and there the surface gets no light
+worldgen/godot/shaders/common.inc | deriv | dFdx(p) | called where the wall's share is under a hundredth (m below .99)
+worldgen/godot/shaders/common.inc | deriv | dFdx(uv) | called where the wall's share is under a hundredth (m below .99)
+worldgen/godot/shaders/common.inc | deriv | dFdy(p) | called where the wall's share is under a hundredth (m below .99)
+worldgen/godot/shaders/common.inc | deriv | dFdy(uv) | called where the wall's share is under a hundredth (m below .99)
+worldgen/godot/shaders/deck_inside.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+worldgen/godot/shaders/facade.gdshader | div | pin / ws | windows under 20 cm are left out before
+worldgen/godot/shaders/facade.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), geo_n)) | only on standing surfaces; the direction is horizontal, never straight up
+worldgen/godot/shaders/facade.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+worldgen/godot/shaders/facade.gdshader | norm | normalize(mix(lean(sm, VERTEX, wp, e), view_hole, m)) | unit normal and a direction at right angles to it, or two normals of one wall
+worldgen/godot/shaders/facade.gdshader | norm | normalize(s * 0.9 + nrm * outk) | unit normal and a direction at right angles to it, or two normals of one wall
+worldgen/godot/shaders/pane.gdshader | norm | normalize(cross(vec3(0.0, 1.0, 0.0), n)) | only on standing surfaces; the direction is horizontal, never straight up
+worldgen/godot/shaders/pane.gdshader | norm | normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)) | unit normal with a lean of a few hundredths
+worldgen/godot/shaders/roomfn.inc | deriv | fwidth(p.x) | edge of a window or seam of the compass: one pixel, clamped to the mean of the noise
+worldgen/godot/shaders/roomfn.inc | deriv | fwidth(p.y) | edge of a window or seam of the compass: one pixel, clamped to the mean of the noise
+worldgen/godot/shaders/roomfn.inc | deriv | texture(noise_t, vec2(atan(r.x, r.z) * 1.3, 0.3) + floor(wp.xz / 40.0) * 0.13) | edge of a window or seam of the compass: one pixel, clamped to the mean of the noise
+worldgen/godot/shaders/roomfn.inc | div | S.x / wide | length of a shop front, above zero
+worldgen/godot/shaders/wallfn.inc | equal | base != 0.0 | 0 stands for "not said" and is stored as 0; the facade adds 1 mm so that rounding never lands on it

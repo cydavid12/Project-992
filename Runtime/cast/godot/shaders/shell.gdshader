@@ -26,7 +26,7 @@ void vertex() {
 	float u = a / life, burn = smoothstep(0.0, 0.03, a) * smoothstep(1.0, 0.62, u) * (1.0 - 0.45 * u);
 	if (type == 5 && a > 0.7) burn *= rnd(floor(a * 13.0 + r1 * 13.0) + k * 3.7) > 0.72 ? 1.6 : 0.05;                  // single stars blink, never the picture as a whole
 	if (type == 0 || type == 3) tint = mix(tint, tint.gbr, step(0.55, u) * step(0.6, fract(seed * 0.37)));             // some change colour on the way
-	float back = pow(1.0 - s, 1.7); vec3 light = mix(ember * 0.5, tint, clamp(back * 1.6 - 0.3, 0.0, 1.0)); light = mix(light, vec3(dot(tint, vec3(0.45))), smoothstep(0.30, 0.0, a));
+	float back = pow(max(1.0 - s, 0.0), 1.7); vec3 light = mix(ember * 0.5, tint, clamp(back * 1.6 - 0.3, 0.0, 1.0)); light = mix(light, vec3(dot(tint, vec3(0.45))), smoothstep(0.30, 0.0, a));
 	c = light * burn * back * COLOR.a * min(real / 0.55, 1.0) * (type == 2 || type == 4 ? 0.75 : 1.0);
 	if (a <= 0.0 || u >= 1.0) p = vec4(2.0, 2.0, 2.0, 1.0);
 	POSITION = p;

@@ -6,13 +6,12 @@ instance uniform float shade_far = 0.; instance uniform float field_q = 0.; vary
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; v_loc = VERTEX; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 #ifdef N_SOLID
-	float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);
+	bool gone = false; float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);
 #else
-	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, field_q) : n_fade(root, eye, lod_range, field_q, lod_least);
-	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
+	bool gone = false; float f = 1.; if (bake == 0) { if (ends) { f = n_sink(root, eye, lod_range.y, field_q); VERTEX *= f; f = step(.001, f); gone = f == 0.; } else f = n_fade(root, eye, lod_range, field_q, lod_least, gone); }
 #endif
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
-	if (bake == 0) { VERTEX += n_local(n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.), MODEL_MATRIX); } if (f == 0.) VERTEX = vec3(0.);
+	if (bake == 0) { VERTEX += n_local(n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.), MODEL_MATRIX); } if (gone) VERTEX = vec3(0.);
 	vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT);
 }
 void fragment() {

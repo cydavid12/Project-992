@@ -57,7 +57,7 @@ void fragment() {
 	float film = texture(noise_t, UV / 1.9 + seed * 0.07).a;                // dust and wiped streaks, seen against the dark
 	ALBEDO = mix(c * 0.88 + vec3(0.010, 0.010, 0.009) * film, vec3(0.03), bar);
 	EMISSION = clamp(glow * nits * (0.04 + 0.96 * evening) * (1.0 - bar), vec3(0.0), vec3(1500.0));
-	if (any(isnan(EMISSION))) EMISSION = vec3(0.0);
+	if (broken(EMISSION)) EMISSION = vec3(0.0);
 	float tilt = hash(vec2(floor(w.x * 0.7 + w.z * 0.7), seed)) - 0.5;
 	vec2 wob = (vec2(texture(noise_t, UV / 2.7 + seed * 0.13).r, film) - 0.5) * vec2(0.014, 0.008) + vec2(tilt * 0.010, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + T * wob.x + vec3(0.0, wob.y, 0.0)), 0.0)).xyz);
@@ -71,5 +71,5 @@ void light() {
 	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 0.16 : 0.4);
 	vec3 h = normalize(VIEW + LIGHT);
 	float a = max(ROUGHNESS * ROUGHNESS, 0.002), nh = max(dot(NORMAL, h), 0.0), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0;
-	SPECULAR_LIGHT += min(a2 / (PI * q * q), 400.0) * 0.25 * (0.06 + 0.94 * pow(1.0 - max(dot(VIEW, h), 0.0), 5.0)) * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += min(a2 / (PI * q * q), 400.0) * 0.25 * (0.06 + 0.94 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0)) * nl * ATTENUATION * LIGHT_COLOR;
 }

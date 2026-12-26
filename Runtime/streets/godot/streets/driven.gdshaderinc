@@ -40,7 +40,7 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 	float slow = vnoise(p * .11), mid = vnoise(p * .55 + 31.), pick = vnoise(p * .23 + 5.);
 	// tyre paths and oil: exact lines where the lane is known, the half-metre wear map in junctions; its presence says where cars drive at all
 	float on = smoothstep(.04, .16, m.r + m.g), wait = smoothstep(.45, .80, m.g), xw = xl + (vnoise(vec2(s * .025, i * 5.)) - .5) * .40;
-	float tr = mix(smoothstep(.03, .40, m.r), exp(-pow((abs(xw) - .82) / .31, 2.)) * on, k) * traffic * (.72 + .4 * slow), oil = mix(smoothstep(.02, .20, m.g), exp(-pow(xw / .46, 2.)) * on, k) * traffic;
+	float tr = mix(smoothstep(.03, .40, m.r), exp(-(abs(xw) - .82) * (abs(xw) - .82) / .0961) * on, k) * traffic * (.72 + .4 * slow), oil = mix(smoothstep(.02, .20, m.g), exp(-xw * xw / .2116) * on, k) * traffic;
 	float drag = vnoise(vec2(u * 11., s * .16)) * .6 + vnoise(vec2(u * 29. + 7., s * .5)) * .4 - .5; drag = mix(0., drag, k);
 	tr = clamp(tr * (1. + streaks * drag * 1.8), 0., 1.3);
 	oil *= (.45 + .75 * vnoise(vec2(s * .10, i * 3. + 2.)) + .6 * wait) * (1. + streaks * drag * 1.6) * (.75 + .6 * vnoise(vec2(s * 1.9, u * 5.)));

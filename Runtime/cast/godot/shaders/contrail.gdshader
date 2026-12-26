@@ -7,7 +7,7 @@ uniform vec3 light[3];                        // picture value of the thickest p
 varying vec3 c; varying vec3 dir; varying float side; varying float along;
 vec3 shell(vec3 p) { return normalize(p) * 11400.0; }
 void vertex() {
-	int i = int(VERTEX.z + 0.5); side = VERTEX.y; along = VERTEX.x; float len = distance(head[i], tail[i]);
+	int i = int(VERTEX.z + 0.5); side = VERTEX.y; along = clamp(VERTEX.x, 0.0, 1.0); float len = distance(head[i], tail[i]);
 	vec3 p = mix(head[i], tail[i], along), n = p + (tail[i] - head[i]) / max(len, 1.0) * 400.0; mat3 v = mat3(VIEW_MATRIX);
 	vec4 a = PROJECTION_MATRIX * vec4(v * shell(p), 1.0), b = PROJECTION_MATRIX * vec4(v * shell(n), 1.0);
 	vec2 px = VIEWPORT_SIZE * 0.5, d = (b.xy / b.w - a.xy / a.w) * px; d = length(d) > 1e-4 ? normalize(d) : vec2(1.0, 0.0);

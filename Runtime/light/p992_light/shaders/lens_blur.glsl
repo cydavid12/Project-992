@@ -67,7 +67,7 @@ void main() {
 	} else {
 		vec2 m = tile.xy * c.size.z;
 		float l = length(m);
-		m *= min(1.0, most / l); l = min(l, most);
+		m *= min(1.0, most / max(l, 1e-3)); l = min(l, most);
 		float z0 = max(texelFetch(depth_t, px, 0).r, 1e-7), v0 = max(length(velocity(px) * c.size.xy) * c.size.z, 0.5), w = 1.0 / v0;
 		vec3 sum = textureLod(src, at * one, 0.0).rgb * w;
 		int n = clamp(int(ceil(l * 0.5)), 4, int(c.look2.z));

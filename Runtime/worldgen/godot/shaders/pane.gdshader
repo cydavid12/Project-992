@@ -25,7 +25,7 @@ void fragment() {
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); c *= g < 0.5 ? vec3(0.45, 0.62, 0.66) : g < 1.5 ? vec3(0.42, 0.55, 0.70) : vec3(0.5); }
 	ALBEDO = c * 0.88;
 	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * room_nits;
-	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
+	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 #if P992_LOD < 2
 	vec2 wob = (texture(wave_t, UV / 6.3 + seed * 0.13).rg - 0.5) * (tower ? 0.0107 : 0.0196);   // glass is never flat; a 2 cm warp is gone by 620 m
 #else

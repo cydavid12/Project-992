@@ -6,7 +6,7 @@ render_mode diffuse_burley;
 uniform int layer = 0; uniform int foot = 2; uniform vec2 lod_range; uniform bool ends = false; uniform float height = 1.; uniform int bake = 0; uniform vec3 tint : source_color = vec3(1.);
 varying vec3 v_l; varying vec3 v_n; varying flat vec4 v_i; varying flat float v_fade; varying flat float v_s;
 instance uniform float field_q = 0.;
-void vertex() { v_fade = n_fade(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, lod_range, field_q, vec2(0.)); v_s = length(MODEL_MATRIX[1].xyz); v_l = VERTEX * v_s; v_n = NORMAL; v_i = INSTANCE_CUSTOM; if (ends) VERTEX *= n_sink(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, lod_range.y, field_q); if (v_fade == 0.) VERTEX = vec3(0.); }
+void vertex() { bool gone; v_fade = n_fade(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, lod_range, field_q, vec2(0.), gone); v_s = length(MODEL_MATRIX[1].xyz); v_l = VERTEX * v_s; v_n = NORMAL; v_i = INSTANCE_CUSTOM; if (ends) VERTEX *= n_sink(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, lod_range.y, field_q); if (gone) VERTEX = vec3(0.); }
 void fragment() {
 	if (n_hidden(v_fade, FRAGCOORD.xy)) discard; vec3 a = pow(abs(normalize(v_n)), vec3(5.)); a /= a.x + a.y + a.z; float dt = n_dither(FRAGCOORD.xy + 5.588238 * float(int(TIME * 60.) % 64)); vec2 uv = dt < a.x ? v_l.zy : dt < a.x + a.y ? v_l.xz : v_l.xy;      // one plane per pixel, mixed by temporal AA
 	Lay L = g_layer(layer, uv / 2.4 + v_i.z * 7., 0.); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz; vec3 c = L.c * mix(.82, 1.22, v_i.x) * tint; float low = smoothstep(.22, .0, v_l.y / max(v_s, .3) + (L.h - .5) * .15); c = mix(c, textureLod(ground_a, vec3(uv, float(foot)), 3.).rgb, low * .7);

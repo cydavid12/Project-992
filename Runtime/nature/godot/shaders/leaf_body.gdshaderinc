@@ -15,10 +15,9 @@ varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varyin
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 #ifdef N_SOLID
-	float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);          // a shadow grows out of the foot instead of being switched on at the edge of its reach
+	bool gone = false; float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);          // a shadow grows out of the foot instead of being switched on at the edge of its reach
 #else
-	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, field_q) : n_fade(root, eye, lod_range, field_q, lod_least);
-	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
+	bool gone = false; float f = 1.; if (bake == 0) { if (ends) { f = n_sink(root, eye, lod_range.y, field_q); VERTEX *= f; f = step(.001, f); gone = f == 0.; } else f = n_fade(root, eye, lod_range, field_q, lod_least, gone); }
 #endif
 	v_open = vec4(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * CUSTOM1.xyz / length(MODEL_MATRIX[1].xyz), CUSTOM1.w);
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
@@ -26,8 +25,8 @@ void vertex() {
 	if (bake == 0) { moved = n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc * (1. - smoothstep(45., 60., far_))); w += moved; }      // a trembling tip is under a third of a pixel out there
 	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { moved += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, eye, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); }
 	if (bake == 0) VERTEX += n_local(moved, MODEL_MATRIX);
-	if (f == 0.) VERTEX = vec3(0.);
-	if (card && far_ > p992_plain - 20.) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
+	if (gone) VERTEX = vec3(0.);
+	v_mean = vec2(.5, 1.); if (card && far_ > p992_plain - 20.) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
 void fragment() {
