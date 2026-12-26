@@ -10,6 +10,7 @@ import shapely
 from shapely.geometry import LineString, Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wg_decks                                                            # noqa: E402
 import wg_laid                                                             # noqa: E402
 import wg_net                                                              # noqa: E402
 import wg_paint                                                            # noqa: E402
@@ -86,6 +87,20 @@ def main():
     p, _ = wg_laid.inside(np.array([[[1, 1, .035], [7, 1, .16], [7, 7, .165]]], float))       # corners all above the road
     ok("a triangle is measured inside, not only at its corners", len(p) > 50 and np.isfinite(T.near(p)).all())
     ok("heights between corners are right", abs(T.near(t([4, 2, 0]))[0] - .05) < 1e-9, T.near(t([4, 2, 0])))
+    from shapely.strtree import STRtree
+    X, Z = np.arange(0, 41, 4.), lambda x, y: .002 * x * x - .01 * y          # a humped deck with cross fall, cells of 4 m
+    cell = [np.array([(x, y, Z(x, y)) for x, y in q]) for a in X[:-1] for b in (0, 4) for q in (((a, b), (a + 4, b), (a + 4, b + 4)), ((a, b), (a + 4, b + 4), (a, b + 4)))]
+    cell = np.array(cell)
+    deck, D = wg_laid.Top(cell), wg_decks.Decks.__new__(wg_decks.Decks)
+    tree = STRtree(shapely.polygons(cell[..., :2]))
+    for what, g in (("a long line on a humped deck", shapely.box(1, 2, 39, 2.12)), ("a slanting one", Polygon([(1, 1), (38, 6), (38, 6.12), (1, 1.12)]))):
+        v, f, z = D._laid(g, cell, tree)
+        a, _ = wg_laid.inside(np.c_[v, z + .01][f], .1)
+        h = a[:, 2] - deck.near(a)
+        ok(what + " lies 1 cm above it everywhere", abs(h.min() - .01) < .0021 and abs(h.max() - .01) < .0021, (round(h.min(), 4), round(h.max(), 4), len(f)))
+        ok("  and nothing of it is lost", abs(shapely.area(shapely.polygons(v[f])).sum() - g.area) < 1e-6 * 38)
+    v, f, z = D._laid(shapely.box(1, 1, 2, 1.12), cell, tree)
+    ok("a short line keeps its two triangles", len(f) == 2, len(f))
     q, y = np.arange(0, 100.), np.arange(0, 100.)
     strip = lambda x, a, b: np.array([[[x - .06, a, 0], [x + .06, a, 0], [x + .06, b, 0]], [[x - .06, a, 0], [x + .06, b, 0], [x - .06, b, 0]]], float)
     way, head = np.c_[0 * y, y, 0 * y], np.tile([0., 1.], (100, 1))

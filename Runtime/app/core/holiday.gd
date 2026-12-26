@@ -9,7 +9,7 @@ const BEHIND := 90.0
 const STEP := 16.0                    # metres between two choices of what is near
 const MOST_TRIANGLES := 60000
 const PALMS := 150; const LINES := 200; const SWAGS := 150; const TREES := 28
-const WHITE := Color(1.0, 0.60, 0.27); const RED := Color(1.0, 0.045, 0.02); const GREEN := Color(0.06, 0.85, 0.10); const BLUE := Color(0.05, 0.16, 1.0); const COOL := Color(0.80, 0.86, 1.0)
+const WHITE := Color(1.0, 0.50, 0.165); const RED := Color(1.0, 0.045, 0.02); const GREEN := Color(0.06, 0.85, 0.10); const BLUE := Color(0.05, 0.16, 1.0); const COOL := Color(0.80, 0.86, 1.0)
 const AMBER := Color(1.0, 0.36, 0.05); const VIOLET := Color(0.42, 0.06, 1.0); const PINK := Color(1.0, 0.10, 0.28); const CYAN := Color(0.05, 0.70, 0.85)
 ## from, to (month-day, both included; may run over New Year). pal: four colours of the lamps. bands: colours one above the other, else mixed. green: swags, wreaths and trees.
 ## streets: which of them take part ("" all). share: how many of the palms. The first line that fits counts.

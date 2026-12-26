@@ -1189,6 +1189,7 @@ class Ground:
             self.bays = []
             self._marks = self.plan_marks()
             self._mt = STRtree([x[0] for x in self._marks])
+        self.mark_lod = min(lod, 1)                              # paint on a deck is cut from the triangles of the same level
         by = {}
         for i in sorted(self._mt.query(B)):
             g, c, w, l = self._marks[i]
