@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `neon`, worktree /home/user/wt/neon, branch fin/neon. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Neon tubes, lit signs, hotel lettering (invented names), art deco edge light and floodlights that colour wall, pavement and car, flicker rarely; cheap (no real lamp per tube). Owns sign files in Runtime/facades and a new Runtime/facades/godot/neon folder.

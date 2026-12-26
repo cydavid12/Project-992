@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `collins`, worktree /home/user/wt/collins, branch fin/collins. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Collins Avenue and 41st Street (km 25 to 29.8): hotels, flats, canopies, planters, drives; fault: r2_km28_20. Owns those streets' facade files.

@@ -21,7 +21,7 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 c = vec3(0.0);
 	float r = 1.0;
-	wall_colour(m, wn, w, CUSTOM0_v.z, CUSTOM0_v.y, COLOR, c, r);
+	wall_colour(m, wn, w, CUSTOM0_v.z, CUSTOM0_v.y, COLOR, vec3(1e4), c, r);   // no corner known here, as in facade.gdshader
 	float px = max(length(fwidth(m)), 1e-4);
 	float topd = CUSTOM0_v.z - m.y;
 	if (CUSTOM0_v.z > 0.01 && topd > 0.0) wall_wear(topd, m, COLOR.a, px, c, r);
