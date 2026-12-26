@@ -680,3 +680,24 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 06:35 UTC
 - **Owner:** quality of what they see, no lag, and "the events features weather environment and all those things to be added and working". Runtime/FEATURES.csv: 467 rows, 392 open, 52 built. `events` audits the Miami rows and makes every event play with a test (events_play.gd).
 - **Order of the next free places:** weather, skyshow, laps (weather over the year, no two laps alike), holiday, reflect, water, rooms. Never more than ten at once.
+
+### 26 Dec 2026, 07:55 UTC
+- Usage limit 06:55 to 07:40 UTC and a restart of the machine; nothing lost. All ten night workers were resumed at 07:50 with deadlines: cars and stutter 09:00; wynwood, collins, pavement 09:15 (the city is built with them); clouds, grime, shops 09:30; events, people 09:45.
+- **Tiles are finished in the main checkout** (1,059, built from 24ab2b4-time code with the old drive); now `/tmp/x/run_pack.sh` packs them (log `cache/log/pack.log`): it proves tonight's pack code and gives the first pictures of the city.
+- **Plan for the morning:** 09:45 merge everything READY, test (run, lap, steady, soak, first start, desktop), push, order **Round 5 (FINAL)** for the Mac at about 10:15 UTC; the build there takes 60 to 80 minutes.
+- Mac: no push since round 3 (c5b3227). Round 4 has probably not been started by the owner.
+- Disk: worktrees of merged jobs removed (branches stay). The shared road graph lies in `/home/user/share/director`, bays in `/home/user/share/worldgen_miami`.
+- A background command may run two hours at most here: long builds in steps.
+
+### 26 Dec 2026, 08:15 UTC
+- Merged **fin/stutter** (2246da7): no read-back from the graphics chip while driving, compute-list error cured, programs warmed behind the first picture, traffic lights change in the city, cuts one_split, slow_clouds, thin_sun on in balanced. Combined: run 227, steady 100, first start 45, endurance 17, **lap 4 of 4**. Nothing measured on a Mac.
+- `wg_clear.py` measures walls at the drive beside them (false alarm at km 13.90 stopped the build; it would have stopped the Mac's too).
+- `weather` started 08:05. Running: events, clouds, grime, wynwood, collins, pavement, people, shops, cars, weather.
+
+### 26 Dec 2026, 08:16 UTC
+- Merged **fin/pavement** (44d50fc): broomed concrete, chipped yellow, drains, turf edge; tint only on Ocean Drive 5th to 15th. run 227, pave_bench 10, shaders ok. Tiles must be built anew with P992_MATS=1. Its pictures also show tonight's road (asphalt) in the engine for the first time: good. Still fake: causeway shoulders, slab shapes at island tips, flat gutter leaves, turf edge over the kerb slightly see-through.
+- `skyshow` started. Running: events, clouds, grime, wynwood, collins, people, shops, cars, weather, skyshow.
+
+### 26 Dec 2026, 08:25 UTC
+- **origin/main was broken from 08:12 to 08:24** (stutter merge, stray indent in cast/godot/actor.gd: no people, events or sky shows). Mended (07543a5 from fin/skyshow). run.gd only sees plugged-in parts; **new gate after every merge: `Runtime/app/tests/all_scripts.sh`** (18 s, all 158 scripts of all tracks; proven with the broken file).
+- tower.py crashed on a one-storey office with the real city data: mended (06c056c from fin/collins).

@@ -28,30 +28,41 @@ func follow(cam: Camera3D, origin = Vector3.ZERO, wait := false) -> void:
 			if wait: _load(k, w); _enter()
 			elif f + w * .5 < bd: bd = f + w * .5; best = k; what = w
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job): WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _enter()
+	if wait: for q: Vector2i in _undressed.keys(): _load(q, 2); _enter()
+	elif _job < 0 and not _undressed.is_empty(): best = _undressed.keys()[0]; what = 2; bd = 0.
 	if _job < 0 and bd < INF: _job = WorkerThreadPool.add_task(_load.bind(best, what))
-	for k: Vector2i in ground: if not grass.has(k) and _far(k, x, z) < GRASS: var g: Dictionary = ground[k]; grass[k] = true; cover.add_tile(k, k.x * size, 0., k.y * size, size, g.mask, g.height, 2., g.wild, wear, g.im)
+	for k: Vector2i in ground: if not grass.has(k) and _far(k, x, z) < GRASS: var g: Dictionary = ground[k]; grass[k] = true; cover.add_tile(k, k.x * size, 0., k.y * size, size, g.mask, g.height, 2., g.wild, wear, g.im, g.read)
 	field.follow(cam, o, wait); cover.follow(cam.global_position, o, wait)
 func _far(k: Vector2i, x: float, z: float) -> float: return Vector2(maxf(maxf(k.x * size - x, x - (k.x + 1) * size), 0.), maxf(maxf(k.y * size - z, z - (k.y + 1) * size), 0.)).length()
-func _load(k: Vector2i, w: int) -> void:       # worker thread: files, rows and pictures, nothing in the scene. w: 0 plants, 1 mask and heights of the ground
+func _load(k: Vector2i, w: int) -> void:       # worker thread: files, rows and pictures, nothing in the scene. w: 0 plants, 1 mask and heights of the ground, 2 the mask alone, for the ground of a tile that has just come
 	var p := dir.path_join("%d_%d" % [k.x, k.y])
+	if w == 2: _got = {k = k, w = 2, mask = ImageTexture.create_from_image(Image.load_from_file(p + ".png"))}; return
 	if w == 0:
 		var j = JSON.parse_string(FileAccess.get_file_as_string(p + ".json")); var hold := []; for q: String in j.plants: if Nature.info().has(q.get_slice("|", 0)): for l in 4: var f := Nature.HOME + "mesh/%s_%d.res" % [q.replace("|", "_"), l]; if ResourceLoader.exists(f): hold.append(load(f))
+		for q: String in j.plants: Nature.prepare(q)
 		_got = {k = k, w = 0, j = j, pack = NatureField.pack(j.plants), hold = hold}; return          # hold: the meshes, read here and not in the picture that needs them first
 	var b := FileAccess.get_file_as_bytes(p + ".h"); var n := int(sqrt(b.size() / 4.)); var im := Image.load_from_file(p + ".png")
-	_got = {k = k, w = 1, im = im, mask = ImageTexture.create_from_image(im), height = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, b)), wild = JSON.parse_string(FileAccess.get_file_as_string(p + ".json")).get("wild", "g_dune")}
+	_got = {k = k, w = 1, im = im, read = NatureCover.digest(im), mask = ImageTexture.create_from_image(im), height = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RF, b)), wild = JSON.parse_string(FileAccess.get_file_as_string(p + ".json")).get("wild", "g_dune")}
 var _hold := {}
 func _enter() -> void:
 	if _got.is_empty(): return
-	var g := _got; _got = {}; if g.w == 1: ground[g.k] = g; return
+	var g := _got; _got = {}; if g.w == 2: _put_mask(g.k, g.mask); return
+	if g.w == 1: _put_mask(g.k, g.mask); ground[g.k] = g; return
 	on[g.k] = true; for m: Resource in g.hold: _hold[m] = true
 	field.enter(g.k, g.j.corner, g.pack)
 func dress(root: Node, x: int, y: int) -> void:
 	var k := Vector2i(x, y); if not have.has(k): return
-	var mask: Texture2D = ground[k].mask if ground.has(k) else ImageTexture.create_from_image(Image.load_from_file(dir.path_join("%d_%d.png" % [x, y]))); var rect := Vector4(x * size, y * size, size, size); var made := {}
+	var mask: Texture2D = ground[k].mask if ground.has(k) else null; var rect := Vector4(x * size, y * size, size, size); var made := {}
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		for s in m.mesh.get_surface_count():
 			var mt := m.mesh.surface_get_material(s); var n: String = mt.resource_name if mt and mt.resource_name != "" else m.mesh.surface_get_name(s) if m.mesh is ArrayMesh else ""; if n == "" and mt: n = mt.resource_path.get_file().get_basename()
 			if n in ["grass", "dune", "pitch", "sand"]:
 				if not made.has(n): made[n] = NatureCover.ground("beach", "sand", "beach", .5, 0., mask, rect) if n == "sand" else NatureCover.ground("sand", "lawn_dry", "sand", .8, .1, mask, rect) if n == "dune" else NatureCover.ground("lawn", "lawn_dry", "soil", wear if n == "grass" else .15, .1, mask, rect)
 				m.set_surface_override_material(s, made[n])
+	if mask == null and not made.is_empty(): _undressed[k] = made.values()
+## The ground of a tile that came before its mask was read (a megabyte of PNG, 20 ms and more): worn and soiled places appear some pictures later, 260 m away or more.
+var _undressed := {}
+func _put_mask(k: Vector2i, mask: Texture2D) -> void:
+	for m: ShaderMaterial in _undressed.get(k, []): m.set_shader_parameter("mask", mask); m.set_shader_parameter("has_mask", mask != null)
+	_undressed.erase(k)
 func _exit_tree() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)

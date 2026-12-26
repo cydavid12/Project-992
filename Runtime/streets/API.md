@@ -53,7 +53,10 @@ The factory's own files already contain the rest: `wg_ground.py` (lines through 
 Placement is cached in `cache/worldgen/<slug>/props.pkl` and rebuilt when rules, assets or roads change. Per district: `promenades`, `commercial_streets`; rules in `placement_rules.json` under the district slug.
 **Scans:** `scans_use.json` says which rt/scans object stands in for which modelled one, how often (`mix`) and its turn. Build the ids with rt/scans, then `python3 scans.py`. KTX2 colour comes out of Godot 4.8 decoded twice (too dark); `street_tile.gd` takes the PNG instead.
 **Brightness:** the app uses physical light units, so `EMISSION` is in nits. Lamps 30,000, signals 14,000 by day and 560 at night. In a scene without physical units set `nits` to about 0.0004.
-`pave_wg.gdshader` is generated from `pave.gdshader`; change both.
+`pave.gdshader` and `pave_wg.gdshader` are thin heads of `pave.gdshaderinc`: change that one. Surface 6 = gutter pan. `detail` 0 leaves out lids, cracks, chips and tilted slabs; `tint_line` and `tint_reach` (regions.json) = the one street whose slabs are coloured, as a line in the world, and how many metres to either side; everywhere else `plain_a`. Miami: Ocean Drive, 5th to 15th Street. `pack.gd` uses the same surface for `plaza`.
+City tiles: pavement UV2 = (distance to the kerb, 1) with UV = (along, across) in the first 1.52 m, else (9, 0) with UV in the street grid; kerb and gutter UV2 = (metres from the middle of a street drain, 9 none, 20 inside; height share, 3 = ramp plate). All joints come from one length along the kerb ring (`Ground.along`), modulo 97.5 m.
+`verge_wg.gdshader`: turf edges along kerbs and slabs within `Ground.VERGE` metres of the set path, node `verge` of a tile, real triangles, no shadow, no texture.
+Test street without a city: `python3 pave_bench.py [--stand-in]` (checks), pictures `godot/pave_shot.gd`.
 Things lower than 0.3 m (studs, leaves, humps) throw no shadow in the city tiles.
 Shader check: `gdr --path godot -s test_shaders.gd`. Geometry and placement check: `python3 test_streets.py`.
 
