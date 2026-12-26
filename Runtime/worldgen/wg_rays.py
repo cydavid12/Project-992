@@ -31,9 +31,9 @@ import wg_common as C                                                      # noq
 T = 256
 FAR = (170.0, 620.0, 1500.0, 9000.0)                                       # godot/pack.gd
 FAR_AT = 170.0
-START = (0.0, 30.0, 380.0, 1200.0)                                         # nothing of a level stands nearer than this
+START = (0.0, 30.0, 380.0, 1200.0, 60.0, 0.0)                                         # nothing of a level stands nearer than this
 CLEAR = {"paint", "grime", "rail_glass", "wyn_mesh", "wyn_wire", "glow", "shade", "lamp", "bulb", "neon", "sign", "leaf", "cloth", "rail", "gutter_paint"}      # glass and thin things
-BOTH = {"awning", "verge"}                                                 # drawn from both sides
+BOTH = {"awning", "verge", "shopart"}                                                 # drawn from both sides
 GROUND = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast", "gutter", "kerb", "verge"}
 TAN, ASPECT = math.tan(math.radians(27)), .625
 LIMIT = 5e-4
@@ -68,7 +68,7 @@ def load(slug, cache, keep):
     from wg_check import read
     J = json.load(open(os.path.join(cache, "worldgen", slug, "tiles.json")))["tiles"]
     d = os.path.join(cache, "worldgen", slug, "tiles")
-    lv = [[[], [], [], []] for _ in range(4)]                                  # triangles, group, flag: 1 ground, 2 both sides, 4 house
+    lv = [[[], [], [], []] for _ in range(5)]                                  # triangles, group, flag: 1 ground, 2 both sides, 4 house
     groups, tiles = [], {}                                                 # group: (tile, level, 0 always 1 near 2 far, x, z, reach)
 
     def put(l, v, f, g, mat, house, bed=False):
@@ -105,8 +105,8 @@ def load(slug, cache, keep):
                     m, r = (a[0] + a[1]) / 2 + o, float(np.hypot(a[1][0] - a[0][0], a[1][2] - a[0][2])) / 2
                     c = (m[0], m[2], m[1], r + FAR_AT)
                     kind = 2 if p[-1] == "far" else 1 if "far" in a[2] else 0
-                    if kind == 2:
-                        where = 1
+                    if kind == 2:                                          # apart from the tiles of level 1: the same wall stands in both, and a ray returns one of two faces in one place
+                        where = 4
                 k = (n if kind else "", where)
                 if k not in gid:
                     gid[k] = len(groups)
@@ -124,7 +124,7 @@ def load(slug, cache, keep):
             groups.append((*q["tile"], l, 0, 0, 0, 0, 0))
             for (n, mat), (v, t, *_) in M.items():
                 put(l, v @ R + q["origin"], t, g, mat, True)
-    return [[np.concatenate(x) for x in l] for l in lv], np.array(groups, float), tiles
+    return [[np.concatenate(x) if x else np.zeros((0, 3, 3) if n == 0 else 0, (np.float32, np.int32, np.uint8, np.int16)[n]) for n, x in enumerate(l)] for l in lv], np.array(groups, float), tiles
 
 
 def land(slug, cache, G, K, step=1.0):
@@ -147,9 +147,14 @@ def land(slug, cache, G, K, step=1.0):
             D.polygon([(x - x0, y - y0) for x, y, *_ in q.exterior.coords], fill=v)
             for r in q.interiors:
                 D.polygon([(x - x0, y - y0) for x, y, *_ in r.coords], fill=0)
-    fill(A, G.shore.buffer(-1.5).intersection(shapely.box(*G.D["detail_box"])), 1)
+    fill(A, G.shore.buffer(-1.5).intersection(shapely.box(*G.shore.bounds)), 1)
+    f0 = os.path.join(C.HERE, "..", "facades", "replace_%s.json" % slug)
+    fronts = set(json.load(open(f0))["skip"]) if os.path.exists(f0) else set()      # there the ground goes on under the house
+    b = G.shore.bounds                                                     # beyond the map of the ground: land is where houses stand
     for h_ in K.houses:
-        if not h_.z_min and h_.style != "canopy":
+        if not (b[0] - 5 < h_.c[0] < b[2] + 5 and b[1] - 5 < h_.c[1] < b[3] + 5) and not h_.z_min:
+            fill(A, h_.poly.buffer(12), 1)
+        if not h_.z_min and h_.style != "canopy" and h_.id not in fronts:
             fill(B, h_.poly.buffer(-1.7), 1)
     r = np.asarray(a).astype(bool), np.asarray(c).astype(bool), np.array([x0, y0])
     np.savez_compressed(f, land=r[0], house=r[1], at=r[2])
@@ -197,12 +202,12 @@ def trace(o, D, vis, two=True):
     bt, bg = np.full(n, 1e9), np.full(n, -1)
     ma = np.zeros((n, 2), np.int16)
     flat = np.hypot(D[:, 0], D[:, 2])
-    for l in range(5):
+    for l in range(6):
         if S["scenes"][l] is None:
             continue
         N, gr, ff = S["norm"][l], S["group"][l], S["flag"][l]
         k = np.arange(n)
-        s = np.full(n, (*START, 0.0)[l]) / np.maximum(flat, .2)
+        s = np.full(n, START[l]) / np.maximum(flat, .2)
         for _ in range(60):
             r = S["scenes"][l].run((o + D[k] * s[k, None]).astype(np.float32), D[k].astype(np.float32), dists=np.full(len(k), 12000, np.float32), query="INTERSECT", output=True)
             p, dist = r["primID"], r["tfar"] + s[k]
@@ -210,7 +215,7 @@ def trace(o, D, vis, two=True):
             k, p, dist = k[on], p[on], dist[on]
             if not len(k):
                 break
-            see = vis[l][gr[p]] if l < 4 else vis[4][p]
+            see = vis[l][gr[p]] if l < 5 else vis[5][p]
             front = ((N[p] * D[k]).sum(1) < 0) | (ff[p] & 2 > 0)
             w = see & front
             t[k[w]], g[k[w]], fl[k[w]], ma[k[w], 0] = dist[w], gr[p[w]], ff[p[w]], S["mat"][l][p[w]]
@@ -246,7 +251,8 @@ def picture(c, n):
     u = np.cross(r, a)
     m = int(n * ASPECT)
     tan = S["tan"]
-    U, W = np.meshgrid((np.arange(n) + .5) / n * 2 - 1, 1 - (np.arange(m) + .5) / m * 2)
+    zx, zy, zw = S.get("zoom") or (.5, .5, 1.0)
+    U, W = np.meshgrid(((np.arange(n) + .5) / n * 2 - 1) * zw + 2 * zx - 1, (1 - (np.arange(m) + .5) / m * 2) * zw + 1 - 2 * zy)
     D = a + U.ravel()[:, None] * tan * r + W.ravel()[:, None] * tan * ASPECT * u
     D /= np.linalg.norm(D, axis=1)[:, None]
     lv = levels(c[7:9])
@@ -260,7 +266,7 @@ def picture(c, n):
     ok &= (G[:, 3] == 0) | (G[:, 3] == 1) & (dist <= G[:, 7]) | (G[:, 3] == 2) & (dist > G[:, 7])
     st = S["skytile"]
     sky = np.where(st < 0, True, (want[st] < 0) | tow[st]) if len(st) else st
-    t, g, fl, bt, bg, ma = trace(o, D, [ok] * 4 + [sky])
+    t, g, fl, bt, bg, ma = trace(o, D, [ok] * 5 + [sky])
     kind = np.zeros(len(D), np.uint8)
     down = D[:, 1] < -1e-4
     ts = np.where(down, o[1] / np.maximum(-D[:, 1], 1e-9), 1e12)           # the sea lies at 0
@@ -303,7 +309,8 @@ def work(ks):
             for b in np.nonzero(z >= LIMIT * kind.size)[0]:
                 if b:
                     w = lab == b
-                    p = np.median(P[w], 0)
+                    p = P[w]
+                    p = p[np.abs(p - np.median(p, 0)).sum(1).argmin()]
                     r, col = np.nonzero(w)
                     gr = np.bincount(np.maximum(g[w], 0)).argmax()
                     G = S["groups"][gr] if g[w].max() >= 0 else [0] * 4
@@ -330,6 +337,9 @@ def prepare(a):
     for v, *_ in L:
         n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
         no.append(n)
+        if not len(v):
+            sc.append(None)
+            continue
         q = rtcore_scene.EmbreeScene()
         TriangleMesh(q, v)
         q.run(np.array([[0, 50, 0]], np.float32), np.array([[0, -1, 0]], np.float32), query="INTERSECT", output=True)
@@ -463,6 +473,7 @@ def main(argv=None, state=None):
     p.add_argument("--json")
     p.add_argument("--look")
     p.add_argument("--out", default=".")
+    p.add_argument("--zoom", help="right,down,width: a part of the picture, shares of 1")
     p.add_argument("--stand", action="store_true")
     a = p.parse_args(argv)
     a.state = state
@@ -474,6 +485,7 @@ def main(argv=None, state=None):
             print(r)
         return 0
     if looks:
+        S["zoom"] = [float(v) for v in a.zoom.split(",")] if a.zoom else None
         for x in looks:
             i = int(np.abs(S["cams"][::2, 6] - x * 1000).argmin()) * 2
             f = os.path.join(a.out, "km%05.2f.png" % x)

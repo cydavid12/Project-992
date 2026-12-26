@@ -79,6 +79,7 @@ def cull(m, i, j, only, over=None):
     return o
 
 
+_FAR = None
 BASE = .55                                                                 # metres the bed lies under the lowest ground round it
 
 
@@ -89,12 +90,26 @@ def bed(i, j, lod):
     land = shapely.intersection(G.shore.buffer(0) if not G.shore.is_valid else G.shore, B)
     land = land.buffer(-1.0).intersection(B.buffer(-1e-6)) if not land.contains(B) else land      # not to the very edge: sea walls and beaches end the land themselves
     o = C.Mesh()
+    out = B.difference(box(*G.shore.bounds))                                # beyond the map of the ground: land is where houses stand, or they would stand in the open sea
+    if out.area > 1:
+        k = [q for q in K.tree.query(B.buffer(60)) if not K.houses[q].z_min]
+        land = land.union(shapely.union_all([box(*K.houses[q].poly.bounds).buffer(45, quad_segs=1) for q in k]).intersection(out))
     if land.is_empty:
         return o
     X, Y = np.meshgrid(np.arange(9) * g + i * T, np.arange(9) * g - (j + 1) * T)
     a, b = np.meshgrid(np.arange(-g, g + 1, 8.0), np.arange(-g, g + 1, 8.0))
     near = np.stack([X[..., None] + a.ravel(), Y[..., None] + b.ravel()], -1)
     z = G.H(near).min(-1) - BASE
+    if out.area > 1:
+        global _FAR
+        if _FAR is None:
+            from scipy.spatial import cKDTree
+            h = [q for q in K.houses if not q.z_min]
+            _FAR = cKDTree(np.array([q.c for q in h])), np.array([float(np.min(q.zg)) for q in h])
+        q = np.stack([X, Y], -1)
+        b = G.shore.bounds
+        k = (X < b[0]) | (X > b[2]) | (Y < b[1]) | (Y > b[3])
+        z[k] = _FAR[1][_FAR[0].query(q[k], k=4)[1]].min(-1) - BASE
     if G.deck and G.low.intersects(B.buffer(g)):                           # there the ground was pushed down by 35 cm, or as far as the deck wants
         k = shapely.dwithin(G.low, shapely.points(np.stack([X, Y], -1)), g * 1.5)
         z[k] -= 1.2
@@ -415,6 +430,19 @@ def main():
             h.reach = max([v[3] for v in r] + ([2500] if "top" in e else [0]))
             d = line.distance(h.poly) if line is not None and h.near else 1e9
             h.shade = d < 400 and h.roof_z + h.par > .25 * d and not e      # unseen, but its shadow falls on the drive when the sun stands 14 degrees high
+        try:
+            skip = set(json.load(open(os.path.join(C.HERE, "..", "facades", "replace_%s.json" % a.slug)))["skip"])
+        except OSError:
+            skip = set()
+        for h in K.houses:                                                 # a hand-finished front seldom fills the outline of its house, which hid the ground there from the list
+            if h.id in skip and h.id in SEEN[0]:
+                g = h.poly.buffer(4)
+                x0, y0, x1, y1 = (math.floor(v / 16) for v in g.bounds)
+                for x in range(x0, x1 + 1):
+                    for y in range(y0, y1 + 1):
+                        if g.intersects(box(x * 16, y * 16, x * 16 + 16, y * 16 + 16)):
+                            r = -y - 1
+                            SEEN[1].setdefault((x // 16, r // 16), {}).setdefault("ground", np.zeros((16, 16), bool))[r % 16, x % 16] = True
         print(families(K), "raised volumes stood on nothing and go down to the ground now")
         print(sum(h.id in SEEN[0] for h in K.houses), "of", len(K.houses), "houses can be seen;", sum(h.shade for h in K.houses), "more stand as plain blocks for their shadow", flush=True)
     b = D["box"]

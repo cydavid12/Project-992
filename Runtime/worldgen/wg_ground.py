@@ -522,7 +522,11 @@ class Ground:
     def standing(self, M):
         """Footprints of the houses that are really built (after trimming at roads and neighbours), as soon as they are known."""
         if getattr(self, "houses", None):
-            return [self.houses.houses[i].poly for i in self.houses.tree.query(M) if not (self.houses.houses[i].z_min or self.houses.houses[i].style == "canopy")]
+            if getattr(self, "fronts", None) is None:                # a hand-finished front is a rectangle, seldom the whole outline: the ground goes on under it, or a trench shows beside it
+                f = os.path.join(C.HERE, "..", "facades", "replace_%s.json" % self.D["slug"])
+                self.fronts = set(json.load(open(f))["skip"]) if os.path.exists(f) else set()
+            h = [self.houses.houses[i] for i in self.houses.tree.query(M)]
+            return [q.poly for q in h if not (q.z_min or q.style == "canopy" or q.id in self.fronts)]
         return [self.blds[i] for i in self.btree.query(M)]
 
     # ------------------------------------------------------------ one tile
@@ -909,6 +913,13 @@ class Ground:
         x = np.where(hole, .55, 9.)                              # UV2 = (metres from the middle of a drain or 9, height of the kerb as a share of the full one)
         at = np.stack([np.c_[np.where(hole, -x, x), ha / KERB], np.c_[x, hb / KERB]], 1)
         nr = np.c_[-out, np.zeros(len(out))]
+        flat = [cl[k] for k in ("parking", "concrete", "shoulder", "ballast") if k in cl]      # behind it the ground lies as low as the road: the stone needs a back, or one looks through it from the far side
+        if flat:
+            u = shapely.contains_xy(unary_union(flat), *((a + b) / 2 + out * .3).T)
+            if u.any():
+                o = out[u] * (0 if lod else .15)
+                q0, q1 = a[u] + o, b[u] + o
+                m.quads("kerb", np.stack([P(q0, za[u]), P(q1, zb[u]), P(q1, zb[u] + hb[u]), P(q0, za[u] + ha[u])], 1), uv=uv(0, .15)[u], uv2=at[u], col=col[u])
         # face towards the road, seen from the road: from b to a
         if lod:
             m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15)[:, [1, 0, 3, 2]], uv2=at[:, [1, 0, 0, 1]], col=col)
