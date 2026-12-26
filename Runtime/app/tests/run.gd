@@ -6,8 +6,33 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _credits(); _bascule(); _car_weather(); _night(); _lists(); _stutter(); _sea()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _covered(); _stream_broken(); _skyline(); _heavens(); _credits(); _bascule(); _car_weather(); _night(); _rain(); _drips(); _lists(); _stutter(); _sea()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+## The sky's own life (Runtime/cast/godot/sky_plan.gd): right nights, never a strobe, thunder after its flash, a true rainbow, planets where they stood.
+func _heavens() -> void:
+	var p: GDScript = load(ProjectSettings.globalize_path("res://").path_join("../cast/godot/sky_plan.gd")); var at := func(d: String) -> float: return Time.get_unix_time_from_datetime_string(d)
+	ok(p.show_time(at.call("2027-07-04T21:05:00")) == 300.0 and p.show_time(at.call("2028-01-01T00:00:01")) == 1.0 and p.show_time(at.call("2027-07-04T20:59:59")) < 0.0 and p.show_time(at.call("2027-03-09T21:05:00")) < 0.0, "public fireworks on 4 July at nine and at the new year's midnight only")
+	var other := 0; for d in 365: var t: float = at.call("2027-01-01T21:30:00") + d * 86400.0; if p.backyard(t) > 0.0: other += 1
+	ok(other == 3 and p.backyard(at.call("2027-12-31T23:59:59")) > 0.9 and p.backyard(at.call("2028-01-01T03:00:00")) == 0.0, "private rockets on their nights only (%d evenings)" % other)
+	var most := 0; var all := 0
+	for i in 1091: var b: Array = p.beat(i, 1200.0, 0); all += b.size(); most = maxi(most, b.size())
+	ok(most <= 5 and all > 1000 and p.beat(1090, 1200.0, 0).is_empty() and p.beat(7, 1200.0, 0) == p.beat(7, 1200.0, 0), "a display of %d shells, at most %d a beat, the same every time" % [all, most])
+	var r := RandomNumberGenerator.new(); r.seed = 3; var worst := 0
+	for k in 400:
+		var s: Array = p.strokes(r, k % 2 == 0); var ups := 0; var rising := false
+		for f in 30: var up: bool = p.glow(s, (f + 1) / 30.0) > p.glow(s, f / 30.0) + 0.1; ups += int(up and not rising); rising = up
+		worst = maxi(worst, ups + 1)
+	ok(worst <= 3, "lightning: at most three bright moments a second (%d)" % worst)
+	ok(absf(p.thunder(3.43)[0] - 10.0) < 0.01 and p.thunder(20.0).is_empty() and p.thunder(1.0)[1] == "thunder_near" and p.thunder(1.0)[2] > p.thunder(9.0)[2], "thunder comes after its flash, at the speed of sound")
+	var bow: PackedVector3Array = p.bow_table(); var red := 0; var blue := 0; var second := 160
+	for i in range(140, 180): red = i if bow[i].x > bow[red].x else red; blue = i if bow[i].z > bow[blue].z else blue
+	for i in range(196, 222): second = i if bow[i].x > bow[second].x or second == 160 else second
+	ok(absf(red * 0.25 - 42.0) < 0.6 and absf(blue * 0.25 - 40.8) < 0.8 and red > blue and absf(second * 0.25 - 50.7) < 1.0 and bow[186].y < 0.3 * bow[red].y, "rainbow: red at %.1f, blue at %.1f, second bow at %.1f degrees, dark between" % [red * 0.25, blue * 0.25, second * 0.25])
+	var q: Dictionary = p.planets(at.call("2020-12-21T18:00:00") / 86400.0 - 10957.5); ok(rad_to_deg(q.jupiter.dir.angle_to(q.saturn.dir)) < 0.4 and q.venus.mag < -3.7 and q.jupiter.mag < -1.8, "planets: Jupiter beside Saturn on 21 December 2020 (%.2f degrees)" % rad_to_deg(q.jupiter.dir.angle_to(q.saturn.dir)))
+	var fly: Array = p.aircraft(at.call("2027-05-05T18:00:00"), true); var land: Array = p.aircraft(at.call("2027-05-05T18:00:00"), false); var small: Array = p.aircraft(at.call("2027-05-05T18:00:01"), true); var smooth := true
+	for a: Dictionary in fly: for b: Dictionary in small: if a.id == b.id: smooth = smooth and a.p.distance_to(b.p) < 190.0 and a.d.dot((b.p - a.p).normalized()) > 0.97
+	ok(fly.size() in range(2, 12) and land.size() in range(2, 12) and smooth and land.all(func(a: Dictionary) -> bool: return a.p.y < 1400.0 and a.d.x < 0.0), "aircraft: %d leave over the city with the east wind, %d land with the west wind, on smooth ways" % [fly.size(), land.size()])
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
 func _credits() -> void:
@@ -362,6 +387,34 @@ func _stream_disk() -> void:
 	while not t.jobs.is_empty(): t._collect(8); OS.delay_msec(1)
 	t.free()
 
+## Rain: gusts stay within their mean and peak, umbrellas do not all open at once, wipers rest between strokes, the shader compiles, and a windscreen is found on a car but not on a box.
+func _rain() -> void:
+	var lo := 9.0; var hi := 0.0; var step_ := 0.0; var last := Fall.gust_at(0.0, 1.8)
+	for i in 6000: var g := Fall.gust_at(i * 0.1, 1.8); lo = minf(lo, g); hi = maxf(hi, g); step_ = maxf(step_, absf(g - last)); last = g
+	ok(lo >= 0.33 and hi <= 1.81 and hi > 1.5 and step_ < 0.05, "gusts swell softly between lull and peak %s" % [[lo, hi, step_]])
+	var up := func(share: float) -> int: return range(1000).filter(func(k: int) -> bool: return Fall.umbrella_up(share, k)).size()
+	ok(up.call(0.0) == 0 and up.call(1.0) == 1000 and up.call(0.5) > 400 and up.call(0.5) < 600 and range(1000).all(func(k: int) -> bool: return not Fall.umbrella_up(0.3, k) or Fall.umbrella_up(0.6, k)), "umbrellas open one after another")
+	var rest := 0; for i in 600: rest += int(Wipers.swing(i * 0.01, 0.1) < 0.001)
+	ok(rest > 300 and Wipers.swing(0.675, 0.3) > 0.9 and Wipers.swing(0.4, 1.0) > 0.99, "wipers rest in drizzle and hurry in a cloudburst")
+	var code: RDShaderFile = load("res://shaders/fall.glsl"); var spv := code.get_spirv(); ok(spv.compile_error_vertex + spv.compile_error_fragment == "" and spv.bytecode_vertex.size() > 1000, "rain shader compiles " + spv.compile_error_vertex + spv.compile_error_fragment)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var m := StandardMaterial3D.new(); m.resource_name = "glass"; st.set_material(m)
+	for v: Vector3 in [Vector3(-0.7, 0.95, -1.2), Vector3(0.6, 1.40, -0.5), Vector3(0.7, 0.95, -1.2), Vector3(-0.7, 0.95, -1.2), Vector3(-0.6, 1.40, -0.5), Vector3(0.6, 1.40, -0.5), Vector3(0.0, 0.95, -1.2), Vector3(0.0, 1.40, -0.5), Vector3(0.1, 0.95, -1.2)]: st.add_vertex(v)
+	st.index(); var s := Wipers.find(st.commit()); ok(not s.is_empty() and absf(s.half - 0.7) < 0.01 and s.up.y > 0.4 and s.up.z > 0.4 and s.out.y > 0.4 and s.out.z < -0.3, "windscreen found: %s" % s)
+	var box := BoxMesh.new(); box.material = m; box.size = Vector3(1.0, 0.4, 1.0); ok(Wipers.find(box).is_empty(), "no windscreen on a low box")
+
+## Awnings drip: the loose rim of a sloping cloth with a scalloped valance is found once, as one run, and an app that opens that file lets the nearest one drip.
+func _drips() -> void:
+	var D: GDScript = load("res://tools/drips.gd"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		var x0 := i * 0.3; var x1 := x0 + 0.3; var y0 := 2.5 - 0.05 * (i % 2); var y1 := 2.45 + 0.05 * (i % 2)
+		for v: Vector3 in [Vector3(x0, 3.4, 0), Vector3(x1, 3.4, 0), Vector3(x1, 2.7, 1.5), Vector3(x0, 3.4, 0), Vector3(x1, 2.7, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x1, 2.7, 1.5), Vector3(x1, y1, 1.5), Vector3(x0, 2.7, 1.5), Vector3(x1, y1, 1.5), Vector3(x0, y0, 1.5)]: st.add_vertex(v)
+	st.index(); var m := st.commit(); var mat := StandardMaterial3D.new(); mat.resource_name = "awning"; m.surface_set_material(0, mat); var tile := Node3D.new(); var n := MeshInstance3D.new(); n.mesh = m; n.position = Vector3(5, 0, -20); tile.add_child(n)
+	var got: Array = D.of(tile); ok(got.size() == 1 and absf(got[0][0].distance_to(got[0][1]) - 3.0) < 0.05 and absf(got[0][0].z + 18.5) < 0.01, "one rim, 3 m long, at its place %s" % [got]); tile.free()
+	var dir := "user://test-rims"; DirAccess.make_dir_recursive_absolute(dir); var f := FileAccess.open(dir.path_join("drips.bin"), FileAccess.WRITE); f.store_32(0x31445039); f.store_32(1); var e := PackedFloat32Array()
+	if got.size(): for p: Vector3 in got[0]: e.append_array([p.x, p.y, p.z])
+	f.store_buffer(e.to_byte_array()); f.close(); var fall := Fall.new(); fall.open_rims(dir); fall._rims_of = ""
+	var rows: PackedFloat32Array = fall._drips(self.root, Vector3(6, 1.5, 0), Vector3(0, 0, -1), 0.8, 1.0, 0.0); ok(fall._dripping == 1 and absf(rows[3] - 3.0) < 0.05 and rows[7] > 0.9 and rows.size() == Fall.RIMS * 8, "the nearest rim drips"); fall._drips(self.root, Vector3(6, 1.5, -40), Vector3(0, 0, -1), 0.8, 1.0, 0.0); ok(fall._dripping == 0, "a rim behind the camera does not"); fall.free()
+
 ## While a compute list is open nobody may ask the RenderingServer anything: every question first carries out what the loading threads have ordered, and inside a list
 ## the engine refuses those uploads and forgets them (the instances of a tile that is just being loaded; tried: 22 of 200 lost).
 func _lists() -> void:
@@ -394,4 +447,4 @@ func _stutter() -> void:
 	var b := a.duplicate(); ok(H.reasons(a, b) == ["nothing of ours changed, 2 tiles loading"], "a late frame without cause of ours says so"); b.draw = 2; b.tile = "(5, 3) step 2"; b.tex = 122.0; b.gone = 0
 	ok(H.reasons(a, b) == ["pipelines while drawing 2", "tile (5, 3) step 2", "a tile freed", "+22 MB textures, +0 MB buffers"], "reasons %s" % [H.reasons(a, b)])
 	var P: GDScript = load("res://core/profile.gd"); ok(P.FRESH.all(func(k: String) -> bool: return P.LABEL.has(k)), "--switches=new knows its switches")
-	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(l.has("res://shaders/fall.gdshader") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())
+	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(not l.is_empty() and FileAccess.get_file_as_string("res://core/fall.gd").contains("_first") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())

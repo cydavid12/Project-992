@@ -34,7 +34,7 @@ func _put(i: int, p: Vector3, h: int) -> void:
 
 func _place(c: Dictionary, ev: CastEvents, people: CastPeople, amount: float) -> void:
 	for k: int in _flags.keys(): if ev.along(ev._ledges[k]) < -30.0 or ev.far(ev._ledges[k]) > 190.0: _flags[k].queue_free(); _flags.erase(k)
-	for i in range(0, ev._ledges.size()):
+	for i in ev.roofs(c.x, c.z, 172.0):
 		if _flags.size() >= 14: break
 		if _flags.has(i) or hash([i, 5]) % 6 != 0: continue
 		var p := ev._ledges[i]; var h: float = p.y - ev._ledge_a[i * 2 + 1]
