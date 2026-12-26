@@ -1,5 +1,5 @@
 # holiday: Miami on its days, by the Mac's date (branch fin/holiday)
-READY @@
+READY 746fe92 (code, origin/main merged; this file comes after it). The numbers are tested, the PICTURE IS NOT SEEN YET: no drawing slot since 08:59. Look at one night picture of Ocean Drive before it goes into the app, or start with `--no-holiday`.
 
 **What** `Runtime/app/core/holiday.gd` (new, one loader; the table `SETS` in it is the one place that says what is on which day). Miami only.
 | set | days | where |
@@ -11,16 +11,16 @@ READY @@
 - Palms come from the plant lists of the tiles (kind, place, height, wind), so they fit any new build. Fronts: `Runtime/facades/holiday.py` measures the finished GLB files (roof line, longest projecting edges, free porch floor) into `core/holiday.json`; `facades/install.sh` runs it again after each build.
 - Lamps are worked out in one shader from the trunk's surface: never smaller than .8 pixel, dimmer instead, and their mean where they run together. Light on the bark and on the pavement in the same shader; no engine lamp, no texture.
 
-**Cost** at most 4 draw calls and 60,000 triangles by construction (lists have fixed sizes); test drive on Ocean Drive: @TRI@. No texture reads, no shadow, no pass. Transparent pixels: the trunks, once, and a pool of 3 m at palms nearer than 160 m. Choosing what is near, every 16 m: about 1 ms on this machine. Other days: a look at the date once a second; two shaders more in core/warm.gd.
+**Cost** at most 4 draw calls and 60,000 triangles by construction (lists have fixed sizes); test drive on Ocean Drive: at most 44,886 (159 rows of palms and trees, 134 strings, 71 swags, 23 trees and wreaths). No texture reads, no shadow, no pass. Transparent pixels: the trunks, once, and a pool of 3 m at palms nearer than 160 m. Choosing what is near, every 16 m: about 1 ms on this machine. Other days: a look at the date once a second; two shaders more in core/warm.gd.
 
-**Tests** @TESTS@
+**Tests** `tests/holiday.gd` 42 checks, 0 failed (24 dates, New Year's midnight and 6/7 January at the wheel, lights there from 250 m or more, budget, tile and origin changes, drawbridge raised, nothing left behind). `all_scripts.sh` 166 scripts, 0 do not load. `tests/run.gd` 237 checks, 0 failed, after the merge of origin/main. The app itself, headless in the built city at km 0.86, 26 December 20:00: 53 palms, 118 strings, 50 swags, 20 trees and wreaths hung, no script error.
 
 **Files of others, few lines** `app/main.gd` (1), `cast/godot/cast.gd` (1, crowd), `cast/godot/events.gd` (1: the old `holiday_lights` / `halloween_lights` strings across the street are dropped in Miami, they stay elsewhere), `facades/install.sh` (1).
 
-**Pictures** @PICS@
+**Pictures** none yet, see the first lines. The lamp pattern was only calculated outside the engine (no field borders, same mean brightness from 7 to 56 m).
 
-**NOT checked** @NOT@
+**NOT checked** Metal, MetalFX, frame time, crawling in motion, the look by day. Whether the crowd on New Year's Eve really grows (only the factor is tested). Yachts have no lights: no standing yachts were found in the city. Art Week has no set of its own; fireworks belong to skyshow. No big tree at Lincoln Road.
 
-**Still fake** @FAKE@
+**Still fake** trees stand on hotel porches, not behind shop glass; the pool of light is a flat disc and does not climb a kerb; swags are 9 cm thick shells with drawn needles.
 
 **Off** `--no-holiday`, or `Holiday.off = true`. One day: `--time=2026-12-26T19:30`.
