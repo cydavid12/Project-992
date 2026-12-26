@@ -33,6 +33,10 @@ def load(slug, fresh=False):
     p = C.out(slug, "state.pkl")
     if not fresh and os.path.exists(p):
         k, g, c = pickle.load(open(p, "rb"))
+        if k != h.hexdigest() and os.environ.get("P992_KEEP_STATE"):        # only for changes that draw houses differently and move nothing (Runtime/venue/rebuild_fronts.sh): saves the long preparation
+            pickle.dump((h.hexdigest(), g, c), open(p + ".part", "wb"))
+            os.replace(p + ".part", p)
+            k = h.hexdigest()
         if k == h.hexdigest():
             g.houses = c
             return g, c

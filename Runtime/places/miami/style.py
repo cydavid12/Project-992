@@ -5,11 +5,17 @@ would never take a picture. Taller buildings, and everything off this stretch, k
 """
 import importlib.util
 import os
+import sys
+import zlib
 
 import numpy as np
+from shapely.geometry import LineString
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_M = _B = None
+sys.path.append(os.path.normpath(os.path.join(HERE, "..", "..", "worldgen")))
+import wg_common as C                                                      # noqa: E402
+
+_M = _B = _F = None
 
 STYLES = {
     # tiny windows are skipped by the grid (width under 0.25 m), so the wall stays one plaster quad
@@ -96,3 +102,80 @@ def dress(city, m, h, w, rows, lod, rk, wc, top):
         # negative night is the cutout flag in the shader; the wash is the magnitude
         nit = -max(abs(float(s["night"])), 0.02)
         _quad(m, w, s["rect"], s["uv"], wc, (h.seed * 97, h.base, top, nit), 0.028)
+
+
+def fronts():
+    """Runtime/venue/fronts.py: every ordinary shop its own tenant, sign, awning, door and window."""
+    global _F
+    if _F is None:
+        spec = importlib.util.spec_from_file_location("p992_fronts", os.path.normpath(os.path.join(HERE, "..", "..", "venue", "fronts.py")))
+        _F = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_F)
+    return _F
+
+
+def _key(h, w):
+    return h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1)
+
+
+def shop_side(city, h, w):
+    """Commercial houses and the foot of apartment towers beside the drive: two in three, or two in five, have shops towards it."""
+    share = {"shop": 67, "condo": 40}.get(h.style, 0)
+    if not share or w.L < 6 or getattr(h, "z_min", None) or h.st.get("shops") is not None or zlib.crc32(h.id.split("#")[0].encode()) % 100 >= share:
+        return
+    if _drive(city).distance(LineString([w.a, w.a + w.t * w.L])) < 45:
+        w.shop, w.sname = True, getattr(h, "street", None)
+
+
+def _drive(city):
+    if getattr(city, "front_line", None) is None:
+        city.front_line = C.path_line(city.D)
+    return city.front_line
+
+
+def _town(city):
+    """Names for every shop within 150 m of the drive, given out over the whole town at once so that none comes back soon."""
+    if getattr(city, "front_town", None) is None:
+        line, all_ = _drive(city), []
+        for h in city.houses:
+            if not h.near or not h.st.get("shops", h.style in ("shop", "deco", "condo")) or line.distance(h.poly) > 150:
+                continue
+            for w in city.walls(h):
+                rows = city.grid(h, w) if w.shop else []
+                if rows and rows[0][0] == 0 and rows[0][6] == "shopfront":
+                    all_.append((_key(h, w), w.sname, w, rows[0][3], rows[0][4], rows[0][5]))
+        city.front_town = fronts().town(city.D["seed"], all_)
+    return city.front_town
+
+
+def _tenants(city, h, w, n, cw, hw):
+    if getattr(w, "tenants", None) is None:
+        w.tenants = _town(city).get(_key(h, w)) or fronts().tenants(city.D["seed"], _key(h, w), getattr(w, "sname", None), w, n, cw, hw)
+    return w.tenants
+
+
+def shop_open(city, m, h, w, c, hw, a, b, v0, fh):
+    """Fills the openings of a row of shops (level 0). P992_FRONTS=0 brings the old ones back."""
+    if os.environ.get("P992_FRONTS") == "0" or len(c) < 1:
+        return False
+    cw = float(c[1] - c[0]) if len(c) > 1 else float(w.L - .5)
+    fronts().open_front(m, w, _tenants(city, h, w, len(c), cw, hw), cw, hw, w.off, b)
+    return True
+
+
+def shop_dress(city, m, h, w, row, lod, rk):
+    f, a, b, n, cw, hw, kind, v0, fh = row
+    if os.environ.get("P992_FRONTS") == "0":
+        return city.shop_dress_plain(m, h, w, row, lod, rk)
+
+    def plaster(u0, u1, v0, v1, d, col):
+        for faces in ("flrt",) if lod == 0 else ("f",):
+            w.box(m, "wall", u0, u1, v0, v1, 0, d, np.array([*col, .25 + .5 * h.age]), faces, c0=(h.seed * 97 + 3, h.base, 0, 0))
+    fronts().dress(m, w, _tenants(city, h, w, n, cw, hw), cw, hw, w.off, b, v0 + fh - .34, h.roof_z - h.base + h.par, lod, wall=plaster)
+    spans = []                                                                 # who serves food puts tables out: under the awning, or umbrellas in the colour of the house
+    for e in _tenants(city, h, w, n, cw, hw):
+        if e.trade in ("cafe", "bistro", "bar", "bakery", "ice", "pizza") and e.r[17] < .75:
+            covered = e.awning != "none"
+            spans.append((w.off + e.u0 + (.7 if covered else 1.5), w.off + e.u1 - (.6 if covered else 1.2), None if covered else e.cloth * .95))
+    if spans:
+        city.terrace(m, h, w, lod, spans)

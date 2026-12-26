@@ -301,6 +301,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("slug")
     p.add_argument("--only")
+    p.add_argument("--shops", action="store_true", help="only tiles with shop fronts (Runtime/venue/rebuild_fronts.sh)")
     p.add_argument("--resume", action="store_true", help="keep tiles finished since the district was last prepared (after an interrupted run)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
@@ -350,6 +351,8 @@ def main():
     if a.only:
         x0, y0, x1, y1 = map(int, a.only.split(","))
         todo = {q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1}
+    if a.shops:
+        todo &= {(math.floor(h.c[0] / T), math.floor(-h.c[1] / T)) for h in K.houses if h.near for w in K.walls(h) if w.shop and (r := K.grid(h, w)) and r[0][0] == 0 and r[0][6] == "shopfront"}
     print(len(todo), "tiles, prepared in", round(time.time() - t, 1), "s", flush=True)
     kept = []
     if a.resume:
@@ -368,7 +371,7 @@ def main():
         fh.write(net)
     md5 = hashlib.md5(net).hexdigest()
     f = C.out(a.slug, "tiles.json")
-    if a.only and os.path.exists(f):
+    if (a.only or a.shops) and os.path.exists(f):
         J = json.load(open(f))
         if J.get("network_md5") != md5 and any((r["x"], r["y"]) not in {(q["x"], q["y"]) for q in R} for r in J["tiles"]):
             md5 = "mixed"

@@ -159,6 +159,7 @@ Reem Kufi: Khaled Hosny, Santiago Orozco. OFL-1.1. Copyright 2015-2022 The Reem 
 Josefin Sans: Santiago Orozco. OFL-1.1. Copyright 2010 The Josefin Sans Project Authors
 Lobster: Impallari Type. OFL-1.1. Copyright 2010 The Lobster Project Authors
 Yellowtail: Astigmatic. Apache-2.0. Copyright 2011 Brian J. Bonislawsky DBA Astigmatic
+Archivo Black: Omnibus-Type. OFL-1.1. Copyright 2017 The Archivo Black Project Authors
 Bungee: David Jonathan Ross. OFL-1.1. Copyright 2023 The Bungee Project Authors
 Shippori Mincho: FONTDASU. OFL-1.1. Copyright 2021 The Shippori Mincho Project Authors
 DejaVu Sans Bold: DejaVu fonts team, Bitstream, Inc. Bitstream Vera licence (permissive, MIT style). Copyright 2003 Bitstream, Inc.; DejaVu changes are public domain
