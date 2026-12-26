@@ -1,4 +1,5 @@
 # lap (fin/lap)
+READY 575fa29
 **First, for the build that is running now:** `wg_check.py` `read()` stops with KeyError `TEXCOORD_0` on the new house cells (their shadow bodies have no texture coordinates). `wg_clear.py` uses it for the walls beside the path, so `build.sh` should end at "STOP: something stands on the path". Mended on this branch (one line in `Runtime/worldgen/wg_check.py`).
 
 **After every merge:** `godot --headless --path Runtime/app -s tests/lap.gd` (after `plug_in.sh`). Exit 0 good, 1 fault, 2 could not run. Four quarters of the lap (hour and weather differ) and the camera check of the built city run side by side.
