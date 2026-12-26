@@ -11,6 +11,7 @@ have light "$R/Runtime/light/p992_light/light_rig.gd" "merge rt/light" && copy "
 have skyline "$R/Runtime/skyline/pack.bin" "python3 Runtime/skyline/model.py" && copy "$R/Runtime/skyline" skyline --include skyline.gd --include facade.gdshader --include pack.bin --include meta.json --exclude "*" || true
 have director "$(ls "$R"/cache/director/*.p9g 2>/dev/null | head -1)" "Runtime/director/build_all.sh miami" && copy "$R/cache/director" director/graphs --include "*-core.p9g" --include "*.p9g" --include "*.ambient.json" --include "*.path.json" --exclude "*" || true
 have streets "$R/Runtime/streets/godot/streets/gen/road_ah.res" "GODOT=<script that starts Godot on lavapipe> Runtime/streets/prepare.sh bptc 2048" && copy "$R/Runtime/streets/godot/streets" streets --exclude '*.uid' || true
+have neon "$R/Runtime/facades/godot/neon/neon_city.gd" "merge rt/facades" && copy "$R/Runtime/facades/godot/neon" neon --exclude "*.uid" --exclude "bench*" || true      # light of the signs on the ground
 have nature "$R/cache/nature/built" "see Build once in Runtime/nature/API.md" && { copy "$R/Runtime/nature/godot" nature --exclude '*.uid'; copy "$R/cache/nature/built" nature_assets; } || true
 have car "$R/cache/runtime/vehicle/car_L0.glb" "python3 Runtime/vehicle/export/make.py final (Blender)" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/vehicle/install.sh ${CAR_MODE:-${P992_AS_BUILT:+--no-build}}); } || true
 have venue "$R/cache/venue" "Runtime/venue/install.sh --build" && { [ "${ONLY:-}" = status ] || (cd "$R" && Runtime/venue/install.sh); } || true

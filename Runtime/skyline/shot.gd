@@ -5,6 +5,11 @@ extends SceneTree
 const PLACES := {                                    # eye and target, Godot metres: the chase camera on the set drive
 	"km04": [Vector3(1218.4, 3.3, 521.5), Vector3(1208.8, 2.5, 521.1)],
 	"km06": [Vector3(-737, 3.5, -353), Vector3(-746, 2.9, -357.2)],
+	"km46": [Vector3(977.1, 4.1, 461.3), Vector3(968.0, 3.5, 457.2)],
+	"km55": [Vector3(160.3, 4.3, 72.0), Vector3(151.2, 3.6, 67.7)],
+	"km65": [Vector3(-741.6, 3.9, -357.2), Vector3(-750.7, 3.3, -361.5)],
+	"km80": [Vector3(-1864.4, 23.8, -1199.7), Vector3(-1874.4, 23.5, -1200.2)],
+	"teleb": [Vector3(-741.6, 5.9, -357.2), Vector3(-2741.6, 130, 642.8)],
 	"tele": [Vector3(-737, 3.5, -353), Vector3(-1737, 60, -90)],           # the same spot through a long lens, toward the middle of the city
 	"tuttle": [Vector3(1731.7, 3.9, -3730.7), Vector3(1741.3, 3.1, -3730.2)],
 	"bay": [Vector3(-1500, 9, -3755), Vector3(-2140, 45, -2700)]}          # from the Julia Tuttle bridge over the rail, south-west
@@ -23,7 +28,7 @@ func _init() -> void:
 	for stage in (2 if count else 1): for place: String in PLACES: for when: String in HOURS:
 		if stage: only = OS.get_environment("FSHOTS"); root.msaa_3d = Viewport.MSAA_DISABLED
 		if only != "" and not ("%s-%s" % [place, when]) in only.split(","): continue
-		var eye: Vector3 = PLACES[place][0]; var at: Vector3 = PLACES[place][1]; cam.fov = 17.0 if place == "tele" else 54.0; cam.look_at_from_position(eye, at)
+		var eye: Vector3 = PLACES[place][0]; var at: Vector3 = PLACES[place][1]; cam.fov = (30.0 if place == "teleb" else 17.0) if place.begins_with("tele") else 54.0; cam.look_at_from_position(eye, at)
 		var fwd := Vector3(at.x - eye.x, 0, at.z - eye.z).normalized(); road.position = Vector3(eye.x, eye.y - 1.75, eye.z) + fwd * 20.0; road.basis = Basis.looking_at(fwd)
 		rig.set_time({"year": 2026, "month": 12, "day": 25}, HOURS[when]); rig.utc = -1.0; rig.set_weather("clear", 0.0); rig.snap()
 		for i in warm: _tell(rig, sky, 4.0 + i * .033); await process_frame

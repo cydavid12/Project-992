@@ -52,7 +52,7 @@ def skyline():
         at += 8
         v = np.frombuffer(d, np.float32, nv * 3, at).reshape(-1, 3)
         c0 = np.frombuffer(d, np.float32, nv * 4, at + nv * 32).reshape(-1, 4)
-        at += nv * 56
+        at += nv * 60
         f = np.frombuffer(d, np.int32, ni, at).reshape(-1, 3)
         at += ni * 4
         V.append(v[f][:, ::-1])                                            # the engine's front is clockwise

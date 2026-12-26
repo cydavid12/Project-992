@@ -91,6 +91,7 @@ var target := 40
 var visible_range := 700.0
 var ped_rate := 1.0
 var bascule = null                       # bascule.gd: bridges that open, or null
+var rail = null                          # rail.gd: level crossings, or null
 var hidden_fill := false                 # inside the dark part of a tunnel everything outside may be set up
 var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
@@ -857,6 +858,8 @@ func _drive(i: int, dt: float) -> void:
 			wall = 0.0
 	if bascule != null:
 		wall = minf(wall, bascule.wall(p, st, k, f, vi, mu))
+	if rail != null:
+		wall = minf(wall, rail.wall(p, st, k, f, vi, mu))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
