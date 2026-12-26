@@ -94,7 +94,7 @@ def faces(city, h, w):
 
 
 for _k in STYLES:
-    STYLES[_k]["beach"] = STYLES[_k]["faces"] = True          # only a mark: the city is kept in a pickle, which holds no functions; style.faces is called
+    STYLES[_k]["faces"] = True          # only a mark, and what tells our houses apart (ours): the city is kept in a pickle, which holds no functions; style.faces is called
 for _k in ("stream", "band", "rib"):
     STYLES["beach_%s_here" % _k]["here"] = True
 
@@ -122,7 +122,7 @@ def classify(city, h):
 
 
 def ours(h):
-    return bool(h.st.get("beach"))          # a mark, not "is PASTEL": the city comes back from its pickle with copies of all lists, and every ledge, portal and coping was lost there
+    return bool(h.st.get("faces"))          # a mark, not "is PASTEL": the city comes back from its pickle with copies of all lists, and every ledge, portal and coping was lost there
 
 
 def finish(city, h):
