@@ -40,15 +40,22 @@ func enter(key, corner: Array, packed: Dictionary) -> void:
 		if o.has("rows") and o.c == corner: t.t = minf(absf(o.t), t.t); if o.t < 0.: _erase(k)
 	tiles[key] = t; var rows: PackedFloat32Array = t.rows; var d: Vector3 = t.at
 	for i in range(0, rows.size(), 16): rows[i + 3] += d.x; rows[i + 7] += d.y; rows[i + 11] += d.z
-	t.rows = rows; _by[t.n] = rows; _cards = true; _until = _now() + APPEAR; _pos = Vector3.INF
+	t.rows = rows; _by[t.n] = rows; _changed(t); _until = _now() + APPEAR
 	for k: String in t.cards: _ask(k)
 func remove_tile(key) -> void:
 	if not tiles.has(key): return
 	if not tiles[key].has("rows"): tiles.erase(key); return
-	var t: Dictionary = tiles[key]; tiles.erase(key); t.t = -_now(); tiles["gone %d" % t.n] = t; _cards = true; _until = _now() + APPEAR; _pos = Vector3.INF
+	var t: Dictionary = tiles[key]; tiles.erase(key); t.t = -_now(); tiles["gone %d" % t.n] = t; _changed(t); _until = _now() + APPEAR
 func _erase(key) -> void:
-	if tiles[key].has("n"): _by.erase(tiles[key].n)
-	tiles.erase(key); _cards = true; _pos = Vector3.INF
+	if tiles[key].has("n"): _by.erase(tiles[key].n); _changed(tiles[key])
+	tiles.erase(key)
+## A tile came or went. Its kinds of far pictures are put together again; the near plants are chosen anew only when it lies within their reach: most tiles come at 860 m, and choosing takes the longest.
+var _stale := {}
+func _changed(t: Dictionary) -> void:
+	_cards = true; for k: String in t.get("cards", {}): _stale[k] = true
+	if _pos == Vector3.INF or _base == Vector3.INF: return
+	var e := _pos - position; var ox: float = t.at.x - e.x; var oz: float = t.at.z - e.z
+	if maxf(maxf(ox, -ox - 256.), maxf(oz, -oz - 256.)) < 360. * maxf(maxf(_q, _want), 1.): _pos = Vector3.INF
 const ALIAS := {"palm_fan": "palm_sabal", "ficus": "liveoak", "bougain": "bougainvillea", "fir": "spruce", "pine": "stone_pine", "maple": "plane", "cherry": "zelkova", "cedar_sugi": "spruce", "scrub": "maquis"}
 static func _known(d: Dictionary) -> Dictionary:      # other tracks may name plants that are not built: use the nearest kind, else leave them out and say so once
 	var o := {}
@@ -92,7 +99,7 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	if _base == Vector3.INF: return
 	if origin != _origin: position = _base - origin; _origin = origin; _pos = Vector3.INF
 	if _q != _want: _set_q(_want if force else move_toward(_q, _want, TURN * dt)); _pos = Vector3.INF
-	if force: for t in tiles.values(): t.t = minf(t.t, now - APPEAR); _cards = true
+	if force: for t in tiles.values(): t.t = minf(t.t, now - APPEAR); _changed(t)
 	if _cards: _far(); _cards = false
 	if _until > 0.: _fade(now if now < _until else 1e9); if now >= _until: _until = 0.
 	_make(99 if force else 1)
@@ -125,16 +132,26 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 	for k in out: _show(k, out[k])
 ## The far pictures of all tiles, one set per kind and variant. They change only when a tile comes or goes. Third number of the last four: when the plant came, or minus when it goes.
 func _far() -> void:
-	var all := {}
+	var all := {}; var box := {}
+	for k: String in _stale: if Nature.info()[k.get_slice("|", 0)].has("imp"): all[k] = PackedFloat32Array(); box[k] = [Vector3.INF, -Vector3.INF]
+	_stale.clear(); if all.is_empty(): return
 	for t in tiles.values():
-		for k: String in t.get("cards", {}):
-			if not Nature.info()[k.get_slice("|", 0)].has("imp"): continue
-			var b: PackedFloat32Array = all.get(k, PackedFloat32Array()); for r: Vector2i in t.cards[k]:
-				var from := b.size(); b.append_array(t.rows.slice(r.x * 16, r.y * 16)); for i in range(from + 14, b.size(), 16): b[i] = t.t; b[i + 1] = 0.
-			all[k] = b
-	for k: String in sets: if k.ends_with("|card") and not all.has(k.trim_suffix("|card")): sets[k].visible = false
+		if not t.has("cards"): continue
+		for k: String in all:
+			if not t.cards.has(k): continue
+			var f: Array = t.get_or_add("far", {}).get(k, [])          # a tile's own rows and their corners are kept until its time changes: the other tiles need not be gone through again
+			if f.is_empty() or f[0] != t.t:
+				var b := PackedFloat32Array(); for r: Vector2i in t.cards[k]: b.append_array(t.rows.slice(r.x * 16, r.y * 16))
+				var lo := Vector3.INF; var hi := -Vector3.INF
+				for i in range(0, b.size(), 16): b[i + 14] = t.t; b[i + 15] = 0.; var q := Vector3(b[i + 3], b[i + 7], b[i + 11]); lo = lo.min(q); hi = hi.max(q)
+				f = [t.t, b, lo, hi]; t.far[k] = f
+			all[k].append_array(f[1]); box[k][0] = (box[k][0] as Vector3).min(f[2]); box[k][1] = (box[k][1] as Vector3).max(f[3])
 	for k: String in all:
-		var g := _node(k + "|card"); _fill(g, all[k]); var L := _limits(k); g.custom_aabb = _box(all[k], L[3] * 1.6 + 12., L[4] * 1.6 + 12.); g.visible = true
+		if all[k].is_empty():
+			if sets.has(k + "|card"): sets[k + "|card"].visible = false
+			continue
+		var g := _node(k + "|card"); _fill(g, all[k]); var L := _limits(k); var w: float = L[3] * 1.6 + 12.; var h: float = L[4] * 1.6 + 12.
+		g.custom_aabb = AABB(box[k][0] - Vector3(w, 1., w), box[k][1] - box[k][0] + Vector3(2. * w, h + 2., 2. * w)); g.visible = true
 func _fade(now: float) -> void: for k: String in sets: if k.ends_with("|card"): sets[k].set_instance_shader_parameter("field_now", now)
 static func _box(b: PackedFloat32Array, w: float, h: float) -> AABB:
 	var lo := Vector3.INF; var hi := -Vector3.INF; for i in range(0, b.size(), 16): var q := Vector3(b[i + 3], b[i + 7], b[i + 11]); lo = lo.min(q); hi = hi.max(q)

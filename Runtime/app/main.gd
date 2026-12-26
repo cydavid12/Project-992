@@ -336,6 +336,10 @@ func _load_traffic() -> void:
 	if not opt.has("standins") and DirAccess.dir_exists_absolute(dir):
 		for f in ResourceLoader.list_directory(dir):
 			if f.ends_with(".tscn") or f.ends_with(".scn"): _kinds[f.get_basename()] = load(dir.path_join(f))
+	# Every model once, behind the first picture: a new kind on the road costs neither a file nor a look into the graphics chip.
+	var car_code: Variant = load("res://vehicle/traffic.gd") if ResourceLoader.exists("res://vehicle/traffic.gd") else null
+	if not _kinds.is_empty() and car_code and car_code.has_method("prepare"):
+		for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): car_code.prepare(f.get_basename())
 
 func _traffic_car(kind: String, id: int) -> Node3D:
 	var free: Array = _spare.get(kind, [])

@@ -18,7 +18,8 @@ static func dressed() -> Node3D:
 		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); mesh.surface_set_material(0, ShaderMaterial.new())
 		if i < 24: var m := MeshInstance3D.new(); m.name = "part_%d" % i; m.mesh = mesh; root.add_child(m); continue
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = 24
-		for k in 24: mm.set_instance_transform(k, Transform3D(Basis(), Vector3(rng.randf() * 256.0, 0.0, rng.randf() * 256.0)))
+		var rows := PackedFloat32Array(); for k in 24: rows.append_array([1, 0, 0, rng.randf() * 256.0, 0, 1, 0, 0.0, 0, 0, 1, rng.randf() * 256.0])      # as from a file; without a graphics chip single transforms are not kept
+		mm.buffer = rows
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.name = ("f_%d" if i < 74 else "st_lamp_cobra_%d" if i < 80 else "st_signal_%d" if i < 84 else "st_bench_%d") % i; (fx if i < 74 else root).add_child(n)
 	return root
 func _city_tile() -> void:
@@ -31,13 +32,13 @@ func _city_tile() -> void:
 		a = Time.get_ticks_usec(); StreetLights.announce(n); StreetSignals.announce(n); m.tiles._keep_shaders(n); note.call("1 lamps, signals, shaders", a)
 		n.position = Vector3((round_ % 4 - 2) * 256.0, 0.0, (round_ / 4 - 2) * 256.0); a = Time.get_ticks_usec(); root.add_child(n); note.call("2 into the scene", a)
 		a = Time.get_ticks_usec(); plan._tile(n); note.call("3 shadow plan", a)
-	while not plan._unread.is_empty(): var a := Time.get_ticks_usec(); plan._read_feet(plan.FEET_A_FRAME); note.call("shades, reading new tiles", a)
+	while not (plan._unread.is_empty() and plan._read.is_empty()): var a := Time.get_ticks_usec(); plan._read_feet(plan.FEET_A_FRAME); note.call("shades, reading new tiles", a)
 	plan._pad = load("res://light/contact.gd").new(); root.add_child(m.cam); m.cam.position = Vector3(10.0, 2.0, 10.0)
 	for i in 50: plan._pad.open(); var a := Time.get_ticks_usec(); plan._feet_now(); note.call("shades, every fourth frame", a)
 	for i in 10:      # as it was until 25 December, every frame: every instance of every tile asked how far it is
 		plan._pad.open(); var a := Time.get_ticks_usec()
 		for f: Dictionary in plan._feet: for n: Node in f.root.find_children("*", "MultiMeshInstance3D", true, false):
-			for k in n.multimesh.instance_count: plan._put_foot(n.global_transform * n.multimesh.get_instance_transform(k), n.multimesh.mesh.get_aabb(), m.cam.global_position, m.rig.lamps, n)
+			for k in n.multimesh.instance_count: plan._put_foot(n.global_transform * Rows.at(n.multimesh.buffer, k * 12), n.multimesh.mesh.get_aabb(), m.cam.global_position, m.rig.lamps, n)
 		note.call("(all instances, as before)", a)
 	print("%d tiles, %d shades near the camera" % [plan._feet.size(), plan._pad.count()])
 	for k: String in worst: var v: Array = worst[k]; v.sort(); print("%-28s median %.2f ms  worst %.2f ms" % [k, v[v.size() / 2], v[-1]])
