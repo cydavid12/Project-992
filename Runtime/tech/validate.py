@@ -1,5 +1,5 @@
 """Checks what the steps made before any time goes into pictures: validate.py PLACE. With --pack: puts the built world into one zip for the Mac."""
-import csv, json, os, subprocess, sys, zipfile
+import json, os, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); place = sys.argv[1]; W = f"{ROOT}/cache/worlds/{place}"; bad = []
 
@@ -25,19 +25,10 @@ def world():
 
 
 def assets():
-    f = f"{ROOT}/Runtime/ASSETS.csv"; R, head = [], None
-    for n, c in enumerate(csv.reader(open(f)) if os.path.exists(f) else [], 1):
-        if "licence" in c:
-            if head and c != head: print(f"WARN  ASSETS.csv line {n}: a second table with other columns; one layout is needed (last writer: rt/scans catalog.py)")
-            head = c
-        elif c: R.append(dict(zip(head, c)))
-    ok = ("copernicus dem", "cc0", "cc by 4", "cc-by-4", "cc by 3", "cc-by-3", "public domain", "mit", "ofl", "odbl", "apache", "own", "bsd", "cc_by", "attribution 4", "sil open font", "royalty free")
-    for r in R:
-        l = (r.get("licence") or "").lower()
-        who = f"ASSETS.csv: {r.get('id') or r.get('asset')}: licence '{r.get('licence')}'"
-        if not l or any(k in l for k in ("-nc", " nc", "noncommercial", "non-commercial", "-nd")): bad.append(who + " is missing or not allowed")
-        elif not any(k in l for k in ok): print("WARN ", who, "is not one this check knows; name the licence itself, not only the credit line")
-    print(f"assets: {len(R)} rows with a licence")
+    """Licences, credits and real names: all rules live in check_assets.py."""
+    r = subprocess.run([sys.executable, ROOT + "/Runtime/tech/check_assets.py"], capture_output=True, text=True); L = r.stdout.splitlines()
+    print("\n".join(L[:1] + L[-1:])); F = [l[5:] for l in L if l.startswith("BAD ")]
+    if r.returncode: bad.extend(F or ["check_assets.py failed: " + r.stderr[-300:]])
 
 
 def logic():

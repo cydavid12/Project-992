@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `walkers`, worktree /home/user/wt/walkers, branch fin/walkers. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+How people behave: crossing at green, waiting at kerbs, looking at the Porsche, taking photos, talking, sheltering from rain, avoiding each other, never through walls or each other. Logic only; models belong to people.

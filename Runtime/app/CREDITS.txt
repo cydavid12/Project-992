@@ -1,0 +1,180 @@
+Project 992: credits
+
+Private wallpaper, not for sale. The parts below belong to their makers and are used under the licences named.
+The engine and its libraries: LICENCES.txt beside the app.
+
+MAP DATA
+© OpenStreetMap contributors, Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright
+© OpenStreetMap contributors, Overture Maps Foundation, Microsoft, Google, Esri Community Maps contributors, Open Database License (ODbL) 1.0. https://docs.overturemaps.org/attribution/
+Streets, buildings and towers were made from this data. ODbL: https://opendatacommons.org/licenses/odbl/1-0/
+US public domain: Map services and data available from U.S. Geological Survey, National Geospatial Program; NOAA, USGS 3DEP; NOAA and USGS; United States 3DEP and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1 by U.S. National Oceanic and Atmospheric Administration; NOAA National Geodetic Survey.
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+WEATHER AND STARS
+Yale Bright Star Catalogue, 5th Revised Ed., D. Hoffleit and W. H. Warren Jr.
+Weather data by Open-Meteo.com (https://open-meteo.com/), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); contains modified Copernicus Climate Change Service information (ERA5); turned into monthly statistics.
+
+3-D SCANS AND SURFACES UNDER CC BY 4.0
+Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplified, rescaled and re-textured. The app uses these or some of these:
+"3D Trashbag - 01" by SanForge Studio, https://sketchfab.com/3d-models/3d-trashbag-01-06b6e2b916584faab430bd03c0c19499
+"A large lying dead tree trunk" by 3dhdscan, https://sketchfab.com/3d-models/a-large-lying-dead-tree-trunk-5eadffab499147ea9f57cf322e4dfc6b
+"Abandoned building window with arabic text" by Nik, https://sketchfab.com/3d-models/abandoned-building-window-with-arabic-text-10e8f02523fb424780c4c61d85c514af
+"Aloe Plant" by Lassi Kaukonen, https://sketchfab.com/3d-models/aloe-plant-abacab4588fe48108e2edba18b5a8db0
+"Another Sidewalk Curb FREE 3D Scan Project A8" by Lady Lion Studios, https://sketchfab.com/3d-models/another-sidewalk-curb-free-3d-scan-project-a8-68572933f534402c99939309376c28a1
+"Antique Hydrant - 3D Scan" by Eve Bat Studios, https://sketchfab.com/3d-models/antique-hydrant-3d-scan-f6bfea3ce4ac42e1bf7bc28bcda911a5
+"Artemis Fountain" by Rigsters, https://sketchfab.com/3d-models/artemis-fountain-b9985a307aac41bbad4339fa46122d7a
+"Backpack Photogrammetry" by WV_ArtDev, https://sketchfab.com/3d-models/backpack-photogrammetry-b8037798633640e7bf040aac16ea8d45
+"Basalt rock outcrop on beach" by b_nealie, https://sketchfab.com/3d-models/basalt-rock-outcrop-on-beach-7cfd1e2118c54a5da3dcb0e324eefec8
+"Beach smple" by Epic_Tree_Store, https://sketchfab.com/3d-models/beach-smple-d2b5b41241ad4bcc852dba7f8cba84b5
+"Big Roots" by Manoelodrone, https://sketchfab.com/3d-models/big-roots-4ecef3b869e64d609b386cfe2d615c94
+"Brick & Door in Berlin, Germany" by Azad Balabanian, https://sketchfab.com/3d-models/brick-door-in-berlin-germany-097ea6845423427480b15a3e1cfb0801
+"Broken Barrier 01" by CrazyScans, https://sketchfab.com/3d-models/broken-barrier-01-cc69ab60fb5345a7b8a3bcca1c3cb1d8
+"Cabbage" by Yu, https://sketchfab.com/3d-models/cabbage-a2ce58a7c4a64a42bfb13af2350d18db
+"Cardboard transport shipping box" by 3dhdscan, https://sketchfab.com/3d-models/cardboard-transport-shipping-box-7ec06f3b181c47149d31b521b87ed799
+"Challah Bread" by Moshe Caine, https://sketchfab.com/3d-models/challah-bread-6b011856b5374c8a814c6532ef94a68b
+"City Roots" by Manoelodrone, https://sketchfab.com/3d-models/city-roots-3af2e070b6804b6e95836311ffe723f1
+"Cliff Rock Boulder Field" by Pers Scans, https://sketchfab.com/3d-models/cliff-rock-boulder-field-d1f2ce6f71aa4c19adbdc541cc888194
+"Coconut Tree" by gelmi.com.br, https://sketchfab.com/3d-models/coconut-tree-2b959f888db340259e0679839cd224e1
+"Coconut" by matousekfoto, https://sketchfab.com/3d-models/coconut-afe3221922ef4bdbb0cb25a2656e1afb
+"Comfy Red-White Armchair" by DigitalSouls, https://sketchfab.com/3d-models/comfy-red-white-armchair-d8bf11eda7494e0ebf73f252399bc055
+"Compostable Burger Box .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/compostable-burger-box-rawscan-3b0493f7f22540c0844d01b3e10061ff
+"Concrete Bollard Scan 01 | Retopologized" by Kai Moisch, https://sketchfab.com/3d-models/concrete-bollard-scan-01-retopologized-f475b7954bae4acdb00183171744aece
+"Concrete trash bin" by matousekfoto, https://sketchfab.com/3d-models/concrete-trash-bin-8166f60247344c47b9354b6b3730e38d
+"Construction Dumpster" by jtressle, https://sketchfab.com/3d-models/construction-dumpster-cd72f554120b40acae327f879c15f90d
+"Construction Pallet - Photoscan (Optimized)" by Coozy, https://sketchfab.com/3d-models/construction-pallet-photoscan-optimized-ee1dc525a33d499bbad75c4e110050cd
+"Cracked Concrete Block" by Adam Crockett, https://sketchfab.com/3d-models/cracked-concrete-block-d2b69c58066a423db9fda0f1fa4e98dc
+"Curb 3D Scan" by grafi, https://sketchfab.com/3d-models/curb-3d-scan-c82b325e299748409f2a296bff56cf89
+"Date Palm" by evolveduk, https://sketchfab.com/3d-models/date-palm-11acf710e6c149daa8d6fb8cdc5d087f
+"Day 152: Dead tree on the beach - 1scanaday" by Emm, https://sketchfab.com/3d-models/day-152-dead-tree-on-the-beach-1scanaday-6963ad3878b44acd9fd23115ab22b83c
+"Day 183: Garbage" by alexdelker, https://sketchfab.com/3d-models/day-183-garbage-46e7a742c00f4b6285abc347bc3ba217
+"Day 210: Open for Dine-In/Patio" by alexdelker, https://sketchfab.com/3d-models/day-210-open-for-dine-inpatio-95e8812bf14642b69769240326309602
+"Day 228: Flower pot - 1scanaday" by Emm, https://sketchfab.com/3d-models/day-228-flower-pot-1scanaday-9333ca4a126241558afe8c7578b5a841
+"Day 246: Red plant - 1scanaday" by Emm, https://sketchfab.com/3d-models/day-246-red-plant-1scanaday-3fca50eb990e473583b8a7f6124697e2
+"Dead Palm Tree Stump" by cairogoodbrand, https://sketchfab.com/3d-models/dead-palm-tree-stump-c7c1322670b548c5a3af19f264aca070
+"Door X - Aram St, Yerevan" by Azad Balabanian, https://sketchfab.com/3d-models/door-x-aram-st-yerevan-5c88d7fcd2e94f1e82737cb1759a9e11
+"Dual Brutal outdoor concrete hexagon flower pot" by matousekfoto, https://sketchfab.com/3d-models/dual-brutal-outdoor-concrete-hexagon-flower-pot-200bbe2356674613bbbcb9d7f06be69f
+"Eagle Sculpture" by jerryfisher, https://sketchfab.com/3d-models/eagle-sculpture-811daf3a66fe4777a2d26b2fca951528
+"Electric box - photogrammetry" by Nicolas Diolez, https://sketchfab.com/3d-models/electric-box-photogrammetry-8d7774bce0c44e8c84fcbfc84d866e7c
+"Electric box scan No. 1" by 3Dystopia, https://sketchfab.com/3d-models/electric-box-scan-no-1-d3782e5dca504e5f8cd9d601e84f6c71
+"Eroded Seashell Limestone .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/eroded-seashell-limestone-rawscan-d6cb87bb74bc4510a41c2ece747c5a3e
+"EUR Pallet .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/eur-pallet-rawscan-f318b6e1cceb4473a1c35dc9196fd1a4
+"Extra Chocolate Marshmallow Cupcake" by jtressle, https://sketchfab.com/3d-models/extra-chocolate-marshmallow-cupcake-43b8a378e7a74898855fe0075215aa48
+"Facade Skrivanova 8, Brno" by 3dhdscan, https://sketchfab.com/3d-models/facade-skrivanova-8-brno-4be117df2df0425e82e8a9ed85a0302d
+"Facade Stankova 3, Brno" by 3dhdscan, https://sketchfab.com/3d-models/facade-stankova-3-brno-4e20a4da0af146318d8c4d38b0266949
+"Fire Hydrant" by jvouillon, https://sketchfab.com/3d-models/fire-hydrant-7f9164e6018c4ec7a3585bbf6e6d70df
+"Fishhook barrel cactus" by Graphic solutions, https://sketchfab.com/3d-models/fishhook-barrel-cactus-f0f63dfa7be8409ca456946d2ad3a62a
+"Flower pot with succulent plants" by fuinur, https://sketchfab.com/3d-models/flower-pot-with-succulent-plants-acce0c2e1e5b4986b4ff18198eb90e3e
+"Fossil Crinoid Stems on Fossiliferous Limestone" by NaRoCreations, https://sketchfab.com/3d-models/fossil-crinoid-stems-on-fossiliferous-limestone-68fb5b913ca0417bb07f63baf2364861
+"Fountain with three putts, Brno Lužánky" by 3dhdscan, https://sketchfab.com/3d-models/fountain-with-three-putts-brno-luzanky-430b9e5354484860b8b41505e9b63298
+"Fruit Cream Cake" by Francesco Coldesina, https://sketchfab.com/3d-models/fruit-cream-cake-d1b442b228e6422f8877bab8f8a6bfec
+"(Game Ready Free) Bread Loaf / Буханка хлеба" by Igrodev CG, https://sketchfab.com/3d-models/game-ready-free-bread-loaf-daf4801f72ae4f9eba9c338afbbb2926
+"Granite rock yellowish brown" by 3dhdscan, https://sketchfab.com/3d-models/granite-rock-yellowish-brown-519c813e95af46a59e010539cd02ac5f
+"Gray Big Rock" by 3dhdscan, https://sketchfab.com/3d-models/gray-big-rock-70b586d54a1e46ab9398f25369a39df3
+"Grungy Brick Wall" by James Candy, https://sketchfab.com/3d-models/grungy-brick-wall-9534ee78eb3746fa893d8a80cee9c1bb
+"Hat 01 .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/hat-01-rawscan-bbed960e1cfd4ede8d0cf4755532865b
+"Holidays in the fridge - Mr. Green Pepper" by svnfbgr, https://sketchfab.com/3d-models/holidays-in-the-fridge-mr-green-pepper-8e689f15a8be4af1806c8165c6f0940b
+"Holidays in the fridge - Mrs. Red Pepper." by svnfbgr, https://sketchfab.com/3d-models/holidays-in-the-fridge-mrs-red-pepper-cd80232e4ce145daa0d4c22045c22b55
+"Homemade Bread .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/homemade-bread-rawscan-f95a2e18d8454902a779360306d680c5
+"Iron Bench 3D scan" by grafi, https://sketchfab.com/3d-models/iron-bench-3d-scan-35ea3187e86540b2833dd719a378267d
+"Jerley concrete barrier" by hgasco, https://sketchfab.com/3d-models/jerley-concrete-barrier-925da9cddeec426c9ce900b17cecb0e6
+"Lava tree casts at Takapuna 4" by b_nealie, https://sketchfab.com/3d-models/lava-tree-casts-at-takapuna-4-381a2ce68c7240c9b5a996d00cd2cfd3
+"Lichen This Awning" by craggle, https://sketchfab.com/3d-models/lichen-this-awning-e798a9bf43734728bf76417ae4950880
+"Low Poly Heap of construction debris bricks" by -Arthur-, https://sketchfab.com/3d-models/low-poly-heap-of-construction-debris-bricks-042bc78e7d1d4275b3cd87e97f35d11c
+"Main gas shut-off valve" by 3dhdscan, https://sketchfab.com/3d-models/main-gas-shut-off-valve-c47c7182ae444548854a0d50e580a1d1
+"Manhole Cover Scan" by James Candy, https://sketchfab.com/3d-models/manhole-cover-scan-03cd5a4d5951459f8f26a19896bb251e
+"Moss Rock 14 (Free) Rock Pack Vol.2" by Kless, https://sketchfab.com/3d-models/moss-rock-14-free-rock-pack-vol2-f612d3d436784570a19893e89c94019f
+"Multicolor bike" by alban, https://sketchfab.com/3d-models/multicolor-bike-921712309e2d441ea8332f471ade2fcd
+"My Traffic Cone" by c00la, https://sketchfab.com/3d-models/my-traffic-cone-d6c77b5fe7844dee9fbef1ce5390997d
+"Old Air Compressor" by Renafox, https://sketchfab.com/3d-models/old-air-compressor-bd66e6faefbb4dc5a06105d4a04d5b9a
+"Old Bench 3D SCAN [FREE]" by MrUnity, https://sketchfab.com/3d-models/old-bench-3d-scan-free-73fbd872c8594b48ab2f2a2503763767
+"Old Column" by Azusa, https://sketchfab.com/3d-models/old-column-3095ba43d0cd4a26800a0bce05758b3d
+"Old concrete mixer - Scan" by fermincab, https://sketchfab.com/3d-models/old-concrete-mixer-scan-bf05fc1a147b43c28380d0ad7a2cac52
+"Old Metal Basement Door 02 [RAW]" by Alexander Komendant (SashaRX), https://sketchfab.com/3d-models/old-metal-basement-door-02-raw-699730b85b174c118a44601164ba8c63
+"Old Oxford Shoe" by inciprocal, https://sketchfab.com/3d-models/old-oxford-shoe-29a5ed053eab46a7af308215600985a2
+"Old rusty bike" by alban, https://sketchfab.com/3d-models/old-rusty-bike-e202323db0264ef7b1bc278ff73bfed0
+"Old tyres" by nedo, https://sketchfab.com/3d-models/old-tyres-169a212908c14fb48e5ff7ebdd7e0b20
+"Pallet+Boxes+Forklift .::RAWscan::." by Andrea Spognetta (Spogna), https://sketchfab.com/3d-models/palletboxesforklift-rawscan-c2cf485ab7ca42c78807e72d8952cc5a
+"Palm Tree Trunk 003 - 150k faces" by OrganicComputer, https://sketchfab.com/3d-models/palm-tree-trunk-003-150k-faces-02560408f8654bc3977feff484fe78c6
+"Palot Alto Hydrant" by alban, https://sketchfab.com/3d-models/palot-alto-hydrant-e5a66a7dd19a4c87bcf37c4a91e36d89
+"Park Bench" by Fabi_G, https://sketchfab.com/3d-models/park-bench-249fb621434f4541972be2fb10c7fa1e
+"Parking Meter (New York)" by Goodtimeshaman, https://sketchfab.com/3d-models/parking-meter-new-york-9c91b51de37343d3a63e49e18371e862
+"Parking Meter" by Archer Sterling, https://sketchfab.com/3d-models/parking-meter-a1932b57521c4aa1b0148d1e6ad6b7aa
+"Payphone in the woods" by Abby Crawford, https://sketchfab.com/3d-models/payphone-in-the-woods-16b20684230044d5b3c6ea5e8f9e9a4d
+"Photoscanned Concrete Planter" by chrisg4919, https://sketchfab.com/3d-models/photoscanned-concrete-planter-ffe462ecf97e469da518ac60aa954815
+"Pineapple" by Nevena Knežević, https://sketchfab.com/3d-models/pineapple-fe9b39e004c34ed9b953ad2e91538b68
+"Pipeline construction site" by matousekfoto, https://sketchfab.com/3d-models/pipeline-construction-site-6829dd64516f40d8a1278d9008533bd7
+"Pizza" by Rigsters, https://sketchfab.com/3d-models/pizza-40d50989fec1460f8838b608d999ccd0
+"Plane tree trunk" by matousekfoto, https://sketchfab.com/3d-models/plane-tree-trunk-3bb1c5445e22498db449a296b34620a5
+"Pumpkin" by Maurice Svay, https://sketchfab.com/3d-models/pumpkin-5866a5b13bac4a01918d2b1eb80ad2ff
+"RAW Scan - An old Water Hose Reel Cart" by majedhd, https://sketchfab.com/3d-models/raw-scan-an-old-water-hose-reel-cart-6ba7a8ca59a14ef6a89a5cab18e3b59f
+"[REMAKE] - Net basket" by RaynaudL, https://sketchfab.com/3d-models/remake-net-basket-7f9aacd42aa84224b5f92f4ad3ea7511
+"Rock Cliff ( Tirán - Moaña)" by Alexandre González Rivas, https://sketchfab.com/3d-models/rock-cliff-tiran-moana-a62ca9b92f844da18303f49a36839c2a
+"Rock Wall Scan" by CommonSpence, https://sketchfab.com/3d-models/rock-wall-scan-166ad4fc797c4289ae20e665e3b6a1d0
+"Rosedale Railway Fence" by Land of Iron, https://sketchfab.com/3d-models/rosedale-railway-fence-868b5de41c704b23af660bff81a15e6f
+"Rustic chair" by Araon, https://sketchfab.com/3d-models/rustic-chair-77afa26a76614fc2b8ed845024af0b58
+"Savoy Cabbage" by marcovolino, https://sketchfab.com/3d-models/savoy-cabbage-4cc04b1efc7844a2b14a87b3b4add58c
+"Sea shell" by blenderboom, https://sketchfab.com/3d-models/sea-shell-742a5f4a7bc84abe8d0c645cdb411cc8
+"Sealed Brick Window" by SmallpolyArt, https://sketchfab.com/3d-models/sealed-brick-window-29d4b4cd03a84c5bbd7f0453804d1aff
+"Sidewalk & stone wall (1): Scaniverse" by Emm, https://sketchfab.com/3d-models/sidewalk-stone-wall-1-scaniverse-2bd778348f194c66a676cade4f3bdb7d
+"sidewalk 8m long - HQ" by SPLEEN VISION, https://sketchfab.com/3d-models/sidewalk-8m-long-hq-e80922f5accb4f8ba7b66e6ca903748c
+"Small cliff" by amcgi, https://sketchfab.com/3d-models/small-cliff-2e43d10aa84c46af94f30b335cb2e067
+"Spirit of Life Sculpture" by MCWB Architects, https://sketchfab.com/3d-models/spirit-of-life-sculpture-91fd13978c3749f7a77f2c2719ddeb08
+"Square Manhole Cover #3DST37" by James, https://sketchfab.com/3d-models/square-manhole-cover-3dst37-d36b497645f14a2699d48ed727380738
+"Square Rock Cracked (Updated Materials)" by Kless, https://sketchfab.com/3d-models/square-rock-cracked-updated-materials-22aa59eb632242c3ac2441949c6750b6
+"Stack Of Bricks (Game Ready / 2K PBR)" by Meerschaum Digital, https://sketchfab.com/3d-models/stack-of-bricks-game-ready-2k-pbr-1a9092ab6cb243d990fddad116f04825
+"Starfish" by Rigsters, https://sketchfab.com/3d-models/starfish-7f791ca21f494f548e9d6657d6c6507c
+"Stone Wall Nr.1" by 3DandVR, https://sketchfab.com/3d-models/stone-wall-nr1-db78ea96a1804e9598fab1021f4f1d89
+"Stonewall" by lippo, https://sketchfab.com/3d-models/stonewall-712acfeee52e49ffae5cc228169ce655
+"strawberry Cake" by Siavash Razavi, https://sketchfab.com/3d-models/strawberry-cake-90b03e4e1ce24f5592bbfbb15b41c442
+"street barrier scan" by SPLEEN VISION, https://sketchfab.com/3d-models/street-barrier-scan-04c874230e9f47619af2ae2319772d29
+"Street dumpster" by Loïc Norgeot, https://sketchfab.com/3d-models/street-dumpster-c0b27fe90dac48aeb44b43fd0fcaf583
+"Suitcase" by Santa Cruz Museum of Art and History, https://sketchfab.com/3d-models/suitcase-90f9619a6ce44c949bd6df2b77cdcacd
+"The facade of an old house" by 3dhdscan, https://sketchfab.com/3d-models/the-facade-of-an-old-house-8fb4773d006a4917a65aebf320515998
+"traffic cone 02" by bybob, https://sketchfab.com/3d-models/traffic-cone-02-a37e20eb85564e9ba21d0569198b20c8
+"Trash bin metal waste garbage can - free" by matousekfoto, https://sketchfab.com/3d-models/trash-bin-metal-waste-garbage-can-free-e915c0da07ce42a2b5ba080da135a751
+"Tree Stump with big Roots [Free]" by RodoxDE, https://sketchfab.com/3d-models/tree-stump-with-big-roots-free-bd60213e01574f94a715d01936f4ee82
+"Tree-like Cactus Cereus peruvianus" by matousekfoto, https://sketchfab.com/3d-models/tree-like-cactus-cereus-peruvianus-8b1baf5ffe894d95b8411c6bfec9042b
+"Used studded tyre" by Lassi Kaukonen, https://sketchfab.com/3d-models/used-studded-tyre-543c4830ab544e6a9ff5c322ef824508
+"wall with windows and door" by SPLEEN VISION, https://sketchfab.com/3d-models/wall-with-windows-and-door-587bf49353934f29891e93c5415f25bc
+"Watermelon" by STUDIO DUCKBILL, https://sketchfab.com/3d-models/watermelon-5a0ae2276ac845c9a93b240c076aae19
+"Wet Floor Sign" by louis-muir, https://sketchfab.com/3d-models/wet-floor-sign-d340f904c4684645a4e5282b5fbe963b
+
+TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)
+Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: Alexander Otterbeck, Alexander Shulha, Amal Kumar, Benny Weimer, Charlotte Baglioni, Dario Barresi, Dimitrios Savva, Gonçalo Felício, Greg Zaal, GurJas Studios, Hank Kaamura, James Ray Cock, Jan Burghardt, Jan Martens, Jenelle van Heerden, Joe Seabuhr, Josh Dean, Kless Gyzen, Kuutti Siitonen, Lennart Demes, Matterfield, Rahul Chaudhary, Rico Cilliers, Rob Tuytel, Sergej Majboroda, Stephan Seeliger, Tina, UM JOORIN, Yann Kervran, eye-candy.xyz.
+
+LETTERING (letters drawn into pictures; no font file is in the app)
+Overpass font: Delve Withrington, Dave Bailey, Thomas Jockin (Red Hat). OFL-1.1. Copyright 2021 The Overpass Project Authors
+Pacifico: Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova. OFL-1.1. Copyright 2018 The Pacifico Project Authors
+Bebas Neue: Ryoichi Tsunekawa. OFL-1.1. Copyright 2010 Dharma Type
+DM Serif Display: Colophon Foundry. OFL-1.1. Copyright 2014-2018 Adobe, 2019 Google LLC
+Oswald: Vernon Adams, Kalapi Gajjar, Cyreal. OFL-1.1. Copyright 2016 The Oswald Project Authors
+Dela Gothic One: artakana. OFL-1.1. Copyright 2020 The Dela Gothic Project Authors
+Yuji Boku: Kinuta Font Factory. OFL-1.1. Copyright 2021 The Yuji Project Authors
+Caveat Brush: Impallari Type. OFL-1.1. Copyright 2015 Google Inc.
+Noto Sans JP: Google. OFL-1.1. Copyright 2014-2021 Adobe
+Limelight: Nicole Fally, Sorkin Type. OFL-1.1. Copyright 2011 Sorkin Type Co
+Monoton: Vernon Adams. OFL-1.1. Copyright 2011 Vernon Adams
+UnifrakturCook: j. 'mach' wust. OFL-1.1. Copyright 2010 j. 'mach' wust, 2009 Peter Wiegel
+Reem Kufi: Khaled Hosny, Santiago Orozco. OFL-1.1. Copyright 2015-2022 The Reem Kufi Project Authors
+Josefin Sans: Santiago Orozco. OFL-1.1. Copyright 2010 The Josefin Sans Project Authors
+Lobster: Impallari Type. OFL-1.1. Copyright 2010 The Lobster Project Authors
+Yellowtail: Astigmatic. Apache-2.0. Copyright 2011 Brian J. Bonislawsky DBA Astigmatic
+Bungee: David Jonathan Ross. OFL-1.1. Copyright 2023 The Bungee Project Authors
+Shippori Mincho: FONTDASU. OFL-1.1. Copyright 2021 The Shippori Mincho Project Authors
+DejaVu Sans Bold: DejaVu fonts team, Bitstream, Inc. Bitstream Vera licence (permissive, MIT style). Copyright 2003 Bitstream, Inc.; DejaVu changes are public domain
+
+OWN WORK, PROJECT 992
+street furniture kit; road masks; Wynwood paintings; Wynwood drawn walls; hand-made fronts and their neon signs; far towers; the car; other traffic; people; shops; all sound; sky; plants (leaves and bark from the CC0 surfaces above). Shop, hotel and brand names on signs are invented.
+
+ONLY IN BUILDS WITH OTHER PLACES
+City of New York (NYC Open Data) (NYC Open Data terms)
+Map services and data available from U.S. Geological Survey, National Geospatial Program (US public domain)
+© OpenStreetMap contributors (ODbL 1.0) (ODbL 1.0)
+TINITALY 1.1, Tarquini et al. 2023, INGV, CC BY 4.0, doi 10.13127/tinitaly/1.1 (CC-BY-4.0)
+Project PLATEAU, MLIT Japan, 3D city model of Shinjuku-ku 2025 (processed) (Public Data License 1.0)
+Geospatial Information Authority of Japan, elevation tiles DEM5A (processed) (Public Data License 1.0)
+©Kartverket (CC-BY-4.0)
+IslandsDEM v1.0, National Land Survey of Iceland (now Natural Science Institute of Iceland), CC BY 4.0 (CC-BY-4.0)
+©swisstopo (swissALTI3D, SWISSIMAGE) (swisstopo free geodata)
+Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0 (CC-BY-4.0)
+Terrain Tiles outside the United States: see https://github.com/tilezen/joerd/blob/master/docs/attribution.md
