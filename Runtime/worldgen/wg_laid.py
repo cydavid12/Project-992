@@ -25,7 +25,10 @@ HIGH = .02                                                                 # mor
 REACH = 40.0                                                               # metres to each side of the set path
 
 
-def read(path):
+SOME = {*ROAD, *PAVE, "paint", "gutter", "kerb"}
+
+
+def read(path, only=None):
     b = open(path, "rb").read()
     n = struct.unpack("<I", b[12:16])[0]
     j = json.loads(b[20:20 + n])
@@ -39,6 +42,8 @@ def read(path):
     for m in j["meshes"]:
         if m["name"] in ("ground", "bridges"):
             for p in m["primitives"]:
+                if only and j["materials"][p["material"]]["name"] not in only:
+                    continue
                 f = acc(p["indices"]).reshape(-1, 3).astype(int)
                 v = acc(p["attributes"]["POSITION"]).astype(float)
                 out[m["name"], j["materials"][p["material"]]["name"]] = np.stack([v[..., 0], -v[..., 2], v[..., 1]], 1)[f], acc(p["attributes"]["COLOR_0"])[f[:, 0], :3] / 65535.
@@ -106,28 +111,39 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
                 if c not in cells[what, round(s // 100 / 10, 1)]:
                     cells[what, round(s // 100 / 10, 1)].add(c)
                     spots.append((lod, what, round(s / 1000, 3), round(float(x[0]), 2), round(float(x[1]), 2), round(float(z) * 1000, 1)))
-        for i, j in tiles:
+        have, deck = {}, {}
+        for i, j in tiles:                                                     # a cell of a deck belongs to the tile of its middle and hangs over the border
             f = os.path.join(where, f"tile_{i}_{j}_lod{lod}.glb")
-            if not os.path.exists(f):
-                if not lod:
-                    missing.append((i, j))
-                continue
-            M = {k: (t + [i * T, -j * T, 0], c) for k, (t, c) in read(f).items()}
+            if os.path.exists(f):
+                have[i, j] = f                                                 # only the decks stay in memory
+                deck[i, j] = np.concatenate([t + [i * T, -j * T, 0] for (n, mat), (t, _) in read(f, ROAD).items() if n == "bridges"] or [np.zeros((0, 3, 3))])
+            elif not lod:
+                missing.append((i, j))
+        for (i, j), f in have.items():
+            M = {k: (t + [i * T, -j * T, 0], c) for k, (t, c) in read(f, SOME).items()}
             if spoil:
                 spoil(M, lod)
             get = lambda *mats: np.concatenate([M[k][0] for k in M if k[1] in mats] or [np.zeros((0, 3, 3))])
             flat = lambda t: np.abs(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 2]) > .7 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
             road, gut, pave = get(*ROAD), get("gutter"), get(*PAVE)
+            own = np.concatenate([M[k][0] for k in M if k[0] == "ground" and k[1] in ROAD] or [road[:0]])
+            hang = [deck[i + a, j + b] for a in (-1, 0, 1) for b in (-1, 0, 1) if (a or b) and len(deck.get((i + a, j + b), ()))]
+            hang = [t[(t[..., 0].max(1) > i * T) & (t[..., 0].min(1) < (i + 1) * T) & (t[..., 1].max(1) > -(j + 1) * T) & (t[..., 1].min(1) < -j * T)] for t in hang]
+            road = np.concatenate([road, *hang])
             road = road[flat(road)] if len(road) else road
             if not len(road):
                 continue
-            R, RG, A = Top(road), Top(np.concatenate([road, gut])), Top(np.concatenate([road, gut, pave]))
+            R0, R, RG, A = Top(own), Top(road), Top(np.concatenate([road, gut])), Top(np.concatenate([road, gut, pave]))
             for name, t, on in (("paint", get("paint"), RG), ("gutter", gut, R)):
                 if not len(t):
                     continue
                 p, _ = inside(t)
                 p = p[kt.query(p[:, :2])[0] < REACH]
-                h = p[:, 2] - on.near(p)
+                h = p[:, 2] - on.near(p, .15)
+                far = p[:, 2] - on.near(p)                                       # nothing within 15 cm: hangs over the road, or a road runs under a deck and is out of sight
+                h = np.where(np.isnan(h) & (far > 0), far, h)
+                k = ~(np.isnan(h) & (far < 0))
+                p, h = p[k], h[k]
                 total[lod, name] = total.get((lod, name), 0) + len(np.unique(np.floor(p[:, :2]), axis=0))
                 note(name + " with no road under it", p[np.isnan(h)])
                 note(name + " sunk", p[h < 0], h[h < 0])
@@ -176,7 +192,7 @@ def measure(slug, lods=(0, 1), km=None, where=None, spoil=None):
                 d, w = kt.query(p[:, :2])
                 p[:, 2] = way[w, 2]
                 k = d < REACH
-                rim.setdefault((ax, v), {}).setdefault((i, j), {}).update({float(x): (float(z), y) for x, z, y in zip(u[k], R.near(p[k], 3.0), p[k])})
+                rim.setdefault((ax, v), {}).setdefault((i, j), {}).update({float(x): (float(z), y) for x, z, y in zip(u[k], R0.near(p[k], 3.0), p[k])})
         for (ax, v), two in rim.items():
             if len(two) < 2:
                 continue
