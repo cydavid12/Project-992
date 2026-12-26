@@ -12,7 +12,7 @@ var _fresh := true
 const TALL := {"suv": 1.68, "suv_large": 1.86, "taxi_suv": 1.68, "taxi_black": 1.75, "van": 2.52, "delivery_van": 2.52, "box_truck": 3.4, "city_bus": 3.05, "coach": 3.62, "ski_bus": 3.62, "kei": 1.78, "kei_van": 1.78, "snowplough": 2.8,
 	"scooter_box": 1.75, "motorcycle": 1.72}      # roofs above the lower edge of the lens, metres as built; lower cars pass under it
 const AIR := 0.45             # metres kept between the eye and their flank
-const NARROW := -0.75         # never nearer to the middle than this
+const NARROW := -0.2         # never nearer to the middle than this
 var make_room := true
 var _at := -1.7
 var _slide := 0.0
@@ -37,20 +37,21 @@ func look_round(app: Node3D, delta: float) -> void:
 		var cast: Node = app.get_node_or_null("Cast")
 		if cast and cast.get("parked"):
 			for n: Node3D in cast.parked._on.values(): if TALL.has(n.get_meta("kind", "")): var k: Array = sizes.get(n.get_meta("kind"), [4.7, 1.9]); _kerb.append([n.position.x + o[0], n.position.y + o[1], n.position.z + o[2], n.rotation.y, k[0], k[1]])
-	var free := side
-	for q: Array in _kerb: free = maxf(free, _flank(car, Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]), q[3], q[4], q[5]))
+	var free := side; var late := Transform3D(Basis(Vector3.UP, _yaw), car.origin)      # in a corner the eye still trails along the old street
+	for q: Array in _kerb: var at := Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]); free = maxf(free, maxf(_flank(car, at, q[3], q[4], q[5]), _flank(late, at, q[3], q[4], q[5], -2.0)))
 	for n: Node3D in app._traffic.values():
 		var kind: String = n.get_meta("kind"); if not TALL.has(kind): continue
 		var k: Array = sizes.get(kind, [4.7, 1.9]); free = maxf(free, _flank(car, n.position, n.rotation.y, k[0], k[1]))
 	room(free, delta)
 
 ## Sideways place that leaves AIR to a vehicle on the left of the car's own lane, from 11 m behind to 30 m ahead; `side` when it does not matter.
-func _flank(car: Transform3D, at: Vector3, yaw: float, length: float, width: float) -> float:
+func _flank(car: Transform3D, at: Vector3, yaw: float, length: float, width: float, ahead := 30.0) -> float:
 	var d := at - car.origin; if absf(d.x) > 40.0 or absf(d.z) > 40.0 or absf(d.y) > 2.5: return side
 	var along := -d.dot(car.basis.z); var turn := yaw - atan2(car.basis.z.x, car.basis.z.z); var half := absf(sin(turn)) * length * 0.5 + absf(cos(turn)) * width * 0.5
-	if along < -11.0 - length * 0.5 or along > 30.0 + length * 0.5 or absf(sin(turn)) > 0.35: return side      # one that crosses is gone before the eye has moved
+	if along < -11.0 - length * 0.5 or along > ahead + length * 0.5 or absf(sin(turn)) > 0.35: return side      # one that crosses is gone before the eye has moved
 	var flank := d.dot(car.basis.x) + half
-	return flank + AIR if flank < -0.9 and flank + AIR > side else side
+	var passed := along < 2.0 and flank - half < -1.2      # the Porsche is by and has moved over: the eye still has to pass it
+	return flank + AIR if flank < (0.3 if passed else -0.9) and flank + AIR > side else side
 
 ## Glides to `free` (critically damped, the same at every frame rate): quickly enough inwards, unhurried back after two clear seconds.
 func room(free: float, delta: float) -> void:

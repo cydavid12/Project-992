@@ -340,7 +340,7 @@ func _kerb(me: Array, o: PackedFloat64Array) -> void:
 		for i: Variant in k.parked._on:
 			var n: Node3D = k.parked._on[i]; var x := n.position.x + o[0]; var z := n.position.z + o[2]
 			if absf(x - _me.x) < 9.0 and absf(z - _me.z) < 9.0 and absf(n.position.y + o[1] - _me.y) < 1.9: _touch("k%s" % i, "a parked car", depth(me, [x, z, n.basis.get_euler().y, 4.6, 1.85]) > 0.0)
-	for q: Dictionary in main.director.parked(12.0):
+	for q: Dictionary in main.director.parked(32.0):          # asked wide: the radius counts from the lane it belongs to, not from the car
 		if absf(q.y - _me.y) < 1.9: var s: Array = core.sim.KINDS.get(q.kind, [4.6, 1.85]); _touch(String(q.id), "a parked %s of the director" % q.kind, depth(me, [q.x, q.z, q.yaw, s[0], s[1]]) > 0.0)
 
 ## Cars through cars, within sight. Two wrecks of a crash are meant to touch: they are guests and not in this list.
@@ -390,7 +390,7 @@ func _progress(dt: float) -> void:
 	var red: bool = _me.v < 0.3 and _lamp_red()
 	if _me.v < 0.3 and red: _at_red = true
 	elif _me.v > 3.0 and _at_red: _at_red = false; _stands += 1          # stood at red and drove on
-	if _still > 300.0 and was_still <= 300.0: _fault("lap", "stands for five minutes: %s, lead %s, blocker %s" % [core.sim.why[0], core.sim.lead0, core.sim.blocker])
+	if _still > 300.0 and was_still <= 300.0: _fault("lap", "stands for five minutes: %s, lead %s, blocker %s" % [core.sim.why[0], core.sim.lead0, core.sim.blocker]); _finish(); return
 	if int(core.sim.stat.red_ego) > _red: _red = core.sim.stat.red_ego; _fault("lap", "ran a red light")
 	if core.off_path > 0 and not _hit.has("off"): _hit["off"] = 1 << 40; _fault("lap", "missed a turn and left the set drive")
 	var e: int = core._edge; var N: int = core.path.size(); if e < 0: return
