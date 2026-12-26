@@ -97,4 +97,5 @@ if [ -n "$install" ] && [ -n "$mac" ]; then
   note="$note; installed in $D and started"
 fi
 echo "size $(du -shL "$A" | cut -f1 | tr -d ' '), $note"
-echo "READY Runtime/app/build/Project 992.app"
+fps=; [ -z "$mac" ] || [ -z "$test" ] || fps=" ($(echo "$note" | sed -n 's/.* s, \([0-9.]* pictures per second.*scale [0-9.]*)\), .*/\1/p'))"
+echo "READY Runtime/app/build/Project 992.app$fps"

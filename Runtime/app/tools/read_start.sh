@@ -11,4 +11,5 @@ if [ "$code" -ge 128 ] 2>/dev/null; then echo "STOP the app crashed with signal 
 [ "$code" = 0 ] || { echo "STOP the app ended with code $code${bad:+: $bad}"; exit 1; }
 [ -s "$json" ] || { echo "STOP the app wrote no result"; exit 1; }
 [ -z "$bad" ] || { echo "STOP an error in the log: $bad"; exit 1; }
-n=$(grep -cE '^(USER )?ERROR' "$log"); echo "helper loaded, window at alpha $(say alpha), picture after $(say opened_after_s) s, $(say fps) pictures per second, $(say moved_m) m driven, $(say app_mb) MB, $n engine messages"
+slow=; awk -v f="$(say fps)" 'BEGIN { exit !(f + 0 < 28) }' && slow=", SLOWER THAN THE GOAL OF 30"
+n=$(grep -cE '^(USER )?ERROR' "$log"); echo "helper loaded, window at alpha $(say alpha), picture after $(say opened_after_s) s, $(say fps) pictures per second$slow (preset $(say preset), scale $(say scale)), $(say moved_m) m driven, $(say app_mb) MB, $n engine messages"
