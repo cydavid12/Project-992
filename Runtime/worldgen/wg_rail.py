@@ -669,6 +669,7 @@ def coast(slug, S, gates=None):
         out.append(dict(points=[[round(float(v), 3) for v in p] for p in np.c_[q, z]], street=[int(v < 1.6) for v in d], keep=[int(abs(v - t["s"]) < REACH) for v in s]))
     if gates and os.path.exists(gates):
         J["masts"] = masts(S, [np.array(t["points"]) for t in out], json.load(open(gates)))
+    J["masts"] = [m for m in J.get("masts", []) if S.free([[m["at"][0], -m["at"][2]]], .28)[0]]      # a road has moved onto it: rather no mast than one in a lane
     json.dump(J, open(f, "w"), separators=(",", ":"))
     return dict(tracks=out)
 
@@ -838,8 +839,6 @@ class Rail:
         import wg_bridge as W
         x0, y0, x1, y1 = B.bounds
         G = self.G
-        if not lod:
-            from wg_ground import polys
         for p, t, w in self.flat:
             mid = (p[1:] + p[:-1]) / 2
             own = (mid[:, 0] >= x0) & (mid[:, 0] < x1) & (mid[:, 1] >= y0) & (mid[:, 1] < y1)
@@ -860,7 +859,8 @@ class Rail:
             band("roof", at(-BED - .85, foot), at(-BED, -.15), ~st)
             band("roof", at(BED, -.15), at(BED + .85, foot), ~st)
             for u0, u1 in ((-1.55, -.80), (-.635, .635), (.80, 1.55)):      # panels; the gap beside each rail is for the wheel flange
-                band("concrete", at(u0, .0), at(u1, .0), st)
+                x = r[:-1][st & own]
+                band("road_concrete", at(u0, .0), at(u1, .0), st, uv2=np.c_[x[:, 0], -x[:, 1]])      # a road surface: the lanes go across the rails
             for u in (-.7175, .7175):
                 band("trim", at(u - .085, -.045), at(u + .085, -.045), st, col=DARK)
                 band("trim", at(u - .036, .0), at(u + .036, .0), np.ones(len(st), bool), col=(.42, .41, .39, .28))
@@ -929,11 +929,11 @@ class Rail:
             z = self.z(kind, v)
             m.add("concrete", np.c_[v, z - .02], f, uv=v)
             m.add("concrete", np.c_[v, z - h], f[:, ::-1], uv=v)
-            for ring in (p.exterior, *p.interiors):
+            for hole, ring in enumerate((p.exterior, *p.interiors)):
                 q = np.asarray(ring.coords)[:, :2]
                 if not ring.is_ccw:
                     q = q[::-1]
-                if ring is not p.exterior:
+                if hole:
                     q = q[::-1]
                 a, b = q[:-1], q[1:]
                 e = b - a
@@ -956,7 +956,7 @@ class Rail:
                 d = n * .20
                 m.quads("barrier", np.stack([np.c_[a, za + up], np.c_[b, zb + up], np.c_[b - d, zb + up], np.c_[a - d, za + up]], 1), uv=uv(H - .2, H), **look)
                 m.quads("barrier", np.stack([np.c_[b - d, zb], np.c_[a - d, za], np.c_[a - d, za + up], np.c_[b - d, zb + up]], 1), uv=uv(0, up), **look)
-                m.quads("concrete", np.stack([np.c_[a - d, za - lo], np.c_[b - d, zb - lo], np.c_[b, zb - lo], np.c_[a, za - lo]], 1)[:, ::-1], uv=uv(0, .2))      # the drip edge
+                m.quads("concrete", np.stack([np.c_[a - d, za - lo], np.c_[b - d, zb - lo], np.c_[b, zb - lo], np.c_[a, za - lo]], 1), uv=uv(0, .2))      # the drip edge
                 m.quads("concrete", np.stack([np.c_[a - d, za - lo], np.c_[a - d, za - h], np.c_[b - d, zb - h], np.c_[b - d, zb - lo]], 1), uv=uv(0, .2))
                 if lod or kind == "metrorail":
                     if not lod:
@@ -1030,7 +1030,7 @@ class Rail:
         u, z = SEC[kind][3][0] * .5 + SEC[kind][2][0] * .5 + .10, (SEC[kind][3][1] + SEC[kind][2][1]) / 2 + .18
         R = [np.c_[p[:, :2] + r * (u + a), p[:, 2] + z + b] for a, b in ((-d, d), (d, d), (d, -d), (-d, -d))]
         for A, D in ((R[0], R[1]), (R[1], R[2]), (R[2], R[3])):
-            q = np.stack([A[:-1], A[1:], D[1:], D[:-1]], 1)[own]
+            q = np.stack([A[:-1], D[:-1], D[1:], A[1:]], 1)[own]
             m.quads("trim", q, col=(.26, .265, .26, .55))
 
     def column(self, m, c, lod):
@@ -1116,7 +1116,9 @@ class Rail:
                 if not lod:
                     self.rail(m, A, D, n[k], za, za, 1.08, w[k], (1.05, .55, .12))
                 x = quad(A, D, zp + .12, zp + 1.0)                         # wired glass between the posts, drawn as pale sheet
-                m.quads("wyn_bits", np.concatenate([x, x[:, ::-1]]), col=(.36, .40, .41, .28), c0=(0, .2, 0, 0))
+                y = x[:, ::-1].copy()
+                y[..., :2] -= n[k][:, None] * .03
+                m.quads("wyn_bits", np.concatenate([x, y]), col=(.36, .40, .41, .28), c0=(0, .2, 0, 0))
             line = p.buffer(-.9, join_style=2)
             for g in polys(line):                                          # posts of the roof
                 L = g.exterior.length
@@ -1132,7 +1134,10 @@ class Rail:
             a, b = q[:-1], q[1:]
             k = np.hypot(*(b - a).T) > .02
             x = np.stack([np.c_[a[k], np.full(k.sum(), roof - .48)], np.c_[b[k], np.full(k.sum(), roof - .48)], np.c_[b[k], np.full(k.sum(), roof + .04)], np.c_[a[k], np.full(k.sum(), roof + .04)]], 1)
-            m.quads("wyn_bits", np.concatenate([x, x[:, ::-1]]), col=(.10, .27, .30, .4), c0=(0, .1, .15, 0))
+            y = x[:, ::-1].copy()
+            e = (b - a)[k] / np.hypot(*(b - a)[k].T)[:, None]
+            y[..., :2] -= np.c_[e[:, 1], -e[:, 0]][:, None] * .04
+            m.quads("wyn_bits", np.concatenate([x, y]), col=(.10, .27, .30, .4), c0=(0, .1, .15, 0))
         for p in polys(plat):                                              # light strips along the platforms
             g = p.buffer(-1.5)
             for h in polys(g if not g.is_empty else p.buffer(-.8)):
