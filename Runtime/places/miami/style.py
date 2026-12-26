@@ -51,6 +51,10 @@ def roof(city, m, h, deck, lod):
     beach().roof(city, m, h, deck, lod)
 
 
+def built(city, m, h, lod):
+    wynwood().built(city, m, h, lod)
+
+
 def tile(city, m, i, j, lod):
     wynwood().tile(city, m, i, j, lod)
 

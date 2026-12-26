@@ -42,7 +42,7 @@ OWN = {}
 
 def own(slug):
     """Building rules of a place, Runtime/places/<slug>/style.py, or None. Hooks, all optional: STYLES, classify(city, h) -> (family, style key) or None, finish(city, h),
-    facade(city, m, h, w, lod, top, foot, seed) -> True when the place drew the wall itself, dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
+    facade(city, m, h, w, lod, top, foot, seed) -> True when the place drew the wall itself, dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), built(city, m, h, lod) when a house is finished, tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
     if slug not in OWN:
         OWN[slug] = C.place_module(slug, "style")
     return OWN[slug]
@@ -416,6 +416,9 @@ class City:
             self.hip(m, h, lod)
         else:
             self.flat_roof(m, h, lod if seen is None or "roof" in seen or "top" in seen else 2)
+        o = own(self.D["slug"])
+        if o and hasattr(o, "built"):
+            o.built(self, m, h, lod)
         return m
 
     @staticmethod

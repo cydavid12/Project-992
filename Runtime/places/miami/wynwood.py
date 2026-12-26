@@ -823,6 +823,21 @@ def facade(city, m, h, w, lod, top, foot, seed):
     return True
 
 
+def built(city, m, h, lod):
+    """Fewer surfaces, so fewer draw calls: what worldgen's roof and its closed sides made of "wall" goes to the one wall material, from level 1 on (170 m) the small metal too."""
+    if getattr(h, "wyn", None) is None:
+        return
+    for k in ("wall", "wyn_bits") if lod else ("wall",):
+        for v, f, n, uv, uv2, col, c0 in m.parts.pop(k, []):
+            a = np.zeros_like(c0)
+            a[:] = (math.floor(h.seed * 97), h.base, 0, -8)
+            if k == "wall":
+                a[:, 2] = uv2[:, 0]                                # top of the wall
+            if abs(uv).max() > 300:                                # roofs carry map coordinates: stored in 16 bits they would coarsen those of every wall
+                uv = uv - np.floor(uv.min(0))
+            m.parts.setdefault("mural", []).append((v, f, n, np.zeros_like(uv), uv, col, a))
+
+
 # ---------------------------------------------------------------- yards and wires
 def yards(city):
     """Fences that close the gaps between neighbouring houses along the drive, and what stands behind them. Never across a carriageway or drive."""
