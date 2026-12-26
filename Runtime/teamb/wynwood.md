@@ -17,7 +17,7 @@ READY 42baaf8 (code, origin/main merged; this file comes after it). Needs a full
 **New bench**: `bench/slice.py` builds half a kilometre of the real city in 2 minutes, `slice_view.py` shows it in 10 seconds, `slice.sh` draws it.
 
 **NOT checked**: the full build with this; Metal, frame time, shimmer in motion; rain; km 14 to 15.4, 16.6 to 17.4 and 19.4 to 21 by eye; with trees, people and cars (the pictures have none). Shop rooms in the pictures are stand-ins.
-**Still fake**: pavements in front are clean and empty; flats repeat one white palette; drum housings are plain boxes; side streets keep the old houses.
+**Still fake**: gallery panes burned out white in the one dusk picture; dimmed to a quarter afterwards, NOT drawn again; pavements in front are clean and empty; flats repeat one white palette; drum housings are plain boxes; side streets keep the old houses.
 **Off**: `classify` in `style.py` without `wynwood()`, then build the city.
 **Files of others**: `wg_buildings.py` (hooks `facade`, `built`), `wg_state.py`, `wg_tiles.py` (shadow of painted walls), `pack.gd`, `ASSETS.csv`.
-Pictures, `Handoff/renders/wynwood/`: km18_2_before_after (above the owner's Mac, below this, software renderer, no plants, people or cars); km18_2_left_after; two shape previews without materials.
+Pictures, `Handoff/renders/wynwood/`: km18_2_before_after (above the owner's Mac, below this, software renderer, no plants, people or cars); km18_2_left_after; km17_6_after; one shape preview without materials.
