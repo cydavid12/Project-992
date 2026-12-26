@@ -259,7 +259,7 @@ class House:
             for x in ([da + dw / 2 - 0.09, da + dw / 2 + 0.09] if dw > 1.2 else [da + 0.13 if left else db - 0.13]): m.tube("chrome", [p.P(x, 0.8, -0.47), p.P(x, 1.45, -0.47)], 0.015, ALU, 5)
             m.lod = (0, 2); m.slab(p, "metal", da - 0.03, db + 0.03, 2.2, 2.27, -0.55, -0.45, ALU, "fb"); m.lod = (0, 3)
             if manner == "awnings" and cw > 0.7:
-                m.lod = (0, 3); st.awning(m, p, a - 0.05, b + 0.05, hh + 0.35, cw * 0.75, 0.75, sp["awning"], (self.S.key, j), sp["stripes"], frame=True, bay=1.6, valance=0.2)
+                self.awning(a - 0.05, b + 0.05, hh + 0.35, cw * 0.75, 0.75, sp, j)
             if manner == "tiles": self.paints.append((a - 0.17, b + 0.17, hh, g + 0.02, sp["band"]))
             fascia.append((a, b, sp))
         cy = hh + 0.12
@@ -280,6 +280,12 @@ class House:
                 x = a + 0.7; y = cy - 0.36; m.lod = (0, 1); m.slab(p, "metal", x - 0.03, x + 0.03, y - 0.17, y + 0.17, cw * 0.25, cw * 0.25 + 1.0, sp["plate"], "ftbe")
                 for sg in (-1, 1): self.letters(sp["name"], x, y, 0, 0.13, col, sp["font"], neon=False, back=False, wmax=0.86, at=p.P(x + sg * 0.035, y, cw * 0.25 + 0.5) - p.V(x, (sg, 0, 0)) * 0.06, right=p.V(x, (0, 0, -sg)))
         m.lod = (0, 3); self.lit(e.a, e.b, 0.55)
+    def awning(self, a, b, h, out, drop, sp, j):
+        """Sagging canvas near the car; from 170 m on one plain sheet and its edge."""
+        m, p = self.m, self.plan; n = len(m.parts); st.awning(m, p, a, b, h, out, drop, sp["awning"], (self.S.key, j), sp["stripes"], frame=True, bay=1.6, valance=0.2)
+        for i in range(n, len(m.parts)):
+            if m.parts[i][1][1] > 0: m.parts[i] = (m.parts[i][0], (0, 0.5), *m.parts[i][2:])
+        keep = m.lod; m.lod = (1, 2); q = lambda s, hh, d: p.P(s, hh, d); m.grid("cloth", np.array([[q(a, h - 0.04, 0.03), q(b, h - 0.04, 0.03)], [q(a, h - drop - 0.04, out), q(b, h - drop - 0.04, out)], [q(a, h - drop - 0.2, out), q(b, h - drop - 0.2, out)]]), sp["awning"], uv2=(sp["stripes"], 0.8)); m.lod = keep
     def pane(self, F, a, b, lo, hi, col, rev, door=False):
         """One sheet of shop glass over all panes of a window (vitrine draws the bars); the far levels keep it nearly flush."""
         F.holes.append(dict(a=a, b=b, lo=lo, hi=hi, rev=rev, door=door)); m, p = self.m, self.plan; keep = m.lod
@@ -395,3 +401,4 @@ def coast(S, P):
         m.lod = (0, 2); c = np.mean(pts, 0)
         for i in range(min(4, 1 + int(S.W / 12))): m.box("metal", np.array([c[0] + (i - 1.2) * 3.1 + H.r.uniform(-0.6, 0.6), H.top + 0.65 if not P.get("upper") else first + fh * (n - 1) + 0.65, c[1] + H.r.uniform(-1.5, 1.5)]), (1.7, 1.25, 1.2), lin("#a5a39b"), H.r.uniform(0, 0.4))
     fl = lin(P.get("flood", "#ffe9c8")); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 0.0)]; S.flood_geo = [first + 0.1, P.get("flood_step", 4.2), 6.0, H.r.random()]; S.cover = [0, 0, 0, 0]
+    m.parts = [(p[0], (0, 0.5), *p[2:]) if p[1] == (0, 1) and p[0] in ("metal", "leaf", "lamp", "chrome", "cloth") else p for p in m.parts]      # level 1 begins 170 m away: rails, lamps, chairs and bushes under a pixel wide end with level 0
