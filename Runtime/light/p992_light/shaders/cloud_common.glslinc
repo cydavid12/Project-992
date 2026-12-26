@@ -39,6 +39,7 @@ float cloud_in(vec2 q, float h, float lod, float f) {
 	float tw = WEST > 0.0 ? tower(q, hb, thick, lod, f) : 0.0;
 	if (tw > 0.0) return tw;
 	float cov = clamp(p.cl0.z * 1.05 - 0.17 * (1.0 - lay) + (f - 0.5) * mix(1.5, 0.7, lay) * (1.0 - p.cl0.z * p.cl0.z * 0.85), 0.0, 1.05);
+	if (lod > 1.5) { cov += 0.05 * (1.0 - lay); hb += 30.0; }   // the search sees every heap a little larger and thicker, or it strides over flat ones
 	// Heaped cloud: flat base, height follows how strong the cell is. Layered: even sheet with a soft top.
 	float top = low * mix(min(0.12 + 1.05 * cov, 1.0), 1.0, lay);
 	if (cov <= 0.01 || hb > top) return 0.0;
@@ -51,15 +52,16 @@ float cloud_in(vec2 q, float h, float lod, float f) {
 	if (d <= 0.0) return 0.0;
 	// Billows: rounded lumps on lumps. Each octave moves the surface in or out by its own size; bases stay flat and ragged.
 	float thin = 1.0 - smoothstep(0.12, 0.5, cov);   // weak cells are loose shreds, strong ones solid
-	float amp = mix(0.40, 0.16, lay) * (1.0 + 0.5 * thin) * smoothstep(-60.0, 260.0, hb);
+	float amp = mix(0.40, 0.16, lay) * (1.0 + 0.4 * thin) * smoothstep(-60.0, clamp(top * 0.28, 90.0, 260.0), hb);
 	d += (n.g - 0.62) * amp * 1.1;
 	if (d <= -0.12) return 0.0;
-	if (lod < 0.5) {
+	if (lod < 0.99) {   // lumps fade out before they are smaller than a texel of the map: finer ones only make its outlines ragged
 		vec3 w = vec3(q.x, h - AGE * 1.3, q.y) + (vec3(n.b, n.a, n.r) - 0.5) * s * 0.10;
-		float e1 = textureLod(detail, w / (s * 0.36), 0.0).r, e2 = textureLod(detail, w.zxy / (s * 0.088), 0.0).r;
-		d += (e1 - 0.60) * amp * 0.80 + (e2 - 0.60) * amp * 0.42;
-		if (lod < 0.0 && d > -0.06 && d < 0.22) d -= (textureLod(detail, w.yzx / (s * 0.023), 0.0).r - 0.60) * amp * 0.32 * lod;   // lumps of 3 to 12 m, only in the skin
+		float e1 = textureLod(detail, w / (s * 0.36), 0.0).r, e2 = lod < 0.3 ? textureLod(detail, w.zxy / (s * 0.088), 0.0).r : 0.60;
+		d += (e1 - 0.60) * amp * (0.80 + 0.90 * thin) * (1.0 - smoothstep(0.35, 1.0, lod)) + (e2 - 0.60) * amp * 0.42 * (1.0 - smoothstep(0.0, 0.3, lod));
+		if (lod < 0.0 && d > -0.06 && d < 0.22) d -= (textureLod(detail, w.yzx / (s * 0.023), 0.0).r - 0.60) * amp * (0.32 - 0.12 * thin) * lod;   // lumps of 3 to 12 m, only in the skin
 	} else d += lod > 1.5 ? mix(0.03, -0.012, min(lay * 2.0, 1.0)) : -0.012;
+	if (lod < 1.5) d -= 0.045 * thin * (1.0 - lay);   // the smallest puffs go: thinner than a stride of the search they were found by every second ray only, and stood in the sky as a grid
 	// A sharp skin over dense cores; low down it dissolves into wisps.
 	return smoothstep(0.0, mix(0.16 + 0.14 * thin, 0.30, lay), d) * (1.0 - 0.6 * thin) * (0.30 + 0.70 * remap(hb, -60.0, 600.0)) * p.cl0.w * 3.0;
 }

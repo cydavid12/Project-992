@@ -70,7 +70,7 @@ void main() {
 			vec3 P = O + V * t;
 			WEST = p.cyc.w < 0.999 ? smoothstep(TOWERS, TOWERS + 7000.0, O.x - P.x) : 0.0;
 			float h = length(vec3(P.x - O.x, P.y, P.z - O.z)) - RG;
-			float far = smoothstep(15000.0, 30000.0, t), lod = t < fine ? smoothstep(fine * 0.45, fine, t) - 1.0 : far;
+			float far = smoothstep(15000.0, 30000.0, t), lod = t < fine ? smoothstep(fine * 0.45, fine, t) - 1.0 : smoothstep(fine, 30000.0, t);
 			if (empty > 4.0) {   // long stride until something is there, then step back; in a tall layer it is held to the size a puff has at that distance
 				float far_step = west ? 800.0 : min(big * 0.73, 130.0 + t * 0.022);
 				if (cloud(P.xz - p.capwind.xy, h, 2.0) <= 0.0) { t += far_step; continue; }
@@ -80,7 +80,7 @@ void main() {
 			if (d <= 0.0 && dp <= 0.0) { empty++; tp = t; t += dt; continue; }
 			empty = 0.0;
 			// The skin of a cloud is thinner than a step. Find where the ray enters, or the start of the ray decides how solid the edge looks (combs along every outline).
-			if (dp <= 0.0) for (int k = 0; k < 2; k++) {
+			if (dp <= 0.0) for (int k = 0; k < 3; k++) {
 				float m = (tp + t) * 0.5;
 				vec3 Q = O + V * m;
 				float dm = cloud_in(Q.xz - p.capwind.xy, length(vec3(Q.x - O.x, Q.y, Q.z - O.z)) - RG, lod, f);
