@@ -12,7 +12,9 @@ func _run() -> void:
 	Presets.apply("ultra" if review else "high", root, rig, Streamer.new(), "taa")
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0; root.use_taa = review; root.msaa_3d = Viewport.MSAA_4X if review else Viewport.MSAA_2X
 	var signs: Node = load("res://neon/neon_city.gd").new() if ResourceLoader.exists("res://neon/neon_city.gd") else null      # light of the signs on road, pavement and cars
-	if signs: root.add_child(signs); if signs.open(dir) == 0: signs.queue_free(); signs = null
+	if signs:
+		root.add_child(signs)
+		if signs.open(dir) == 0: signs.queue_free(); signs = null
 	rig.env.sdfgi_enabled = false; rig.env.volumetric_fog_enabled = false; Engine.max_fps = 0
 	for s: Dictionary in shots:
 		var e: Array = s.eye; var eye := Vector3(e[0], e[2], -e[1]); var t: Array = s.at; var ts := float(info.tile_size)
@@ -28,7 +30,9 @@ func _run() -> void:
 		var utc := Time.get_unix_time_from_datetime_string(s.get("time", "2026-06-21T18:00") + ":00") - float(info.utc_offset_hours) * 3600.0
 		var w: Dictionary = s.get("weather", {"cloud": 0.3})
 		for i in 10: rig.update(utc, info.lat, info.lon, w, 6.0)      # let the exposure settle without drawing
-		for i in int(s.get("frames", 4)): rig.update(utc, info.lat, info.lon, w, 0.03); if signs: signs.follow(eye, -cam.global_basis.z, PackedFloat64Array([0.0, 0.0, 0.0]), rig.night, 0.03)
+		for i in int(s.get("frames", 4)):
+			rig.update(utc, info.lat, info.lon, w, 0.03)
+			if signs: signs.follow(eye, -cam.global_basis.z, PackedFloat64Array([0.0, 0.0, 0.0]), rig.night, 0.03)
 			await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(a[1] + s.name + ".png")
 		print(s.name, " tiles ", tiles.size(), " triangles ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " ev ", snappedf(rig.ev, 0.1))

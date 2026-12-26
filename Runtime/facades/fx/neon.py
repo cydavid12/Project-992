@@ -137,17 +137,17 @@ def tube(m, pts, col, seed=0.0, r=0.009, cd=None, light=True, out=None, edge=Fal
 # ---- the light plan of a hotel: which edges carry tubes, in which gas, and what washes the wall
 # tubes along the storeys, tubes of the crown, fin and doorway, lamps at the foot of the wall. Two gases a house, as sign makers do it
 SCHEMES = [("#ff2f86", "#1fd6e8", "#ff2a86"), ("#1fd6e8", "#ff3a90", "#1d5cff"), ("#ff9226", "#ff3a90", "#ff7618"), ("#3a78ff", "#1fd6e8", "#2a46ff"), ("#9a4cff", "#ff58b4", "#7428ff"),
-           ("#ff4022", "#ffae48", "#ff4a24"), ("#22e6c0", "#8f5cff", "#10b8c8"), ("#ffb868", "#1fd6e8", "#ff9c50"), ("#ff58b4", "#ffae48", "#a03cff")]
+           ("#ff4022", "#ffae48", "#ff4a24"), ("#22e6c0", "#8f5cff", "#10b8c8"), ("#ffb868", "#1fd6e8", "#ff9c50"), ("#ff58b4", "#ffae48", "#a03cff"), ("#ff2f86", "#4a7dff", "#ffd2a0"), ("#1fd6e8", "#ff9226", "#ffdcb4")]      # the last two: white-washed walls under coloured tubes
 
 
-def lights(r, before=()):
-    """before: the plans of the houses just built; neither their gases nor their wash come again. -> storeys, crown, wash (colours or None), power 0..1, ribs, porch, name of the plan"""
-    near = {q["n"] for q in before[-3:]}; last = before[-1] if before else {}; n = r.choice([i for i in range(len(SCHEMES)) if i not in near])
-    a, b, w = SCHEMES[n]; dark = sum(q["mode"] in ("dark", "wash") for q in before[-4:])
-    mode = r.choices(["both", "tubes", "wash", "dark"], [48, 32, 10, 0 if dark else 14])[0]
-    if mode == last.get("mode") == "tubes": mode = "both"
+def lights(r, before=(), wide=0.0):
+    """before: the plans of the houses just built; neither their gases nor their wash come again. wide: metres of front; a wide one is never left dark, it would be a hole in the street, and the widest carry everything. -> storeys, crown, wash (colours or None), power 0..1, ribs, porch, name of the plan"""
+    near = {q["n"] for q in before[-3:]}; last = before[-1] if before else {}; n = r.choice([i for i in range(len(SCHEMES) - (2 if wide > 24 else 0)) if i not in near])      # a long white wall stays grey at night: colour for those
+    a, b, w = SCHEMES[n]; quiet = wide > 16 or any(q["mode"] in ("dark", "wash") for q in before[-5:])
+    mode = r.choices(["both", "tubes", "wash", "dark"], [46, 38, 0 if quiet else 12, 0 if quiet else 14])[0]
+    if mode == last.get("mode") == "tubes" or wide > 24: mode = "both"
     return dict(n=n, mode=mode, storeys=a if mode in ("both", "tubes") else None, crown=b if mode != "dark" else None, sign=b if r.random() < 0.6 else a, flood=w,
-                power={"both": 0.55, "tubes": 0.03, "wash": 0.9, "dark": 0.02}[mode] * r.uniform(0.8, 1.15), ribs=mode in ("both", "tubes") and r.random() < 0.6, porch=mode != "dark" and r.random() < 0.7)
+                power={"both": 0.40, "tubes": 0.03, "wash": 0.75, "dark": 0.02}[mode] * r.uniform(0.75, 1.2), reach=r.uniform(2.2, 3.4) if mode == "both" else r.uniform(3.6, 5.0), ribs=mode in ("both", "tubes") and r.random() < 0.6, porch=mode != "dark" and r.random() < 0.7)
 
 
 def crown_line(plan, cx, cw, par, crown, steps, d=0.07):

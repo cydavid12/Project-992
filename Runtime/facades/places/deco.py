@@ -222,10 +222,10 @@ def deco_hotel(S, P):
         for x in (cx - 2.6, cx + 2.6): m.tube("metal", [plan.P(x, roof_h, dep + 0.27), plan.P(x, roof_h + 0.95, dep + 0.27)], 0.02, lin("#555555"), 5)
         m.tube("metal", [plan.P(cx - 2.6, roof_h + 0.18, dep + 0.27), plan.P(cx + 2.6, roof_h + 0.18, dep + 0.27)], 0.015, lin("#555555"), 5)
     else: st.lettering(m, S.signs, P["name"], plan.P(cx, g + 0.42, 0.93), plan.V(cx, (1, 0, 0)), np.array([0, 1.0, 0]), name_h, neon, font=P.get("font", "Limelight-Regular"), px=56, spacing=6, seed=sid)
-    if gas and eb and (not balc or balc == "all"): S.edges = [*gas[:3], n - 1, *((g + sill + wh + 0.185, fh, eb + 0.03) if not balc else (g - 0.07, fh, 1.18)), 0.0]      # tubes along the eyebrows or balconies: the wall shader lights the wall from them
+    if gas and eb: S.edges = [*gas[:3], *((n - 1, g + sill + wh + 0.185, fh, eb + 0.03) if not balc else (n - 1, g - 0.07, fh, 1.18) if balc == "all" else (n // 2, g - 0.07, 2 * fh, 1.18)), 0.0]      # tubes along the eyebrows or balconies: the wall shader lights the wall from them
     pic = P.get("picture") or r2.choice(["flamingo", "palm", "cocktail", "sun", "fish", "star", None, None])
     if pic and x_pic is not None: m.lod = (0, 2); st.picture(m, S.signs, pic, plan.P(x_pic, pf + 1.75, 0.02), plan.V(x_pic, (1, 0, 0)), np.array([0, 1.0, 0]), 0.85, seed=sid + 0.03)
-    power = T["power"]; wash = power > 0.2; fl = lin(T["flood"]); S.flood = [fl[0], fl[1], fl[2], power]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", 5.0), 0.0]      # wash: lamps at the foot of the front
+    power = T["power"]; wash = power > 0.2; fl = lin(T["flood"]); S.flood = [fl[0], fl[1], fl[2], power]; S.flood_geo = [roof_h + 0.3, P.get("flood_step", 3.2), P.get("flood_reach", T["reach"]), 0.0]      # wash: lamps at the foot of the front
     if wash: st.flood_lamps(m, plan, pa + 0.5, pb - 0.5, roof_h if roofed else g - 0.09, S.flood_geo[1], fl, d=0.55)
     x0, x1 = max(pa - 0.5, 0.3), min(pb + 0.5, W - 0.3)
     S.panels = [[x0, x1, 0.4, roof_h - 0.4, dep * 0.6, *[v * (2.2 if T["mode"] == "dark" else 4.5) for v in lin("#ffcf98")[:3]]]]      # nits: the lit ground floor (doors, lamps, windows) as the ground sees it

@@ -13,7 +13,7 @@ BUILDINGS = {
     # ---- south of 7th Street
     "dbedd132": H(name="ORIOLE", posts="square", motif="bands", porch_floor=0.42, bars=1, win_h=1.5, flood_step=2.4, storeys=3, body="#f3e4a6", trim=W, accent="#e58a4e", accent2="#f6efd2", plinth="#b9a76a", centre="plain", balcony="all", neon="#ff9a3c", flood="#32d26a",
                   font="Pacifico-Regular", menu="PAPAYA BAR", cafe=dict(awning=False, canvas="#2f6b3f", canvas2="#f0ede2", cloth="#f6f3ec")),
-    "d16c383d": H(name="VESPER", motif="bands", bars=3, eyebrow=0.55, terrazzo="#b9a6b0", flood_step=4.2, flood_reach=8.0, neon_lines="#ffb347", storeys=5, floor=2.8, body="#ebe7f0", trim=W, accent="#8a78c8", accent2="#f0c75e", plinth="#8c88a0", centre="fin", neon="#c98cff", flood="#8a3cff",
+    "d16c383d": H(name="VESPER", motif="bands", bars=3, eyebrow=0.55, terrazzo="#b9a6b0", flood_step=4.2, neon_lines="#ffb347", storeys=5, floor=2.8, body="#ebe7f0", trim=W, accent="#8a78c8", accent2="#f0c75e", plinth="#8c88a0", centre="fin", neon="#c98cff", flood="#8a3cff",
                   menu="VESPER GRILL", cafe=dict(awning=True, canvas="#7c2430", cloth="#f4f1ea")),
     "5f8c64e1": H(name="SOLMARE", posts="square", porch_floor=0.7, win_w=2.2, bars=1, flood_step=2.8, storeys=5, floor=2.8, corners=[0, 2.2, 0, 0], body="#f3e7c6", trim=W, accent="#e0a03c", accent2="#3f6f9f", plinth="#a89870", centre="blade", fin="#3f6f9f", frieze=True,
                   neon="#ffb347", flood="#ff8a1e", font="BebasNeue-Regular", menu="SOL Y MAR", cafe=dict(awning=False, canvas="#e3a82b", canvas2="#f3f0e6", stripes=2.0)),
@@ -22,7 +22,7 @@ BUILDINGS = {
                   porch="terrace", neon="#ff4a3c", flood="#ff5a2a", font="Lobster-Regular", menu="CALYPSO", cafe=dict(awning=False, canvas="#c8322c", canvas2="#f3f0e6")),
     "8b2f629a": H(name="HALCYON", neon_lines="#ff5aa8", storeys=5, ground=3.95, floor=2.76, corners=[1.5, 1.5, 0, 0], centre_w=6.4, body="#f0ede3", trim=W, accent="#8fcabb", accent2="#e9a58f", plinth="#7fa39a",
                   neon="#35c8ff", flood="#2fe0a0", menu="CAFE LIMON", cafe=dict(awning=True, canvas="#f2efe6", cloth="#f6f3ec")),
-    "d7845f03": H(name="LUMINA", posts="square", bars=1, eyebrow=0.9, flood_step=4.8, flood_reach=9.0, flood_power=0.8, neon_lines="#7fd0ff", storeys=3, floor=2.75, body="#eef2f4", trim=W, accent="#2e6fd0", accent2="#dfe9f5", plinth="#8090a8", centre="fin", fin="#f4f6f7", crown=1.2, fin_over=3.2,
+    "d7845f03": H(name="LUMINA", posts="square", bars=1, eyebrow=0.9, flood_step=4.8, flood_power=0.8, neon_lines="#7fd0ff", storeys=3, floor=2.75, body="#eef2f4", trim=W, accent="#2e6fd0", accent2="#dfe9f5", plinth="#8090a8", centre="fin", fin="#f4f6f7", crown=1.2, fin_over=3.2,
                   neon="#3c7dff", flood="#2a5cff", font="BebasNeue-Regular", menu="BLUE HOUR", cafe=dict(awning=True, canvas="#1f4fa8", stripes=1.6, cloth="#f4f1ea")),
     "8c853fc4": H(name="TRADEWIND", motif="bands", porch_floor=0.7, win_h=1.5, flood_step=2.6, neon_lines="#ff6a3c", storeys=5, floor=2.85, body="#f6d9c2", trim=W, accent="#5bb8b0", accent2="#f7f1e3", plinth="#b89880", centre="fin", fin="#5bb8b0", centre_w=5.2, centre_cols=2,
                   neon="#ffd24a", flood="#ffa53c", menu="TRADEWIND", cafe=dict(awning=True, canvas="#2f8f88", stripes=1.4, cloth="#f6f3ec")),
@@ -98,7 +98,7 @@ def _ocean(B, street, taken, random, zlib, np):
     for cy, gap, y0, y1, b in sorted(C, key=lambda c: -c[0]):      # driving order: north to south
         hgt, floors, absorbed = mass(b, parts.get(b["id"], []), lambda f: odx(float(np.mean(f[:, 1]))) - f[:, 0], np)
         own = next((k for k in BUILDINGS if b["id"].startswith(k)), None)      # light plans run down the street through the hand-made fronts too: no two neighbours alike
-        if own and BUILDINGS[own]["make"] is deco_hotel: lit.append(lights(random.Random(zlib.crc32((own + "light").encode())), lit)); BUILDINGS[own]["lights"] = lit[-1]
+        if own and BUILDINGS[own]["make"] is deco_hotel: lit.append(lights(random.Random(zlib.crc32((own + "light").encode())), lit, y1 - y0)); BUILDINGS[own]["lights"] = lit[-1]
         if any(b["id"].startswith(t) for t in taken) or floors > 7 or hgt > 25 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
         if any(o[4] is not b and o[1] < gap - 6 and min(y1, o[3]) - max(y0, o[2]) > 0.5 * (y1 - y0) for o in C): continue      # stands behind another front
         r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(floors, int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
@@ -121,7 +121,7 @@ def _ocean(B, street, taken, random, zlib, np):
         if centre == "crown": s["crown"] = r.choice([1.6, 2.2])
         o = OVER.get(b["id"][:8])
         if o: s.update(o); [s.pop(k, None) for k in ("balcony", "neon_lines") if "body" in o]
-        lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); s["lights"] = lit[-1]
+        lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit, W)); s["lights"] = lit[-1]
         out[b["id"]] = s
     return out
 
@@ -149,6 +149,6 @@ def _collins(B, street, taken, random, zlib, np):
             out[b["id"]] = dict(make=mimo_slab, street="Collins Avenue", name=names.pop(r.randrange(len(names))), storeys=min(n, max(3, int((hgt - 5.0) / 2.95) + 1)), body=body, trim="#f7f5ee", accent=acc, accent2=acc2,
                                 neon=r.choice(["#ff5aa8", "#4fd0ff", "#ffd24a", "#7dffb0", "#ff7a3c"]), face=r.choice(["ribbon", "balcony", "balcony", "grid"]), roof_sign=r.random() < 0.6,
                                 font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), script=r.choice(["Yellowtail-Regular", "Pacifico-Regular", "Lobster-Regular"]))
-            lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); out[b["id"]]["lights"] = lit[-1]
+            lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit, Wd)); out[b["id"]]["lights"] = lit[-1]
         elif n <= 2: out[b["id"]] = dict(make=shop_row, street="Collins Avenue", name="", storeys=n, body=r.choice(["#efe9dc", "#f4f2ea", "#e6dccb", "#f3e6d0", "#dfe7ea"]), trim="#f7f5ee")
     return out

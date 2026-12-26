@@ -21,6 +21,7 @@ ok(not any(a["mode"] == b["mode"] == "dark" for a, b in zip(street, street[1:]))
 share = {m: sum(q["mode"] == m for q in street) / 400 for m in ("both", "tubes", "wash", "dark")}
 ok(0.02 < share["dark"] < 0.2 and share["both"] + share["tubes"] > 0.7, "most houses carry tubes, a few are dark %s" % share)
 ok(all((q["storeys"] is None) == (q["mode"] in ("wash", "dark")) and (q["power"] > 0.2) == (q["mode"] in ("both", "wash")) for q in street), "a plan does what its name says")
+wide = [N.lights(random.Random(i), street[:i % 9], 40.0) for i in range(200)]; ok(all(q["mode"] == "both" and q["n"] < len(N.SCHEMES) - 2 for q in wide), "a wide front carries tubes and a coloured wash")
 ok(N.lights(random.Random(5), street[:3]) == N.lights(random.Random(5), street[:3]), "the same house gets the same plan in every build")
 
 plan = Plan([(0, 0), (20, 0), (20, -10), (0, -10)], [2, 2, 0, 0]); m = Mesh(); pts = N.crown_line(plan, 10, 6, 12, 2.4, ((1.0, 0.45), (0.68, 0.75), (0.36, 1.0)))
