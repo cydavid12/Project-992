@@ -10,6 +10,9 @@ from traffic_parts import wheel
 OPEN = ("cruiser", "tourer")                                     # no roof: people and seats are seen from above, so they keep their points and stay at the farthest level
 
 
+KINDS = ("wedge", "gt", "tourer", "cruiser", "trail", "limo")       # one car in thirty: a finer budget costs next to nothing, and tyres keep their round shape
+
+
 class Move:
     """Body lengthened by `long` between y = a and b, everything above `z0` raised by `up`, all scaled by k (across, along, up)."""
 
