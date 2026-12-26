@@ -24,9 +24,10 @@ func world(x: float, z: float) -> Array:
 	var q := along(mid - dirn * z); var y: float = q[1]; var side := dirn * x; return [(q[0] as Vector3) + Vector3(cos(y) * side, _up(x), -sin(y) * side), y + (0.0 if dirn > 0.0 else PI), float(q[2]) * dirn]
 
 ## [x, z] of a place in the world, by the nearest piece of the way.
-func local(wx: float, wz: float) -> Array:
-	var best := 1e18; var s := 0.0; var side := 0.0
-	for i in p.size() - 1:
+func local(wx: float, wz: float, off := -1.0) -> Array:      # off: how far it is from the first point, if known: then only the pieces that can be meant are looked at
+	var best := 1e18; var s := 0.0; var side := 0.0; var a0 := 0; var a1 := p.size() - 1
+	if off >= 0.0: a0 = clampi(int(off / gap) - 7, 0, a1 - 1); a1 = mini(a0 + 26, a1)
+	for i in range(a0, a1):
 		var a := Vector2(p[i].x, p[i].z); var b := Vector2(p[i + 1].x, p[i + 1].z); var d := b - a; var q := Vector2(wx, wz) - a; var u := clampf(q.dot(d) / maxf(d.length_squared(), 1e-6), 0.0, 1.0); var r := (q - d * u).length_squared()
 		if r < best: best = r; s = (i + u) * gap; side = d.normalized().cross(q)      # x right, z down the page: positive is to the right
 	return [side * dirn, (mid - s) * dirn]

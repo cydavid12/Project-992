@@ -451,7 +451,7 @@ func _police_comes() -> void:
 ## Accidents out of the real traffic, worked out live (crash.gd). The older recorded ones follow below.
 func _open_wreck(s: Dictionary) -> String:
 	if not ctx.reacts or ctx.graph == null or not ResourceLoader.exists("res://vehicle/traffic/sedan.tscn"): return "traffic cannot react yet"
-	var c := CastCrash.new(); add_child(c); c.setup(self, s); s.nodes.append(c); s.scene = c; s.wait = true; s.e.t1 = float(s.e.t0) + 1800.0; s.p = Vector3(ctx.x, ctx.y, ctx.z); return ""
+	var c = CastCrash.new(); add_child(c); c.setup(self, s); s.nodes.append(c); s.scene = c; s.wait = true; s.e.t1 = float(s.e.t0) + 1800.0; s.p = Vector3(ctx.x, ctx.y, ctx.z); return ""
 func _run_wreck(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var on: bool = s.scene.run(delta, traffic)
 	if s.wait and s.scene.state == "play": s.wait = false; s.t = 0.0

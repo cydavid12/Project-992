@@ -53,7 +53,7 @@ func _scene() -> CastCrash:
 	return null
 
 func _tick(dt: float) -> void:
-	now += dt; var sc := _scene(); var want := speed
+	now += dt; var sc = _scene(); var want := speed
 	if opt.has("stop") and sc and sc.state == "play" and sc.t > 0.5: want = 0.0 if _far(sc) < float(opt.stop) + speed * speed / 7.0 else speed
 	_v = move_toward(_v, want, 3.5 * dt); ego += _v * dt; road.me = ego; road.step(dt)
 	var c := {"slug": "test", "x": 0.0, "y": 0.0, "z": -ego, "yaw": 0.0, "speed": _v, "fwd": Vector2(0, -1), "origin": [0.0, 0.0, -ego], "night": night, "wetness": wet, "rain": 0.6 if wet > 0.5 else 0.0, "now": now, "wind": Vector2(1.5, 0.8), "graph": road, "reacts": true, "director": road, "traffic": road.cars, "hour": 12.0, "sea": -3.0, "left_hand": false, "cut": false}
@@ -95,7 +95,7 @@ func _shoot() -> void:
 ## Beside the first car, or where the chase camera is.
 func _follow(sc: CastCrash) -> void:
 	if not opt.has("cam"): return
-	var v := PackedFloat32Array(Array(String(opt.cam).split(",")).map(func(x: String) -> float: return float(x))); var o := sc.position + sc.cars[0].position; cam.look_at_from_position(o + Vector3(v[0], v[1], v[2]), o + Vector3(v[3], v[4], v[5]))
+	var v := PackedFloat32Array(Array(String(opt.cam).split(",")).map(func(x: String) -> float: return float(x))); var o = sc.position + sc.cars[0].position; cam.look_at_from_position(o + Vector3(v[0], v[1], v[2]), o + Vector3(v[3], v[4], v[5]))
 
 func _stage(hour: String) -> void:
 	var env := Environment.new(); var sky := Sky.new(); var sm := PhysicalSkyMaterial.new(); sky.sky_material = sm; sky.process_mode = Sky.PROCESS_MODE_QUALITY; env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.ssao_enabled = true; env.ssao_radius = 0.7; env.ssao_intensity = 1.6; env.fog_enabled = true; env.fog_density = 0.0009; env.fog_light_color = Color(0.72, 0.78, 0.85); env.glow_enabled = true; env.glow_intensity = 0.4; env.glow_hdr_threshold = 1.3; env.ssr_enabled = hour == "rain"
@@ -114,7 +114,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 func _test() -> void:
 	for id: String in ["junction_bump", "supercar_spin", "load_shed", "recovery_truck"]:
-		_v = speed; _world(5, id); var sc := _scene(); ok(sc != null, id + " opens"); var began := -1.0; var last := {}; var jump := 0.0; var gap := 1e9; var before := {}; var over := false; var closest := 1e9
+		_v = speed; _world(5, id); var sc = _scene(); ok(sc != null, id + " opens"); var began := -1.0; var last := {}; var jump := 0.0; var gap := 1e9; var before := {}; var over := false; var closest := 1e9
 		for i in 30 * 150:
 			for q: Dictionary in road.cars: before[q.id] = Vector3(q.x, 0, q.z)
 			_tick(1.0 / 30.0)
@@ -124,7 +124,7 @@ func _test() -> void:
 			if sc.state != "play": continue
 			if began < 0.0: began = i / 30.0
 			for k in sc.plan.cars.size():
-				var n := sc.cars[k]; var p := sc.position + n.position + Vector3(0, 0, -ego); var car := sc.plan.cars[k]; var side := absf(p.x) - absf(sin(n.rotation.y)) * car.hl - absf(cos(n.rotation.y)) * car.hw; gap = minf(gap, side)
+				var n = sc.cars[k]; var p = sc.position + n.position + Vector3(0, 0, -ego); var car = sc.plan.cars[k]; var side = absf(p.x) - absf(sin(n.rotation.y)) * car.hl - absf(cos(n.rotation.y)) * car.hw; gap = minf(gap, side)
 				if last.has(car.id): jump = maxf(jump, (last[car.id] as Vector3).distance_to(p) - 1.05)
 				elif before.has(car.id): jump = maxf(jump, (before[car.id] as Vector3).distance_to(p) - 1.05)
 				last[car.id] = p

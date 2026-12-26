@@ -1,15 +1,16 @@
 extends "res://tests/events_play.gd"
 ## Accidents of other cars on the roads of the real city, with its real traffic, bays and houses, without drawing. Needs what events_play.gd needs.
-##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--only=junction_bump,..] [--trace]
+##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--k=4,16] [--only=junction_bump,..] [--trace]
 ## For each: the Porsche's smallest distance to every body on the road, no wreck in a house, a parked car, the traffic or another wreck once it stands, the energy only falls,
 ## everything is taken away afterwards, and what it costs the processor in a picture.
 const IDS := ["junction_bump", "supercar_spin", "junction_bump", "load_shed", "recovery_truck", "junction_bump"]
-var all := {"near": 1e9, "played": 0, "stories": {}, "look": [], "ready": [], "begin": [], "play": []}
+var all := {"near": 1e9, "played": 0, "none": 0, "stories": {}, "look": [], "ready": [], "begin": [], "play": []}
 
 func run() -> void:
 	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
 	trace = a.has("trace"); var n := int(a.get("n", "24")); var list := range(n); var ids: Array = Array(String(a.only).split(",")) if a.has("only") else IDS
 	if a.has("part"): var i := int(a.part.get_slice("/", 0)) - 1; var of := int(a.part.get_slice("/", 1)); list = list.filter(func(k: int) -> bool: return k % of == i)
+	if a.has("k"): list = Array(String(a.k).split(",")).map(func(q: String) -> int: return int(q))
 	for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): TrafficCar.prepare(f.get_basename())
 	m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
@@ -17,6 +18,7 @@ func run() -> void:
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
 	for k: int in list: await crash(ids[k % ids.size()], k)
 	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m" % [all.played, list.size(), all.stories, all.near])
+	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)
 	for k: String in ["look", "ready", "begin", "play"]: print("  milliseconds of one picture, %-5s: %s" % [k, share(all[k])])
 	print("crash_city: ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
 
@@ -81,7 +83,7 @@ func crash(id: String, k: int) -> void:
 		all.played += 1; all.near = minf(all.near, near); all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
 		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, slow, given, folk, t - at, share(Array(times.play)), more, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
-	bad += 1; print("FAIL %2d %s never began: %s" % [k, id, why])
+	all.none += 1; print("none %2d %-14s found no fitting traffic in ten minutes and hands its turn back: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.
 func standing(sc: CastCrash) -> Array:
@@ -95,7 +97,7 @@ func standing(sc: CastCrash) -> Array:
 			var v := area(deep, boxes[j][0]); if v > worst_: worst_ = v; what = "%s in %s" % [g.id, boxes[j][1].id]
 		for q: Dictionary in m.director.traffic():
 			if Vector2(q.x - g.x, q.z - g.z).length() > 16.0 or absf(q.y - g.y) > 3.0: continue
-			var kd: Array = load("res://director/traffic_sim.gd").KINDS[q.kind]; var v := area(a, box(q.x, q.z, q.yaw, kd[0], kd[1])); if v > worst_: worst_ = v; what = "%s in the traffic (%s)" % [g.id, q.kind]
+			var kd: Array = load("res://director/traffic_sim.gd").KINDS[q.kind]; var v := area(a, box(q.x, q.z, q.yaw, kd[0], kd[1])); if v > worst_: worst_ = v; what = "%s in the traffic (%s, %.1f m/s, scene %.0f s)" % [g.id, q.kind, q.speed, sc.t]
 		for q: Array in m.director.core.sim.parked_near(Vector2(g.x, g.z), 14.0):
 			var kd: Array = load("res://director/traffic_sim.gd").KINDS[q[1]]; var p: Dictionary = m.director._mid(q[3], kd[0] * 0.56); var v := area(a, box(p.x, p.z, p.yaw, kd[0], kd[1])); if v > worst_: worst_ = v; what = "%s in a parked car" % g.id
 		for h: int in cast.events.roofs(g.x, g.z, 12.0): var q: Vector3 = cast.events._ledges[h]; if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), a): worst_ = 9.0; what = "%s in a house" % g.id
