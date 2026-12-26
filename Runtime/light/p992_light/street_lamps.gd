@@ -130,7 +130,10 @@ func update(camera: Camera3D, lamp_level: float, rig: P992Light) -> void:
 		g.on = want if g.on < 0.0 else move_toward(g.on, want, dt / (45.0 if g.kind.k < 2500.0 else 1.2))
 		g.node.visible = g.on > 0.0
 		g.cd = beam(g.kind) * g.on
-		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", far * g.on)
+		var told := Vector2(far * g.on, _reach)   # written only when it changes: each write uploads the material again, for hundreds of groups a frame
+		if g.get("told") == told: continue
+		g.told = told
+		for n in g.node.get_children(): n.material_override.set_shader_parameter("level", told.x)
 		var pool: ShaderMaterial = g.node.get_child(0).material_override
 		pool.set_shader_parameter("near_m", _reach * 0.75); pool.set_shader_parameter("near_full_m", maxf(_reach, 0.1))
 	_tick -= 1

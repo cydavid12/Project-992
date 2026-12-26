@@ -7,7 +7,7 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); vec3 c = root + vec3(0., mid * s, 0.); vec3 d = cam - c; float el = clamp(atan(d.y, length(d.xz)), 0., 1.2217 / 3. * (rows - 1.)); float yaw = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
 	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; v_fade = n_fade(root, cam, lod_range, field_q, lod_least);
 	vec3 f = normalize(d), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float g = n_gust(root.xz), v = length(p992_wind) / 6.; vec3 p = c + (r * VERTEX.x * size.x * length(MODEL_MATRIX[0].xyz) / s + u * VERTEX.y * size.y) * s; p.xz += p992_wind / 6. * g * v * .0011 * pow(max(p.y - root.y, 0.), 2.);
-	VERTEX = v_fade == 0. ? vec3(0.) : (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz; v_uv = vec2(VERTEX.x * 0., 0.) + UV;
+	VERTEX = v_fade == 0. ? vec3(0.) : n_local(p - root, MODEL_MATRIX); v_uv = vec2(VERTEX.x * 0., 0.) + UV;
 }
 vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., rows); }
 void fragment() {
