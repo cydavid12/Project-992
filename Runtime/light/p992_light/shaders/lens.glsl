@@ -28,13 +28,19 @@ vec3 film(vec3 x, float k) {
 	float e = log2(Y / 0.18), col = 1.0 + k * table(e, vec3(-0.3, 0.2, 0.15), vec3(0.7, 1.3, 1.0)) * pow(1.0 - s, 0.55);
 	return max(Y + (x - Y) * col, vec3(0.0)) * exp2(k * table(e, vec3(0.0), vec3(0.1, 0.65, 0.6)));
 }
+// One broken pixel would live on in the memory of the upscaler and spread. Infinite light stays bright, NaN goes dark. By the bits: Metal's fast math removes isnan().
+vec3 sane(vec3 c) {
+	if ((floatBitsToUint(c.r + c.g + c.b) & 0x7f800000u) != 0x7f800000u) return c;
+	uvec3 u = floatBitsToUint(c);
+	return vec3(u.r == 0x7f800000u ? 65000.0 : (u.r & 0x7f800000u) == 0x7f800000u ? 0.0 : c.r, u.g == 0x7f800000u ? 65000.0 : (u.g & 0x7f800000u) == 0x7f800000u ? 0.0 : c.g, u.b == 0x7f800000u ? 65000.0 : (u.b & 0x7f800000u) == 0x7f800000u ? 0.0 : c.b);
+}
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy), N = ivec2(c.size.xy);
 	if (px.x >= N.x || px.y >= N.y) return;
 	vec4 was = imageLoad(img, px);   // alpha is the engine's mask for FSR 2 and MetalFX: 1 means "ignore the past here". Writing 1 switched their anti-aliasing off everywhere.
 	if (c.size.w > 0.5) { vec2 v = texelFetch(vel_t, px, 0).xy * c.size.xy; imageStore(img, px, vec4(abs(v) / 40.0, length(v) / 80.0, was.a)); return; }
 	vec4 tile = texelFetch(tile_t, px / 16, 0);
-	vec3 col = tile.z > 0.5 || tile.w > 0.5 ? texelFetch(blur_t, px, 0).rgb : was.rgb;
+	vec3 col = tile.z > 0.5 || tile.w > 0.5 ? texelFetch(blur_t, px, 0).rgb : was.rgb; col = sane(col);
 	col *= c.look.rgb;
 	col = film(col * exp2(c.look2.x), c.look.w);
 	float Y = dot(col, vec3(0.2126, 0.7152, 0.0722));

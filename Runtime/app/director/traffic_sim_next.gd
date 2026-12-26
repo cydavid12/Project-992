@@ -50,6 +50,9 @@ var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
 var latq0 := PackedFloat32Array()
 var drawn_at := -1.0                     # set by porsche.gd, not used here yet: see traffic_sim.gd
+var nose_at := -1.0                      # the odometer of the nose it is drawn with; below zero: where it is
+const SLOW := 4.0                        # below this speed a lane change takes its metres, not its seconds
+const SLOW_EGO := 6.5
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_old := PackedInt32Array()         # lane being left
@@ -93,6 +96,7 @@ var target := 40
 var visible_range := 700.0
 var ped_rate := 1.0
 var bascule = null                       # bascule.gd: bridges that open, or null
+var rail = null                          # rail.gd: level crossings, or null
 var hidden_fill := false                 # inside the dark part of a tunnel everything outside may be set up
 var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
@@ -859,6 +863,8 @@ func _drive(i: int, dt: float) -> void:
 			wall = 0.0
 	if bascule != null:
 		wall = minf(wall, bascule.wall(p, st, k, f, vi, mu))
+	if rail != null:
+		wall = minf(wall, rail.wall(p, st, k, f, vi, mu))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
@@ -931,6 +937,9 @@ var pause := {}                          # vehicle -> until when it stays where 
 var over := {}                           # vehicle that means to overtake -> [side, seconds left, from which lane]
 var backing := {}                        # vehicle -> when it began to roll back for the Porsche
 var brisk := {}                          # open roads where everybody drives faster than the usual figure: road -> factor
+var dash := 0.0                          # not used in this version
+var dash_top := PackedFloat32Array()
+var verve := 0.0
 var swing := 1.0                         # the same, for the moment
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
 var room := {}                           # lane of the set drive -> metres it can stay in it
@@ -1726,7 +1735,7 @@ func _think_lane(i: int) -> void:
 	lc_old[i] = l
 	lat0[i] = (g.lane_width[l] + g.lane_width[t]) * 0.5 * dirn * (-1.0 if g.left else 1.0)
 	latq[i] = 0.0
-	latT[i] = clampf(rng.randf_range(3.4, 4.6) if i > 0 else 4.6, 3.0, 5.0)
+	latT[i] = rng.randf_range(3.4, 4.6) if i > 0 else clampf((rem - 8.0) / maxf(v[0], SLOW_EGO), 4.6, 6.2)      # with room ahead the Porsche takes the six seconds a calm driver takes
 	stat.lane_changes += 1
 	over.erase(i)
 
@@ -2284,11 +2293,3 @@ func _at(i: int, o: float) -> Vector3:
 func lateral(i: int) -> float:
 	var x := latq[i]
 	return 0.0 if x >= 1.0 else lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
-
-
-## How fast it moves over compared with how fast it goes on (+ right), while it changes lanes.
-func moves_over(i: int) -> float:
-	var x := latq[i]
-	if x >= 1.0 or v[i] < 0.3:
-		return 0.0
-	return -lat0[i] * 30.0 * x * x * (1.0 - x) * (1.0 - x) * minf(1.0, v[i] / 6.5) / latT[i] / v[i]

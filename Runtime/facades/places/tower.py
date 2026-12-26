@@ -247,7 +247,7 @@ def office(H, r, P):
     for c in H.ch:
         lv = H.level(c)
         if lv is None: H.closed(c, g0, H.top, met); continue
-        nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; q = row(bw, fh, rec=0.05, n=1 if bw < 2.2 else 2, mull=r.choice([0.05, 0.07]), sp=sp, F=F, rough=0.04, frame=fr, use=1, second=back, mode=0.0, ledge=0.45 if style == "ledges" else 0.0); e = 0.0
+        nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; q = row(bw, fh, rec=0.05, hi=fh, n=1 if bw < 2.2 else 2, mull=r.choice([0.05, 0.07]), sp=sp, F=F, rough=0.04, frame=fr, use=1, second=back, mode=0.0, ledge=0.45 if style == "ledges" else 0.0); e = 0.0
         if corner and c.L > 14:      # stone corners hold the glass
             e = 2.4; rp = row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, panel=(1.5, 1.2), streak=0.0, gloss=0.4)
             for a, b in ((0, e), (c.L - e, c.L)): H.wall(c, a, b, g0, H.top, rp, corner, u)

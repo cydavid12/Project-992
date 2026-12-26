@@ -8,7 +8,7 @@ const SCENES := {
 	"black_car": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "black_car_again": {"do": "car", "cars": ["suv_large"], "way": "oncoming", "paint": [0.004, 0.004, 0.005, 0.2]}, "headlamp_flash": {"do": "car", "cars": ["exotic"], "way": "oncoming", "flash": true}, "cab_crosses": {"do": "car", "cars": ["taxi_yellow"], "way": "oncoming"},
 	"police_passes_on_call": {"do": "car", "cars": ["suv"], "way": "pass", "looks": [POLICE]}, "motorcyclist": {"do": "car", "cars": ["motorcycle"], "way": "pass", "paint": [0.01, 0.01, 0.012, 0.3]}, "light_trail_rider": {"do": "car", "cars": ["motorcycle"], "way": "pass", "trail": true}, "scooters": {"do": "car", "cars": ["scooter", "scooter"], "way": "oncoming"},
 	"ski_bus": {"do": "car", "cars": ["ski_bus"], "way": "oncoming"}, "snowplough": {"do": "car", "cars": ["snowplough"], "way": "oncoming"},
-	"junction_bump": {"do": "crash", "a": "merge_touch", "at": "lane"}, "load_shed": {"do": "crash", "a": "spill_boxes", "at": "lane"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "crash", "a": "spin_wet", "at": "road", "guests": true}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "crash", "a": "aftermath", "at": "lane", "loop": true},
+	"junction_bump": {"do": "wreck", "story": "rear|touch"}, "load_shed": {"do": "wreck", "story": "shed"}, "lemon_truck": {"do": "crash", "a": "spill_lemons", "at": "lane"}, "supercar_spin": {"do": "wreck", "story": "spin"}, "hydrant_jet": {"do": "crash", "a": "hydrant", "at": "lane", "water": true}, "snowbank_slide": {"do": "crash", "a": "snowbank", "at": "lane"}, "recovery_truck": {"do": "wreck", "story": "rear", "after": true},
 	"dolphins": {"do": "sea", "a": "dolphins", "most": 260}, "dolphins_bay": {"do": "sea", "a": "dolphins", "most": 400}, "two_whales": {"do": "sea", "a": "two_whales", "most": 900}, "orca_pod": {"do": "sea", "a": "orca_pod", "most": 700},
 	"speedboat": {"do": "boat", "a": "boat_speed", "v": 15.0}, "airboat": {"do": "boat", "a": "airboat", "v": 14.0}, "ferry": {"do": "boat", "a": "boat_ferry", "v": 7.0}, "distant_ferry": {"do": "boat", "a": "boat_big_ferry", "v": 9.0}, "fishing_boat": {"do": "boat", "a": "boat_fishing", "v": 4.0}, "sailboats": {"do": "boat", "a": "boat_yacht", "v": 3.0, "n": 3}, "longship": {"do": "boat", "a": "boat_longship", "v": 3.5}, "boat_aground": {"do": "boat", "a": "boat_speed", "v": 0.0, "shore": true},
 	"seaplane": {"do": "fly", "a": "seaplane", "v": 42.0, "h": 90.0}, "seaplane_lands": {"do": "fly", "a": "seaplane", "v": 33.0, "h": 40.0, "sink": 1.6}, "helicopter_rooftops": {"do": "fly", "a": "helicopter", "v": 28.0, "h": 110.0}, "avalanche_helicopter": {"do": "fly", "a": "helicopter", "v": 24.0, "h": 180.0}, "airship": {"do": "fly", "a": "airship", "v": 9.0, "h": 190.0}, "aircraft_lights": {"do": "fly", "a": "airliner", "v": 95.0, "h": 900.0}, "aircraft_low": {"do": "fly", "a": "airliner", "v": 80.0, "h": 380.0},
@@ -81,7 +81,7 @@ func showing() -> Array:
 
 func open(dir: String) -> void:
 	for k: String in _on.keys(): _end(k)
-	_done = {}; _pending = {}; _line = []; _height = []; at_m = -1.0; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
+	_called = 0.0; _done = {}; _pending = {}; _line = []; _height = []; at_m = -1.0; _trail = []; _water = {}; _ledges = []; var d := CastStore.read(dir.path_join("cast.p9ca"))
 	if d.is_empty(): return
 	var w: PackedFloat32Array = d.get("water_xz", PackedFloat32Array())
 	for i in w.size() / 2: _water[Vector2i(floori(w[i * 2] / 60.0), floori(w[i * 2 + 1] / 60.0))] = Vector2(w[i * 2], w[i * 2 + 1])
@@ -100,11 +100,12 @@ func can(id: String) -> bool:
 	if s.do == "ride" and not CastActor.exists("cyclist0"): return false
 	for n: String in s.get("cars", []) + ([s.car] if s.has("car") else []): if not CastEvents.has_car(n): return false
 	if s.do == "car" and _busy(s): return false
-	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"]): return false
+	if s.do == "wreck" and (ctx.graph == null or _on.values().any(func(q: Dictionary) -> bool: return q.do == "wreck")): return false
+	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false)): return false
 	return at_m < 0.0 or [0.0, 50.0, 100.0, 150.0, 200.0].any(func(m: float) -> bool: return _spot_at(id, at_m + m))
 
 ## A visitor in our direction, a wreck and people on the road never share the street.
-func _busy(s: Dictionary) -> bool: return _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "car" and (q.way != "oncoming" and s.way != "oncoming" or q.way == s.way))
+func _busy(s: Dictionary) -> bool: return _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false) or q.do == "car" and (q.way != "oncoming" and s.way != "oncoming" or q.way == s.way))
 ## Numbers of the roof edges round a point: the city has 5,700 of them, and looking at all took milliseconds.
 func roofs(x: float, z: float, r: float, cells := _roofs) -> PackedInt32Array:
 	var out := PackedInt32Array()
@@ -134,6 +135,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 		if _ahead.size() > 2: _ahead[0] = _ahead[1] * 2.0 - _ahead[2]      # the lane, not the car in it: while the Porsche changes lanes the line had a kink
 	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e, true)
 	_where_on_path()
+	if _called > 0.0 and ctx.now >= _called: _police_comes()
 	for k: String in _pending.keys():
 		if ctx.now > _pending[k][1]:
 			if not missed.has(_pending[k][0].id): missed[_pending[k][0].id] = "no fitting place in time"
@@ -163,7 +165,7 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
-const NEEDS := {"junction_bump": "two", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+const NEEDS := {"lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "hypercar_oncoming": "lane", "supercars_oncoming": "lane", "cyclists_pack": "lane", "supercar_pair": "road", "underglow_pass": "road", "scooters_beach": "lane", "classic_cruise": "lane", "police_oncoming": "lane", "motorcade": "lane", "riders_pass": "road", "bike_flies_by": "road", "night_race": "road", "police_chase": "road", "roadster_pair": "road", "ambulance_passes": "road", "police_crosses": "cross", "car_meet": "cross", "yacht_passes": "water", "powerboats": "water", "fishing_boat_home": "water", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -211,7 +213,7 @@ func _offer(e: Dictionary, first := false) -> void:
 	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + PATIENCE.get(s.do, 40.0), ctx.now + 0.3]
 	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
 	if s.do == "car" and _busy(s): return
-	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk", "car", "ride", "cross"]): return      # one at a time on the road
+	if s.do in ["crash", "wreck", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "wreck", "folk", "car", "ride", "cross"] and not q.get("wait", false) and s.do != "wreck"): return      # one at a time on the road
 	if s.has("a"):
 		if not CastActor.exists(s.a): _done[k] = true; _pending.erase(k); missed[e.id] = "not built"; _failed(e.id); return
 		if not CastActor.ready_to_open(s.a): CastActor.prepare(s.a); return                  # comes a moment later, without a hitch
@@ -229,6 +231,7 @@ func _end(k: String) -> void: _drop(_on[k]); _on.erase(k)
 # ---------------------------------------------------------------- places
 func rel(p: Vector3) -> Vector3: return Vector3(p.x - ctx.origin[0], p.y - ctx.origin[1], p.z - ctx.origin[2])
 func far(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).length()
+func lateral(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(Vector2(-ctx.fwd.y, ctx.fwd.x))
 func along(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd)
 ## Point on our way, s metres ahead (behind if negative), and its direction. x of the result's side is +right.
 func way(s: float, side := 0.0) -> Array:
@@ -439,6 +442,24 @@ func _ribbon(s: Dictionary, p: Vector3) -> void:
 	for i in 90: s.ribbon.put(i, (past[i] as Vector3) - w if i < past.size() else Vector3(0, -99, 0), 0.7, Color(0.1, 1.6, 2.6) * pow(float(i) / maxf(past.size(), 1.0), 1.6))
 
 # ---------------------------------------------------------------- crashes
+## Somebody has telephoned: some seconds after we have passed an accident a police car comes towards us with its lights on, as soon as the road has a place for it.
+var _called := 0.0; var _call_ends := 0.0; var _call_seen := 0
+func _police_comes() -> void:
+	if ctx.now > _call_ends or ctx.now < _called - 60.0 or int(played.get("police_oncoming", 0)) > _call_seen: _called = 0.0; return
+	_called = ctx.now + 1.0
+	if _on.is_empty() and can("police_oncoming") and _plan and _plan.has_method("play"): _called = ctx.now + 65.0; _plan.play("police_oncoming", ctx.now)
+
+## Accidents out of the real traffic, worked out live (crash.gd). The older recorded ones follow below.
+func _open_wreck(s: Dictionary) -> String:
+	if not ctx.reacts or ctx.graph == null or not ResourceLoader.exists("res://vehicle/traffic/sedan.tscn"): return "traffic cannot react yet"
+	var c = CastCrash.new(); add_child(c); c.setup(self, s); s.nodes.append(c); s.scene = c; s.wait = true; s.e.t1 = float(s.e.t0) + 1800.0; s.p = Vector3(ctx.x, ctx.y, ctx.z); return ""
+func _run_wreck(s: Dictionary, delta: float, traffic: Array) -> bool:
+	var on: bool = s.scene.run(delta, traffic)
+	if s.wait and s.scene.state == "play": s.wait = false; s.t = 0.0
+	if not on and s.wait: missed[s.id] = s.scene.why; _failed(s.id)
+	elif not on and not s.scene.after: _called = ctx.now + 10.0; _call_ends = ctx.now + 240.0; _call_seen = int(played.get("police_oncoming", 0))
+	return on
+
 ## A lane beside ours in our direction at s metres ahead: its sideways distance, 0 if none.
 func beside(s: float) -> float:
 	var g: Object = ctx.graph
@@ -880,6 +901,7 @@ func _run_cable(s: Dictionary, _d: float, _t: Array) -> bool: s.actor.position =
 func _open_sparks(s: Dictionary) -> String:                       # needs one of the director's trains in view, raised above the street
 	for a: Array in ctx.movers._on.values():
 		if a[0].visible and String(a[0].info.name).begins_with("train") and far(a[0].position + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])) < 320.0: s.train = a[0]; break
+	for n: Node3D in ctx.movers.trains.shown("metrorail"): if far(n.position + Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2])) < 320.0: s.train = n; break
 	if not s.has("train"): return "no train in view"
 	s.f = CastFx.cloud({"size": 0.16, "grow": 1.0, "life": 0.7, "n": 160, "speed": Vector3(0, 3.5, 2), "spread": 70.0, "gravity": Vector3(0, -9.8, 0), "alpha": 1.0, "glow": Color(3.0, 5.0, 9.0), "dot": true}); add_child(s.f); s.nodes.append(s.f); s.lamp = OmniLight3D.new(); s.lamp.omni_range = 30.0; s.lamp.light_color = Color(0.6, 0.8, 1.0); s.f.add_child(s.lamp); return ""
 func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
@@ -889,6 +911,8 @@ func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
 ## Tubes of light along the roof edges, one after the other; or a sign that flickers.
 func _open_neon(s: Dictionary) -> String:
 	if ctx.night < 0.4: return "too light"
+	var city := get_tree().root.find_child("NeonCity", true, false)      # the real signs of the fronts go dark and come back in a wave (Runtime/facades/godot/neon)
+	if city and s.get("wave", false) and city.wave(Vector2(ctx.x, ctx.z)): s.city = true; return ""
 	s.tubes = []; var tone := [Color(1.0, 0.10, 0.45), Color(0.05, 0.75, 1.0), Color(1.0, 0.32, 0.06), Color(0.25, 1.0, 0.45), Color(0.62, 0.22, 1.0)]
 	for i in roofs(ctx.x, ctx.z, 180.0):
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - _ledge_a[i * 2 + 1]
@@ -909,6 +933,7 @@ func _neon_signs(s: Dictionary) -> String:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.rotation.y = yaw_of(q[1]); add_child(m); m.position = rel(p); s.nodes.append(m); s.signs.append(m)
 	return ""
 func _run_neon(s: Dictionary, _d: float, _t: Array) -> bool:
+	if s.has("city"): return s.t < 12.0
 	if not s.get("signs", []).is_empty():
 		var n: int = s.signs.size()
 		for i in n:

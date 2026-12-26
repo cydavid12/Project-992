@@ -56,7 +56,9 @@ static func _kind(k: String) -> Dictionary:
 	if _lib.has(k): return _lib[k]
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
-	src.free(); var out := {"info": info, "mesh": mesh, "shade": CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.03)}; _lib[k] = out; return out
+	src.free(); var out := {"info": info, "mesh": mesh, "shade": CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.03)}; _lib[k] = out
+	if info.group == "bike": out.shade_empty = CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.01, false)          # parked: the rider throws no shadow either
+	return out
 
 func _ready() -> void:
 	_shared()
@@ -73,7 +75,7 @@ func _build(k: String) -> Dictionary:
 	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
 	if lib.shade:                 # the shadow comes from the coarsest mesh: at the distances where it is thrown nobody sees a difference, and it is drawn once per shadow map
-		var sh := MeshInstance3D.new(); sh.mesh = lib.shade; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
+		var sh := MeshInstance3D.new(); sh.mesh = lib.shade; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh; car.shades = [lib.shade, lib.get("shade_empty")]
 	return car
 
 func _part(mesh: Mesh, l: int, up: Node3D, car: Dictionary) -> MeshInstance3D:
@@ -100,6 +102,7 @@ func _choose(id: int, sd: int) -> void:
 	_now = _cars[k]; (_now.root as Node3D).visible = true
 	var list: Array = FIXED.get(k, FIXED.exotic if _now.group == "super" else []); var n: String = _usual(r.randf()) if list.is_empty() else list[r.randi() % list.size()]; _paint = PAINTS[n]
 	var metal := 0.0 if _paint.r > 0.5 and _paint.b > 0.4 or n == "taxi" or n == "chalk" or k == "cruiser" or r.randf() < 0.3 else 0.45; var second: Color = PAINTS[["navy", "teal", "maroon", "green", "orange"][r.randi() % 5]]; if k == "snowplough": second = Color(0.55, 0.12, 0.01)
+	for q in ["crush_a", "crush_b", "sway"]: _put(q, Vector4.ZERO)
 	_put("roll", Vector4.ZERO); _put("paint", Vector4(_paint.r, _paint.g, _paint.b, metal)); _put("accent", Vector4(second.r, second.g, second.b, float(plate_style))); _guest = r.randf() < (0.9 if k in OPEN else 0.35); _look = r.randf(); 
 	# Age 0 new .. 1 twenty years: it decides dust, dull plastic, brake dust, chalky paint. Supercars are washed, vans and pickups worked with.
 	_age = pow(r.randf(), 1.25); if k == "sedan_old": _age = 0.55 + 0.45 * _age
@@ -117,7 +120,10 @@ var _age := 0.3
 func _put(n: String, v: Vector4) -> void:          # sent only when it differs from what the renderer has
 	if _sent.get(n) == v: return
 	_sent[n] = v; for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter(n, v)
+	if n in ["crush_a", "crush_b", "sway"] and _now.has("shade") and _now.shade: _now.shade.set_instance_shader_parameter(n, v)       # its shadow is dented too
 
+## Has it somebody in the saddle or at the wheel right now?
+func manned() -> bool: return (_sent.get("roll", Vector4.ZERO) as Vector4).w > 0.5
 ## A car is empty until it moves, or until its state speaks of a brake, as every car of the director does. `occupied` (bool) decides otherwise.
 func drive(s: Dictionary, delta: float) -> void:
 	var id := int(s.get("id", 0))
@@ -125,10 +131,15 @@ func drive(s: Dictionary, delta: float) -> void:
 	_clock += delta; var v := float(s.get("speed", 0.0)); if delta > 0.0: _push = lerpf(_push, clampf((absf(v) - _pace) / delta / 4.0 + 0.004 * absf(v), 0.0, 1.0), minf(delta * 3.0, 1.0)); _pace = absf(v)
 	_turn = fposmod(_turn + v * delta, 6283.0); _moved = _moved or absf(v) > 0.3 or s.has("brake"); var full := bool(s.get("occupied", _moved)); var info: Dictionary = _now.info
 	_put("roll", Vector4(snappedf(fposmod(_turn / info.RF, TAU), 0.004), snappedf(fposmod(_turn / info.RR, TAU), 0.004), snappedf(float(s.get("steer", 0.0)), 0.004), (2.0 if _guest else 1.0) if full else 0.0))
+	if _now.group == "bike" and _now.has("shades") and _now.shades[1]: var h: Mesh = _now.shades[0 if full else 1]; if _now.shade.mesh != h: _now.shade.mesh = h
 	var lit := snappedf(maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0), 0.01); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
 	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))
 	_light(lit)
+	if s.has("dents"):                                    # crash: up to two of (x, z, angle, depth), see crush.gdshaderinc
+		var q: Array = s.dents; _put("crush_a", q[0] if q.size() > 0 else Vector4.ZERO); _put("crush_b", q[1] if q.size() > 1 else Vector4.ZERO)
+	elif float(s.get("crumple", 0.0)) > 0.01: _put("crush_a", Vector4(0.25, -float(info.get("L", 4.6)) * 0.5, 0.0, 0.5 * float(s.crumple)))
+	if s.has("lean"): _put("sway", s.lean)                # pitch, roll, heave
 
 ## What the engine of a rare car does, for whoever plays it (Runtime/venue): empty for ordinary cars, whose tyres are louder.
 ## {"cylinders", "rpm", "load" 0..1, "gain"}: six gears by road speed; with people inside it idles, parked it is silent.

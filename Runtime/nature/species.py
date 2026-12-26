@@ -4,14 +4,27 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 IMP = "liveoak seagrape locust plane zelkova ginkgo birch lemon olive cypress stone_pine cedar_lebanon spruce larch maquis palm_coconut palm_royal palm_date palm_sabal bougainvillea opuntia birch_dwarf heath".split()       # kinds with a far picture
 VIEW = {k: (320, 2) for k in IMP if k[:4] == "palm"} | {k: (256, 2) for k in "liveoak seagrape locust plane zelkova ginkgo lemon olive bougainvillea".split()}       # far pictures: pixels per view, heights (2: seen from the road, 0 and 23 degrees; else 128 pixels and 4 heights, for mountains)
 if sys.argv[1:] == ["imp"]: print(*IMP); sys.exit()
+if sys.argv[1:2] == ["key"]:       # what the far pictures of one kind are made from: its meshes, the looks they name and the code that draws them. build_all.sh bakes a kind again only when this changes
+    import hashlib
+    h = hashlib.sha256(); k = sys.argv[2]; H_ = os.path.dirname(os.path.abspath(__file__)); J = json.load(open(f"{C}/built/species.json")); names = set()
+    for v in range(4): b = open(f"{C}/mesh/{k}_{v}_0.bin", "rb").read(); h.update(b); names |= {p["mat"] for p in json.loads(b[4:4 + int.from_bytes(b[:4], "little")])["parts"]}
+    h.update(json.dumps([J["_views"][k], {n: J["_materials"].get(n) for n in sorted(names)}], sort_keys=True).encode()); [h.update(open(f"{C}/tex/{t}.rgba", "rb").read()) for n in sorted(names) for t in J["_materials"].get(n, {}).get("t", {}).values() if os.path.exists(f"{C}/tex/{t}.rgba")]; [h.update(open(f"{H_}/{f}", "rb").read()) for f in ("test/bake.gd", "godot/shaders/leaf_body.gdshaderinc", "godot/shaders/bark_body.gdshaderinc")]; print(h.hexdigest()); sys.exit()
+if sys.argv[1:2] == ["far"]:       # textures.py imp, for some kinds only
+    import textures
+    p = f"{C}/imp/imp.json"; J = json.load(open(p))
+    for k in sys.argv[2:]:
+        for v in range(4): J[k][v]["bands"] = textures.imp(f"{k}_{v}")[1]
+    json.dump(J, open(p, "w")); print(len(sys.argv) - 2, "far pictures"); sys.exit()
 def ramp(old, mid, new, **p): return dict(shader="leaf", p=dict(card=False, col_old="#" + old, col_mid="#" + mid, col_new="#" + new, **p))
 TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .45, "liveoak": .35, "ficus": .3, "olive": .25, "maquis": .25, "bougain": .7}
 ROUGH = {"ficus": .48, "lemon": .48, "liveoak": .52, "seagrape": .48, "bougain": .75}
 M = {f"twig.{t}": dict(shader="leaf", t=dict(tex_a=f"twig_{t}_a", tex_n=f"twig_{t}_n"), p=dict(card=True, through=TW.get(t, .55), rough=ROUGH.get(t, .62))) for t in json.load(open(f"{C}/twigs/twigs.json"))}
 M.update({f"bark.{k}": dict(shader="bark", t=dict(tex_a=f"bark_{k}", tex_n=f"bark_{k}_n"), p=dict(tile=v, moss={"oak": .5, "spruce": .3}.get(k, 0.), ring={"palm_ring": .34, "palm_royal": .22}.get(k, 0.))) for k, v in json.load(open(f"{C}/tex/bark_scale.json")).items()})
 plain = lambda c: dict(shader="bark", p=dict(plain=True, tint="#" + c))
-M.update({"leaf.palm_coconut": ramp("77692f", "566a30", "7f9a45", dry=.14, rough=.42, through=.5), "leaf.palm_royal": ramp("5a5a2a", "4b6130", "64803f", dry=.08, rough=.45, through=.45), "leaf.palm_date": ramp("6a6c4c", "667052", "7d8a66", dry=.10, rough=.5, through=.3),
-    "leaf.palm_fan": ramp("6e6436", "54683a", "718648", dry=.16, rough=.5, through=.4), "leaf.dead": ramp("5a3a20", "8c5a30", "b0793f", dry=.3, rough=.85, through=.25), "palm.dead": plain("85613a"), "palm.rachis": plain("8b8f4a"), "palm.shaft": plain("6f8a45"), "palm.stalk": plain("b98a3c"),
+# Palms: a leaflet is leathery and waxed. Sun-lit it reflects about .05 red, .08 green, .035 blue (linear, after the shader's 1.35), and lets half as much through as a thin leaf; older ramps had up to .44 green and glowed yellow. Dead fronds bleach to grey brown.
+DRY = "#6f6656"
+M.update({"leaf.palm_coconut": ramp("47462d", "37472b", "495936", col_dry=DRY, dry=.08, rough=.42, through=.26), "leaf.palm_royal": ramp("3d422b", "32432b", "425235", col_dry=DRY, dry=.05, rough=.45, through=.22), "leaf.palm_date": ramp("4b4f3d", "444e3d", "515b48", col_dry=DRY, dry=.07, rough=.5, through=.15),
+    "leaf.palm_fan": ramp("464630", "38452e", "485538", col_dry=DRY, dry=.09, rough=.5, through=.22), "leaf.dead": ramp("494138", "62574b", "776c5e", col_dry=DRY, dry=.3, rough=.85, through=.08), "palm.dead": plain("655a4d"), "palm.rachis": plain("616940"), "palm.shaft": plain("576c42"), "palm.stalk": plain("b98a3c"),
     "fruit.coconut": plain("8a8436"), "fruit.date": plain("8a4a1e"), "fruit.lemon": plain("d8b52a"), "fruit.fig": plain("a04a38"), "leaf.opuntia": plain("7a8a5a"), "core.dark": plain("20241a"), "pit.soil": dict(shader="bark", t=dict(tex_a="bark_pit", tex_n="bark_pit_n"), p=dict(tile=1.0)), "pit.rim": plain("a39d92"), "rock.scan": dict(shader="rock"),
     "leaf.g_lawn": ramp("7f8c48", "5f8034", "7fa34a", dry=.08, rough=.5, through=.6), "leaf.g_leaf": ramp("7a4a28", "a87a48", "c9a368", dry=.0, rough=.7, through=.4), "leaf.g_rough": ramp("a39460", "66783a", "7f954c", dry=.3, rough=.6, through=.5), "leaf.g_dune": ramp("b8a570", "8f9558", "8fa060", dry=.45, rough=.6, through=.4),
     "leaf.g_dry": ramp("b79c66", "c0a873", "a59a60", dry=.5, rough=.75, through=.4), "leaf.g_tussock": ramp("a8935c", "8b8a4c", "77854a", dry=.45, rough=.7, through=.45), "leaf.seed": ramp("b59a68", "c6ad7c", "cdb88a", dry=.2, rough=.8, through=.4)})

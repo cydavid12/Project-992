@@ -9,7 +9,7 @@ vec3 p992_room(vec2 uv_m, vec3 v, vec3 room, float seed, float lit_share, float 
 	is_lit = step(1.0 - lit_share, h0 * 0.65 + fl * 0.35);
 	vec3 p = vec3(f * room.xy, 0.0), d = v / max(abs(v.z), 1e-3) * abs(v.z);
 	d.z = max(d.z, 1e-3);
-	vec3 t = (mix(vec3(0.0), room, step(vec3(0.0), d)) - p) / (sign(d) * max(abs(d), vec3(1e-4)));
+	vec3 t = (mix(vec3(0.0), room, step(vec3(0.0), d)) - p) / ((step(vec3(0.0), d) * 2.0 - 1.0) * max(abs(d), vec3(1e-4)));
 	float k = min(min(t.x, t.y), t.z);
 	vec3 q = p + d * k;
 	vec3 wall = mix(vec3(0.62, 0.55, 0.46), vec3(0.55, 0.6, 0.66), h1) * mix(0.75, 1.1, h2);
