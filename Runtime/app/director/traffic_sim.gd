@@ -878,7 +878,7 @@ func own_speed(e: int, usual: float) -> float:
 
 ## Can the Porsche stay in this lane for a good while yet?
 func free_lane(l: int, s: float) -> bool:
-	return room.get(l, 0.0) - s > 500.0
+	return room.get(l, 0.0) - s > maxf(500.0, v[0] * 24.0)      # at 130 km/h it looks for its lane 870 m before
 
 
 var lanes_off := 1                       # how many lanes the Porsche still has to move over on this block
@@ -1279,7 +1279,7 @@ func _think_lane(i: int) -> void:
 			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf((g.lane_speed[l] * fast[i] if i > 0 else own_speed(e, g.lane_speed[l])) * pace, g.comfort(l, s)) - 2.0:
 				for q in ([1, -1] if rem > 320.0 or n < 0 or i == 0 else []):
 					var t: int = l + q
-					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < 640.0):
+					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < maxf(640.0, v[0] * 28.0)):
 						continue
 					var there := _ahead(t, maxf(g.beside(l, s, t), 0.0), i)
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):

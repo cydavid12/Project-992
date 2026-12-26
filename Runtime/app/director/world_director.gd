@@ -605,15 +605,20 @@ var _noticed := {}
 func _sensor() -> void:
 	if not wave_on or path.is_empty():
 		return
-	for m in range(sim.pi[0], sim.path[0].size()):
-		var c: int = sim.path[0][m] - graph.nl
-		if c < 0 or graph.conn_tls[c] < 0:
+	var d: float = -maxf(sim.s_of(0), 0.0) if sim.lane_of(0) < graph.nl else graph.lane_len[sim.lane_of(0)] - sim.s_of(0)
+	for m in range(sim.ridx, sim.route.size() - 1):          # along its whole way, not only the piece it has already chosen: a queue at the lamp after the next one holds it as well
+		var c: int = plan.get(Vector2i(sim.route[m], sim.route[m + 1]), -1)
+		if c < 0:
+			return
+		d += graph.edge_len[sim.route[m]] + (graph.lane_len[graph.nl + int(plan.get(Vector2i(sim.route[m - 1], sim.route[m]), 0))] if m > sim.ridx else 0.0)
+		if d > 260.0:
+			return
+		if graph.conn_tls[c] < 0:
 			continue
-		var d: float = sim.start[0][m] - sim.odo[0]
 		var k: int = graph.conn_tls[c]
 		if d < 0.0 or graph.signal_of(c, sim.now) != Graph.RED:
 			continue
-		if d > 260.0 or d / maxf(sim.v[0], 5.0) > 11.0 and sim.still[0] < 3.0:
+		if d / maxf(sim.v[0], 5.0) > 11.0 and sim.still[0] < 3.0:
 			return
 		if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
 			_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
