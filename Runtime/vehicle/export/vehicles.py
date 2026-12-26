@@ -76,15 +76,19 @@ def thinner(r, L, k, group):
 RARE = {"S:Vinyl": ((.52, .47, .38), .48, 0, .15), "S:Vinyl2": ((.22, .03, .025), .45, 0, .2), "S:Whitewall": ((.60, .59, .55), .7), "S:Shirt": ((.50, .49, .46), .85, 0, 0, 16), "S:Shirt2": ((.10, .19, .27), .85, 0, 0, 16)}
 
 
-def far_lamps(r, whole, idx):
-    P, N, I, M = r; V, _, F, m = whole
+def far_lamps(r, whole, idx, high):
+    """Plates in place of lamps that have lost more than half their surface."""
+    P, N, I, M = r; V, _, F, m = whole; size = lambda T: np.abs(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1]).sum()
     for names, out, y in ((("S:TailLens", "S:BrakeEmit"), "T:TailFar", -1.), (("S:HeadEmit", "S:DRLEmit"), "T:HeadFar", 1.)):
         q = V[F[np.isin(m, [idx[n] for n in names])].ravel()]
+        here = [idx[n] for n in names]
+        if size(P[I[np.isin(M[I[:, 0]], here)]]) > .5 * size(q.reshape(-1, 3, 3)):
+            continue
         for sg in (-1., 1.):
             t = q[q[:, 0] * sg > .30]
             if not len(t):
                 continue
-            z = float(np.median(t[:, 2])); h = min(max(np.ptp(t[:, 2]) / 2, .025), .065); x = np.linspace(t[:, 0].min(), t[:, 0].max(), 4); at = [t[np.abs(t[:, 0] - a) < .05] for a in x]; e = [(b if len(b) else t)[:, 1] for b in at]; e = [(b.min() if y < 0 else b.max()) + .012 * y for b in e]      # three pieces that follow the corner
+            z = float(np.median(t[:, 2])); h = min(max(np.ptp(t[:, 2]) / 2, .020), high); x = np.linspace(t[:, 0].min(), t[:, 0].max(), 4); at = [t[np.abs(t[:, 0] - a) < .05] for a in x]; e = [(b if len(b) else t)[:, 1] for b in at]; e = [(b.min() if y < 0 else b.max()) + .012 * y for b in e]      # three pieces that follow the corner
             c = np.array([[a, b, z + d] for a, b in zip(x, e) for d in (-h, h)], P.dtype); f = np.array([[2 * i + a for a in q_] for i in range(3) for q_ in ((0, 2, 3), (0, 3, 1))], I.dtype); f = (f if y < 0 else f[:, ::-1]) + len(P)
             P, N, I, M = np.concatenate([P, c]), np.concatenate([N, np.tile([0., y, 0.], (8, 1)).astype(N.dtype)]), np.concatenate([I, f]), np.concatenate([M, np.full(8, idx[out], M.dtype)])
     return P, N, I, M
@@ -240,8 +244,8 @@ def make(kind):
                 h = hit(r); a, b = mesh.compact(*r[:2], r[2][~h], r[3]) if (~h).any() else None, whole_triangles(*mesh.sloppy((mesh.compact(*r[:2], r[2][h], r[3]), share))) if h.any() else None
                 R[q] = a if b is None else b if a is None else tuple(np.concatenate([x, y + len(a[0]) if c == 2 else y]).astype(x.dtype) for c, (x, y) in enumerate(zip(a, b)))
             tris = count()
-        if lod == 3 and kind in rare.KINDS and kind in SUPER:     # their lamps are thin rods and go first: a plate each keeps them lit at night
-            R["body"] = far_lamps(R["body"], W["body"], idx); tris = count()
+        if lod > 1 and kind in rare.KINDS and kind in SUPER:      # their lamps are thin rods and go first: a plate each keeps them lit at night
+            R["body"] = far_lamps(R["body"], W["body"], idx, .020 if lod == 2 else .065); tris = count()
         info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in ("body", "wheel_F", "wheel_R"):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
