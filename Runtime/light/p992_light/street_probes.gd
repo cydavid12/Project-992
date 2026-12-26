@@ -18,8 +18,9 @@ extends Node3D
 @export var car_step := -1.0         ## metres between two pictures for the car's own probe; 0 = none, -1 = by quality (CAR_STEP)
 @export var spread := true           ## false (P992_PROBE=direct): the engine draws all six faces in one frame, no measured walls, no probe for the car
 
-const BLEND := 7.0
-const COOK_FRAMES := 10              # one frame for the box (or the six faces), then the blurred copies, one a frame. Do not start a second probe before this.
+const BLEND := 9.0
+const COOK_FRAMES := 10              # one frame for the box (or the six faces: the engine draws them all at once), then the blurred copies, one a frame. Do not start a second probe before this.
+const MOST := 12                     # probes ever made. Each keeps about 10 MB of the engine's atlas; project.godot (reflection_count) has room for these and one of the passages. More than fit would not be drawn at all.
 const MIRROR_LAYER := 1 << 19        # chosen front, hidden from its own mirror camera only (visual layer 20)
 const CAR_STEP := {"test": 12.0, "low": 0.0, "medium": 14.0, "high": 9.0, "photo": 6.0}
 const CAR_HEIGHT := 1.0
@@ -39,6 +40,7 @@ var _serial := 0
 var _speed := 0.0
 var _env_mirror := OS.get_environment("P992_GLASS_MIRROR")
 var _env_glass := OS.get_environment("P992_GLASS")
+var _made := 0
 var _travel := 0.0
 var _last := Vector3.INF
 var _vp: SubViewport
@@ -68,7 +70,7 @@ func _make() -> ReflectionProbe:
 	r.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
 	r.update_mode = ReflectionProbe.UPDATE_ONCE
 	r.intensity = 0.001
-	add_child(r)
+	add_child(r); _made += 1
 	return r
 
 func cut() -> void:
@@ -158,6 +160,7 @@ func _stale(e: Dictionary) -> bool:
 
 ## What to photograph next: the nearest place without a picture, then the car's own, then the rest of the chain, then what the light has left behind.
 func _next(car: Vector3, route: PackedVector3Array, here: int) -> void:
+	if _made >= MOST and _free.is_empty(): return
 	var want := -999999
 	for s in range(here, here + ahead + 1):
 		if not _live.has(s) and not (_cook.get("station", want) == s): want = s; break
@@ -342,6 +345,7 @@ func _candidates() -> Array:
 	_scan -= 1
 	if _scan <= 0:
 		_scan = 8; _wins.clear(); _walk(get_tree().root)
+	_wins = _wins.filter(func(w: Variant) -> bool: return is_instance_valid(w))   # their tile may have gone since the last walk
 	return _wins
 
 func _choose(eye: Vector3) -> void:

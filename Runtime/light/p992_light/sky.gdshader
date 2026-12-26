@@ -20,6 +20,9 @@ uniform float star_gain = 1.0;    // 1 = real brightness
 uniform float has_clouds = 1.0;
 uniform vec4 glow[4];             // azimuth, half width, strength kcd/m2, unused
 uniform vec3 glow_color[4];
+uniform vec4 night_blue = vec4(0.36, 0.50, 0.92, 0.17);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
+uniform vec4 unlit_low = vec4(1.0, 1.0, 1.0, 0.0);    // the sky as light on things after dark: colour of its light from near the horizon, w = how far it takes that colour (0 = the sky's own)
+uniform vec3 unlit_high = vec3(1.0);
 uniform vec3 flash = vec3(0.0);   // lightning inside the cloud, kcd/m2
 uniform vec4 flash_dir;           // direction, width
 
@@ -67,16 +70,35 @@ vec3 star_light(vec3 d, float px) {
 	return sum + vec3(0.95, 0.97, 1.05) * band * 6e-7 * (0.7 + 0.6 * nz);
 }
 
+// A flash lights the cloud from inside: brightest round its place, broken by the cloud's own lumps. Not in reflection maps: they are drawn over many frames and would keep it.
+vec3 flashed(vec3 d, float clear) {
+	float r = acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01); vec2 p = d.xz / max(d.y + 0.10, 0.06); float n = 0.0, a = 0.5;
+	for (int i = 0; i < 4; i++) { n += a * (sin(p.x * 1.9 + 1.3 * sin(p.y * 1.3 + float(i))) * sin(p.y * 2.1 + 1.1 * sin(p.x * 1.7)) * 0.5 + 0.5); p = mat2(vec2(1.5, 1.2), vec2(-1.2, 1.5)) * p; a *= 0.55; }
+	return flash * (1.0 - clear) * (exp(-r * r) + 0.10 * exp(-r * 0.7)) * mix(0.35, 1.5, smoothstep(0.35, 0.85, n));
+}
+
+// The dark seas of the moon where they lie (selenographic places, sizes in degrees), its north towards the pole of the sky: up to 24 degrees wrong, as the tilt of its axis is left out. Only inside the disc, about 700 pixels.
+const vec4 SEAS[14] = vec4[](vec4(-0.231, 0.545, 0.806, 10.22), vec4(0.266, 0.469, 0.842, 27.21), vec4(0.509, 0.148, 0.848, 19.51), vec4(0.820, 0.292, 0.493, 58.44), vec4(0.770, -0.139, 0.623, 27.21), vec4(0.554, -0.259, 0.791, 91.27), vec4(-0.273, -0.358, 0.893, 27.21), vec4(-0.575, -0.407, 0.710, 67.08), vec4(-0.788, 0.342, 0.512, 9.18), vec4(-0.695, 0.000, 0.719, 14.67), vec4(-0.386, -0.156, 0.909, 51.38), vec4(0.068, 0.225, 0.972, 131.40), vec4(-0.272, 0.839, 0.472, 67.08), vec4(0.076, 0.839, 0.539, 67.08));
+float moon_face(vec3 n) {
+	vec3 north = vec3(0.0, 0.0, 1.0) * star_basis; north = normalize(north - moon_dir * dot(north, moon_dir)); vec3 east = cross(moon_dir, north), p = vec3(dot(n, east), dot(n, north), -dot(n, moon_dir)); float dark = 0.0;
+	float rough = 0.09 * sin(p.x * 19.0 + 4.0 * sin(p.y * 13.0)) * sin(p.y * 23.0 + 3.0 * sin(p.x * 11.0));
+	for (int i = 0; i < 14; i++) dark = max(dark, smoothstep(1.45, 0.55, (1.0 - dot(p, SEAS[i].xyz)) * 2.0 * SEAS[i].w + rough * 4.0));
+	float rays = exp(-pow(distance(p, vec3(-0.140, -0.682, 0.718)) * 7.0, 2.0)) + 0.6 * exp(-pow(distance(p, vec3(-0.337, 0.174, 0.925)) * 13.0, 2.0));
+	return (1.08 - 0.50 * dark) * (1.0 + rough) + 0.28 * rays;
+}
+
 void sky() {
 	vec3 d = EYEDIR;
 	float el = asin(clamp(d.y, -1.0, 1.0)), az = atan(d.x, -d.z);
 	vec3 L = sky_at(az, el);
+	bool lights = AT_CUBEMAP_PASS;   // drawn as light on things (ambient, reflection probes), not to be looked at
 	if (!AT_CUBEMAP_PASS) {
 		vec3 T = to_space(d.y) * vec3(1.1084, 0.9762, 0.9174);
 		float r = acos(clamp(dot(d, sun_dir), -1.0, 1.0)) / 0.00465;
 		// Reflection probes draw this sky as a plain background. Their pixels are wider than the disc: leave it out there, or the sun lamp counts twice.
 		float px = length(vec2(length(dFdx(d)), length(dFdy(d)))) * 0.6;
 		bool coarse = px > 0.0025;
+		lights = coarse;
 		if (r < 1.1 && sun_klux > 0.0 && !coarse) {
 			float mu = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)));
 			vec3 limb = vec3(1.0) - vec3(0.42, 0.55, 0.72) * (1.0 - mu);
@@ -86,25 +108,32 @@ void sky() {
 		if (mr < 1.1 && !coarse) {   // the lit side follows from the real place of the sun
 			vec3 side = normalize(d - moon_dir * dot(d, moon_dir) + 1e-7), n = normalize(side * min(mr, 1.0) - moon_dir * sqrt(max(0.0, 1.0 - min(mr, 1.0) * min(mr, 1.0))));
 			float lit = smoothstep(-0.02, 0.12, dot(n, sun_dir));
-			vec3 mq = n * 3.1;
-			float maria = 0.78 + 0.22 * sin(mq.x * 2.3 + sin(mq.y * 3.1) * 1.4) * sin(mq.z * 2.9 + mq.y);
+			float maria = moon_face(n);
 			L = mix(L, L + T * vec3(1.0, 0.97, 0.9) * 3.4 * maria * (lit + 2e-4), smoothstep(1.05, 0.95, mr));
 		} else if (sun_dir.y < -0.05 && d.y > 0.0) {
 			L += T * star_light(d, max(px, 0.0004)) * star_gain;
 		}
 	}
-	vec3 city = vec3(0.0);
+	vec3 city = vec3(0.0), under = vec3(0.0);   // under: what the bellies of clouds get
+	// Near the horizon one looks along the lit haze over the streets: the lamps' own colour. Higher up only clean air sends light back, and that is blue.
+	float low = exp(-max(el, 0.0) * 7.0);
 	for (int i = 0; i < 4; i++) {
 		if (glow[i].z <= 0.0) continue;
 		float a = az - glow[i].x;
 		a = a - TAU * floor(a / TAU + 0.5);
-		city += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
+		float k = glow[i].z * exp(-a * a / (glow[i].y * glow[i].y));
+		under += glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
+		city += night_blue.w > 0.0 ? k * (glow_color[i] * (0.8 * low + 3.2 * exp(-max(el, 0.0) * 13.0)) + night_blue.rgb * night_blue.w * (1.0 - 0.6 * low)) : glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
 	}
 	L += city;
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);
 		c = mix(vec4(0.0, 0.0, 0.0, 1.0), c, smoothstep(-0.003, 0.006, d.y));
-		L = L * c.a + c.rgb + city * 0.35 * (1.0 - c.a) + flash * (1.0 - c.a) * exp(-pow(acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01), 2.0));   // the lit air between the street and the clouds stays in front of them
+		L = L * c.a + c.rgb + (night_blue.w > 0.0 ? under * 0.12 + city * (0.10 + 0.80 * exp(-max(el, 0.0) * 6.0)) : under * 0.35) * (1.0 - c.a);   // the lit haze between the street and the clouds stays in front of them: nearly all of the glow at the horizon, little of it high up
+		if (!AT_CUBEMAP_PASS && flash.g > 0.0) L += flashed(d, c.a);
 	}
+	// The camera is balanced for the lamps, so all light that is not lamp light turns blue. In the sky that is right. On asphalt, walls and paint it made cobalt:
+	// there the sky lights with its own strength, but nearly in the grey of the camera's balance.
+	if (lights && unlit_low.w > 0.0) L = mix(L, dot(L, vec3(0.2126, 0.7152, 0.0722)) * mix(unlit_high, unlit_low.rgb, exp(-max(el, 0.0) * 4.0)), unlit_low.w);
 	COLOR = min(L * exposure, vec3(30000.0));
 }

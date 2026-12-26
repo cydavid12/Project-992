@@ -14,6 +14,10 @@ python3 "$W/wg_inputs.py" "$slug" --geo || python3 "$W/wg_import.py" "$slug"    
 [ -f cache/stores/font/Oswald.ttf ] || python3 World/stores_tex.py
 mats=(); [ -z "${P992_MATS:-}" ] || mats=(--mats); [ -f cache/worldgen/shared/tex/signs_a.png ] || { python3 "$W/wg_textures.py"; mats=(--mats); }
 if [ -f "Runtime/places/$slug/materials.json" ] && [ "Runtime/places/$slug/materials.json" -nt "cache/worldgen/$slug/tex/signs_a.png" ]; then python3 "$W/wg_textures.py" "$slug"; mats=(--mats); fi
+# surfaces of the houses (scans of Poly Haven and our own water marks, half a minute)
+if [ ! -f cache/worldgen/shared/tex/runs_g.png ] || [ "$W/wg_textures.py" -nt cache/worldgen/shared/tex/runs_g.png ]; then python3 "$W/wg_textures.py" --walls; mats=(--mats); fi
+# leaks, rust and peeled paint as separate pictures on the walls, off by default (own simulation, needs numba; half a minute)
+if [ "${P992_GRIME:-0}" = 1 ] && [ Runtime/worldgen/grime_tex.py -nt cache/worldgen/shared/tex/grime_decals_a.png ]; then python3 "$W/grime_tex.py" cache/worldgen/shared/tex && mats=(--mats) || echo "note: no leaks and rust on the walls (python3 -m pip install numba)"; fi
 # photographs of twelve shop rooms (Blender, about 10 minutes on 4 cores, once)
 if [ ! -f cache/worldgen/shared/tex/shops_a.png ]; then [ -f cache/worldgen/shared/shops/hotel.npy ] || Tools/bl heavy "$W/bake_shops.py" -- > cache/worldgen/shared/shops.log 2>&1; python3 "$W/bake_shops.py"; mats=(--mats); fi
 # rt/streets may have got new scans since its textures were baked: a missing one does not fail, it shows as brown concrete on every road and bridge
@@ -67,8 +71,10 @@ if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts
   fronts
   python3 - "$slug" "$old" > "$old.tiles" <<'P'
 import json, sys
-a, b = (set(json.load(open(f))["skip"]) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
-t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in a ^ b]
+def ids(f): j = json.load(open(f)); return set(j["skip"]) | set(j.get("keep", [])) | {k + "#" + c for k, v in j.get("paint", {}).items() for c in ["".join(v)]}
+a, b = (ids(f) for f in (sys.argv[2], "Runtime/facades/replace_%s.json" % sys.argv[1]))
+d = {k.split("#")[0] if len(k.split("#")) > 2 else k for k in a ^ b}      # also when only the colours changed: the upper volumes wear them
+t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in d or q["id"].split("#")[0] in d]
 if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
 P
   r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; pack "$r"; fronts; fi

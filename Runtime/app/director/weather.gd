@@ -7,6 +7,12 @@ const CLOUD := [0.08, 0.5, 0.95, 0.55, 0.92, 0.98, 1.0, 0.95, 0.3]
 const SPREAD := [0.07, 0.18, 0.05, 0.3, 0.07, 0.02, 0.0, 0.05, 0.15]
 const FOG_VIS := [40000.0, 35000.0, 22000.0, 900.0, 9000.0, 3500.0, 2500.0, 1800.0, 2200.0]
 
+## Warm months of a sea-breeze coast: rain gathers in the afternoon and comes as short heavy showers between long sunny hours. The hourly records are means over 25 km: they know how
+## often it rains, but spread one cloudburst of twenty minutes over hours of drizzle. The hours follow the common pattern of South Florida; the mean of the table is 1.
+const SHOWERS := {"miami": [5, 6, 7, 8, 9, 10]}
+const RAIN_HOURS := [0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.5, 0.5, 0.55, 0.65, 0.8, 1.1, 1.5, 1.95, 2.3, 2.4, 2.3, 1.9, 1.4, 1.0, 0.75, 0.6, 0.5, 0.45]
+var burst := false           # the rain of now is such a shower
+
 var climate := {}
 var rng: RandomNumberGenerator
 var slug := ""
@@ -94,6 +100,9 @@ func _draw(m: Dictionary, s: int) -> int:
 	return _pick(PackedFloat32Array(m.share if row == null else row))
 
 
+func _showery(local: float) -> bool: return Time.get_date_dict_from_unix_time(int(local)).month in SHOWERS.get(slug, [])
+
+
 func _temp(m: Dictionary, local: float) -> float:
 	var h := fposmod(local, 86400.0) / 3600.0
 	var i := int(h)
@@ -105,9 +114,11 @@ func _targets(m: Dictionary) -> void:
 	var q = m.wind[state]
 	_w_aim = maxf(0.3, rng.randfn(4.0, 2.0) if q == null else rng.randfn(q[0], float(q[1]) * 0.7))
 	gust = _w_aim * 1.4 if q == null else _w_aim * clampf(float(q[2]) / maxf(q[0], 0.5), 1.15, 2.2)
+	if slug in SHOWERS and (state == 6 or burst and state == 5):      # the cold air that falls out of a thundercloud: the mean over 25 km hides it
+		_w_aim = maxf(_w_aim, clampf(rng.randfn(8.0, 1.6), 5.0, 12.0)); gust = maxf(gust, _w_aim * 1.7)
 	_vis_aim = FOG_VIS[state] * rng.randf_range(0.7, 1.4) if state != 3 else exp(rng.randf_range(log(180.0), log(3500.0)))
 	var mean: float = m.rain[state] if m.rain[state] > 0.0 else [0.0, 0.0, 0.0, 0.0, 0.8, 5.0, 7.0, 0.8, 0.0][state]
-	_rate = 0.0 if not state in [4, 5, 6, 7] else clampf(mean * exp(rng.randfn(0.0, 0.45)), 0.2, 45.0)
+	_rate = 0.0 if not state in [4, 5, 6, 7] else clampf((mean if not burst else 17.0 if state == 5 else 4.0) * exp(rng.randfn(0.0, 0.45)), 0.2, 45.0)
 
 
 ## Shortest chain of allowed steps from a to b.
@@ -136,10 +147,16 @@ func step(dt: float, local: float) -> void:
 		if aim == state:
 			var row = m.next[state]
 			var stay: float = 0.5 if row == null else clampf(row[state], 0.02, 0.995)
-			if rng.randf() < 1.0 - pow(stay, dt / 3600.0):
+			if burst and state == 5: aim = 1
+			elif rng.randf() < 1.0 - pow(stay, dt / 3600.0):
 				var w := PackedFloat32Array(m.share if row == null else row)
 				w[state] = 0.0
+				var h := int(fposmod(local, 86400.0) / 3600.0); var showery := _showery(local)
+				if showery:
+					for wet_state in [4, 5, 6]: w[wet_state] *= RAIN_HOURS[h]
 				aim = _pick(w)
+				burst = showery and aim in [4, 5] and state < 4 and h > 10 and h < 21 and rng.randf() < 0.6
+				if burst: aim = 5
 				if aim == 7 and temp > 2.5:
 					aim = 4
 		if aim != state:
@@ -156,13 +173,15 @@ func step(dt: float, local: float) -> void:
 				state = n
 				held = 0.0
 				hold_min = rng.randf_range(420.0, 1080.0) if n != aim else rng.randf_range(600.0, 1500.0)
+				if burst: hold_min = rng.randf_range(120.0, 260.0) if n != aim else hold_min
 				_targets(m)
+				if n == 1: burst = false
 	elif state == 7 and temp > 3.2:
 		aim = 4
 		held = hold_min
 	anomaly = clampf(anomaly * exp(-dt / 172800.0) + rng.randfn(0.0, sqrt(2.0 * dt / 172800.0)), -2.5, 2.5)
 	temp += (_temp(m, local) - (2.0 if state in [4, 5, 6] else 0.0) - temp) * (1.0 - exp(-dt / 900.0))
-	cloud += (_c_aim - cloud) * (1.0 - exp(-dt / 480.0))
+	cloud += (_c_aim - cloud) * (1.0 - exp(-dt / (210.0 if burst else 480.0)))
 	wind += (_w_aim - wind) * (1.0 - exp(-dt / 300.0))
 	wind_from = float(m.wind_from)
 	var fall := _rate * smoothstep(0.62, 0.9, cloud)         # nothing falls before the cloud is there

@@ -16,6 +16,7 @@ Paused 25 December 2026. Nothing below has been started. Read `CLAUDE.md`, then 
 - Finish with `wg_check.py miami`, and `test_check.py miami 11,-2` when a check changed. Faults known on 25 December are listed at the end of `API.md`; no new ones may appear.
 
 ## 1. House cells and plain shadow bodies (speed)
+**Built on fin/speed (see `CHEAP.md`), measured on a test street only. Open: the same count on the real city in Brickell and at Julia Tuttle km 22.8, and the times on the Mac.**
 **Why:** each tile's houses are one mesh, up to 298,000 triangles, so nothing in it can be left out. Houses are 1.68 of 2.66 million shadow triangles by day (counted by rt/runtime).
 **Do**
 - In `wg_tiles.py: tile()` split `houses` into cells of about 64 m by the house's centre, a whole house in one cell; `godot/pack.gd: _tile()` then makes one MeshInstance3D per cell (names `houses_0` ...). Search for every reader of the node name `houses` first (app, facades install, checks).

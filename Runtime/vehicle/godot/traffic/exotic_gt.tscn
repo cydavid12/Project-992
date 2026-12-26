@@ -4,4 +4,4 @@
 
 [node name="exotic_gt" type="Node3D"]
 script = ExtResource("1")
-kinds = PackedStringArray("gt", "roadster")
+kinds = PackedStringArray("concept")

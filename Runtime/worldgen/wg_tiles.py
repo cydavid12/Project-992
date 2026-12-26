@@ -3,6 +3,7 @@
     python3 Runtime/worldgen/wg_tiles.py miami [--only x0,y0,x1,y1 (tile numbers)] [--jobs 4]
 Levels: 0 full; 1 flat walls with windows in the shader; 2 shells; 3 large shells over the coarse ground.
 """
+import gzip
 import hashlib
 import json
 import math
@@ -11,11 +12,14 @@ import sys
 import time
 
 import numpy as np
+import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
+import wg_grime                                                            # noqa: E402
+import wg_bridge                                                           # noqa: E402
 import wg_state                                                            # noqa: E402
-from shapely.geometry import LineString, Point, box                        # noqa: E402
+from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
@@ -46,6 +50,16 @@ def load_seen(slug):
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
 
 
+def far_towers(slug, _keep={}):
+    """Outlines of the towers that Runtime/skyline draws in this place, by tile: the two far levels leave them out, or two different towers would stand in one spot."""
+    if slug not in _keep:
+        f = os.path.join(C.HERE, "..", "skyline", "towers.json.gz"); _keep[slug] = {}
+        if slug == "miami" and os.path.exists(f):
+            for t in json.load(gzip.open(f, "rt"))["towers"]:
+                _keep[slug].setdefault((math.floor(t["c"][0] / T), math.floor(-t["c"][1] / T)), []).extend(Polygon(b["ring"]).buffer(1.0) for b in t["body"])
+    return _keep[slug]
+
+
 def cull(m, i, j, only, over=None):
     """Keeps the triangles of a mesh that touch a cell of this tile that can be seen. over: cells of decks, whose lines and rails belong to the ground mesh."""
     o = C.Mesh()
@@ -63,6 +77,67 @@ def cull(m, i, j, only, over=None):
                 u, w = np.unique(f[k], return_inverse=True)
                 o.parts.setdefault(mat, []).append((v[u], w.reshape(-1, 3), *[a[u] for a in q]))
     return o
+
+
+CELL = 64                                                                  # metres; a whole house belongs to the cell of its centre
+NO_SHADE = {"sign", "rail_glass", "pool", "steam", "jp_sign", "jp_lantern"}      # lie on a wall that throws the shadow, or are glass
+INSET = .25                                                                # deeper than the panes of level 0 (.17 to .22 m): a flat body never shades the glass in front of it
+
+
+def body(m, h, flat):
+    """What throws a house's shadow: positions only, no window frames. flat: made from level 1, whose window fields lie in the plane of the wall and are drawn back behind the glass."""
+    far = {"facade", h.st.get("far", "facade")}
+    inside = h.poly.buffer(.06)
+    V, F, k = [], [], 0
+    for mat, l in m.parts.items():
+        if mat in NO_SHADE:
+            continue
+        for v, f, n, *_ in l:
+            if mat in ("trim", "wyn_bits"):                                              # frames and bars stand in the opening, rails, tables and fins in front of the house
+                c = v[f].mean(1)
+                f = f[~shapely.contains_xy(inside, c[:, 0], c[:, 1])]
+                if not len(f):
+                    continue
+            if flat and mat in far:
+                q = v.reshape(-1, 4, 3)
+                u = q[:, 1] - q[:, 0]
+                u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9)
+                e = 0 if h.style == "glass" else .2                        # wider than the field: no light through the gap at its edge. Glass fronts reach the corner
+                s = np.array([[-e, -e], [e, -e], [e, e], [-e, e]])
+                v = (q - INSET * n.reshape(-1, 4, 3) + s[None, :, :1] * u[:, None] + s[None, :, 1:] * [0, 0, 1]).reshape(-1, 3)
+            V.append(v)
+            F.append(f + k)
+            k += len(v)
+    o = C.Mesh()
+    if V:
+        o.add("shade", np.concatenate(V), np.concatenate(F), n=np.array([[0, 0, 1.]]))
+    return o
+
+
+def houses(hs, lod, i, j):
+    """Nodes of the houses of one tile. Level 0: per cell of 64 m `houses_<c>` near and `houses_<c>_far` (level 1) beyond, so the engine leaves out what is behind or beside the camera and draws
+    real openings only where they can be told from drawn ones; `houses_<c>_body` and `houses_<c>_plain` throw the shadow, near and beyond. Farther levels: `houses` and its `houses_plain`."""
+    N, far = {}, far_towers(G.D["slug"])
+    put = lambda n, m: N.setdefault(n, C.Mesh()).merge(m)
+    for h in hs:
+        if lod == 3 and h.H < 14 and h.area < 900:
+            continue
+        if lod > 1 and any(p.contains(Point(h.c)) for p in far.get((i, j), ())):      # Runtime/skyline draws this tower out there
+            continue
+        seen = [SEEN is None or not l or h.reach >= (0, 165, 600, 1450)[l] or l == 1 and h.shade for l in range(4)]      # False: never seen from where this level is shown
+        if lod == 0:
+            c = "houses_%d" % (min(3, max(0, int((h.c[0] - i * T) // CELL))) + 4 * min(3, max(0, int((-h.c[1] - j * T) // CELL))))
+            a, b = K.build(h, 0), K.build(h, 1)
+            put(c, a)
+            put(c + "_body", body(a, h, False))
+            put(c + "_plain", body(b, h, True))
+            if seen[1]:
+                put(c + "_far", b)
+        elif seen[lod]:
+            a = K.build(h, lod)
+            put("houses", a)
+            put("houses_plain", body(a, h, True))
+    return N
 
 
 def wear(i, j, n=512):
@@ -145,6 +220,14 @@ def causeway_lamps():
                 PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
+def bridge_lamps():
+    """Lamps on the parapets of the long bridges, on the right of each carriageway."""
+    for n, (p, z, d) in enumerate(wg_bridge.lamp_rows(G)):
+        r = C.rng(G.seed, "bridge lamp", n)
+        PR.items.append(("lamp_cobra", (float(p[0]), float(p[1]), z - .03), math.atan2(-d[0], d[1]), [.75, round(float(r.random()), 3), 0, round(float(r.beta(2, 3)), 3), 0, 0]))
+        PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -152,12 +235,15 @@ def tile(ij):
     detail = B.intersection(box(*G.D["detail_box"])).area > 1
     hs = [K.houses[k] for k in K.tree.query(B)]
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
-    try: skip = set(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
-    except OSError: skip = set()
-    hs = [h for h in hs if h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    try: skip = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))); keep, skip = set(skip.get("keep", [])), set(skip["skip"])
+    except OSError: skip = keep = set()
+    hs = [h for h in hs if h.id in keep or h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    for h in hs:                                                  # tower or set-back floors behind a hand-finished front: down into its roof, which is not at the scan's height to the centimetre
+        if h.id in keep: h.foot = h.base - 2.5
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
+    far = far_towers(G.D["slug"])
     o = (i * T, -j * T, 0)
     rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
     for lod in range(4):
@@ -166,38 +252,50 @@ def tile(ij):
         nodes = {}
         if detail and cells:
             g = G.tile_mesh(i, j, T, min(lod, 1))
+            if lod == 0:
+                wg_grime.edges(g, C.rng(G.seed, i, j, "kerb grime"), g)
+                wg_grime.edges(G.bridge_mesh, C.rng(G.seed, i, j, "deck grime"), G.bridge_mesh)
             if SEEN is not None:
                 g, G.bridge_mesh = cull(g, i, j, cells.get("ground"), cells.get("deck")), cull(G.bridge_mesh, i, j, cells.get("deck"))
             if g.parts:
                 nodes["ground"] = g
             if G.bridge_mesh.parts:
                 nodes["bridges"] = G.bridge_mesh
+            if G.verge_mesh.parts and SEEN is not None:
+                G.verge_mesh = cull(G.verge_mesh, i, j, cells.get("ground"))
+            if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
+                nodes["verge"] = G.verge_mesh
+            wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
+        nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
-        for h in hs:
-            if lod == 3 and h.H < 14 and h.area < 900:
-                continue
-            if SEEN is not None and lod and h.reach < (0, 165, 600, 1450)[lod] and not (lod == 1 and h.shade):      # never seen from where this level is shown
-                continue
-            b.merge(K.build(h, lod))
         from wg_buildings import own
         style = own(G.D["slug"])
         if style and hasattr(style, "tile"):
             style.tile(K, b, i, j, lod)
         if b.parts:
-            nodes["houses"] = b
+            nodes["houses_own"] = b                                         # what the place adds, throws its own shadow
         inst = PR.tile(i, j, lod) if PR and detail else {}
         if SEEN is not None:
             both = cells.get("ground", np.zeros((16, 16), bool)) | cells.get("deck", False)
             inst = {k: [r for r in v if both[min(15, max(0, int(r[2] // 16))), min(15, max(0, int(r[0] // 16)))]] for k, v in inst.items()}
             inst = {k: v for k, v in inst.items() if v}
+        if lod == 0 and inst:
+            wg_grime.posts(G, inst, i, j, C.rng(G.seed, i, j, "post grime"), b, PR.car)
+        for n in ("ground", "bridges"):                            # one draw call: all decals of a tile live with its houses
+            if n in nodes and "grime" in nodes[n].parts:
+                b.parts.setdefault("grime", []).extend(nodes[n].parts.pop("grime"))
+        if b.parts:
+            nodes["houses"] = b
         if PL and detail and lod < 3 and PL.tile(i, j):
             inst["plants"] = PL.tile(i, j)
         if not nodes and not inst:
             continue
         f = f"tile_{i}_{j}_lod{lod}"
-        n = C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
+        nodes = {k: m for k, m in nodes.items() if m.parts}
+        C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
+        n = sum(m.tris() for k, m in nodes.items() if not k.endswith(C.EXTRA))
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
+        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail and cells.get("ground") is not None:
         w = wear(i, j, 1024 if (i, j) in FINE else 512)
         if w is not None:
@@ -212,11 +310,13 @@ def tile(ij):
 
 def main():
     global G, K, PR, PL, NEAR, SEEN, FINE
+    global G, K, PR, PL, NEAR, SEEN, FINE
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
     p.add_argument("slug")
     p.add_argument("--only")
+    p.add_argument("--shops", action="store_true", help="only tiles with shop fronts (Runtime/venue/rebuild_fronts.sh)")
     p.add_argument("--resume", action="store_true", help="keep tiles finished since the district was last prepared (after an interrupted run)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
@@ -230,6 +330,7 @@ def main():
         own(a.slug).props(G, K, PR)
     from scipy.spatial import cKDTree
     causeway_lamps()
+    bridge_lamps()
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants
@@ -265,6 +366,8 @@ def main():
     if a.only:
         x0, y0, x1, y1 = map(int, a.only.split(","))
         todo = {q for q in todo if x0 <= q[0] <= x1 and y0 <= q[1] <= y1}
+    if a.shops:
+        todo &= {(math.floor(h.c[0] / T), math.floor(-h.c[1] / T)) for h in K.houses if h.near for w in K.walls(h) if w.shop and (r := K.grid(h, w)) and r[0][0] == 0 and r[0][6] == "shopfront"}
     print(len(todo), "tiles, prepared in", round(time.time() - t, 1), "s", flush=True)
     kept = []
     if a.resume:
@@ -283,7 +386,7 @@ def main():
         fh.write(net)
     md5 = hashlib.md5(net).hexdigest()
     f = C.out(a.slug, "tiles.json")
-    if a.only and os.path.exists(f):
+    if (a.only or a.shops) and os.path.exists(f):
         J = json.load(open(f))
         if J.get("network_md5") != md5 and any((r["x"], r["y"]) not in {(q["x"], q["y"]) for q in R} for r in J["tiles"]):
             md5 = "mixed"
