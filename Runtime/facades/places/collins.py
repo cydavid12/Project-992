@@ -206,6 +206,13 @@ class Group:
         self.W, self.H, self.gap = 256.0, 0.0, 0.0; self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
 
 
+def grouped(out):
+    """Specs of the tower kit -> one spec a tile."""
+    G = {}
+    for i in sorted(out): G.setdefault(tuple(out[i]["b"]["tile"]), []).append(i)
+    return {v[0]: dict(make=row_of_houses, site=Group, name="", members=[out[i] for i in v], also=v[1:], street="behind", face="%d" % len(v)) for v in G.values()}
+
+
 def row_of_houses(S, P):
     for s in P["members"]:
         t = T.Site(s["b"], None, s, S.signs); T.tower(t, s); o = np.array(t.origin) - np.array(S.origin); close = min(min(v) for v in s["near"].values()) < 70; S.H = max(S.H, t.H)
@@ -229,6 +236,4 @@ def behind(B, taken, seen=None):
         if f in ("court", "slab") and b["style"] != "shop":      # no shops at the foot of flats in the side streets: the ground floor is a floor like the others
             q = dict(b); n = max(1, round((b["roof"] - b["base"]) / 3.1)); q.update(ground_storey=0.0, storeys=n, storey=(b["roof"] - b["base"]) / n); s["b"] = q
         s["family"] = f; out[i] = s
-    G = {}
-    for i in sorted(out): G.setdefault(tuple(out[i]["b"]["tile"]), []).append(i)
-    return {v[0]: dict(make=row_of_houses, site=Group, name="", members=[out[i] for i in v], also=v[1:], street="behind", face="%d" % len(v)) for v in G.values()}
+    return grouped(out)
