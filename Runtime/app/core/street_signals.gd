@@ -4,10 +4,15 @@ class_name StreetSignals extends RefCounted
 const SHOW := [0.0, 0.25, 0.5, 0.5]
 var _age := 1.0
 
+## The rows of a mast come from the chip some pictures later (core/rows.gd); until then it shows what the tile was built with. The city's tiles call their furniture f_...
 static func announce(tile: Node3D) -> void:
-	for n: Node in tile.find_children("st_signal_*", "MultiMeshInstance3D", true, false):
-		var mm := (n as MultiMeshInstance3D).multimesh
-		if mm and mm.use_custom_data: (n as MultiMeshInstance3D).multimesh = mm.duplicate(); n.add_to_group("p992_signals")
+	for n: MultiMeshInstance3D in tile.find_children("st_signal_*", "MultiMeshInstance3D", true, false) + tile.find_children("f_signal_*", "MultiMeshInstance3D", true, false):
+		if n.multimesh == null or not n.multimesh.use_custom_data or n.multimesh.instance_count == 0 or String(n.name).contains("signal_ped"): continue
+		Rows.ask(n.multimesh, _come.bind(weakref(n)))
+
+static func _come(rows: PackedFloat32Array, who: WeakRef) -> void:
+	var n := who.get_ref() as MultiMeshInstance3D
+	if n and rows.size() > 0: n.multimesh = Rows.own(n.multimesh, rows); n.add_to_group("p992_signals")
 
 func update(director: Node, origin: PackedFloat64Array, tree: SceneTree, delta: float) -> void:
 	_age += delta

@@ -136,6 +136,21 @@
     "p": 0.35,
     "face": "driver",
     "jitter": 8
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 28,
+    "back": true,
+    "p": 0.58,
+    "face": "driver",
+    "jitter": 4
+   },
+   {
+    "asset": "trash_bags",
+    "every": 44,
+    "back": true,
+    "p": 0.4,
+    "jitter": 4
    }
   ],
   "side": [
@@ -176,15 +191,31 @@
    },
    {
     "asset": "bike_rack",
-    "every": 60,
-    "p": 0.4,
+    "every": 42,
+    "p": 0.55,
     "face": "driver"
    },
    {
     "asset": "trash_bags",
-    "every": 90,
+    "every": 48,
     "back": true,
-    "p": 0.2
+    "p": 0.42,
+    "jitter": 4
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 30,
+    "back": true,
+    "p": 0.55,
+    "face": "driver",
+    "jitter": 4
+   },
+   {
+    "asset": "news_boxes",
+    "every": 46,
+    "back": true,
+    "p": 0.4,
+    "jitter": 5
    }
   ],
   "ocean": [
@@ -207,7 +238,7 @@
    },
    {
     "asset": "bin_slat",
-    "every": 48
+    "every": 30
    },
    {
     "asset": "planter",
@@ -221,9 +252,31 @@
    },
    {
     "asset": "bike_rack",
-    "every": 45,
+    "every": 28,
     "face": "driver",
-    "p": 0.6
+    "p": 0.62
+   },
+   {
+    "asset": "sandwich_board",
+    "every": 24,
+    "back": true,
+    "p": 0.62,
+    "face": "driver",
+    "jitter": 3
+   },
+   {
+    "asset": "trash_bags",
+    "every": 32,
+    "back": true,
+    "p": 0.5,
+    "jitter": 4
+   },
+   {
+    "asset": "news_boxes",
+    "every": 38,
+    "back": true,
+    "p": 0.5,
+    "jitter": 5
    },
    {
     "asset": "sign_us_no_parking",

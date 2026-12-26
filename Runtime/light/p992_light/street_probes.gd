@@ -3,6 +3,8 @@ extends Node3D
 ## Bounce light and reflections of the street: a chain of reflection probes that travels along the route.
 ## Chosen by test against a path tracer (see API.md, "Global light"). One probe is drawn at a time, far ahead, and cross-faded, so nothing pops.
 ## Call update() every frame, shift() when the world origin moves, cut() after a jump.
+## Pictures are taken one face a frame (probe_eye.gd); each says how far the houses stand, and the box that bends the reflection to the street is as wide as the street.
+## The Porsche has a probe of its own: taken at its height, box exactly between the houses, so that what passes slides over the paint at the right speed.
 
 @export var spacing := 30.0          ## metres between probes
 @export var ahead := 6               ## stations in front of the car
@@ -10,19 +12,34 @@ extends Node3D
 @export var width := 64.0            ## covers the facades on both sides
 @export var height := 4.0            ## of the capture point above the road
 @export var hide_layers := 2         ## render layers left out (car and traffic)
-@export var refresh_s := 20.0        ## a probe older than this is redrawn when nothing else waits (standing at a red light)
+@export var hide_people := 0x3000    ## and the people (core/shadow_plan.gd): standing still in a mirror for seconds, they look like ghosts
+@export var refresh_s := 20.0        ## a probe older than this is redrawn when nothing else waits (standing at a red light); with a light rig above it only when the light has changed
 @export var mirror := true           ## one half-size planar shop front; only at high / photo / ultra unless P992_GLASS_MIRROR=1
+@export var car_step := -1.0         ## metres between two pictures for the car's own probe; 0 = none, -1 = by quality (CAR_STEP)
+@export var spread := false          ## true (P992_PROBE=spread): one face a frame, measured walls, a probe for the car. false: the engine draws all six faces in one frame, as before
 
 const BLEND := 9.0
-const COOK_FRAMES := 10              # six faces, then the blurred copies. Do not start a second probe before this: the engine draws one face a frame.
+const COOK_FRAMES := 10              # one frame for the box (or the six faces: the engine draws them all at once), then the blurred copies, one a frame. Do not start a second probe before this.
+const MOST := 12                     # probes ever made. Each keeps about 10 MB of the engine's atlas; project.godot (reflection_count) has room for these and one of the passages. More than fit would not be drawn at all.
 const MIRROR_LAYER := 1 << 19        # chosen front, hidden from its own mirror camera only (visual layer 20)
+const CAR_STEP := {"test": 12.0, "low": 0.0, "medium": 30.0, "high": 14.0, "photo": 9.0}      # worked out in a street of blocks (test/mirror_plan.py): the lacquer is wrong by .041 of white without a probe of its own, by .012 / .010 / .009 with one, and only with one it moves as the true reflection does
+const CAR_HEIGHT := 1.0
+const HALF := 27.0                   # half the length of a station's box
 
-var _live := {}                      # station -> {p, age, fade}
+var _live := {}                      # station -> {p, age, fade, light}
 var _old: Array = []                 # fading out: {p, fade}
+var _car: Array = []                 # pictures for the car, newest first: {p, fade, s, age, light}
 var _free: Array[ReflectionProbe] = []
-var _cook := {}                      # {p, station, wait}
-var _path := PackedVector3Array()    # one point per station, station index = _first + i
-var _first := 0
+var _job := {}                       # being photographed: {station or car, s, at, ready}
+var _cook := {}                      # being blurred: {p, station or car, s, wait, light}
+var _eye: P992ProbeEye
+var _warm: ReflectionProbe
+var _warm_n := 0
+var _serial := 0
+var _speed := 0.0
+var _env_mirror := OS.get_environment("P992_GLASS_MIRROR")
+var _env_glass := OS.get_environment("P992_GLASS")
+var _made := 0
 var _travel := 0.0
 var _last := Vector3.INF
 var _vp: SubViewport
@@ -39,68 +56,63 @@ var _mirroring := false
 var _flattened := false
 var _wins: Array[MeshInstance3D] = []
 
+func _init() -> void:
+	if OS.has_environment("P992_PROBE"): spread = OS.get_environment("P992_PROBE") == "spread"
+
+func _seen() -> int: return 0xFFFFF & ~hide_layers & ~hide_people & ~P992Light.LAYER_EYE & ~MIRROR_LAYER
+
 func _make() -> ReflectionProbe:
 	var r := ReflectionProbe.new()
-	r.size = Vector3(width, 110.0, spacing + 2.0 * BLEND + 6.0)
-	r.blend_distance = BLEND
 	r.max_distance = 220.0
 	r.mesh_lod_threshold = 4.0
-	r.enable_shadows = true          # without sun shadows the bounce is too strong in canyons
 	r.box_projection = true          # the street stays stuck to the glass as the car moves between stations
 	r.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
-	r.cull_mask = 0xFFFFF & ~hide_layers & ~P992Light.LAYER_EYE & ~MIRROR_LAYER
 	r.update_mode = ReflectionProbe.UPDATE_ONCE
 	r.intensity = 0.001
-	add_child(r)
+	add_child(r); _made += 1
 	return r
 
 func cut() -> void:
 	for s in _live: _free.append(_live[s].p)
-	for o in _old: _free.append(o.p)
+	for o in _old + _car: _free.append(o.p)
 	if not _cook.is_empty(): _free.append(_cook.p)
 	for r in _free: r.visible = false
-	_live.clear(); _old.clear(); _cook = {}
+	_live.clear(); _old.clear(); _car.clear(); _cook = {}; _job = {}
+	if _eye: _eye.stop()
 	_last = Vector3.INF
 	_glass_off()
 
+## A probe that is moved is drawn again by the engine, now, wherever its box of pictures stands: those already up photograph the street itself this once.
 func shift(d: Vector3) -> void:
+	for l in _live.values() + _old + _car: l.p.enable_shadows = true; l.p.cull_mask = _seen()
 	for c in get_children():
 		if c is Node3D: c.position += d   # GlassMirror is a SubViewport, not a probe
+	if _eye: _eye.moved(d)
+	if not _job.is_empty(): _job.at.origin += d
+	if not _cook.is_empty(): _cook.wait = COOK_FRAMES
 	if _last != Vector3.INF: _last += d
 
 ## car: position now (drawing space). route: points ahead in drawing space, near to far (about every 10 m or finer is best).
 func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
-	if _last == Vector3.INF: _travel = 0.0
-	else: _travel += minf(car.distance_to(_last), 60.0)
+	if _last == Vector3.INF: _travel = 0.0; _speed = 0.0
+	else:
+		var went := minf(car.distance_to(_last), 60.0)
+		_travel += went
+		if dt > 0.0: _speed = lerpf(_speed, went / dt, minf(1.0, dt * 4.0))
 	_last = car
+	if not _warmed(car): return
 	# Stations are fixed marks on the driven line, so a probe stays where it was drawn.
 	var here := int(floor(_travel / spacing))
 	for s in _live.keys():
 		if s < here - behind:
 			_old.append({"p": _live[s].p, "fade": 1.0}); _live.erase(s)
-	if _cook.is_empty():
-		var want := -999999
-		for s in range(here, here + ahead + 1):
-			if not _live.has(s): want = s; break
-		if want == -999999:
-			var oldest := refresh_s
-			for s in _live:
-				if _live[s].age > oldest and s >= here: oldest = _live[s].age; want = s
-		if want != -999999:
-			var at := _point(car, route, want * spacing - _travel)
-			if at[2]:
-				var p: ReflectionProbe = _free.pop_back() if not _free.is_empty() else _make()
-				p.visible = true
-				p.intensity = 0.001
-				p.position = at[0] + Vector3.UP * height
-				if absf(at[1].x) + absf(at[1].z) > 0.01: p.basis = Basis.looking_at(Vector3(at[1].x, 0, at[1].z).normalized())
-				_cook = {"p": p, "station": want, "wait": COOK_FRAMES}
-	else:
+	if not _cook.is_empty():
 		_cook.wait -= 1
-		if _cook.wait <= 0:
-			if _live.has(_cook.station): _old.append({"p": _live[_cook.station].p, "fade": 1.0, "hold": 0.6})
-			_live[_cook.station] = {"p": _cook.p, "age": 0.0, "fade": 0.0}
-			_cook = {}
+		if _cook.wait <= 0: _done()
+	if _job.is_empty():
+		if _cook.is_empty() or spread and _cook.wait <= COOK_FRAMES - 2: _next(car, route, here)     # the box has been photographed: its six pictures may be painted over
+	elif not _job.ready and _eye.step(): _job.ready = true
+	if not _job.is_empty() and _job.ready and _cook.is_empty(): _place()
 	for s in _live:
 		var e: Dictionary = _live[s]
 		e.age += dt
@@ -110,10 +122,111 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 		if o.get("hold", 0.0) > 0.0: o.hold -= dt; continue
 		o.fade -= dt / 0.6
 		o.p.intensity = maxf(o.fade, 0.001)
-		if o.fade <= 0.0:
-			o.p.visible = false
-			_free.append(o.p); _old.erase(o)
+		if o.fade <= 0.0: _drop(o.p); _old.erase(o)
+	var full := false
+	for c in _car.duplicate():
+		if full: _drop(c.p); _car.erase(c); continue
+		c.age += dt; c.fade = minf(1.0, c.fade + dt / fade_s(_speed)); c.p.intensity = maxf(c.fade, 0.001)
+		full = c.fade >= 1.0
 	_glass(dt)
+
+## Seconds in which a new picture of the car takes over: over about nine metres, never slower than the next one comes.
+static func fade_s(speed: float) -> float: return clampf(9.0 / maxf(speed, 0.1), 0.35, 0.8)
+
+func _drop(p: ReflectionProbe) -> void: p.visible = false; _free.append(p)
+
+## The engine throws away every probe picture when a probe that is drawn every frame turns up later (the tunnel's), unless the first of all was one.
+func _warmed(car: Vector3) -> bool:
+	if _warm_n > 4: return true
+	if _warm_n == 0:
+		_warm = ReflectionProbe.new(); _warm.update_mode = ReflectionProbe.UPDATE_ALWAYS; _warm.cull_mask = 0; _warm.size = Vector3(80, 80, 80); _warm.intensity = 0.001; _warm.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; add_child(_warm)
+	_warm.position = car; _warm_n += 1
+	if _warm_n > 4: _warm.queue_free(); _warm = null
+	return _warm_n > 4
+
+func _step_m() -> float:
+	if not spread: return 0.0
+	var p := get_parent()
+	if p and "enclosed" in p and p.enclosed > 0.95: return 0.0       # the tunnel brings its own
+	return maxf(car_step if car_step >= 0.0 else CAR_STEP.get(_tier(), 14.0), 0.0)
+
+## How bright the street is, to see that a picture is out of date. 0 = no light rig above.
+func _light() -> float:
+	var p := get_parent()
+	if p == null or not ("sky_klux" in p and "sun_for_probes" in p): return 0.0
+	return p.sky_klux.y + p.sun_for_probes.light_intensity_lux * 0.0005 + p.lamp_level * 0.01 + 1e-5
+
+func _stale(e: Dictionary) -> bool:
+	if e.light <= 0.0: return e.age > refresh_s
+	return e.age > 5.0 and absf(log(_light() / e.light)) > 0.18 or e.age > 1e5
+
+## What to photograph next: the nearest place without a picture, then the car's own, then the rest of the chain, then what the light has left behind.
+func _next(car: Vector3, route: PackedVector3Array, here: int) -> void:
+	if _made >= MOST and _free.is_empty(): return
+	var want := -999999
+	for s in range(here, here + ahead + 1):
+		if not _live.has(s) and not (_cook.get("station", want) == s): want = s; break
+	if want == -999999 or want > here + 1 or _car.is_empty() and not _cook.has("car"):      # the car first: until it has a picture it mirrors only the sky
+		var step := _step_m(); var had: Dictionary = _car[0] if not _car.is_empty() else {}
+		if _cook.has("car"): had = {"s": _cook.s, "light": _cook.light, "age": 0.0}
+		if step > 0.0:
+			step = maxf(step, _speed * 1.2)
+			var s := _travel + (_speed * 0.6 + step * 0.5 if _speed > 0.5 else 0.0)      # its middle day is when the car passes the spot
+			if had.is_empty() or s - had.s >= step or _stale(had):
+				if _begin(car, route, s, CAR_HEIGHT, {"car": true}): return
+	if want == -999999:
+		var oldest := 0.0
+		for s in _live:
+			if s >= here and _stale(_live[s]) and _live[s].age > oldest: oldest = _live[s].age; want = s
+	if want != -999999: _begin(car, route, want * spacing, height, {"station": want})
+
+func _begin(car: Vector3, route: PackedVector3Array, s: float, up: float, job: Dictionary) -> bool:
+	var at := _point(car, route, s - _travel)
+	if not at[2]: return false
+	var b := Basis()
+	if absf(at[1].x) + absf(at[1].z) > 0.01: b = Basis.looking_at(Vector3(at[1].x, 0, at[1].z).normalized())
+	job.merge({"s": s, "at": Transform3D(b, at[0] + Vector3.UP * up), "ready": not spread, "light": _light()}); _job = job
+	if spread:
+		if _eye == null: _eye = P992ProbeEye.new(); add_child(_eye)
+		_eye.start(job.at, _seen())
+	return true
+
+static func _near(v: float, more: float, lo: float, hi: float) -> float: return hi if v < 0.0 else clampf(v + more, lo, hi)
+
+## The box in the space of the picture: x from -a.x to b.x and so on. w: metres to the houses left, right, ahead, behind, above (-1 unknown).
+static func box_of(w: PackedFloat32Array, for_car: bool, serial: int) -> Array:
+	if not for_car: return [Vector3(_near(w[0], 8.0, 20.0, 32.0), 24.0, HALF), Vector3(_near(w[1], 8.0, 20.0, 32.0), 60.0, HALF)]
+	var a := Vector3(_near(w[0], 0.0, 5.0, 45.0), CAR_HEIGHT + 0.4, 0); var b := Vector3(_near(w[1], 0.0, 5.0, 45.0), _near(w[4], 0.0, 4.0, 45.0), 0)
+	# The engine sorts probes by size and its shader starts with the SMALLEST box; what that leaves over goes to the next. So every new picture of the car is a hair smaller than the one before and fades in on top.
+	# (A station's box is smaller still, so stations are hidden from cars, see _place. Not switched while they stand: the engine draws a probe again when its mask changes.)
+	var half := 130.0 - (serial % 2000) * 0.005; var x := (a.x + b.x) * 0.5; var y := (a.y + b.y) * 0.5; var z := 2.0 * sqrt(half * half - x * x - y * y)
+	a.z = _near(w[2], 0.0, 75.0, 130.0); b.z = z - a.z
+	return [a, b]
+
+func _place() -> void:
+	var p: ReflectionProbe = _free.pop_back() if not _free.is_empty() else _make()
+	var own := _job.has("car"); var at: Transform3D = _job.at
+	if spread:
+		var c := box_of(_eye.place(), own, _serial); _serial += 1
+		var mid: Vector3 = (c[1] - c[0]) * 0.5
+		p.size = c[0] + c[1]; p.origin_offset = -mid; p.transform = at * Transform3D(Basis(), mid)
+		p.cull_mask = P992ProbeEye.LAYER; p.enable_shadows = false
+	else:
+		p.size = Vector3(width, 110.0, HALF * 2.0); p.origin_offset = Vector3.ZERO; p.transform = at
+		p.cull_mask = _seen(); p.enable_shadows = true          # without sun shadows the bounce is too strong in canyons
+	p.blend_distance = 0.0 if own else BLEND
+	p.reflection_mask = hide_layers if own else (0xFFFFF & ~hide_layers if _step_m() > 0.0 else 0xFFFFF)
+	p.intensity = 0.001
+	p.visible = true
+	_cook = _job; _cook.p = p; _cook.wait = COOK_FRAMES; _job = {}
+
+func _done() -> void:
+	if _cook.has("car"): _car.push_front({"p": _cook.p, "fade": 0.0, "s": _cook.s, "age": 0.0, "light": _cook.light})
+	else:
+		var n: int = _cook.station
+		if _live.has(n): _old.append({"p": _live[n].p, "fade": 1.0, "hold": 0.6})
+		_live[n] = {"p": _cook.p, "age": 0.0, "fade": 0.0, "light": _cook.light}
+	_cook = {}
 
 func _point(car: Vector3, route: PackedVector3Array, d: float) -> Array:
 	var a := car
@@ -131,8 +244,8 @@ func _point(car: Vector3, route: PackedVector3Array, d: float) -> Array:
 
 ## True once every wanted station is lit (for tests and stills).
 func settled() -> bool:
-	if not _cook.is_empty() or _live.size() < ahead + 1: return false
-	for s in _live: if _live[s].fade < 1.0: return false
+	if not _cook.is_empty() or not _job.is_empty() or _live.size() < ahead + 1 or _step_m() > 0.0 and _car.is_empty(): return false
+	for e in _live.values() + _car: if e.fade < 1.0: return false
 	return true
 
 func _tier() -> String:
@@ -142,9 +255,8 @@ func _tier() -> String:
 
 func _mirror_on() -> bool:
 	if not mirror: return false
-	var e := OS.get_environment("P992_GLASS_MIRROR")
-	if e == "0": return false
-	if e == "1": return true
+	if _env_mirror == "0": return false
+	if _env_mirror == "1": return true
 	return _tier() in ["high", "photo", "ultra"]
 
 func _glass_off() -> void:
@@ -159,7 +271,7 @@ func _glass_off() -> void:
 
 func _glass(dt: float) -> void:
 	if not is_inside_tree(): return
-	if OS.get_environment("P992_GLASS") == "0":
+	if _env_glass == "0":
 		if not _flattened:
 			var m := _any_window()
 			if m: m.set_shader_parameter("glass_on", 0.0); _flattened = true
@@ -236,6 +348,7 @@ func _candidates() -> Array:
 	_scan -= 1
 	if _scan <= 0:
 		_scan = 8; _wins.clear(); _walk(get_tree().root)
+	_wins = _wins.filter(func(w: Variant) -> bool: return is_instance_valid(w))   # their tile may have gone since the last walk
 	return _wins
 
 func _choose(eye: Vector3) -> void:

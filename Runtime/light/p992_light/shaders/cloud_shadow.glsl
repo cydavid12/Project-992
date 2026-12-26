@@ -10,11 +10,12 @@ float through(vec2 g, vec3 S) {
 	float od = 0.0;
 	const float N = 14.0;
 	S.y = max(S.y, 0.06);
+	float thick = (p.cl0.y - p.cl0.x) * p.cyc.w;   // ordinary heaps only: towers stand far outside this square
 	for (float i = 0.0; i < N; i++) {
-		float h = mix(p.cl0.x, p.cl0.y, (i + 0.5) / N);
+		float h = p.cl0.x + thick * (i + 0.5) / N;
 		od += cloud(g + S.xz / S.y * (h - p.cam.y) - p.cl1.zw, h, i < 0.5 ? 0.0 : 1.0);
 	}
-	od *= (p.cl0.y - p.cl0.x) / N / S.y;
+	od *= thick / N / S.y;
 	od += cirrus(g + S.xz / S.y * (p.ci.w - p.cam.y) - p.ci2.xy) / S.y * 0.5;
 	return exp(-od);
 }

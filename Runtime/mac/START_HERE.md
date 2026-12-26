@@ -4,7 +4,7 @@ You are a Claude Code session on the owner's Mac (M5 Pro). The cloud sessions ha
 ## Rules
 - Work only in this project folder, on branch `rt/mac`; push only that branch. The repository is public: no names, no home folder paths, no serial numbers, no other files of the owner in commits, logs or pictures (pictures show the app window only, never the desktop).
 - Change no system setting, install nothing as administrator, buy nothing. Say in one plain sentence what you install before you do it (Homebrew packages, Godot 4.8 stable, Blender 5.1.2, a Python environment in `cache/venv`); check downloads against their published checksums. If a permission is refused, go on without it.
-- The owner wants no test app: do not install the wallpaper, do not start it at login, do not leave windows open. Pictures and measurements only.
+- Changed on 26 December 2026: the owner WANTS the app installed as soon as it holds up (their message of that night). Install it only with `Runtime/app/tools/make_app_mac.sh --install`, as the newest round in ORDERS.md says. No other test windows left open.
 - Save Claude usage: scripts do the work. No subagents. After set-up the worker runs without Claude; end your turn and check it only when the owner writes.
 - The Mac stays usable: one drawing job at a time, `nice`, stop when it runs on battery or gets hot.
 

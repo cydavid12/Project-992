@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `memory`, worktree /home/user/wt/memory, branch fin/memory. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Graphics memory was 2.6 to 3.0 GB on a 16 GB Mac: find what holds it (texture sizes, formats, duplicates, probes, shadow atlas, buffers), propose and make cuts nobody sees; the streaming budget follows the engine's figure.

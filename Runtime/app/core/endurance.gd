@@ -15,6 +15,7 @@ var next_sample_usec := 0
 var stalls := 0
 var blind := false
 var total_minutes := 0.0
+var next_save_usec := 0   # a crash in the night must leave what was measured before it
 
 func _ready() -> void:
 	process_priority = 100
@@ -38,6 +39,9 @@ func _process(_delta: float) -> void:
 	if now >= next_sample_usec:
 		_sample()
 		next_sample_usec = now + SAMPLE_MS * 1000.0
+	if now >= next_save_usec:
+		if next_save_usec > 0: _write_report(false)
+		next_save_usec = now + 600000000
 	var elapsed_s := (now - start_usec) / 1e6
 	if elapsed_s >= total_minutes * 60.0:
 		_write_report()
@@ -59,13 +63,22 @@ func _run_blind() -> void:
 	_write_report()
 	get_tree().quit()
 
+## What the system counts for this process. Godot's own figure is always 0 in the exported app, so a leak would have passed there.
+## Starting ps copies the whole process first (fork): with 4 GB that alone is a stall, every 10 s, in the very drive that looks for stalls. The Mac's helper asks without one.
+func _resident_mb() -> float:
+	var held := Mac.ask(Mac.FOOTPRINT_MB)
+	if held > 0.0: return held
+	main.hitches.own = 3; var out := []
+	if OS.execute("/bin/ps", ["-o", "rss=", "-p", str(OS.get_process_id())], out) == 0 and not out.is_empty() and str(out[0]).strip_edges().is_valid_int(): return int(str(out[0]).strip_edges()) / 1024.0
+	return OS.get_static_memory_usage() / 1048576.0
+
 func _sample() -> void:
 	var now_usec := Time.get_ticks_usec()
 	var t_s := (now_usec - start_usec) / 1e6
 	var spread := _spread(frame_times)
 	frame_times = PackedFloat64Array()
 	var video := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
-	var resident := OS.get_static_memory_usage() / 1048576.0
+	var resident := _resident_mb()
 	samples.append({
 		"t_s": snappedf(t_s, 0.1),
 		"frame_ms": spread,
@@ -83,7 +96,7 @@ func _sample() -> void:
 		spread.p99 if spread.has("p99") else 0.0, worst, video, Performance.get_monitor(Performance.OBJECT_COUNT),
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), main.tiles.loaded.size(), resident])
 
-func _write_report() -> void:
+func _write_report(finished := true) -> void:
 	var growth := _growth_per_hour(samples)
 	var stall_50 := stalls
 	var stall_250 := stall_over(FAIL_STALL_MS, samples)
@@ -94,19 +107,23 @@ func _write_report() -> void:
 		"engine": Engine.get_version_info().string,
 		"os": OS.get_name() + " " + OS.get_version(),
 		"headless": blind,
+		"finished": finished,
+		"driven_minutes": snappedf((Time.get_ticks_usec() - start_usec) / 6e7, 0.1),
 		"minutes": snappedf(total_minutes, 0.1),
 		"samples": samples.size(),
 		"growth_mb_per_hour": snappedf(growth, 0.1),
 		"stalls_over_50_ms": stall_50,
 		"stalls_over_250_ms": stall_250,
 		"nodes_growing": not nodes_ok,
+		"hourly": range(0, samples.size(), 360).map(func(i: int) -> Dictionary: return samples[i]),
+		"hitches": main.hitches.list,
 		"pass": pass_ok,
 	}
 	var dir := OS.get_user_data_dir()
 	var f := FileAccess.open(dir.path_join("endurance_report.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(report, "  ")); f.close()
 	print("P992 endurance report: growth %.1f MB/h stalls50=%d stalls250=%d nodes_growing=%s pass_ok=%s" % [
-		growth, stall_50, stall_250, nodes_ok, pass_ok])
+		growth, stall_50, stall_250, not nodes_ok, pass_ok])
 
 static func _spread(a: PackedFloat64Array) -> Dictionary:
 	if a.is_empty(): return {}
@@ -145,6 +162,10 @@ static func stall_over(ms: float, samples: Array) -> int:
 
 static func _nodes_not_growing(samples: Array) -> bool:
 	if samples.size() < 2: return true
+	if samples.size() >= 90:      # a long drive: cars and tiles come and go, so the middle of the last third is held against that of the first (after 5 minutes)
+		var a := samples.slice(30).map(func(s: Dictionary) -> int: return int(s.get("nodes", 0))); var m := a.size() / 3
+		var x := a.slice(0, m); var z := a.slice(a.size() - m); x.sort(); z.sort()
+		return z[z.size() / 2] <= x[x.size() / 2] * 1.05 + 50
 	var first: int = int(samples[0].get("nodes", 0))
 	var last: int = int(samples[samples.size() - 1].get("nodes", 0))
 	return last <= first

@@ -13,20 +13,24 @@ static func exists(n: String) -> bool: return ResourceLoader.exists("res://cast/
 
 ## From a thread if wanted: prepare() reads the file, open() then costs little.
 static func prepare(n: String) -> void:
-	if not _kept.has(n) and exists(n): ResourceLoader.load_threaded_request("res://cast/assets/%s.res" % n)
+	if not _kept.has(n) and exists(n): Loads.ask("res://cast/assets/%s.res" % n)
 static func ready_to_open(n: String) -> bool:
-	return _kept.has(n) or ResourceLoader.load_threaded_get_status("res://cast/assets/%s.res" % n) == ResourceLoader.THREAD_LOAD_LOADED
+	return _kept.has(n) or Loads.here("res://cast/assets/%s.res" % n)
 
 func open(n: String, hologram := false) -> bool:
 	if not _kept.has(n):
 		if not exists(n): return false
-		var p := "res://cast/assets/%s.res" % n; var got: Resource = ResourceLoader.load_threaded_get(p) if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED else load(p); var tex: Dictionary = got.get_meta("tex", {})
+		var got := Loads.take("res://cast/assets/%s.res" % n); var tex: Dictionary = got.get_meta("tex", {})
 		if tex.is_empty():
-			for k in ["tracks", "look", "vat_p", "vat_n"]: if got.has_meta(k): tex[k] = ImageTexture.create_from_image(got.get_meta(k)); got.remove_meta(k)
+			for k in ["tracks", "look", "vat_p", "vat_n"]:
+				if not got.has_meta(k): continue
+				tex[k] = ImageTexture.create_from_image(got.get_meta(k))      # where() needs it here; asking the texture stops the picture until the chip is done
+				if k == "tracks": got.set_meta("track_image", got.get_meta(k))
+				got.remove_meta(k)
 			got.set_meta("tex", tex)                         # the loader may hand out this same resource again
 		_kept[n] = [got, tex]
 		if _kept.size() > 6: _kept.erase(_kept.keys()[0])
-	var r: Resource = _kept[n][0]; var t: Dictionary = _kept[n][1]; _tracks = t.tracks; info = r.get_meta("info"); seconds = (float(info.frames) - 1.0) / float(info.fps); var sh: Shader = load("res://cast/shaders/%s.gdshader" % ("hologram" if hologram else "actor"))
+	var r: Resource = _kept[n][0]; var t: Dictionary = _kept[n][1]; _tracks = t.tracks; _track = r.get_meta("track_image", null); info = r.get_meta("info"); seconds = (float(info.frames) - 1.0) / float(info.fps); var sh: Shader = load("res://cast/shaders/%s.gdshader" % ("hologram" if hologram else "actor"))
 	for kind in ["rigid", "bend"]:
 		var l: Array = r.get_meta(kind)
 		if l.is_empty(): continue
