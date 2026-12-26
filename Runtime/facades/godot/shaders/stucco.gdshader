@@ -42,9 +42,11 @@ float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 void fragment() {
 	vec2 m = UV; float drip = UV2.x; float foot = UV2.y; float up = ln.y;
 	vec4 nz = texture(noise_t, m * 0.021 + lp.zz * 0.013); vec4 nz2 = texture(noise_t, m * 0.137 + 0.37);
-	vec3 t1 = texture(a_t, m * 0.5).rgb, t2 = texture(a_t, m.yx * 0.31 + 0.4).rgb;
-	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = mix(t1, t2, sw) / 0.40;
-	vec3 nm = mix(texture(n_t, m * 0.5).rgb, texture(n_t, m.yx * 0.31 + 0.4).rgb, sw);
+	// two readings of the plaster take turns in patches: only where the patches meet are both read
+	float sw = smoothstep(0.42, 0.58, nz.g); vec3 tex = vec3(0.0), nm = vec3(0.0);
+	if (sw < 1.0) { tex = texture(a_t, m * 0.5).rgb * (1.0 - sw); nm = texture(n_t, m * 0.5).rgb * (1.0 - sw); }
+	if (sw > 0.0) { tex += texture(a_t, m.yx * 0.31 + 0.4).rgb * sw; nm += texture(n_t, m.yx * 0.31 + 0.4).rgb * sw; }
+	tex /= 0.40;
 	vec3 c = COLOR.rgb;
 	float lum = dot(c, vec3(0.3, 0.6, 0.1));
 	// paint chalks and fades in large uneven fields, stronger high up
@@ -71,20 +73,23 @@ void fragment() {
 	float al = smoothstep(0.9 + nz2.b * 0.8, 0.0, foot) * smoothstep(0.35, 0.7, nz.b + nz2.r * 0.5);
 	c = mix(c, c * vec3(0.33, 0.37, 0.24), al * 0.8); c *= mix(0.72, 1.0, smoothstep(0.0, 0.25 + nz2.g * 0.3, foot));
 	// tops of ledges collect dirt and algae
-	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
+	float topd = smoothstep(0.5, 0.9, up); if (topd > 0.0) c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
 	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
 	ALBEDO = c * mix(1.0, ao, 0.45); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = mix(0.86, 0.6, p992_wetness * 0.6) - rect * 0.08; SPECULAR = 0.3;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.3 * (1.0 - rect * 0.5) + chip * 1.2;
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
+	EMISSION = vec3(0.0);
+	if (p992_night > 0.0) {
 	float dh = lp.y - flood_geo.x; float sp = flood_geo.y; float dx = (fract(m.x / sp) - 0.5) * sp;
 	float pool = exp(-dx * dx / pow(0.32 + 0.3 * max(dh, 0.0), 2.0)) / (1.0 + pow(max(dh, 0.0) / flood_geo.z, 2.0)) * smoothstep(-0.3, 0.25, dh);
 	float amb = 0.04 * exp(-abs(dh) / (flood_geo.z * 1.6));
 	float front = clamp(smoothstep(0.15, 0.75, ln.z) + smoothstep(-0.3, -0.8, up) * 0.6, 0.0, 1.0);      // only the street front is flooded
 	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);
-	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a);      // porch and cafe lamps below
+	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a) * (0.3 + 1.5 * exp(-dx * dx * 0.9)) * exp(min(dh + 0.6, 0.0) * 0.38);      // porch and cafe lamps below: pools under each lamp, dark between them and towards the floor
 	float under = mix(1.0, 2.2, smoothstep(-0.3, -0.8, up)) * mix(1.0, 0.25, topd);
 	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.32);      // paler than the lamp's gel
 	float ledge = 1.0 - 0.7 * smoothstep(1.5, 2.2, drip) * step(drip, 8.5) * step(up, 0.3);      // the wall just above a ledge lies in its shadow
 	EMISSION = c * (fcol * flood.a * (pool * under * ledge + amb) * front * low + warm * 1.5) * p992_night * NIGHT;
-	if (p992_night > 0.15) EMISSION += c * sign_light(lp, normalize(ln)) * smoothstep(0.15, 0.65, p992_night);
+		if (p992_night > 0.15) EMISSION += c * sign_light(lp, normalize(ln)) * smoothstep(0.15, 0.65, p992_night);
+	}
 }

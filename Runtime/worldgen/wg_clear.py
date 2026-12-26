@@ -4,7 +4,7 @@
     python3 Runtime/worldgen/wg_clear.py miami --check    changes nothing
     python3 Runtime/worldgen/wg_clear.py miami --test     things put on the path must be found
 Exit 1 when something is left on the path. Results: cache/worldgen/<slug>/clear.json
-Rules: nothing solid within 1.4 m of the path; no trunk or furniture in a driving lane (studs, cycle-track humps, litter excepted); no branch lower than 2.6 m over the path or a lane.
+Rules: nothing solid within 1.4 m of the path; no trunk or furniture in a driving lane (studs, cycle-track humps, litter excepted); no branch lower than 2.6 m over the path or a lane, and 4.2 m where turning the plant or up to 2 m of moving gives it.
 Not looked at: finished fronts of rt/facades, moving things of other tracks, parked cars.
 """
 import collections
@@ -25,7 +25,7 @@ import wg_common as C                                                      # noq
 import wg_drive                                                            # noqa: E402
 
 T = 256
-FREE, CAR, HEAD = 1.4, 1.6, 2.6                                            # half width kept free, height of the car with air above it, free height under branches
+FREE, CAR, HEAD, AIR = 1.4, 1.6, 2.6, 4.2                                            # half width kept free, height of the car with air above it, free height under branches; AIR: what a kept street has. A crown lower than AIR is turned or moved, never dropped for it
 MAY = ("stud", "hump", "litter", "cover")                                  # belong on the road
 MESH = os.path.join(C.ROOT, "cache", "nature", "mesh")
 
@@ -106,16 +106,16 @@ class Roads:
         return [(i, self.kind[i]) for i in k if (i < self.n or not path_only) and bottom < self.z[i] + CAR and top > self.z[i] + .12]
 
 
-def plant(R, name, x, y, z, yaw, scale):
+def plant(R, name, x, y, z, yaw, scale, head=HEAD):
     """Hits of one plant: its trunk or leaves below the free height over the road beside it."""
     near = R.tree.query(Point(x, y).buffer(9))
     if not len(near):
         return []
     out = []
     for road in {round(float(v) * 5) / 5 for v in R.z[near]}:
-        if not z - 1.5 < road + HEAD or z > road + 3:
+        if not z - 1.5 < road + head or z > road + 3:
             continue
-        pts = low(name, round((road + HEAD - z) / scale * 5) / 5)
+        pts = low(name, round((road + head - z) / scale * 5) / 5)
         if pts is None:
             continue
         g = shape((x, y), yaw, scale, pts)
@@ -138,6 +138,8 @@ def plants(R, slug, fix, log):
                 r = v[s:s + 7]
                 x, y, z, yaw, sc = r[0] + i * T, -(r[2] + j * T), r[1], r[3], r[4]
                 h = plant(R, name, x, y, z, yaw, sc)
+                bad = bool(h)
+                h = h or (plant(R, name, x, y, z, yaw, sc, AIR) if fix else [])
                 if not h:
                     keep += r
                     continue
@@ -145,7 +147,7 @@ def plants(R, slug, fix, log):
                 did = "left"
                 if fix:
                     did, new = "dropped", None
-                    if not solid:                                          # only branches: turn it, then step back from the road, at most 2 m
+                    for head in ((AIR, HEAD) if bad else (AIR,)) if not solid else ():      # only branches: turn it, then step back from the road, at most 2 m
                         c = np.mean([shapely.get_coordinates(R.g[q].centroid)[0] for q, _ in h], 0)
                         near = np.mean([shapely.get_coordinates(shapely.ops.nearest_points(R.g[q], Point(x, y))[0])[0] for q, _ in h], 0)
                         o = np.array([x, y]) - near
@@ -155,12 +157,17 @@ def plants(R, slug, fix, log):
                             if back and len(houses.query(Point(p).buffer(.4), predicate="intersects")):
                                 break
                             for turn in range(0, 360, 45):
-                                if (back or turn) and not plant(R, name, *p, z, yaw + math.radians(turn), sc):
+                                if (back or turn) and not plant(R, name, *p, z, yaw + math.radians(turn), sc, head):
                                     new = [round(p[0] - i * T, 2), r[1], round(-p[1] - j * T, 2), round((yaw + math.radians(turn)) % math.tau, 3), *r[4:]]
                                     did = "moved" if back else "turned"
                                     break
                             if new:
                                 break
+                        if new:
+                            break
+                    if not new and not bad:                                # as before: free to HEAD, and there is no better place
+                        keep += r
+                        continue
                     keep += new or []
                     changed = True
                 km = [k for _, k in h if k is not None]
@@ -232,7 +239,8 @@ def furniture(R, slug, fix, log):
 def walls(R, slug, log):
     """Upright faces of the built meshes beside the path, at the height of the car."""
     from wg_check import read
-    line = shapely.union_all(R.g[:R.n]) if R.n else None
+    from scipy.spatial import cKDTree
+    line, near = (shapely.union_all(R.g[:R.n]), cKDTree(R.p[:, :2])) if R.n else (None, None)
     for f in sorted(glob.glob(C.out(slug, "tiles", "tile_*_lod0.glb"))) if R.n else []:
         i, j = map(int, os.path.basename(f)[5:-9].split("_"))
         if not line.intersects(shapely.box(i * T, -(j + 1) * T, (i + 1) * T, -j * T).buffer(2)):
@@ -247,7 +255,10 @@ def walls(R, slug, log):
                 continue
             g = shapely.convex_hull(shapely.multipoints(np.stack([q[..., 0], -q[..., 2]], -1).reshape(-1, 2), indices=np.repeat(np.arange(len(q)), 3)))
             a, b = R.tree.query(g, predicate="intersects")
-            k = (b < R.n) & (q[a][..., 1].min(1) < R.z[b] + CAR) & (q[a][..., 1].max(1) > R.z[b] + .45)      # 0.45: a 10 m piece of a 5 % slope rises 0.25 m to either side
+            # Height of the drive beside each face, not of its 20 m piece: on a ramp of 9 % (km 13.90) girders below the car stood 0.5 m over the piece's mean. .30: kerbs are lower
+            c = q[a].mean(1)
+            z = R.p[near.query(np.c_[c[:, 0], -c[:, 2]])[1], 2] if len(a) else np.zeros(0)
+            k = (b < R.n) & (q[a][..., 1].min(1) < z + CAR) & (q[a][..., 1].max(1) > z + .30)
             for w in {(R.kind[p]) for p in b[k]}:
                 o = a[k][[R.kind[p] == w for p in b[k]]][0]
                 log.append({"what": mat, "how": "wall", "path": True, "km": round(w, 2), "at": [round(float(q[o, 0, 0]), 1), round(float(-q[o, 0, 2]), 1)], "did": "left"})

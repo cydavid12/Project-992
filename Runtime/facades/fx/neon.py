@@ -52,12 +52,12 @@ class Signs:
         W, VH = self.W, self.VH; uv = (lambda a, b: ((x + b * h) / W, (y + w - a * w) / VH)) if turn else (lambda a, b: ((x + a * w) / W, (y + b * h) / VH))
         r = (uv, 0, 0, 0, w / h, cuts, float(tube.sum()) / S / 1.5, h); self.done[key] = r; return r
 
-    def text(self, txt, font="Limelight-Regular", px=56, vertical=False, spacing=0):
+    def text(self, txt, font="Limelight-Regular", px=56, vertical=False, spacing=0, weight=None):
         """-> [0] place in the sheet of a point (0..1 from the left, 0..1 from the top), [4] width / height, [5] cuts between letters, [6] tube length in pixels (about), [7] height in pixels"""
         from PIL import Image, ImageDraw, ImageFont
-        k = (txt, font, px, vertical, spacing)
+        k = (txt, font, px, vertical, spacing, weight)
         if k in self.done: return self.done[k]
-        S = self.SC; f = ImageFont.truetype(os.path.join(self.root, "cache/stores/font", font + ".ttf"), px * S); pad = self.PAD * S; spacing *= S; cuts = [0.0]; up = lambda v: -(-v // S) * S
+        S = self.SC; f = ImageFont.truetype(os.path.join(self.root, "cache/stores/font", font + ".ttf"), px * S); (f.set_variation_by_axes([weight]) if weight else None); pad = self.PAD * S; spacing *= S; cuts = [0.0]; up = lambda v: -(-v // S) * S
         if vertical:
             bs = [f.getbbox(c) for c in txt]; w = max(b[2] - b[0] for b in bs) + 2 * pad; st = int(px * S * 1.02); h = st * len(txt) + 2 * pad
             g = Image.new("L", (up(w), up(h)), 0); d = ImageDraw.Draw(g); y = pad
@@ -97,7 +97,7 @@ def lamp(m, a, b, col, cd, out=None, edge=False):
     m.lamps.append([*[round(float(v), 3) for v in (*a, *b)], *[round(float(v), 4) for v in col[:3]], round(float(cd), 3), *[round(float(v), 3) for v in o], int(edge)])
 
 
-def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, style=None, face=None, box=None, seed=None, picture=None, **kw):
+def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, style=None, face=None, box=None, seed=None, picture=None, last=3, **kw):
     """Letters: c = centre, right/up = unit vectors, height in metres. neon=True: glass tubes in front of letters of painted sheet metal.
     style: ACRYLIC (faces lit from inside) or HALO (dark letters, light thrown on the wall behind) instead of tubes. glow: no longer used."""
     r = signs.picture(*picture) if picture else signs.text(txt, **kw); c = np.asarray(c, float); right = np.asarray(right, float); up = np.asarray(up, float); vertical = kw.get("vertical", False)
@@ -109,13 +109,13 @@ def lettering(m, signs, txt, c, right, up, height, col, neon=True, glow=None, st
             if vertical: x0, x1, y0, y1 = -0.5, 0.5, 0.5 - b, 0.5 - a
             else: x0, x1, y0, y1 = a - 0.5, b - 0.5, -0.5, 0.5
             P = [c + right * w * x + up * height * y + n * d for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]; t = lambda x, y: r[0](x + 0.5, 0.5 - y)
-            m.quad("neon", P, tone[:3] + [min(ppm / 255.0, 1.0)], (t(x0, y0), t(x1, y0), t(x1, y1), t(x0, y1)), uv2=(kind + seed, float(i)))
+            m.quad("neon", P, tone[:3] + [min(ppm / 512.0, 1.0)], (t(x0, y0), t(x1, y0), t(x1, y1), t(x0, y1)), uv2=(kind + seed, float(i)))
     if style == TUBE:
         if not picture: layer(FACE, 0.07, list((face or mixc(lin("#e9e6dc"), col + [1.0], 0.25))[:3]), False); m.lod = (0, 3)
         layer(TUBE, 0.1, col, True); ln = r[6] / ppm; ax = up * height * 0.45 if vertical else right * w * 0.45; L = 2 * float(np.linalg.norm(ax)); lamp(m, c - ax + n * 0.12, c + ax + n * 0.12, col, min(ln * CD["tube"] / max(L, 0.1), 170.0), n)
     elif style in (ACRYLIC, HALO):
         layer(style, 0.12, col, True); ax = up * height * 0.45 if vertical else right * w * 0.45; lamp(m, c - ax + n * 0.14, c + ax + n * 0.14, col, CD["acrylic"] * min(height, w) * (1.0 if style == ACRYLIC else 0.5), n)
-    else: layer(PAINTED, 0.05, col, False)
+    else: m.lod = (0, min(2, last)); layer(PAINTED, 0.05, col, False)
     m.lod = keep; return w
 
 
@@ -132,6 +132,30 @@ def tube(m, pts, col, seed=0.0, r=0.009, cd=None, light=True, out=None, edge=Fal
     if light:
         for a, b in zip(pts[:-1], pts[1:]):
             if np.linalg.norm(b - a) > 0.4: lamp(m, a, b, col, CD["tube"] if cd is None else cd, out, edge)
+
+
+# ---- the light plan of a hotel: which edges carry tubes, in which gas, and what washes the wall
+# tubes along the storeys, tubes of the crown, fin and doorway, lamps at the foot of the wall. Two gases a house, as sign makers do it
+SCHEMES = [("#ff2f86", "#1fd6e8", "#ff2a86"), ("#1fd6e8", "#ff3a90", "#1d5cff"), ("#ff9226", "#ff3a90", "#ff7618"), ("#3a78ff", "#1fd6e8", "#2a46ff"), ("#9a4cff", "#ff58b4", "#7428ff"),
+           ("#ff4022", "#ffae48", "#ff4a24"), ("#22e6c0", "#8f5cff", "#10b8c8"), ("#ffb868", "#1fd6e8", "#ff9c50"), ("#ff58b4", "#ffae48", "#a03cff")]
+
+
+def lights(r, before=()):
+    """before: the plans of the houses just built; neither their gases nor their wash come again. -> storeys, crown, wash (colours or None), power 0..1, ribs, porch, name of the plan"""
+    near = {q["n"] for q in before[-3:]}; last = before[-1] if before else {}; n = r.choice([i for i in range(len(SCHEMES)) if i not in near])
+    a, b, w = SCHEMES[n]; dark = sum(q["mode"] in ("dark", "wash") for q in before[-4:])
+    mode = r.choices(["both", "tubes", "wash", "dark"], [48, 32, 10, 0 if dark else 14])[0]
+    if mode == last.get("mode") == "tubes": mode = "both"
+    return dict(n=n, mode=mode, storeys=a if mode in ("both", "tubes") else None, crown=b if mode != "dark" else None, sign=b if r.random() < 0.6 else a, flood=w,
+                power={"both": 0.55, "tubes": 0.03, "wash": 0.9, "dark": 0.02}[mode] * r.uniform(0.8, 1.15), ribs=mode in ("both", "tubes") and r.random() < 0.6, porch=mode != "dark" and r.random() < 0.7)
+
+
+def crown_line(plan, cx, cw, par, crown, steps, d=0.07):
+    """The stepped outline over the middle of a front, from its left foot over the top to its right foot."""
+    L = []; h = par + 0.05
+    for wf, hf in steps:
+        x = cw / 2 * wf + 0.02; L += [(x, h), (x, par + crown * hf + 0.09)]; h = L[-1][1]
+    return [plan.P(cx - x, y, d) for x, y in L] + [plan.P(cx + x, y, d) for x, y in L[::-1]]
 
 
 def strongest(m, n=3):

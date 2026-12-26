@@ -191,6 +191,14 @@ func check(t: int) -> void:
 		if l < g.nl:
 			_road(g.lane_edge[l])
 		_lane = l
+	if t % 10 == 0:                                          # first in line at a red lamp and at rest: metres from its nose to the end of its lane, which is 0.9 m before the painted line
+		for i in s.CAP:
+			var kl: int = s.pi[i]
+			if s.on[i] == 1 and s.far[i] == 0 and s.still[i] >= 2.0 and s.still[i] < 3.0 and s.path[i][kl] < g.nl and kl + 1 < s.path[i].size() and g.conn_tls[s.path[i][kl + 1] - g.nl] >= 0 and g.signal_of(s.path[i][kl + 1] - g.nl, s.now) == 0:
+				var d: float = s.start[i][kl + 1] - s.odo[i]
+				if d < 6.0:
+					var h: Array = rest_at.get_or_add("porsche" if i == 0 else "others", [0, 0, 0, 0, 0])      # past it, up to 0.5, 1.1, 2.5, more
+					h[0 if d < -0.05 else 1 if d < 0.5 else 2 if d < 1.1 else 3 if d < 2.5 else 4] += 1
 	R.ego_max_brake = maxf(R.ego_max_brake, -s.a[0])
 	if s.a[0] < -4.5 and pj >= -4.5:
 		var ah: Vector2 = s._ahead(l, s.s_of(0), 0)
@@ -224,7 +232,7 @@ func check(t: int) -> void:
 				if s.on[i] == 1:
 					var q: Vector3 = s.pose(i, 1.0).origin
 					if Vector2(q.x - _dump[2], q.z - _dump[3]).length() < 45.0:
-						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i))
+						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i), (" lane change " + str([s.lc_dir[0], s.lc_wait[0], s.lc_why, s.latq[0], s.get("lanes_off"), s.get("must_change"), s.path[0], s.pi[0], s.get("over"), s.get("backing"), s.a[0]])) if i == 0 else "")
 	if t % 5 == 0:
 		_crowd(s, g)
 	if t % 10 == 0:
@@ -400,6 +408,7 @@ func _level(s, a: int, b: int) -> bool:
 
 
 var starts := {}
+var rest_at := {}
 func _joints(s, i: int) -> Array:
 	var g = s.g
 	if starts.is_empty():
@@ -594,7 +603,7 @@ func finish(part := false) -> void:
 	if part:
 		for k in D.report:
 			if not c.has(k): c[k] = D.report[k]
-	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits, "seconds_too_close": close_at,
+	var out := {"args": A, "finished": not part, "simulated_hours": R.seconds / 3600.0, "real_minutes": (Time.get_ticks_msec() - t_real) / 60000.0, "checks": R, "simulation": c, "planner_failures": D.planner.failures, "visits": visits, "rest_at_red_m (past the line, to 0.5, to 1.1, to 2.5, more)": rest_at, "seconds_too_close": close_at,
 		"routes": {"road_pieces_driven": road_n, "driven_again_within_30min": road_30, "km_stretches": grams_n, "same_km_in_same_visit": gram_visit, "same_km_as_the_day_before": gram_day, "different_km_stretches": grams.size()},
 		"events": ev, "event_ids": ids, "weather_seconds": states, "memory_mb": mem, "notes": notes}
 	if A.out != "":

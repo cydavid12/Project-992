@@ -25,7 +25,7 @@ void fragment() {
 	else if (kind == 3) { float per = mt.z, r = abs(mod(m.x, per) - per * .5); pm = mix(clamp((per * .25 - r) / f.x + .5, 0., 1.), .5, smoothstep(.4, 1., f.x / per)) * clamp(ed.y / f.y + .5, 0., 1.);
 		if (fract(mt.w * 3.) > .33) pm = max(pm, clamp((.3 - ed.y) / f.y + .5, 0., 1.) * clamp(ed.y / f.y + .5, 0., 1.)); bare = 1.; }
 	else if (kind == 7) { float per = mt.z, r = abs(mod(m.x + abs(m.y) + 0., per) - per * .5); pm = clamp((.15 - r) / length(f) + .5, 0., 1.) * box(ed, f); }
-	Road R = road_surface(UV, UV2, COLOR.b, pm, pc, bare, length(VERTEX), vec4(0.)); float porous = R.porous;
+	Road R = road_surface(UV, UV2, COLOR.b, pm, pc, bare, length(VERTEX)); float porous = R.porous;
 	if (kind == 4) { // reinstated trench or patch: newer, darker, finer, sealed and slightly sunken rim
 		float wob = (vnoise(wpos.xz * 9.) - .5) * .05, d = min(ed.x, ed.y) + wob; Scan S = scan(road_ah, road_nra, 0., wpos.xz / 2., .4);
 		vec3 c = albedo * mix(.42, .85, mt.z) * mix(vec3(1.), S.c, .8) * (.9 + .2 * vnoise(wpos.xz * .8)); float in_ = smoothstep(0., .02 + f.x, d);

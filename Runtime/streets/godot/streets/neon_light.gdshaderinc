@@ -14,10 +14,17 @@ vec3 p992_neon_ground(vec3 w, vec3 view, vec3 base, float rough, float wet) {
 	if (wet > 0.05) { vec3 far_ = p992_neon_from(w.xz + view.xz / max(-view.y, 0.12) * 2.2, q); c += far_ * wet * (0.05 + 0.75 * pow(1.0 - clamp(-view.y, 0.0, 1.0), 5.0)) * (1.0 - 0.5 * rough); }
 	return c;
 }
-// upright and curved things (cars): 2 reads. n = normal and view = direction on the map, coat = gloss
-vec3 p992_neon_body(vec3 w, vec3 n, vec3 view, vec3 base, float coat) {
+// Everything that is not ground reads the picture at its corners, not at its pixels: p992_neon_near() in vertex(), 2 reads a corner, none by day.
+// c = colour on a level white sheet there, d = where it comes from (x, z: -1..1) and how much more an upright face gets than a level one
+void p992_neon_near(vec3 w, out vec3 c, out vec3 d) {
+	c = vec3(0.0); d = vec3(0.0); if (p992_neon_at.w < 0.004) return;
+	vec2 q; c = p992_neon_from(w.xz, q); d = textureLod(p992_neon_map, q + vec2(0.5, 0.0), 0.0).rgb * vec3(2.0, 2.0, 8.0) - vec3(1.0, 1.0, 0.0);
+}
+// light on a matt surface with the normal n (on the map); no read
+vec3 p992_neon_matt(vec3 c, vec3 d, vec3 n) { return c * (max(n.y, 0.0) + d.z * max(dot(n.xz, d.xy) * 0.85 + 0.15 * length(d.xy), 0.0)); }
+// lacquer: the matt part under the coat and a streak of colour where the coat mirrors the side the light comes from. view = from the eye; no read
+vec3 p992_neon_body(vec3 c, vec3 d, vec3 n, vec3 view, vec3 base, float coat) {
 	if (p992_neon_at.w < 0.004) return vec3(0.0);
-	vec2 q; vec3 c = p992_neon_from(w.xz, q); vec3 d = textureLod(p992_neon_map, q + vec2(0.5, 0.0), 0.0).rgb; vec2 h = d.xy * 2.0 - 1.0; float side = d.z * 8.0;
-	vec3 r = reflect(view, n); float shine = pow(max(dot(normalize(r.xz + 1e-4), h) * sqrt(max(1.0 - r.y * r.y, 0.0)), 0.0), 6.0) * smoothstep(-0.05, 0.2, r.y) * smoothstep(0.95, 0.5, r.y);
-	return c * (base * (max(n.y, 0.0) + side * max(dot(n.xz, h) * 0.85 + 0.15 * length(h), 0.0)) + coat * shine * side * (0.05 + 0.6 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0)));
+	vec3 r = reflect(view, n); float shine = pow(max(dot(normalize(r.xz + 1e-4), d.xy) * sqrt(max(1.0 - r.y * r.y, 0.0)), 0.0), 6.0) * smoothstep(-0.05, 0.2, r.y) * smoothstep(0.95, 0.5, r.y);
+	return base * p992_neon_matt(c, d, n) + c * coat * shine * d.z * (0.05 + 0.6 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0));
 }

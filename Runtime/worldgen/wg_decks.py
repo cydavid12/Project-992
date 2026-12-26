@@ -3,15 +3,24 @@
 Every link used to build its own slab between its own two walls. Where two slabs overlap, one's wall stood across the other's lanes; where the lane count changes the edge jumped sideways and left a hole.
 """
 import math
+import os
+import sys
 
 import numpy as np
 import shapely
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, substring, unary_union
 from shapely.strtree import STRtree
 
+import wg_bridge
 import wg_common as C
+from wg_bridge import SLAB
 
+sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
+import lane_uv                                                             # noqa: E402  rt/streets
+
+LEVEL = .6                                 # a lane this close in height to the foot of a parapet lies on the same surface
 NEAR, SAME = 8.0, .9                       # metres to the side and in height within which two decks influence each other
 SLOT = 1.2                                 # half the width of a slot between two joined decks that is closed
 EDGE = .42                                 # width of a parapet
@@ -96,6 +105,7 @@ class Decks:
             o = [self._beside(k, i) for k in self.with_[i] if rank[k] < rank[i]]
             self.region[i] = L[i].poly.difference(unary_union(o).buffer(-.04)) if o else L[i].poly     # 4 cm on top of each other: both edges are chords of a curve
         self._fills(way)
+        self._ways(way)
         self._parapets()
 
     def _ground(self):
@@ -177,6 +187,15 @@ class Decks:
                 t[n] += f[n] * np.clip(self.g.H(xy[n]) - self.g.H(l.at(s[n])), -.6, .6)
         return t
 
+    def lowest(self, xy):
+        """Height of the lowest deck over each point (half a metre beside it counts), 1e9 where there is none."""
+        out, pt = np.full(len(xy), 1e9), shapely.points(xy)
+        for i in self.tree.query(shapely.MultiPoint(pt).buffer(.6)):
+            k = shapely.dwithin(self.L[i].poly, pt, .5)
+            if k.any():
+                out[k] = np.minimum(out[k], self.z(int(i), xy[k]))
+        return out
+
     def _level(self, k, way, r):
         """Does the set path inside area r run at the height of deck k?"""
         q = way[shapely.contains_xy(r.intersection(self.L[k].poly).buffer(2), way[:, 0], way[:, 1])]
@@ -234,9 +253,34 @@ class Decks:
                     self.fill.append((q, own))
         self.ftree = STRtree([f[0] for f in self.fill])
 
+    def _ways(self, way):
+        """Where cars drive: the set path and the middle of every lane, a point per metre, with the half width that has to stay free."""
+        P = [np.c_[way[:, :3], np.full(len(way), 1.3)]] if way is not None else []
+        for l in self.g.links:
+            if l.kind == "service":
+                continue
+            for a, b, p, rev in l.prof:
+                b = min(b, l.length)
+                if b - a < 1:
+                    continue
+                s = np.linspace(a, b, int(b - a) + 1)
+                z = np.interp(s, l.s, l.z)
+                P += [np.c_[l.at(s, np.full(len(s), -u if rev else u)), z, np.full(len(s), 1.15)] for u, w, d in p["lanes"]]
+        self.ways = np.concatenate(P) if P else np.zeros((0, 4))
+        self.waytree = cKDTree(self.ways[:, :2]) if len(self.ways) else None
+
+    def _free(self, c, z):
+        """True where a parapet may stand: not in a lane that lies at the same height, there the two surfaces are one."""
+        if self.waytree is None:
+            return np.ones(len(c), bool)
+        d, k = self.waytree.query(c, k=8, distance_upper_bound=1.3)
+        k = np.minimum(k, len(self.ways) - 1)
+        return ~((d < self.ways[k, 3]) & (np.abs(self.ways[k, 2] - z[:, None]) < LEVEL)).any(1)
+
     def _parapets(self):
         """Edges of the joined surface that need a parapet, as lines with the outside on the right."""
         g, L = self.g, self.L
+        self.rail_of = []                                                  # the same with the number of the deck
         self.rail = []                                                     # (points, normals, heights, depth below, height of the rail, distance along)
         for i, l in enumerate(L):
             st = np.unique(np.r_[l.s[::2], l.s[-1]])
@@ -294,7 +338,7 @@ class Decks:
                 z[n == a] = self.z(k, xy[n == a])
         return z
 
-    def _rail(self, i, c, h, own=None):
+    def _rail(self, i, c, h, own=None, free=False):
         g, l = self.g, self.L[i]
         c = np.asarray(c, float)[:, :2]
         keep = np.r_[True, np.hypot(*np.diff(c, axis=0).T) > .02]
@@ -313,8 +357,19 @@ class Decks:
             d = np.diff(np.r_[0, (~on).astype(int), 0])
             for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                 if b - a > 1 and (a, b) != (0, len(c)):
-                    self._rail(i, c[a:b], h, own)
+                    self._rail(i, c[a:b], h, own, free)
             if on.any():
+                return
+        if not free:
+            line = LineString(c)
+            at = np.linspace(0, line.length, int(line.length / .5) + 2)    # a lane may cross between two corners
+            q = shapely.get_coordinates(line.interpolate(at))
+            ok = self._free(q, self.fill_z(own, q) if own else self.z(i, q))
+            if not ok.all():
+                d = np.diff(np.r_[0, ok.astype(int), 0])
+                for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+                    if b - a > 1:
+                        self._rail(i, np.asarray(substring(line, at[a], at[b - 1]).coords), h, own, True)
                 return
         t = np.diff(c, axis=0)
         t /= np.hypot(*t.T)[:, None]
@@ -330,6 +385,7 @@ class Decks:
                 wall &= np.abs(s - s0) > 7
         a = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
         self.rail.append((c, m, z, np.where(wall, np.maximum(z - gr + .6, T), T), h, a, gr, wall))
+        self.rail_of.append((*self.rail[-1], i))
 
     # ------------------------------------------------------------ meshes
     def mesh(self, m, B, lod):
@@ -339,6 +395,10 @@ class Decks:
             self._top(m, int(i), mine, lod)
         for k in sorted(self.ftree.query(B)):
             self._plate(m, k, mine)
+        for i in sorted(self.tree.query(B)) if not lod else ():
+            wg_bridge.joints(self, m, int(i), self.pier_at.get(int(i), ()), mine)
+        wg_bridge.abutments(self, m, mine)
+        wg_bridge.lamp_feet(self.g, m, mine)
         P = PROFILE[min(lod, 1)]
         for c, n, z, bot, h, a, gr, wall in self.rail:
             mid = (c[1:] + c[:-1]) / 2
@@ -346,11 +406,18 @@ class Decks:
             if not own.any():
                 continue
             up = [(o, v * h if v > .5 else v) for o, v in P]
+            bot = np.where(wall, bot, SLAB)                                # beside a girder only the edge of the slab shows
+            seg = wall[1:] & wall[:-1]
             rows = [(o, z + v, v) for o, v in up] + [(EDGE, z - bot, 0)]
+            if not lod and h > .5:
+                wg_bridge.cuts(m, c, n, z, a, h, own, up, wall, gr)
             run = 0.0
             for (o0, za, v0), (o1, zb, v1) in zip(rows, rows[1:]):
                 A, D = np.c_[c + n * o0, za], np.c_[c + n * o1, zb]
-                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)[own]
+                q = np.stack([A[1:], A[:-1], D[:-1], D[1:]], 1)
+                if zb is rows[-1][1]:                                      # where a wall ends its face ends upright
+                    q[~seg, 2, 2], q[~seg, 3, 2] = (z - SLAB)[:-1][~seg], (z - SLAB)[1:][~seg]
+                q = q[own]
                 w = math.hypot(o1 - o0, v1 - v0) if zb is not rows[-1][1] else 0
                 g0, g1 = (np.full(len(c), v0), np.full(len(c), v1)) if w else (np.full(len(c), v0), -bot)
                 uv = np.stack([np.c_[a[1:], g0[1:]], np.c_[a[:-1], g0[:-1]], np.c_[a[:-1], g1[:-1]], np.c_[a[1:], g1[1:]]], 1)[own]
@@ -367,12 +434,15 @@ class Decks:
                 q = np.c_[c[e] + n[e] * v[:, :1], z[e] + v[:, 1]]
                 m.add("barrier", q, f if sg < 0 else f[:, ::-1], n=np.tile([*t, 0], (len(q), 1)), uv=v, col=PALE, uv2=(h, 0), c0=(0, float(z[e]), 0, 0))
 
-    def _top(self, m, i, mine, lod):
+    def _grid(self, i, lod):
+        """The top of deck i as it is drawn, tiles apart: stations, cells across, cells (n, 4, 2), which are whole, corner heights, direction, and the triangles of the cut ones [(cell, corners, faces, heights)]. Kept: paint is cut from the same triangles."""
+        lod = min(lod, 1)
+        if not hasattr(self, "_grids"):
+            self._grids = {}
+        if (i, lod) in self._grids:
+            return self._grids[i, lod]
         l = self.L[i]
         st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
-        c = l.at((st[:-1] + st[1:]) / 2)
-        if not mine(c).any() or self.region[i].is_empty:
-            return
         ul, ur = np.interp(st, l.s, l.ul), np.interp(st, l.s, l.ur)
         n = max(1, int(round(float(np.max(ur - ul)) / 4))) if not lod else 1
         U = ul[:, None] + (ur - ul)[:, None] * np.linspace(0, 1, n + 1)
@@ -380,9 +450,6 @@ class Decks:
         for e, sg in ((0, -1), (-1, 1)):                                      # 16 cm into the next piece: where the road bends at a joint a hairline would stay open
             X[e] += sg * .16 * l.t[e]
         Q = np.stack([X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]], 2).reshape(-1, 4, 2)
-        S = np.stack([np.repeat(st[:-1], n), np.repeat(st[1:], n)], 1)
-        own = np.repeat(mine(c), n)
-        Q, S, W = Q[own], S[own], np.stack([U[:-1, :-1], U[:-1, 1:], U[1:, 1:], U[1:, :-1]], 2).reshape(-1, 4)[own]
         g = shapely.polygons(np.concatenate([Q, Q[:, :1]], 1))
         area = lambda a, b, c: (Q[:, b, 0] - Q[:, a, 0]) * (Q[:, c, 1] - Q[:, a, 1]) - (Q[:, c, 0] - Q[:, a, 0]) * (Q[:, b, 1] - Q[:, a, 1])
         sound = (area(0, 1, 2) > 0) & (area(0, 2, 3) > 0)                    # in the inside of a tight bend a cell can fold over
@@ -392,25 +459,47 @@ class Decks:
             shapely.prepare(r)
             whole &= shapely.contains(r, g)
         d = l.at((st[:-1] + st[1:]) / 2 + .5) - l.at((st[:-1] + st[1:]) / 2 - .5)
-        d = np.repeat(d / np.maximum(np.hypot(*d.T), 1e-9)[:, None], n, 0)[own]
-        d2 = np.c_[d[:, 0], -d[:, 1]]
+        d = np.repeat(d / np.maximum(np.hypot(*d.T), 1e-9)[:, None], n, 0)
         z = self.z(i, Q.reshape(-1, 2)).reshape(-1, 4)
-        uv = np.stack([W, np.stack([S[:, 0], S[:, 0], S[:, 1], S[:, 1]], 1)], 2)
-        if whole.any():
-            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[whole], uv=uv[whole], uv2=d2[whole])
         from wg_ground import ear
+        cut = []
         for k in np.nonzero(~whole)[0]:
             for q in polygons(shapely.intersection(g[k] if sound[k] else g[k].convex_hull, self.region[i])):
                 v, f = ear(q)
                 if len(f):
-                    m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=v, uv2=d2[k])
-        zc, T = np.interp(st, l.s, l.z), np.interp(st, l.s, l.depth)
-        A, D = np.c_[l.at(st, ul - EDGE), zc - T], np.c_[l.at(st, ur + EDGE), zc - T]
-        o = mine(c)
-        w = (ur - ul + 2 * EDGE)
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(A[1:] - A[:-1])[:, 1], (A[1:] - A[:-1])[:, 0]]).sum(1) < 0
-        o &= ((D[:-1] - A[:-1])[:, :2] * np.c_[-(D[1:] - D[:-1])[:, 1], (D[1:] - D[:-1])[:, 0]]).sum(1) < 0
-        m.quads("concrete", np.stack([A[1:], D[1:], D[:-1], A[:-1]], 1)[o], uv=np.stack([np.c_[st[1:], 0 * w[1:]], np.c_[st[1:], w[1:]], np.c_[st[:-1], w[:-1]], np.c_[st[:-1], 0 * w[1:]]], 1)[o])
+                    cut.append((k, v, f, self.z(i, v)))
+        self._grids[i, lod] = st, n, Q, whole, z, np.c_[d[:, 0], -d[:, 1]], cut
+        return self._grids[i, lod]
+
+    def _tris(self, i, lod):
+        """Triangles of the top of deck i, (n, 3, xyz), and a tree of them."""
+        lod = min(lod, 1)
+        if not hasattr(self, "_soup"):
+            self._soup = {}
+        if (i, lod) not in self._soup:
+            _, _, Q, whole, z, _, cut = self._grid(i, lod)
+            q = np.concatenate([Q, z[..., None]], 2)[whole]
+            t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]], *[np.c_[v, h][f] for _, v, f, h in cut]])
+            t = t[(t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0]) > 1e-5]
+            self._soup[i, lod] = t, STRtree(shapely.polygons(t[..., :2]))
+        return self._soup[i, lod]
+
+    def _top(self, m, i, mine, lod):
+        l = self.L[i]
+        if self.region[i].is_empty:
+            return
+        st, n, Q, whole, z, d2, cut = self._grid(i, lod)
+        own = np.repeat(mine(l.at((st[:-1] + st[1:]) / 2)), n)
+        k = whole & own
+        if k.any():
+            uv, w = lane_uv.on_link(self.g, l, Q[k])
+            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[k], uv=uv, uv2=d2[k][:, None] * (1 + w[..., None]))
+        for k, v, f, h in cut:
+            if own[k]:
+                uv, w = lane_uv.on_link(self.g, l, v[None])
+                m.add("road_concrete", np.c_[v, h], f, uv=uv[0], uv2=d2[k] * (1 + w[0][:, None]))
+        if own.any():
+            wg_bridge.under(self, m, i, mine, lod)
 
     def _plate(self, m, k, mine):
         from wg_ground import ear, lattice
@@ -429,8 +518,8 @@ class Decks:
                 if len(f):
                     z = self.fill_z(own, v)
                     h = l.heading(float(self._along(i, v[:1])[0]))
-                    m.add("road_concrete", np.c_[v, z - .003], f, uv=v, uv2=(h[0], -h[1]))
-                    m.add("concrete", np.c_[v, z - .7], f[:, ::-1], uv=v)
+                    m.add("road_concrete", np.c_[v, z - .003], f, uv=lane_uv.on_link(self.g, l, v[None])[0][0], uv2=(h[0], -h[1]))
+                    m.add("concrete", np.c_[v, z - SLAB], f[:, ::-1], uv=v)
 
     def paint(self, m, p, col, l):
         """Paint of link l, on its own part of the surface."""
@@ -438,7 +527,62 @@ class Decks:
         if not hasattr(self, "_no"):
             self._no = {id(l): i for i, l in enumerate(self.L)}
         i = self._no[id(l)]
-        for q in polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3):
-            v, f = ear(q)
+        T, tree = self._tris(i, getattr(self.g, "mark_lod", 0))
+        Q = polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3)
+        for q in list(Q):                                                    # long lines in pieces of 4 m, or their triangles run lengthways through the hump
+            a = self._along(i, shapely.get_coordinates(q))
+            if np.ptp(a) > 5:
+                e = np.r_[np.arange(a.min(), a.max() - 2, 4.0), a.max()]
+                e[0], e[-1] = max(0, e[0] - .1), min(l.length, e[-1] + .1)
+                n = [r for x in zip(e, e[1:]) for r in polygons(q.intersection(l.strip(-40, 40, *x)), 1e-5)]
+                if sum(r.area for r in n) > .995 * q.area:
+                    Q.remove(q)
+                    Q += n
+        for q in Q:
+            v, f, z = self._laid(q, T, tree)
             if len(f):
-                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=v, col=(*col, 1))
+                uv, w = lane_uv.on_link(self.g, l, v[None])
+                m.add("paint", np.c_[v, z + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=uv[0], uv2=np.c_[1 + w[0], 0 * w[0]], col=(*col, 1))
+
+    FLAT = .002                                                              # a line that leaves the deck's triangles by less than this keeps its few triangles
+
+    def _laid(self, q, T, tree):
+        """Polygon q laid on the triangles T that the deck is drawn with: corners, faces, heights. Heights worked out at the corners of the paint alone sank it up to 7 cm into the deck or left it hanging, because the deck is
+        flat between corners of its own."""
+        from wg_ground import ear
+        k = tree.query(q, predicate="intersects")
+        w = shapely.intersection(shapely.polygons(T[k][..., :2]), q) if len(k) else np.zeros(0, object)
+        P = [(e, t) for t, g in zip(k, w) for e in polygons(g, 1e-6)]
+        if not P:
+            return np.zeros((0, 2)), np.zeros((0, 3), int), np.zeros(0)
+        on = lambda t, c: t[0, 2] + ((c - t[0, :2]) @ np.linalg.solve(t[1:, :2] - t[0, :2], t[1:, 2] - t[0, 2]))
+        c = [np.asarray(e.exterior.coords)[:-1, :2] for e, _ in P]
+        h = [on(T[t], x) for x, (_, t) in zip(c, P)]
+        v, f = ear(q)
+        if len(f):
+            C2, H2 = np.concatenate(c), np.concatenate(h)                    # the surface under the outline and at every edge of the deck's triangles that the paint crosses
+            near = cKDTree(C2).query(v)
+            if near[0].max() < 2e-3:
+                z = H2[near[1]]
+                t = v[f]
+                a = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0])
+                e = lambda i, j: ((t[:, i, 0] - C2[:, None, 0]) * (t[:, j, 1] - C2[:, None, 1]) - (t[:, i, 1] - C2[:, None, 1]) * (t[:, j, 0] - C2[:, None, 0])) / a
+                b = np.stack([e(1, 2), e(2, 0), e(0, 1)], 2)
+                j = b.min(2).argmax(1)                                       # the paint's triangle over each of these points
+                if np.abs((b[np.arange(len(C2)), j] * z[f][j]).sum(1) - H2).max() < self.FLAT:
+                    x = np.r_[(t + np.roll(t, 1, 1)).reshape(-1, 2) / 2, t.mean(1)]      # and inside: a triangle between far corners of the outline can leave the deck though the outline fits
+                    y = np.r_[(z[f] + np.roll(z[f], 1, 1)).ravel() / 2, z[f].mean(1)]
+                    d = T[k]
+                    e = lambda i, j: (d[None, :, i, 0] - x[:, None, 0]) * (d[None, :, j, 1] - x[:, None, 1]) - (d[None, :, i, 1] - x[:, None, 1]) * (d[None, :, j, 0] - x[:, None, 0])
+                    b = np.stack([e(1, 2), e(2, 0), e(0, 1)], 2)
+                    b = b / b.sum(2, keepdims=True)
+                    j = b.min(2).argmax(1)
+                    if np.abs((b[np.arange(len(x)), j] * d[j, :, 2]).sum(1) - y).max() < self.FLAT:
+                        return v, f, z
+        V, F, Z, n = [], [], [], 0
+        for e, t in P:
+            v, f = ear(e)
+            if len(f):
+                V.append(v), F.append(f + n), Z.append(on(T[t], v))
+                n += len(v)
+        return (np.concatenate(V), np.concatenate(F), np.concatenate(Z)) if V else (np.zeros((0, 2)), np.zeros((0, 3), int), np.zeros(0))
