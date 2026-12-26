@@ -645,3 +645,10 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - City build runs as `/tmp/x/build4.sh` (no plants step: speed's shader change made all 23 bakes count as old although only wind in motion changed; the bake sets wind to 0). **On the Mac the plants will be baked again once** (about 8 s each there).
 - Mac must check: night, dusk, rain profiles, brake pool, neon jumps, stripes on paint; far towers handing over to near tiles; midday haze at km 6 too thin.
 - Running: plants, porsche, traffic, memory, lap, cars. Free places are kept empty until the city is built.
+- Freed 5 GB: removed the downloaded character set `scratchpad/rb/raw` (free set, `rb/get.sh` fetches it again; job `people` will need it) and the bridge bench cache.
+
+### 26 Dec 2026, 05:45 UTC
+- Merged **fin/porsche** (d061c51) with two changes at the merge: clear coat back to .36 (at .85 hardly better by day and the ragged reflection borders show more) and `no_ssr` off by default (no cure, never seen on Metal; try with `--no-ssr-on-car`). Combined: run.gd 208, habits ALL PASS. Car files packed again here; on the Mac: `python3 Runtime/vehicle/export/pack.py cache/rtvehicle/final cache/runtime/vehicle`, then `Runtime/vehicle/install.sh`.
+- **Open on the Porsche:** ragged reflection borders on the haunches and lid corners (cause unknown; first see on the Mac whether they show there), wing carbon reads as plain dark metal, drops flat close up.
+- `plug_in.sh` cut off by a time limit leaves classes unknown ("Could not resolve class"): run `godot --headless --path Runtime/app --import` once more.
+- Running: plants, traffic, memory, lap, cars, and the city build.
