@@ -672,3 +672,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Night workers (brief: `scratchpad/night_brief.txt`): wynwood, collins, grime, pavement, people, clouds, stutter, shops; cars still runs. Each hands in READY on its own branch.
 - Mac: round 4 ordered, with step 7: keep looking for newer rounds until 09:00 local. **Plan: Round 5 (FINAL for the morning) at about 09:00 to 10:00 UTC (4 to 5 am local) with everything merged by then.** The build on the Mac takes 60 to 80 minutes.
 - Open faults from lap: Porsche stands for good at km 4.53; parked SUV in the Porsche at km 10.77 (bay on the wrong road); cars queueing behind hide the Porsche (followers should stop 6 m back); eye at the parapet km 26.62; Porsche under the Brickell deck km 13.94 (check in the real city). Traffic: sedan and SUV exhausts stick out; default traffic often enters the camera's space.
+
+### 26 Dec 2026, 06:28 UTC
+- **`tests/lap.gd`: 4 of 4 parts good** (night, rain, day, dusk; whole lap, stand-in ground and cars) after two repairs: followers leave 4.2 m more behind the Porsche, where the camera stands (`VIEW` in traffic_sim.gd); `Runtime/director/bays.py` drops 537 of 37,050 parking bays that would be drawn elsewhere than they are, or in a lane (km 10.78). The road graph must be made again for it: build.sh does it.
+- lap.gd needs `cache/director/miami.*` in the worktree (hard links from wt/traffic) and `plug_in.sh`.
