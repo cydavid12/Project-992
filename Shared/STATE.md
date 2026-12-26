@@ -710,3 +710,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 08:50 UTC
 - Merged **fin/clouds** (4c84f35). Reads per ray: clear days 7 to 23 % more, rain and storm 30 to 39 % less. The worker goes on: near undersides are flat plates, at night too bright; READY by 09:40.
+
+### 26 Dec 2026, 08:55 UTC
+- Merged **fin/people** (bdffe9c): 41 Rocketbox avatars (MIT) with recorded motion, 16 outfits each, dogs, umbrellas; crowd rows keep their order (smear). Combined run 227, all_scripts 158; crowd.gd 8 in its worktree. Mac: `Runtime/cast/install.sh miami` downloads 3.1 GB once.
