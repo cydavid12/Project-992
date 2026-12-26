@@ -15,7 +15,7 @@ func _initialize() -> void:
 	var log: String = out[0] if out.size() else ""; var errors := 0
 	for l in log.split("\n"):
 		if l.begins_with("WEATHER"): print(l)
-		elif ["SCRIPT ERROR", "SHADER ERROR", "Parse Error", "P992 ERROR", "Program crashed"].any(func(e: String) -> bool: return e in l): errors += 1; print("  ", l)
+		elif ["SCRIPT ERROR", "SHADER ERROR", "Parse Error", "P992 ERROR", "Program crashed"].any(func(e: String) -> bool: return e in l): errors += 1; if errors < 6: print("  ", l)
 	if errors > 0 and code == 0: code = 1
 	if not "WEATHER END" in log: print(log.right(1500)); code = 2
 	quit(code)
