@@ -61,11 +61,11 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - *Login item:* the first start switched it on (status 1.0, from 3.0 "not found" before). It is now off again (status 0.0). Nothing else was installed or left running.
 - **Cleanup:** no worker, app or caffeinate process left running. Round-2 `profile_1/aborted/` holds the single picture from the crashed profile run.
 
-## Round 3 (merged origin/main at 508d3e5; UNFINISHED, stopped by a usage limit during step 2)
+## Round 3 (merged origin/main at 508d3e5)
 - **Merge**: no conflicts. Only the generated `Runtime/worldgen/seen_miami.json` blocked it and was reverted. The two `miami.json` path files and `replace_miami.json` did not block and were not reverted first, although the orders list them; the city build wrote the path file again.
 - **City** (`P992_MATS=1 build.sh miami all`): 640 tiles; 0 left in lanes, 0 left on the path. Check faults: houses overlap 3, steep road 5, road ends 24, hole or double ground 2, low deck 8, gap in a parapet 1, object on the road 3.
-- **plug_in** 0 parts missing; **tests/run.gd** 148 checks, 0 failed (both before the plants were baked again).
-- **Nature, first run FAILED** at `bake` (600 s limit, first plant). It hung again with the display awake, and ran at about 8 s per plant once Godot got `--always-on-top`. Likely cause: macOS stops drawing a covered window. Round 2's `opuntia` failure looks the same. The city was built before this bake.
+- **plug_in** 0 parts missing; **tests/run.gd** 148 checks, 0 failed (again after the plants were baked again).
+- **Nature, first run FAILED** at `bake` (600 s limit, first plant). It hung again with the display awake, and ran at about 8 s per plant once Godot got `--always-on-top`. Likely cause: macOS stops drawing a covered window. Round 2's `opuntia` failure looks the same. The full re-run then finished: `complete: 32 species`; the city itself was built before this bake.
 - **Repair**: `Runtime/places/miami/shaders/mural.gdshader` called `wall_colour` without the new `edge` argument (SHADER ERROR in the pack). Now passes `vec3(1e4)`, as `facade.gdshader` does. Not yet seen in a picture.
 - **My own mistake**: the exit codes in `cache/log/r3_status.txt` are wrong (always 0); the results above come from the logs themselves.
-- **Not done**: step 3 (speed), step 4 (drive), step 5 (pictures). The Mac was on battery throughout; speed and the worker need the charger.
+- **Waiting**: steps 3 to 5 need the charger; the Mac was still on battery at 03:05 UTC on 26 December. The speed runs start by themselves when it is connected.
