@@ -18,7 +18,9 @@ A clear hour with midday heaps still costs 21 % more reads than the empty sky be
 Driving at 16 m/s, 14 engine frames, `low`, 640 x 360: 0.000 % of the sky's pixels jump and return, largest step 3 of 255. A change of maps is probably not among them.
 **Pictures** (`Handoff/renders/clouds`): `km6_before_after.jpg`, `km6_night_after.jpg`: engine on the processor, far city, plain water; made before the last small change (more heaps in clear hours). `desk_towers_lowsun.jpg`: the shader code run as C++, **not** the engine. New tools: `cloud_desk.py`, `sky_sheet.gd`, `sky_yard.sh`.
 
-**Not checked.** Mac time and Metal; the real city and road under these skies; cloud shade passing over streets; dusk after sunset in the engine; thunderheads in the engine at full size.
+`desk_undersides_night_rain.jpg`: second hand-in, shader code as C++; the engine pictures show the FIRST hand-in (no drawing slot came free in 50 minutes).
+
+**Not checked.** The second hand-in drawn by the engine (its shaders compile there); Mac time and Metal; the real city and road under these skies; cloud shade passing over streets; dusk after sunset in the engine; thunderheads in the engine at full size.
 **Still fake.** Undersides of large near clouds are still softer than in a photograph. By day towers 2 km away still stand rather clear. No rain curtains under thunderheads; in the heaviest rain the sky stays an even grey. High cloud keeps its shape. Small near puffs are cotton-like. More cumulus means more minutes with the road in shade.
 **Files of others.** `sky.gdshader`: `night_blue` weaker and greyer, haze in front of clouds (job night); `light_rig.gd` one exposure line for rain (job look); `app/tests/night.gd` one line with the same numbers.
 **Off.** Day character: `day_look()` in `app_rig.gd`, return {}. Old air: remove `dry` of Miami in `places.json`. Thunderheads: `look.towers = 0`. All: revert the merge.
