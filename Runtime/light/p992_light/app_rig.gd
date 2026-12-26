@@ -198,6 +198,8 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 	_new_posts.clear()
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
+	var up := get_parent(); var tiles_: Variant = up.get("tiles") if up else null; var sea: Variant = up.get("ocean") if up else null
+	probes.later = dt > 0.0 and (tiles_ is Object and not (tiles_.get("_entry") as Dictionary if tiles_.get("_entry") is Dictionary else {}).is_empty() or sea is Object and sea.get("_mtaken") == true)
 	probes.update(car, way, dt)
 	_poll -= 1
 	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
