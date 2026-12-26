@@ -14,7 +14,7 @@ CH = ["", "head", "drl", "tail", "brake", "turn_l", "turn_r", "reverse", "interi
 POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.05, sign=.15, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
 MODE = dict(Paint=1, Accent=2, Trim=3, Livery=4, LiveryBox=5, Plate=6, Led=7, Rim=8, Helmet=9, Check=10, Cargo=11, LampRed=12, LampDark=13, Tyre=14, LampBowl=13)
 LEVEL = [dict(err=.0012, nw=.03, small=.005), dict(err=.003, nw=.05, small=.014), dict(err=.010, nw=.08, small=.05), dict(err=.032, nw=.12, small=.15)]       # about half a pixel at 2560 wide where the level begins
-BUDGET = {"car": (27000, 11000, 4200, 1100), "super": (27000, 11000, 4200, 1100), "rare": (40000, 18000, 7000, 1800), "large": (44000, 16000, 5200, 1400), "bike": (22000, 7500, 2400, 600)}
+BUDGET = {"car": (27000, 11000, 4200, 1100), "super": (27000, 11000, 4200, 1100), "rare": (56000, 26000, 9000, 1900), "odd": (34000, 15000, 5500, 1400), "large": (44000, 16000, 5200, 1400), "bike": (22000, 7500, 2400, 600)}
 STEPS = [[(1, 200), (1.3, 200), (1.7, 200), (1.7, 8), (2.2, 8), (3, 8), (3, 1.4)], [(1, 60), (1.3, 60), (1.3, 8), (1.7, 8), (1.7, 1.4), (2.2, 1.4), (2.2, .3), (3, .3), (4.2, .3)], [(1, 1.4), (1, .3), (1.4, .3), (2, .3), (3, .3), (4.2, .3), (6, .3)]]      # (times err, how finely normals are told apart; below .5 a point keeps one, the mean)
 REACH = (12., 32., 85., 0.)
 PART = dict(body=0, front=1, rear=2, driver=3, guest=4, option=5)
@@ -58,9 +58,11 @@ def turned(V, F, whole):
     return ((b > a * 1.6) & (b > (.05 if whole else .02) * n) & (n > .002))[c]
 
 
-def groups(pal, open_=False, tyres=False):
+def groups(pal, rare_=False):
     """0 paint and glass, 1 the rest, 2 what sits behind glass, turns or lies under the car. The painted skin mirrors its surroundings: a wrong normal there shows as a crumpled panel."""
-    skin = [n[2:] in ("Paint", "Paint2", "Accent", "Livery", "LiveryBox", "Glass", "GlassTint", "GlassDeep", "GlassDark", "Plate") for n in pal]; low = [n in INSIDE and not open_ or n[2:] == "Tyre" and not tyres or n[2:] in ("Disc", "Rubber", "Under", "Underbody", "Grille", "Caliper", "Seat") for n in pal]
+    skin = [n[2:] in ("Paint", "Paint2", "Accent", "Livery", "LiveryBox", "Glass", "GlassTint", "GlassDeep", "GlassDark", "Plate") for n in pal]; low = [n in INSIDE or n[2:] in ("Tyre", "Disc", "Rubber", "Under", "Underbody", "Grille", "Caliper", "Seat") for n in pal]
+    if rare_:                                                   # their rims hold a third of all triangles and pay alone; black panels, tyres, cabin and people keep their shape
+        low = [n[2:] in ("Rim", "RimDark", "Disc", "DiscCarbon", "Exhaust", "ExhaustInner") for n in pal]
     return np.where(skin, 0, np.where(low, 2, 1))
 
 
@@ -82,9 +84,9 @@ def far_lamps(r, whole, idx):
             t = q[q[:, 0] * sg > .30]
             if not len(t):
                 continue
-            x0, x1 = t[:, 0].min(), t[:, 0].max(); z = float(np.median(t[:, 2])); h = min(max(np.ptp(t[:, 2]) / 2, .025), .065); e = (t[:, 1].min() if y < 0 else t[:, 1].max()) + .012 * y
-            c = np.array([[x0, e, z - h], [x1, e, z - h], [x1, e, z + h], [x0, e, z + h]], P.dtype); f = np.array([[0, 1, 2], [0, 2, 3]] if y < 0 else [[0, 2, 1], [0, 3, 2]], I.dtype) + len(P)
-            P, N, I, M = np.concatenate([P, c]), np.concatenate([N, np.tile([0., y, 0.], (4, 1)).astype(N.dtype)]), np.concatenate([I, f]), np.concatenate([M, np.full(4, idx[out], M.dtype)])
+            z = float(np.median(t[:, 2])); h = min(max(np.ptp(t[:, 2]) / 2, .025), .065); x = np.linspace(t[:, 0].min(), t[:, 0].max(), 4); at = [t[np.abs(t[:, 0] - a) < .05] for a in x]; e = [(b if len(b) else t)[:, 1] for b in at]; e = [(b.min() if y < 0 else b.max()) + .012 * y for b in e]      # three pieces that follow the corner
+            c = np.array([[a, b, z + d] for a, b in zip(x, e) for d in (-h, h)], P.dtype); f = np.array([[2 * i + a for a in q_] for i in range(3) for q_ in ((0, 2, 3), (0, 3, 1))], I.dtype); f = (f if y < 0 else f[:, ::-1]) + len(P)
+            P, N, I, M = np.concatenate([P, c]), np.concatenate([N, np.tile([0., y, 0.], (8, 1)).astype(N.dtype)]), np.concatenate([I, f]), np.concatenate([M, np.full(8, idx[out], M.dtype)])
     return P, N, I, M
 
 
@@ -214,8 +216,8 @@ def make(kind):
             for step, k in enumerate((8, 24, 120)):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
-    open_ = kind in rare.OPEN; group = groups(pal, open_, kind in rare.KINDS); inside = np.array([n in INSIDE and not open_ for n in pal]); people = np.array([n in PEOPLE for n in pal]); opt = np.array([":Opt" in n for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
-    bud = BUDGET["rare" if kind in rare.KINDS else sheet["group"]]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
+    open_ = kind in rare.OPEN; group = groups(pal, kind in rare.KINDS); inside = np.array([n in INSIDE and not open_ for n in pal]); people = np.array([n in PEOPLE for n in pal]); opt = np.array([":Opt" in n for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
+    bud = BUDGET[sheet["group"] if kind not in rare.KINDS else "rare" if kind in SUPER else "odd"]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
     for lod, L in enumerate(LEVEL):
         for k, hard in STEPS[min(lod, 2)]:                       # more tolerance and fewer hard edges until the budget holds
             R = {}
