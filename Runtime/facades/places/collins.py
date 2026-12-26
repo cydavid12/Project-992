@@ -6,6 +6,7 @@ import numpy as np
 from fx.coast import coast
 from fx.mesh import lin, Mesh
 from fx.parts import dark
+from fx.neon import lights
 from . import tower as T, downtown as D
 
 STREETS = ("41st Street", "Indian Creek Drive", "Collins Avenue")
@@ -124,7 +125,7 @@ def auto(B, street_of, taken):
         st = min(d, key=d.get); q, ok = share(b)
         if d[st] > 55 or not ok: continue
         C.append((st, b, q, d[st]))
-    C.sort(key=lambda t: (STREETS.index(t[0]), t[1]["footprint"][0][0] if t[0] == "41st Street" else -t[1]["footprint"][0][1], t[1]["id"])); names, flats = list(HOTELS), list(FLATS); shops = {"41st Street": Tenants("forty-first", TRADES), "Indian Creek Drive": Tenants("creek", BEACH), "Collins Avenue": Tenants("collins", BEACH + TRADES[:12])}; last = []
+    C.sort(key=lambda t: (STREETS.index(t[0]), t[1]["footprint"][0][0] if t[0] == "41st Street" else -t[1]["footprint"][0][1], t[1]["id"])); names, flats = list(HOTELS), list(FLATS); shops = {"41st Street": Tenants("forty-first", TRADES), "Indian Creek Drive": Tenants("creek", BEACH), "Collins Avenue": Tenants("collins", BEACH + TRADES[:12])}; last = []; lit = []
     for st, b, q, dist in C:
         fp = np.array(b["footprint"], float); H = b["top"] - b["base"]; e = np.roll(fp, -1, 0) - fp; W = float(np.hypot(*e.T).max()); area = abs(float(np.sum(fp[:, 0] * np.roll(fp[:, 1], -1) - np.roll(fp[:, 0], -1) * fp[:, 1]))) / 2; up = parts.get(b["id"], [])
         if H < 2.9 or area < 45: continue
@@ -133,6 +134,10 @@ def auto(B, street_of, taken):
             if all(key[0] != q_[0] for q_ in last[-2:]) and (not last or key[1:] != last[-1][1:] and (key[1] != last[-1][1] or t > 12)) or t == 23: break
             for k, L in (("name", names), ("name", flats)):
                 if s.get(k) and (s[k] in HOTELS) == (L is names): L.append(s[k])
+        if s.get("name") and s["base"] != "shops":      # hotels and motels carry tubes and a wash, no two neighbours alike; the tall flats between them stay quiet
+            lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); T_ = lit[-1]
+            if s["name"] in HOTELS: s.update(lights=T_, neon=T_["sign"]); s.update(flood=T_["flood"], flood_power=T_["power"] * 0.7, flood_step=s["bay"] * 2) if T_["mode"] in ("both", "wash") else None
+            elif T_["mode"] != "dark": s.update(lights=T_, neon=T_["sign"], lit_name=True)
         last.append(key); s["absorbed"] = [i for i in B if i.startswith(b["id"] + "#")]; s["seen"] = q; s["upper"] = [{**u, "seen": share(u)[0]} for u in up]; out[b["id"]] = s
     return out
 

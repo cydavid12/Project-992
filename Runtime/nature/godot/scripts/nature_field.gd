@@ -151,7 +151,7 @@ func _far() -> void:
 			if sets.has(k + "|card"): sets[k + "|card"].visible = false
 			continue
 		var g := _node(k + "|card"); _fill(g, all[k]); var L := _limits(k); var w: float = L[3] * 1.6 + 12.; var h: float = L[4] * 1.6 + 12.
-		g.custom_aabb = AABB(box[k][0] - Vector3(w, 1., w), box[k][1] - box[k][0] + Vector3(2. * w, h + 2., 2. * w)); g.visible = true
+		g.custom_aabb = AABB(box[k][0] - Vector3(w, 1., w), box[k][1] - box[k][0] + Vector3(2. * w, h + 2., 2. * w)); _on(g)
 func _fade(now: float) -> void: for k: String in sets: if k.ends_with("|card"): sets[k].set_instance_shader_parameter("field_now", now)
 static func _box(b: PackedFloat32Array, w: float, h: float) -> AABB:
 	var lo := Vector3.INF; var hi := -Vector3.INF; for i in range(0, b.size(), 16): var q := Vector3(b[i + 3], b[i + 7], b[i + 11]); lo = lo.min(q); hi = hi.max(q)
@@ -192,9 +192,13 @@ func _node(k: String) -> MultiMeshInstance3D:
 		if _split and f[2].begins_with("0"): g.layers = EYE
 	if not k.begins_with("under"): g.set_instance_shader_parameter("field_q", _q)
 	if f.size() > 2 and f[2] in ["a", "c"]: g.layers = SUN_ONLY      # behind the camera or more than 42 m ahead: no lamp whose shadow is drawn stands there, yet each lamp drew them again
-	add_child(g); sets[k] = g; return g
+	add_child(g); RenderingServer.instance_teleport(g.get_instance()); sets[k] = g; return g
+## The engine hears nothing of the place of a hidden node. Shown, it seems to have come in this one picture from where it was made (the origin of the world, a kilometre away): the motion blur and the upscaler tore every plant
+## of the set across the picture once, a flash (FLASH.md, 8). instance_teleport says: it was here before.
+func _on(g: MultiMeshInstance3D) -> void:
+	if not g.visible: g.visible = true; RenderingServer.instance_teleport(g.get_instance())
 func _show(k: String, ids: PackedInt64Array) -> void:
-	var g := _node(k); g.visible = true; if _what.get(k) == ids: return
+	var g := _node(k); _on(g); if _what.get(k) == ids: return
 	_what[k] = ids; var b := PackedFloat32Array()
 	for id in ids: var i := (id & 0xffff) * 16; b.append_array(_by[id >> 16].slice(i, i + 16))
 	if k.begins_with("under"):
