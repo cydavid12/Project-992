@@ -30,6 +30,10 @@ def beach():
     return _B
 
 
+def faces(city, h, w):
+    beach().faces(city, h, w)
+
+
 def finish(city, h):
     beach().finish(city, h)
 

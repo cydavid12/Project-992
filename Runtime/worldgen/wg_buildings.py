@@ -390,7 +390,7 @@ class City:
                         w.shop = len(c) > 0
                         w.sname = self.com[c[0]][0] if len(c) else None
             if h.st.get("faces"):                                     # a place may know better which sides face its streets
-                h.st["faces"](self, h, w)
+                own(self.D["slug"]).faces(self, h, w)
             out.append(w)
         return out
 

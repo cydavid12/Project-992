@@ -39,4 +39,8 @@ s = M._ocean({b["id"]: b for b in L}, street, [], random, zlib, np)
 ok(set(s) == {"aaaaaaaa-1", "bbbbbbbb-1"}, "no hotel stands on a roof, high flush towers stay the city's")
 ok(s["aaaaaaaa-1"]["storeys"] >= 4 and s["aaaaaaaa-1"]["absorbed"] == ["aaaaaaaa-1#1"], "flush upper floors belong to the front")
 ok(s["bbbbbbbb-1"]["storeys"] == 2 and not s["bbbbbbbb-1"]["absorbed"], "a tower that stands back is kept behind the front")
+import pickle
+try: pickle.dumps(city.houses); good = callable(own.faces)
+except Exception as e: good = False; print(e)
+ok(good, "the houses can be kept in the city's cache (no functions in their styles)")
 print("%d failed" % len(bad)); sys.exit(bool(bad))
