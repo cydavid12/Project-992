@@ -1,5 +1,5 @@
 # speed: hand-in (branch fin/speed)
-READY 9468d36 (needs a fresh `Runtime/worldgen/build.sh` with `P992_MATS=1`; an old pack keeps working as it was)
+READY bfb5d3d (needs a fresh `Runtime/worldgen/build.sh` with `P992_MATS=1`; an old pack keeps working as it was)
 
 **Changed** (table, counts and proposals: `Runtime/worldgen/CHEAP.md`)
 - Houses in cells of 64 m with a near and a far form; plain shadow bodies (item 1 of `worldgen/NEXT.md`). Street of 394 test houses: picture 1.00 M to 0.31 M triangles, shadows 2.62 M to 0.21 M; from above 1.50 M to 0.31 M and 4.05 M to 0.13 M. Draw calls of the picture rise (74 to 172), of the shadows fall (109 to 63).
@@ -13,6 +13,7 @@ READY 9468d36 (needs a fresh `Runtime/worldgen/build.sh` with `P992_MATS=1`; an 
 - App: `P992 tests: 151 checks, 0 failed`.
 - `Runtime/worldgen/tools/bench_tile.py x --test`: `10296 rays, 0 faults`, no light through a house, no body in front of its wall.
 - Same camera before and after: mean difference 1.1 (noon street), 1.5 (low sun), 2.0 (wall from near) of 255; pictures in `Handoff/renders/speed`. Bright squares are test signs, not the city's.
+- Night street before and after looked at: no difference seen. Glass at low sun is calmer after a repair, but not the same as before.
 
 **Not checked:** any time (no Mac; the software renderer proves nothing); the real Miami build (not here yet), so `wg_check.py` on it and houses with special forms; mural only compiled; memory of house meshes grew by a third in the test (243 to 318 MB for 36 tiles), Mac must look.
 **The Mac must measure:** profile of ocean-day, ocean-night and brickell again after a fresh pack: opaque, pre-pass, shadows; look for light at wall feet at low sun, and for steps at about 45 m and 170 m while driving.
