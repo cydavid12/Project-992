@@ -5,7 +5,7 @@ func _init() -> void: _run.call_deferred()
 func _is(ok: bool, what: String) -> void:
 	print("ok    " if ok else "FAIL  ", what); if not ok: bad += 1
 func _run() -> void:
-	Nature.globals(); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.fov = 54.; root.size = Vector2i(1280, 720); var f := NatureField.new(); root.add_child(f); f.clock = 10.; f.set_lod(1.)
+	_is(Nature.info()["liveoak"].has("imp") and Nature.info()["palm_coconut"].has("imp"), "the far pictures are built (without them everything beyond 60 m is missing)"); Nature.globals(); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.fov = 54.; root.size = Vector2i(1280, 720); var f := NatureField.new(); root.add_child(f); f.clock = 10.; f.set_lod(1.)
 	var P := {"palm_coconut|0": [], "liveoak|1": [], "hedge|0": []}; for i in 60: for k: String in P: P[k].append_array([{"p": 9., "l": 245., "h": 236.}[k[0]], 0., 4. + i * 4.2, i * .7, 1. + .1 * sin(i), 120.4 if k[0] == "l" else .4, 0.])
 	for j in 3: f.add_tile("t%d" % j, [0., 0., -256. * (j + 1)], P); f.add_tile("w%d" % j, [-256., 0., -256. * (j + 1)], P)
 	# 1: at every step of a drive each plant in the picture has at least one level that is whole, also at 14 pictures per second and 31 m/s, also while the detail factor moves
