@@ -19,11 +19,12 @@ do_species() { python3 species.py; }
 do_import_mesh() { engine mesh; }
 do_import_tex() { for p in bark_ twig_ litter_; do engine tex $p || return 1; done; engine ground; }
 do_bake() {       # one Godot run per kind, so a stopped run goes on where it was
-  local X="" s L d; L=$(mktemp); [ -f test/.godot/global_script_class_cache.cfg ] || (cd test && "$G" --headless --path . --import >/dev/null 2>&1) || true
+  local X="" s L d T=(); L=$(mktemp); [ "$(uname)" != Darwin ] || T=(--always-on-top)   # macOS stops drawing a covered window: the bake would wait for ever
+  [ -f test/.godot/global_script_class_cache.cfg ] || (cd test && "$G" --headless --path . --import >/dev/null 2>&1) || true
   if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}" ]; then d=$((300 + $$ % 600)); Xvfb :$d -screen 0 1280x800x24 >/dev/null 2>&1 & X=$!; sleep 1; export DISPLAY=:$d; fi
   for s in $(python3 species.py imp); do
     [ -f "$S/bake_$s" ] && [ "$S/bake_$s" -nt plants.py ] && [ "$S/bake_$s" -nt test/bake.gd ] && [ "$S/bake_$s" -nt godot/shaders/leaf_body.gdshaderinc ] && [ "$S/bake_$s" -nt species.py ] && continue
-    (cd test && "$G" --path . --audio-driver Dummy res://bake.tscn -- "$s") > "$L" 2>&1 & local P=$! i=0; while kill -0 $P 2>/dev/null && [ $i -lt "${NATURE_BAKE_LIMIT:-600}" ] && ! grep -q 'SCRIPT ERROR' "$L"; do sleep 1; i=$((i + 1)); done
+    (cd test && "$G" --path . ${T[@]+"${T[@]}"} --audio-driver Dummy res://bake.tscn -- "$s") > "$L" 2>&1 & local P=$! i=0; while kill -0 $P 2>/dev/null && [ $i -lt "${NATURE_BAKE_LIMIT:-600}" ] && ! grep -q 'SCRIPT ERROR' "$L"; do sleep 1; i=$((i + 1)); done
     if kill -0 $P 2>/dev/null || ! grep -q "$s 3" "$L"; then pkill -P $P 2>/dev/null; kill $P 2>/dev/null; grep -m3 ERROR "$L"; [ -n "$X" ] && kill $X; return 1; fi; touch "$S/bake_$s"; done
   [ -n "$X" ] && kill $X; rm -f "$L"; }
 do_impostors() { python3 textures.py imp && python3 species.py && engine tex imp_; }

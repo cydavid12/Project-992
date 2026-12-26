@@ -652,3 +652,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Open on the Porsche:** ragged reflection borders on the haunches and lid corners (cause unknown; first see on the Mac whether they show there), wing carbon reads as plain dark metal, drops flat close up.
 - `plug_in.sh` cut off by a time limit leaves classes unknown ("Could not resolve class"): run `godot --headless --path Runtime/app --import` once more.
 - Running: plants, traffic, memory, lap, cars, and the city build.
+
+### 26 Dec 2026, 05:52 UTC
+- Merged **fin/plants** (5749b01): trees thinned to a real street's spacing (35,883 to 22,449), nearer level changes, a fourth palm model, softer crowns. Combined: run.gd 199 in its worktree, test_thin ok. **The flashing is NOT proven gone** (the one film: 90 sudden changes before, 88 after). Mac: watch for flashing while driving, profile plants (before 6.7 / 8.4 / 12.6 ms).
+- Here the new plant models are made, but the far cards stay the ones baked before (stamps `cache/nature/steps/bake_*` touched by hand, because baking takes hours on this machine). **On the Mac bake them all anew.** Pictures from here can therefore show a slightly fuller tree beyond 66 to 82 m.
+- Watch: every changed set of plants now gets a NEW graphics buffer (Runtime/nature/FLASH.md, 1). Told to job `memory` because of the causeway crash.
