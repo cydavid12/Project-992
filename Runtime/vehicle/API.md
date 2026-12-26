@@ -19,15 +19,16 @@ Members: `silver` (the one paint knob: 1 as built, below darker, above lighter; 
 Hooks for sound: read `_heat`, `channels`, `spins`; nothing plays here (engine sound is in `Audio/`).
 
 ## Traffic: `res://vehicle/traffic/<kind>.tscn`
-All kinds of `World/TRAFFIC_API.md`. `exotic_mid` and `exotic_gt` show our own supercars (wedge, hyper; gt, roadster). `drive(state, delta)`: `id` and `seed` choose paint, plate, dirt and variant (a node may become another car at any time); `speed steer brake indicator night lights wetness dirt` as above.
+All kinds of `World/TRAFFIC_API.md`. `exotic_mid` and `exotic_gt` both show `concept`, a ready-made car (CC BY 4.0, `export/ready.py`, row in `ASSETS.csv`); our own wedge, hyper, gt and roadster were thrown out for crumpled bodies, and whoever still asks for one gets `concept` (`TrafficCar.GONE`). `drive(state, delta)`: `id` and `seed` choose paint, plate, dirt and variant (a node may become another car at any time); `speed steer brake indicator night lights wetness dirt` as above.
 A car is empty until it has moved or its state has the key `brake` (every car of the director has it); a third of the others carry a passenger. `occupied` (bool) in the state decides otherwise. Riders of two-wheelers and people in buses always stay.
 Equal kinds share meshes and two materials, differences are instance uniforms, so they are drawn together. Four levels (12, 32, 85 m), **one mesh each, wheels included**: the shader turns and steers them at every level, there are no wheel nodes. Shadows come from one coarse mesh without glass (`shade.gd`). Instance uniforms are sent only when they change; set one with `_put(name, value)`.
-Real head-lamp light only within `TrafficCar.beams_near` (45 m). There is no pickup.
+Real head-lamp light only within `TrafficCar.beams_near` (45 m). `pickup` and `sedan_old` come from `export/more.py`; the `sedan` and `suv_large` scenes mix them in. A car of level 0 to 2 carries its own soft shade on the road: two triangles in its glass surface, no draw of its own.
 Set `TrafficCar.plate_style` once per place: 0 American, 1 European, 2 Japanese, 3 Gulf.
 
 ## How the export works (`export/`)
 `make.py` runs: dump (Blender, the six parts at once) > join > turn (parts whose faces look inward are turned: Blender draws both sides, the app does not) > cull (rays: what no light from outside reaches goes) > mesh (first `chase.py`: what the chase camera can see, 4 minutes; then meshoptimizer, bound to the finished car's normals) > atlas > bake (Blender: colour, roughness, metal, wheel normals from the Cycles materials) > ao (rays) > pack (glTF).
-No panel or part is named anywhere, so a changed car needs only a new run. `check_shading.py DIR` measures how far the reduced normals are from the finished car's.
+No panel or part is named anywhere, so a changed car needs only a new run. Traffic (`vehicles.py`): paint, glass and plates have their own strict tolerance (`groups`, `thinner`); when a level is over its budget the cabin, tyres and underside pay. The coarse reducer tears what it touches, so it never sees paint nearer than 85 m. Panel gaps, pressed shapes and plate hollows are one picture per kind (`lines.py`).
+`check_shading.py DIR` measures how far the reduced normals are from the finished car's.
 Grain finer than a texel (flakes, carbon weave, rubber, drops) is computed in `godot/shaders/`, and fades out before it can flicker.
 
 ## Light units

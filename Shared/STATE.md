@@ -701,3 +701,19 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 08:25 UTC
 - **origin/main was broken from 08:12 to 08:24** (stutter merge, stray indent in cast/godot/actor.gd: no people, events or sky shows). Mended (07543a5 from fin/skyshow). run.gd only sees plugged-in parts; **new gate after every merge: `Runtime/app/tests/all_scripts.sh`** (18 s, all 158 scripts of all tracks; proven with the broken file).
 - tower.py crashed on a one-storey office with the real city data: mended (06c056c from fin/collins).
+
+### 26 Dec 2026, 08:38 UTC
+- Merged **fin/collins** (da8d5e8: 252 real houses km 24.3 to 29.7) and **fin/cars** (273689e: melted bodies cured, broken sports cars thrown out, Car Concept CC BY, pickup, old saloon; lighter near levels). Combined: all_scripts 158, run 227, test_collins and test_deco 0 failed, assets PASSED. Mac: `Runtime/vehicle/install.sh` remakes all 28 kinds (3 to 6 minutes, 12 MB from GitHub once).
+- collins goes on: far levels of all house kits down to about the old box figures, by 09:35.
+- City here: path free (0 left), packing since 08:30 (old tiles, new pack code).
+- `water` started. Running: events, clouds, grime, wynwood, people, shops, weather, skyshow, collins, water.
+
+### 26 Dec 2026, 08:50 UTC
+- Merged **fin/clouds** (4c84f35). Reads per ray: clear days 7 to 23 % more, rain and storm 30 to 39 % less. The worker goes on: near undersides are flat plates, at night too bright; READY by 09:40.
+
+### 26 Dec 2026, 08:55 UTC
+- Merged **fin/people** (bdffe9c): 41 Rocketbox avatars (MIT) with recorded motion, 16 outfits each, dogs, umbrellas; crowd rows keep their order (smear). Combined run 227, all_scripts 158; crowd.gd 8 in its worktree. Mac: `Runtime/cast/install.sh miami` downloads 3.1 GB once.
+
+### 26 Dec 2026, 09:00 UTC
+- Merged **fin/wynwood** (20e8a7e: 340 houses km 14 to 21, no blank walls, new murals) and **fin/shops** (563c5a2: every shop its own tenant). style.py now only shares out the hooks (beach, wynwood, venue/fronts); conflict settled by hand. test_wynwood 2896, test_fronts 15, test_deco, all_scripts 160: 0 failed.
+- **City of 07:18 is packed here** (634 tiles, 1,478 MB, no error): the pack code of tonight works. user://worlds must be a link to cache/worlds (a worker had made a real folder there).
