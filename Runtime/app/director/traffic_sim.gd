@@ -286,7 +286,7 @@ func _extend(i: int, horizon: float) -> void:
 		var c := -1
 		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
 			var t: int = plan.get(Vector2i(e, n), -1)
-			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 230.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
+			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and still[0] < 230.0) or (m != pi[0] and g.lane_len[l] > 34.0)):
 				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
@@ -294,7 +294,7 @@ func _extend(i: int, horizon: float) -> void:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
-				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 230.0):
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and still[0] < 230.0:      # it waits for its lane 24 m before the line: nearly four minutes, then it goes on from the lane it is in
 					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return

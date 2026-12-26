@@ -232,7 +232,7 @@ func check(t: int) -> void:
 				if s.on[i] == 1:
 					var q: Vector3 = s.pose(i, 1.0).origin
 					if Vector2(q.x - _dump[2], q.z - _dump[3]).length() < 45.0:
-						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i), (" lane change " + str([s.lc_dir[0], s.lc_wait[0], s.lc_why, s.latq[0], s.lanes_off, s.must_change, s.path[0], s.pi[0], s.over, s.backing, s.a[0]])) if i == 0 else "")
+						print(i, " ", _who(s, i).slice(0, 5), " at ", roundi(q.x), ",", roundi(q.z), " still ", roundi(s.still[i]), " ", s.why[i], " held ", s.held[i], " side ", (s.side.get(i, []) as Array).map(func(w): return [snappedf(w[0] - s.odo[i], 0.1), snappedf(w[1], 0.1), w[2]]) if s.get("side") != null else [], " wall ", snappedf(s.seen_as[i].z, 0.1) if s.seen_as[i].z < 1e8 else "-", " gap ", snappedf(s.seen_as[i].x, 0.1) if s.seen_as[i].x < 1e8 else "-", " pause ", s.pause.has(i), (" lane change " + str([s.lc_dir[0], s.lc_wait[0], s.lc_why, s.latq[0], s.get("lanes_off"), s.get("must_change"), s.path[0], s.pi[0], s.get("over"), s.get("backing"), s.a[0]])) if i == 0 else "")
 	if t % 5 == 0:
 		_crowd(s, g)
 	if t % 10 == 0:

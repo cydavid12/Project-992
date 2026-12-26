@@ -407,7 +407,8 @@ func _load_path(p: String) -> PackedInt32Array:
 					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
 		for i in j.edges.size():
 			for q in j.lane_room[i].size():
-				sim_room[graph.edge_lane0[int(j.edges[i])] + q] = float(j.lane_room[i][q])
+				var k: int = graph.edge_lane0[int(j.edges[i])] + q      # a road the drive takes twice: the shorter of the two, or the lane that is right the second time holds it at the lights for ever the first time (nocturne, lane 1284)
+				sim_room[k] = minf(sim_room.get(k, 1e9), float(j.lane_room[i][q]))
 	branches = []
 	for b in j.get("branches", []):
 		var way := PackedInt32Array([int(j.edges[int(b.leaves)])])
