@@ -47,6 +47,7 @@ var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
 var latq0 := PackedFloat32Array()
+var drawn_at := -1.0                     # set by porsche.gd, not used here yet: see traffic_sim.gd
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_old := PackedInt32Array()         # lane being left
@@ -2223,9 +2224,16 @@ func _draw_kind(e: int) -> String:
 
 
 ## Pose for drawing at `u` (0..1) between the last two ticks: position of the middle of the rear axle on the road, and yaw (Godot, -Z forward).
+## Where its nose is drawn between two ticks. It ends each tick exactly where the vehicle is: one that was held at a line or taken back from a touch
+## (_undo) was drawn up to v / 20 metres past that place, into what it must not touch, and hopped back with the next tick.
+func shown(i: int, u: float) -> float:
+	var by := (v0[i] + v[i]) * 0.5 * DT
+	var rest: float = odo[i] - odo0[i] - by
+	return odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * DT + (rest * u if absf(rest) < 1.0 else 0.0)
+
+
 func pose(i: int, u: float) -> Transform3D:
-	var h := DT
-	var o: float = odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * h
+	var o := shown(i, u)
 	var wb := ln[i] * 0.58
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.2 - wb)
@@ -2260,3 +2268,11 @@ func _at(i: int, o: float) -> Vector3:
 func lateral(i: int) -> float:
 	var x := latq[i]
 	return 0.0 if x >= 1.0 else lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
+
+
+## How fast it moves over compared with how fast it goes on (+ right), while it changes lanes.
+func moves_over(i: int) -> float:
+	var x := latq[i]
+	if x >= 1.0 or v[i] < 0.3:
+		return 0.0
+	return -lat0[i] * 30.0 * x * x * (1.0 - x) * (1.0 - x) * minf(1.0, v[i] / 6.5) / latT[i] / v[i]

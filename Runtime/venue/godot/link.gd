@@ -17,7 +17,7 @@ static var _info := {}
 
 static func have(p: String) -> bool: return ResourceLoader.exists(DIR + p + "_mouth.res")
 static func mesh(n: String) -> Mesh:
-	if not _mesh.has(n): _mesh[n] = load(DIR + n + ".res") if ResourceLoader.exists(DIR + n + ".res") else null
+	if not _mesh.has(n): _mesh[n] = Loads.take(DIR + n + ".res") if ResourceLoader.exists(DIR + n + ".res") else null
 	return _mesh[n]
 static func info(p: String) -> Dictionary:
 	if not _info.has(p): _info[p] = JSON.parse_string(FileAccess.get_file_as_string(DIR + p + ".json"))
