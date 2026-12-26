@@ -1,0 +1,135 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+P992 streamer: 75 tiles at once, spread over 6 frames, at most 39 MB in one
+DRIVE slow frame t=5.4 5365 ms x 3127 z -427
+DRIVE t=5 km driven 0.00 speed 5.4 m/s x 3127 z -427
+DRIVE slow frame t=17.8 12393 ms x 3127 z -427
+DRIVE slow frame t=18.3 489 ms x 3127 z -427
+DRIVE slow frame t=18.6 307 ms x 3127 z -426
+DRIVE slow frame t=20.2 1122 ms x 3126 z -424
+DRIVE slow frame t=20.8 495 ms x 3126 z -423
+DRIVE t=21 km driven 0.00 speed 2.7 m/s x 3126 z -423
+DRIVE slow frame t=22.3 1519 ms x 3126 z -423
+DRIVE slow frame t=23.1 742 ms x 3126 z -423
+DRIVE slow frame t=24.3 1118 ms x 3126 z -422
+P992 hitch 1118 ms at km 0.69 (25 s): scripts 17, drawing 1100, waiting 1 | gpu 13 | plants: +0 tiles, +1 sets, 0 uploads
+DRIVE slow frame t=27.4 3023 ms x 3126 z -422
+P992 hitch 3023 ms at km 0.69 (28 s): scripts 14, drawing 3009, waiting 1 | gpu 12 | specialised 3 | plants: +0 tiles, +1 sets, 0 uploads
+DRIVE t=36 km driven 0.01 speed 0.0 m/s x 3126 z -421
+DRIVE t=51 km driven 0.01 speed 0.0 m/s x 3126 z -421
+DRIVE t=66 km driven 0.02 speed 5.7 m/s x 3124 z -411
+DRIVE slow frame t=74.1 475 ms x 3114 z -363
+P992 hitch 475 ms at km 0.75 (75 s): scripts 14, drawing 459, waiting 2 | gpu 15 | a tile freed | +1 MB textures, +2 MB buffers
+DRIVE slow frame t=74.4 290 ms x 3114 z -362
+P992 hitch 290 ms at km 0.75 (75 s): scripts 29, drawing 260, waiting 1 | gpu 13 | prepared 10
+DRIVE slow frame t=75.7 452 ms x 3113 z -356
+P992 hitch 452 ms at km 0.75 (76 s): scripts 21, drawing 430, waiting 2 | gpu 13 | specialised 5 | prepared 7
+DRIVE t=81 km driven 0.11 speed 6.5 m/s x 3106 z -323
+P992 hitch 160 ms at km 0.80 (84 s): scripts 60, drawing 98, waiting 2 | gpu 15 | nothing of ours changed, 3 tiles loading
+P992 hitch 121 ms at km 0.82 (88 s): scripts 107, drawing 10, waiting 5 | gpu 16 | tile (11, -3) step 3, shown
+P992 hitch 121 ms at km 0.82 (88 s): scripts 102, drawing 18, waiting 1 | gpu 19 | tile (12, -3) step 1
+DRIVE slow frame t=98.3 10252 ms x 3098 z -278
+DRIVE t=98 km driven 0.15 speed 6.6 m/s x 3098 z -278
+P992 hitch 10242 ms at km 0.82 (99 s): scripts 39, drawing 10202, waiting 1 | gpu 19 | specialised 3 | prepared 7 | tile (10, 1) step 1 | -1 MB textures, -6 MB buffers
+P992 hitch 191 ms at km 0.91 (110 s): scripts 149, drawing 35, waiting 7 | gpu 31 | nothing of ours changed, 0 tiles loading
+P992 hitch 125 ms at km 0.91 (110 s): scripts 75, drawing 44, waiting 6 | gpu 14 | nothing of ours changed, 0 tiles loading
+P992 hitch 146 ms at km 0.92 (111 s): scripts 58, drawing 19, waiting 70 | gpu 16 | nothing of ours changed, 0 tiles loading
+P992 hitch 143 ms at km 0.92 (111 s): scripts 67, drawing 20, waiting 56 | gpu 15 | nothing of ours changed, 0 tiles loading
+DRIVE t=113 km driven 0.25 speed 6.9 m/s x 3078 z -179
+DRIVE slow frame t=115.3 567 ms x 3076 z -168
+P992 hitch 567 ms at km 0.95 (116 s): scripts 30, drawing 535, waiting 1 | gpu 14 | tile (12, 0) step 1 | +1 MB textures, +12 MB buffers
+DRIVE slow frame t=115.7 328 ms x 3076 z -168
+P992 hitch 328 ms at km 0.95 (116 s): scripts 24, drawing 303, waiting 1 | gpu 14 | prepared 4 | tile (12, 0) step 2 | +51 nodes
+P992 hitch 120 ms at km 0.96 (119 s): scripts 51, drawing 44, waiting 26 | gpu 15 | nothing of ours changed, 1 tiles loading
+P992 hitch 168 ms at km 0.99 (122 s): scripts 142, drawing 24, waiting 2 | gpu 13 | nothing of ours changed, 1 tiles loading
+DRIVE slow frame t=121.3 360 ms x 3069 z -132
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+DRIVE t=128 km driven 0.30 speed 6.9 m/s x 3069 z -132
+DRIVE t=143 km driven 0.30 speed 6.9 m/s x 3069 z -132
+DRIVE t=158 km driven 0.30 speed 6.9 m/s x 3069 z -132
+DRIVE t=173 km driven 0.30 speed 6.9 m/s x 3069 z -132
+DRIVE t=188 km driven 0.30 speed 6.9 m/s x 3069 z -132
+P992 drawing again after 70 s without a picture
+P992 hitch 69828 ms at km 0.99 (191 s): scripts 5019, drawing 36, waiting 64774 | gpu 26 | specialised 7 | +0 MB textures, +4 MB buffers | 1 cars came
+DRIVE slow frame t=191.2 318 ms x 3068 z -131
+P992 hitch 318 ms at km 0.99 (192 s): scripts 18, drawing 299, waiting 1 | gpu 32 | prepared 7 | tile (11, 0) step 1
+DRIVE t=203 km driven 0.38 speed 5.7 m/s x 3054 z -57
+DRIVE t=218 km driven 0.46 speed 5.4 m/s x 3038 z 25
+DRIVE t=233 km driven 0.54 speed 5.3 m/s x 3022 z 104
+DRIVE t=248 km driven 0.63 speed 2.0 m/s x 2944 z 125
+DRIVE t=263 km driven 0.64 speed 0.0 m/s x 2941 z 125
+DRIVE t=278 km driven 0.64 speed 0.0 m/s x 2941 z 125
+DRIVE t=294 km driven 0.64 speed 0.4 m/s x 2941 z 125
+DRIVE t=309 km driven 0.65 speed 0.0 m/s x 2928 z 125
+DRIVE t=324 km driven 0.67 speed 6.0 m/s x 2910 z 132
+DRIVE t=339 km driven 0.70 speed 0.0 m/s x 2901 z 165
+DRIVE t=354 km driven 0.70 speed 0.0 m/s x 2901 z 165
+DRIVE t=369 km driven 0.70 speed 0.0 m/s x 2901 z 165
+DRIVE t=384 km driven 0.72 speed 9.9 m/s x 2898 z 183
+DRIVE t=399 km driven 0.83 speed 7.4 m/s x 2959 z 236
+P992 hitch 241 ms at km 1.59 (410 s): scripts 36, drawing 168, waiting 38 | gpu 14 | nothing of ours changed, 0 tiles loading
+DRIVE t=414 km driven 0.93 speed 8.1 m/s x 2978 z 298
+P992 hitch 178 ms at km 1.62 (415 s): scripts 93, drawing 77, waiting 7 | gpu 15 | a tile freed
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+DRIVE t=429 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=444 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=459 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=474 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=489 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=504 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=519 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=534 km driven 0.94 speed 8.1 m/s x 2976 z 303
+DRIVE t=549 km driven 0.94 speed 8.1 m/s x 2976 z 303
+P992 streamer: 51 tiles at once, spread over 7 frames, at most 16 MB in one
+DRIVE jump t=553.0 moved 745.97 m in 3215 ms at 5.4 m/s, height -0.24, turn 0.00, x 3127 z -427
+DRIVE slow frame t=553.0 3215 ms x 3127 z -427
+DRIVE t=564 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=579 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=594 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=609 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=624 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=640 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=655 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=670 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=685 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=700 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=715 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=730 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=745 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=760 km driven 1.68 speed 5.4 m/s x 3127 z -427
+DRIVE t=775 km driven 1.68 speed 5.4 m/s x 3127 z -427
+P992 drawing again after 373 s without a picture
+DRIVE slow frame t=788.4 447 ms x 3127 z -427
+DRIVE t=790 km driven 1.69 speed 6.0 m/s x 3125 z -419
+DRIVE t=805 km driven 1.78 speed 5.4 m/s x 3109 z -336
+DRIVE t=820 km driven 1.86 speed 5.1 m/s x 3094 z -258
+DRIVE t=835 km driven 1.93 speed 4.9 m/s x 3079 z -184
+DRIVE t=850 km driven 2.00 speed 4.7 m/s x 3065 z -113
+DRIVE t=865 km driven 2.08 speed 4.7 m/s x 3051 z -44
+DRIVE t=880 km driven 2.15 speed 4.7 m/s x 3038 z 25
+DRIVE t=895 km driven 2.22 speed 4.8 m/s x 3024 z 95
+DRIVE t=910 km driven 2.32 speed 8.9 m/s x 2940 z 125
+DRIVE t=925 km driven 2.42 speed 7.6 m/s x 2896 z 195
+DRIVE t=940 km driven 2.43 speed 0.0 m/s x 2893 z 208
+DRIVE t=955 km driven 2.43 speed 0.0 m/s x 2893 z 208
+DRIVE t=970 km driven 2.44 speed 7.1 m/s x 2892 z 220
+DRIVE t=985 km driven 2.54 speed 4.7 m/s x 2983 z 231
+DRIVE t=1000 km driven 2.66 speed 9.4 m/s x 2969 z 340
+DRIVE t=1015 km driven 2.80 speed 9.3 m/s x 2943 z 477
+DRIVE t=1030 km driven 2.94 speed 9.1 m/s x 2917 z 612
+DRIVE t=1045 km driven 3.07 speed 8.8 m/s x 2891 z 744
+DRIVE t=1060 km driven 3.20 speed 8.6 m/s x 2865 z 872
+DRIVE t=1075 km driven 3.32 speed 8.4 m/s x 2783 z 921
+P992 streamer: 33 tiles at once, spread over 5 frames, at most 33 MB in one
+DRIVE jump t=1079.7 moved 1400.56 m in 673 ms at 5.4 m/s, height 0.36, turn 1.34, x 3127 z -427
+DRIVE slow frame t=1079.7 673 ms x 3127 z -427
+DRIVE slow frame t=1081.1 338 ms x 3126 z -421
+DRIVE slow frame t=1086.9 5662 ms x 3125 z -419
+P992 hitch 5662 ms at km 0.69 (1087 s): scripts 16, drawing 5646, waiting 1 | gpu 12 | specialised 1
+DRIVE jump t=1087.0 moved 8.01 m in 101 ms at 5.4 m/s, height -0.01, turn 0.00, x 3127 z -427
+DRIVE t=1090 km driven 4.78 speed 6.0 m/s x 3123 z -408
+DRIVE finished at km -1.00, t=1100 s
+DRIVE end: 4.84 km, 3 jumps, 23 frames over 250 ms, 0 cars overlapped
+WARNING: 3 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)
