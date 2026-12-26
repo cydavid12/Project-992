@@ -154,7 +154,7 @@ def court(H, r, P):
         if lv is None: H.closed(c, g0, H.top, body); continue
         nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; rP = T.row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0.0)
         if c.L < 2.4: H.wall(c, 0, c.L, g0, H.top, rP, body, u); continue
-        q = T.row(bw, fh, a=0.5 - w / 2, b=0.5 + w / 2, lo=0.9, hi=hi, rec=0.18, n=3 if bw * w > 2.1 else 2, cross=r.choice([0.0, 0.0, 0.33]), mull=0.05, F=F, rough=0.07, frame=fr, use=0, streak=0.85, speck=0.10, second=acc2, mode=0.5 if band else 0.0)
+        q = T.row(bw, fh, a=0.5 - w / 2, b=0.5 + w / 2, lo=0.9, hi=hi, rec=0.18, n=3 if bw * w > 2.1 else 2, cross=r.choice([0.0, 0.0, 0.33]), mull=0.05, F=F, rough=0.07, frame=fr, use=0, streak=0.85, speck=0.10, second=acc2, mode=0.5 if band else 0.0, ledge={"ring": 0.5, "each": 0.4}.get(brow, 0.0))
         k = nb // 2 if c is long_ and nb >= 3 else -1; m = 2 if nb >= 6 else 1; spans = [(0, nb * bw)] if k < 0 else [(0, k * bw), ((k + m) * bw, nb * bw)]
         for a, b in spans:
             if b - a > 0.1: H.wall(c, a, b, g0, H.roof, q, body, u)
@@ -163,13 +163,13 @@ def court(H, r, P):
             H.wall(c, a, b, g0, H.roof, T.row(bw, fh, D=1.2, rail=0, **G), body, u, far=T.row(bw, fh, D=1.2, rail=rail, **G)); H.balconies(c, a + 0.1, b - 0.1, zs[1:] if g0 < 0.5 else zs, 1.25, trim, rail, body if rail == 2 else lin("#e6e6e2")[:3])
         H.wall(c, 0, c.L, H.roof, H.top, rP, body, u)
         if lv == 2: continue
-        H.K.m.lod = (0, 1); near = min(H.near[i] for i in c.ids) < 260
+        H.K.m.lod = T.NEAR; near = min(H.near[i] for i in c.ids) < 260
         if brow == "each" and near:
             for i in range(nb):
                 if not k <= i < k + m or k < 0: H.K.block(c, (i + 0.5 - w / 2) * bw - 0.18, (i + 0.5 + w / 2) * bw + 0.18, zs + hi + 0.06, zs + hi + 0.14, 0.0, 0.5, T.kind(trim, T.PAINT), "ftbe", soffit=T.kind(dark(trim, 0.9), T.SOFFIT))
         if near and brow != "none": H.K.block(c, 0, c.L, zs + 0.82, zs + 0.88, 0.0, 0.06, T.kind(trim, T.PAINT), "ft", True)
-        if c is long_ and c.L > 11 and r.random() < 0.6: x = r.choice([1.0, c.L - 1.0, k * bw - 0.35 if k > 0 else 1.0]); H.K.m.lod = (0, 3); H.K.block(c, x - 0.3, x + 0.3, 0.3, H.top + r.uniform(0.7, 1.8), -0.05, 0.42, T.kind(acc, T.PAINT), "fte")
-    if brow == "ring": H.ledge(zs + hi + 0.08, zs + hi + 0.17, 0.5, trim, lod=(0, 1)); H.ledge(zs + hi + 0.08, zs + hi + 0.17, 0.12, trim, lod=(2, 2), faces="f")
+        if c is long_ and c.L > 11 and r.random() < 0.6: x = r.choice([1.0, c.L - 1.0, k * bw - 0.35 if k > 0 else 1.0]); H.K.m.lod = (0, 2); H.K.block(c, x - 0.3, x + 0.3, 0.3, H.top + r.uniform(0.7, 1.8), -0.05, 0.42, T.kind(acc, T.PAINT), "fte")
+    if brow == "ring": H.ledge(zs + hi + 0.08, zs + hi + 0.17, 0.5, trim, lod=T.NEAR)
     H.ledge(H.top - 0.28, H.top - 0.12, 0.08, acc); H.ledge(H.top - 0.12, H.top + 0.05, 0.16, trim); return body
 
 
@@ -182,15 +182,15 @@ def slab(H, r, P):
         if lv is None: H.closed(c, g0, H.top, body); continue
         nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; rP = T.row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0.0)
         if c.L < 9: H.wall(c, 0, c.L, g0, H.top, T.row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, panel=(1.2, fh / 4), streak=0.0, speck=0.12) if c.L > 3 else rP, end if c.L > 3 else body, u); continue
-        q = T.row(bw, fh, D=led if crate else 0.0, a=0.0, b=1.0, lo=low, hi=hi, rec=0.14, n=3 if bw > 3.6 else 2, mull=0.05, F=F, rough=0.05, frame=fr, use=0, streak=0.5, second=acc2, mode=0.5, slab=0.16); H.wall(c, 0, c.L, g0, H.roof, q, body, u); H.wall(c, 0, c.L, H.roof, H.top, rP, body, u)
+        q = T.row(bw, fh, D=led if crate else 0.0, a=0.0, b=1.0, lo=low, hi=hi, rec=0.14, n=3 if bw > 3.6 else 2, mull=0.05, F=F, rough=0.05, frame=fr, use=0, streak=0.5, second=acc2, mode=0.5, slab=0.16, ledge=led); H.wall(c, 0, c.L, g0, H.roof, q, body, u); H.wall(c, 0, c.L, H.roof, H.top, rP, body, u)
         if lv == 2: continue
-        H.K.m.lod = (0, 1); H.K.block(c, 0, c.L, zs + hi + 0.04, zs + hi + 0.2, 0.0, led, T.kind(trim, T.PAINT), "ftb", True, soffit=T.kind(dark(trim, 0.92), T.SOFFIT))
+        H.K.m.lod = T.NEAR; H.K.block(c, 0, c.L, zs + hi + 0.04, zs + hi + 0.2, 0.0, led, T.kind(trim, T.PAINT), "ftb", True, soffit=T.kind(dark(trim, 0.92), T.SOFFIT))
         if low and min(H.near[i] for i in c.ids) < 300: H.K.block(c, 0, c.L, zs + low - 0.08, zs + low, 0.0, 0.07, T.kind(trim, T.PAINT), "ft", True)
         if crate and min(H.near[i] for i in c.ids) < 300: H.balconies(c, 0.1, c.L - 0.1, zs, led - 0.05, trim, 3, lin("#e6e6e2")[:3], th=0.02)
         if vert:
             for i in range(0, nb + 1, vert): x = min(max(i * bw, 0.1), c.L - 0.1); H.K.block(c, x - 0.08, x + 0.08, g0, H.roof, 0.0, led - 0.04, T.kind(trim, T.PAINT), "fe")
         x = r.choice([0.0, c.L - 3.4]) if c.L > 24 else None
-        if x is not None: H.K.m.lod = (0, 3); H.K.block(c, x, x + 3.4, g0, H.top + r.uniform(0.0, 2.4), -0.05, led + 0.06, T.kind(end, T.PAINT), "fte")
+        if x is not None: H.K.m.lod = (0, 2); H.K.block(c, x, x + 3.4, g0, H.top + r.uniform(0.0, 2.4), -0.05, led + 0.06, T.kind(end, T.PAINT), "fte")
     if H.z0 + H.g < 0.5: _skirt(H, body)
     H.ledge(H.top - 0.02, H.top + 0.16, max(led * 0.8, 0.3), trim); return body
 
@@ -217,7 +217,7 @@ def row_of_houses(S, P):
     for s in P["members"]:
         t = T.Site(s["b"], None, s, S.signs); T.tower(t, s); o = np.array(t.origin) - np.array(S.origin); close = min(min(v) for v in s["near"].values()) < 70; S.H = max(S.H, t.H)
         for mat, (lo, hi), V, *rest in t.m.parts:
-            if hi or close: S.m.parts.append((mat, (lo, max(hi, 1)), np.asarray(V) + o, *rest))
+            if hi or close: S.m.parts.append((mat, (lo, hi or 0.5), np.asarray(V) + o, *rest))
 
 
 def behind(B, taken, seen=None):

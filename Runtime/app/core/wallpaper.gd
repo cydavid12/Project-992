@@ -228,13 +228,13 @@ func _draw_for_panel() -> void:
 	RenderingServer.render_loop_enabled = _panel.visible; Engine.max_fps = 30 if _panel.visible else 4
 
 ## How the drive answers to the Mac (core/reactions.gd). Pace goes to the director's own choice of speed (it counts half there), sound to the
-## venue's buses. "extras" has no place to go yet. Focus, when the helper can see it, is quiet. Battery level, music and light stay neutral.
+## venue's buses, "extras" to how often special moments come (director/world_events.gd). Focus, when the helper can see it, is quiet. Battery level, music and light stay neutral.
 func _react(delta: float) -> void:
 	var core: Object = main.director.get("core")
 	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))),
 		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(Mac.ask(Mac.FOCUS)),
 		"road": "city" if main.director.ego().get("stretch", "") == "city" else "open"}, delta)
-	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25)
+	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25); core.events.share = r.extras
 	_quiet = r.sound; _mix()
 
 func _sound() -> Node: return main.venue.part("sound") if main.venue else null

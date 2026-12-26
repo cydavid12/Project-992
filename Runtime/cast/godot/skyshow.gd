@@ -10,7 +10,7 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
 		"fireworks":
-			at = Vector3(c.x, c.y, c.z) + out * clampf(r, 900.0, 2000.0); if heavens: heavens.works.fire(at, out.cross(Vector3.UP), 62.0, 58.0)
+			at = Vector3(c.x, c.y, c.z) + out * clampf(r, 900.0, 2000.0); far = clampf(r, 900.0, 2000.0); if heavens: heavens.works.fire(at, out.cross(Vector3.UP), 62.0, 58.0)
 		"drones": at = Vector3(c.x, 0, c.z) + out * clampf(r, 700.0, 1400.0); far = (at - Vector3(c.x, 0, c.z)).length(); pts = CastFx.Points.new(FLEET); add_child(pts)
 		"beam":
 			at = Vector3(c.x, 20, c.z) + out * clampf(r, 400.0, 1600.0)
@@ -30,8 +30,14 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 func run(t: float, _delta: float, c: Dictionary, _ev: Node3D) -> bool:
 	var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); return call("_" + kind, t, c, o)
 
+## A show keeps its distance while we drive towards it: at 90 km/h it would stand over our heads, out of the picture, within half a minute.
+func _keep(c: Dictionary) -> void:
+	var v := at - Vector3(c.x, at.y, c.z); if v.length() < far * 0.85: at = Vector3(c.x, at.y, c.z) + v.normalized() * far * 0.85
+
 ## Fireworks of other places (Miami's public ones run by the calendar in heavens.gd) and private ones: the display itself is drawn there.
-func _fireworks(t: float, _c: Dictionary, _o: Vector3) -> bool: return heavens != null and t < 62.0
+func _fireworks(t: float, c: Dictionary, _o: Vector3) -> bool:
+	_keep(c); if heavens and not heavens.works.own.is_empty(): heavens.works.own[0].at = at
+	return heavens != null and t < 62.0
 
 ## Own figures for the drones as strokes: [[colour, points ...], ...], metres, middle of the picture at 0, 0.
 static func _figure(n: int) -> Array:
@@ -74,15 +80,16 @@ func _seat(n: int) -> Array:
 	return _seats[n % 5]
 
 func _drones(t: float, c: Dictionary, o: Vector3) -> bool:
+	_keep(c)
 	const TURN := 21.0; var n := int(t / TURN) + rng.seed % 5; var u := fmod(t, TURN); var w := smoothstep(TURN - 5.5, TURN, u); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 11.0, t); var a := _seat(n); var b := _seat(n + 1); var size := far / 1150.0; var yaw := 0.35 * sin(t * 0.16); var wind := Vector2(sin(t * 0.7), cos(t * 0.9)) * 0.4
 	var k := minf(260.0 * _nit(), 9.0) * smoothstep(0.0, 5.0, t); var dark := 1.0 - 0.55 * sin(PI * w)                       # they dim while they change places
 	for i in FLEET:
 		var j := fposmod(sin(i * 12.9898) * 43758.5, 1.0); var p := (a[0][i] as Vector2).lerp(b[0][i], w) + wind; var depth := sin(PI * w) * (j - 0.5) * 34.0
-		var at2 := Vector2(p.x, 0).lerp(Vector2(((i % 25) - 12) * 4.0, 0), 1.0 - up); var lift := (far * 0.128 / size + p.y) * up + (1.0 - up) * 2.0
+		var at2 := Vector2(p.x, 0).lerp(Vector2(((i % 25) - 12) * 4.0, 0), 1.0 - up); var lift := (far * 0.115 / size + p.y) * up + (1.0 - up) * 2.0
 		var v: Color = (a[1][i] as Color).lerp(b[1][i], w); pts.put(i, at - o + side * at2.x * cos(yaw) * size + out * (at2.x * sin(yaw) + depth) * size + Vector3(0, lift * size, 0), 1.1, v * k * dark * (0.82 + 0.18 * sin(t * 1.7 - p.x * 0.09)))
 	return true
 
-func _nit() -> float: return heavens.main.rig.kcd_to_picture() / 1000.0 if heavens and heavens.main else 0.05
+func _nit() -> float: return heavens.main.rig.kcd_to_picture() / 1000.0 if heavens and heavens.main and heavens.main.rig.has_method("kcd_to_picture") else 0.05
 
 func _beam(t: float, _c: Dictionary, o: Vector3) -> bool:
 	for k in beams.size(): var b: Node3D = beams[k]; b.position = at - o + out.cross(Vector3.UP) * (k * 14.0); b.rotation = Vector3(1.05 + 0.16 * sin(t * 0.21 + k), atan2(-out.x, -out.z) + 0.75 * sin(t * 0.13 + k * 1.9), 0)
