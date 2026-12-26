@@ -418,7 +418,7 @@ def credits(rows):
     lines += once(cell(r).rstrip(".") + "." for r in notice)
     lines += ["", "WEATHER AND STARS"] + once(cell(r).rstrip(".") + "." for r in rows if r["track"] in ("director", "light") and kind(r)[0] != "bad" and kind(r)[1] in ("by",) or r["name"].startswith("Yale"))
     lines += ["", "3-D SCANS AND SURFACES UNDER CC BY 4.0", "Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplified, rescaled and re-textured. The app uses these or some of these:"]
-    lines += once(re.sub(r"\s+", " ", re.sub(r", licensed under CC BY 4\.0 \(\S+\); simplified, rescaled and re-textured$", "", cell(r))) for r in sorted(by(("scans",), "by"), key=lambda r: cell(r).lower().lstrip('"([')))
+    lines += once(re.sub(r"\s+", " ", re.sub(r", licensed under CC BY 4\.0 \(\S+\); simplified, rescaled and re-textured$", "", cell(r))) for r in sorted(by(("scans", "vehicle"), "by"), key=lambda r: cell(r).lower().lstrip('"([')))
     cc0 = sorted({a.strip() for r in rows if kind(r)[1] == "free" and "cc0" in r["licence"].lower() for a in r["author"].split(",") if a.strip()})
     lines += ["", "TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)", "Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: " + ", ".join(cc0) + "."]
     mit = [r for r in rows if r["track"] == "cast" and r["licence"] == "MIT"]

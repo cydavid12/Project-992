@@ -26,11 +26,12 @@ class Signs:
             best = [self.bottom, h, 8]; self.shelves.append(best); self.bottom += h + 8
         x = best[2]; best[2] += w + 8; return x, best[0]
 
-    def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0):
+    def text(self, txt, font="Limelight-Regular", px=120, vertical=False, spacing=0, weight=None):
         from PIL import Image, ImageDraw, ImageFont
-        k = (txt, font, px, vertical, spacing)
+        k = (txt, font, px, vertical, spacing, weight)
         if k in self.done: return self.done[k]
         f = ImageFont.truetype(os.path.join(self.root, "cache/stores/font", font + ".ttf"), px); pad = 22
+        if weight: f.set_variation_by_axes([weight])      # variable fonts open at their thinnest
         if vertical:
             bs = [f.getbbox(c) for c in txt]; w = max(b[2] - b[0] for b in bs) + 2 * pad; hs = [int(px * 1.02)] * len(txt); h = sum(hs) + 2 * pad
             g = Image.new("L", (w, h), 0); d = ImageDraw.Draw(g); y = pad

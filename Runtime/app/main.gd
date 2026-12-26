@@ -49,6 +49,7 @@ var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
+var hitches: Node = preload("res://core/hitches.gd").new()        # what was going on in a picture that came too late
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
@@ -106,7 +107,8 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
-	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady)
+	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
+	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
@@ -336,6 +338,10 @@ func _load_traffic() -> void:
 	if not opt.has("standins") and DirAccess.dir_exists_absolute(dir):
 		for f in ResourceLoader.list_directory(dir):
 			if f.ends_with(".tscn") or f.ends_with(".scn"): _kinds[f.get_basename()] = load(dir.path_join(f))
+	# Every model once, behind the first picture: a new kind on the road costs neither a file nor a look into the graphics chip.
+	var car_code: Variant = load("res://vehicle/traffic.gd") if ResourceLoader.exists("res://vehicle/traffic.gd") else null
+	if not _kinds.is_empty() and car_code and car_code.has_method("prepare"):
+		for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): car_code.prepare(f.get_basename())
 
 func _traffic_car(kind: String, id: int) -> Node3D:
 	var free: Array = _spare.get(kind, [])

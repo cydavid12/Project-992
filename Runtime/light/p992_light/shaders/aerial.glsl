@@ -12,7 +12,7 @@ layout(push_constant, std430) uniform C {
 	mat4 to_world;     // clip to world direction basis (rotation of inverse view times inverse projection)
 	vec4 esun;         // sun on a square surface at the camera without cloud, klux rgb; w = shade at the camera now in use
 	vec4 esky;         // sky light on level ground klux rgb; w = kcd/m2 to picture value
-	vec4 size;         // picture size, shade strength, 0
+	vec4 size;         // picture size, shade strength, 1: there are no normals, take them from the depth
 	vec4 sun_view;     // direction to the light in view axes
 } c;
 float path(float h0, float vy, float d, float H) {
@@ -35,8 +35,14 @@ void main() {
 	vec2 g = wp.xz - S.xz / max(S.y, 0.06) * (wp.y - p.cam.y), su = (g - p.cam.xz) / p.dim.w * 0.5 + 0.5;
 	float edge = max(abs(su.x - 0.5), abs(su.y - 0.5));
 	if (c.size.z > 0.0 && edge < 0.5) {
-		vec4 nr = texelFetch(normal_t, px, 0);
-		float ndl = max(dot(normalize(nr.xyz * 2.0 - 1.0), c.sun_view.xyz), 0.0);
+		float ndl;
+		if (c.size.w > 0.5) {      // the surface through this pixel and its neighbours towards the middle of the picture; only the shade of far clouds hangs on it
+			ivec2 q = ivec2(px.x * 2 < int(c.size.x) ? 1 : -1, px.y * 2 < int(c.size.y) ? 1 : -1);
+			vec4 a = c.to_world * vec4((vec2(px + ivec2(q.x, 0)) + 0.5) / c.size.xy * 2.0 - 1.0, texelFetch(depth_t, px + ivec2(q.x, 0), 0).r, 1.0);
+			vec4 b = c.to_world * vec4((vec2(px + ivec2(0, q.y)) + 0.5) / c.size.xy * 2.0 - 1.0, texelFetch(depth_t, px + ivec2(0, q.y), 0).r, 1.0);
+			vec3 n = cross(a.xyz / a.w - rel, b.xyz / b.w - rel);
+			ndl = max(dot(n * (dot(n, V) > 0.0 ? -1.0 : 1.0), S) / max(length(n), 1e-9), 0.0);
+		} else ndl = max(dot(normalize(texelFetch(normal_t, px, 0).xyz * 2.0 - 1.0), c.sun_view.xyz), 0.0);
 		float here = mix(textureLod(shadow_t, su, 0.0).r, c.esun.w, smoothstep(0.42, 0.5, edge));
 		float k = c.size.z * smoothstep(30.0, 250.0, d);
 		vec3 was = c.esky.rgb + c.esun.rgb * ndl * c.esun.w, now = c.esky.rgb + c.esun.rgb * ndl * here;

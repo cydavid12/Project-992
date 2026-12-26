@@ -78,7 +78,7 @@ func _init() -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true; m.emission = t.linear_to_srgb(); m.emission_intensity = 70.0; b.material_override = m
 	var neon := P992Neon.new(); root.add_child(neon); neon.adopt(tile)
 	for v: String in a.names.split(","):      # old: res://old/lamp_shadows.gd, a copy of the lamps to compare with, and the beams before 25 December
-		var old := v == "old"; neon.most = 0 if old else 3; rig.sky_mat.set_shader_parameter("night_blue", Vector4(0.24, 0.40, 1.0, 0.0 if old else 0.30)); root.positional_shadow_atlas_16_bits = old
+		var old := v == "old"; neon.most = 0 if old else 3; rig.sky_mat.set_shader_parameter("night_blue", Vector4(0.36, 0.50, 0.92, 0.0 if old else 0.17)); root.positional_shadow_atlas_16_bits = old
 		var lamps: Node3D = load("res://old/lamp_shadows.gd" if old else "res://core/lamp_shadows.gd").new(); root.add_child(lamps); await process_frame
 		if a.has("real"): lamps.real_range = float(a.real)
 		while lamps._pool.size() > 20: lamps._pool.pop_back().free()
