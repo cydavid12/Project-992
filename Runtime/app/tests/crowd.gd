@@ -44,6 +44,18 @@ func _run() -> void:
 		old = now
 	ok(jumps == 0, "nobody before us within 100 m is drawn from a row that was somebody else's a frame before (%d)" % jumps); ok(moved == 0, "nobody jumps (%d)" % moved); ok(primed > 20, "a change of level fills the new row first (%d)" % primed)
 	for w: Dictionary in p.walkers: dogs += int(w.has("dog")); bags += int(w.bag > 0); kids += int(c.bodies[w.body].kind == "child")
+	# the free strip of export/ways.py: narrow on line 0 to 0.2 m, closed to one side; nobody leaves it, whoever walks abreast falls behind; at the end one steps straight to line 1
+	var keep_w: PackedByteArray = p._w.duplicate(); var keep_l: PackedInt32Array = p._link.duplicate(); var out := 0; var hops := 0; var bent := 0; var jump := 0; p.walkers = []
+	for i in p._len[0]: p._w[i * 2] = 0; p._w[i * 2 + 1] = 20
+	for i in p._len[1]: p._w[(p._from[1] + i) * 2] = 30; p._w[(p._from[1] + i) * 2 + 1] = 30
+	p._link[3] = 1; p._link[4] = p._len[1] - 1; p._link[5] = -1
+	for i in 40: p._spawn(0, 306.0 + i * 0.3)
+	for f in 600:
+		for w: Dictionary in p.walkers:
+			var b: Vector3 = w.p; p._walk(w, 1.0 / 30.0, Vector3.ZERO, Vector3(0, 1.9, 0), false); var q: Vector3 = w.p; var mid: float = p._p[p._from[w.walk]].x; jump += int(q.distance_to(b) > 0.16)
+			if w.hop > 0.0: hops += 1; bent += int(absf((w.to - w.off).cross(q - w.off).length() / maxf(w.long, 0.01)) > 0.01)
+			else: out += int(absf(q.x - mid) > (0.21 if w.walk == 0 else 0.31))
+	c.flush(); ok(out == 0 and jump == 0 and hops > 50 and bent == 0, "people keep to the free strip and step straight from line to line (%d outside, %d jumps, %d steps, %d of them bent)" % [out, jump, hops, bent]); p._w = keep_w; p._link = keep_l
 	for i in 400:                                                       # rules of the groups
 		p.walkers = []; p._dogs = 0.1; p._spawn(0, 100.0)
 		if p.walkers.size() == 1 and c.bodies[p.walkers[0].body].kind == "child": clash += 1
