@@ -115,7 +115,7 @@ def front(info, T):
 def main(cache, rings):
     path = json.load(open(os.path.join(HERE, "../director/paths/miami.json"))); L = np.array(path["line"]); S = path["streets"]; out = {"schema": "p992-holiday-1", "note": "made by Runtime/facades/holiday.py", "way": [], "trunks": {}, "fronts": []}
     for m, p in enumerate(L):      # the drive where palms are dressed: x, z, metre, how far from the middle of the road (m)
-        st = [q["street"] for q in S if q["from_m"] <= m * 5][-1]; reach = {"Ocean Drive": 14.5, "Collins Avenue": 14, "Brickell Avenue": 14, "15th Street": 14, "6th Street": 12}.get(st, 0)
+        st = [q["street"] for q in S if q["from_m"] <= m * 5][-1]; reach = {"Ocean Drive": 21, "Collins Avenue": 14, "Brickell Avenue": 14, "15th Street": 14, "6th Street": 12}.get(st, 0)
         if math.hypot(p[0] - LINCOLN[0], p[2] - LINCOLN[1]) < 40: reach = 38      # the corner of Lincoln Road: its first palms as well
         if reach: out["way"].append([round(p[0], 1), round(p[2], 1), m * 5, reach])
     R = json.load(open(rings)) if rings else {}; K = 12

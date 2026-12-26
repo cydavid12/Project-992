@@ -3,7 +3,7 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, vertex_lighting;
 #include "res://nature/shaders/nature.gdshaderinc"
-uniform float on = 0.0; uniform vec3 warm = vec3(1.0, .62, .28); uniform vec3 bow : source_color = vec3(.55, .02, .025);
+uniform float on = 0.0; uniform vec3 warm = vec3(1.0, .50, .165); uniform vec3 bow : source_color = vec3(.55, .02, .025);
 varying flat float kind; varying flat float seed; varying vec2 at; varying flat float px1;
 void vertex() {
 	kind = UV2.x; seed = INSTANCE_CUSTOM.y; at = UV; px1 = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
@@ -15,10 +15,11 @@ void vertex() {
 	} else if ((INSTANCE_CUSTOM.x < .5) != (kind < 4.5)) VERTEX = vec3(0.0);
 }
 void fragment() {
-	float pm = -VERTEX.z * px1; vec3 c = vec3(.018, .050, .022); float a = 1.0, rough = .75, glow = .0; vec3 self = vec3(0.0); float fine = 1.0 - smoothstep(.006, .03, pm);
+	float pm = -VERTEX.z * px1; vec3 c = vec3(.013, .029, .013); float a = 1.0, rough = .75, glow = .0; vec3 self = vec3(0.0); float fine = 1.0 - smoothstep(.006, .03, pm);
 	if (kind < .5 || kind > 4.5 && kind < 5.5) {
 		float s = at.x * (kind < .5 ? 1.0 : 1.55), y = abs(at.y); float bush = n_noise(vec2(s * 9.0 + seed * 40.0, at.y * 1.3 + 7.0)), needle = mix(.5, n_noise(vec2(s * 85.0 + at.y * 22.0, at.y * 5.0 + seed)), fine);
 		a = step(y, .62 + .22 * bush + .34 * (needle - .5)); c *= .55 + 1.1 * needle * (1.15 - .6 * y) + .5 * bush; glow = 1.0;
+		if (kind > 4.5) { vec2 q = vec2((fract(at.x * 16.0) - .5) * .126, (at.y + .35 * sin(floor(at.x * 16.0) * 2.4)) * .115); float re = max(.009, .8 * pm); self = warm * 420.0 * on * exp(-dot(q, q) / (re * re)) * (.000081 / (re * re)); }      // sixteen lamps in the wreath
 	} else if (kind < 1.5 || kind > 5.5) {      // two loops, a knot, two tails
 		vec2 q = vec2(abs(at.x), at.y); float loop = length((q - vec2(.52, .30 + .12 * q.x)) / vec2(.46, .34)); float tail = max(abs(q.x - .22 - .30 * (-q.y)) - .13, max(q.y - .1, -q.y - .95 + .3 * abs(q.x - .5)));
 		a = min(loop < 1.0 || tail < 0.0 || length(q - vec2(0.0, .22)) < .17 ? 1.0 : 0.0, 1.0); c = bow * (.55 + .65 * smoothstep(.2, 1.0, loop) + .15 * sin(q.x * 22.0)); rough = .42; glow = .35;
