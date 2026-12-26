@@ -17,7 +17,7 @@ M.update({"leaf.palm_coconut": ramp("77692f", "566a30", "7f9a45", dry=.14, rough
     "leaf.g_dry": ramp("b79c66", "c0a873", "a59a60", dry=.5, rough=.75, through=.4), "leaf.g_tussock": ramp("a8935c", "8b8a4c", "77854a", dry=.45, rough=.7, through=.45), "leaf.seed": ramp("b59a68", "c6ad7c", "cdb88a", dry=.2, rough=.8, through=.4)})
 INFO = dict(_views={k: VIEW.get(k, (128, 4)) for k in IMP}, _materials=M, _ground=json.load(open(f"{C}/tex/ground.json"))); T = json.load(open(f"{C}/mesh/tris.json"))
 if len(sys.argv) > 1 and sys.argv[1] == "check":       # every plant of plants.py with its 12 meshes and every texture the engine will ask for
-    import plants; J = json.load(open(f"{C}/built/species.json")); B = f"{C}/built"; miss = [k for k in plants.BUILD if k not in J] + [f"{k}_{v}_{l}.res" for k in J if k[0] != "_" for v in range(4) for l in range(4 if J[k]["shade"] == 3 else 3) if not os.path.exists(f"{B}/mesh/{k}_{v}_{l}.res")]
+    import plants; J = json.load(open(f"{C}/built/species.json")); B = f"{C}/built"; miss = [k for k in plants.BUILD if k not in J] + [f"{k}_{v}_{l}.res" for k in J if k[0] != "_" for v in range(4) for l in range(5 if J[k].get("mid") else 4 if J[k]["shade"] == 3 else 3) if not os.path.exists(f"{B}/mesh/{k}_{v}_{l}.res")]
     want = [t for m in J["_materials"].values() for t in m.get("t", {}).values()] + [f"ground_{g}_{q}" for g in J["_ground"] for q in "an"] + ["litter_leaves", "litter_leaves2"] + [f"imp_{k}_{v}_{q}" for k in IMP for v in range(4) for q in "ans"]; miss += [t + ".res" for t in want if not os.path.exists(f"{B}/tex/{t}.res")] + [f"{k}: no impostor entry" for k in IMP if "imp" not in J.get(k, {})]
     print("missing: " + ", ".join(miss[:30]) if miss else f"complete: {sum(k[0] != "_" for k in J)} species"); sys.exit(bool(miss))
 def size(sp, v):
@@ -32,7 +32,7 @@ for sp, tris in T.items():
     if sp == "hedge": lod = [14, 40, 200, 0]
     if sp == "opuntia": lod = [5, 12, 40, 0]
     if sp.startswith("palm"): lod, least = [10 if sp != "palm_date" else 7, 22, 52, 0], 66
-    INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod, least=least, shade=3 if os.path.exists(f"{C}/mesh/{sp}_0_3.bin") else 2, var=[size(sp, v)[1] for v in range(4)])          # var: height and crown width of each variant
+    INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod, least=least, **({"mid": 38} if os.path.exists(f"{C}/mesh/{sp}_0_4.bin") else {}), shade=3 if os.path.exists(f"{C}/mesh/{sp}_0_3.bin") else 2, var=[size(sp, v)[1] for v in range(4)])          # var: height and crown width of each variant
 p = f"{C}/imp/imp.json"
 if os.path.exists(p):
     for k, v in json.load(open(p)).items(): INFO.get(k, {})["imp"] = v

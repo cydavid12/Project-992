@@ -13,6 +13,7 @@ const TURN := .15                 # detail factor per second: a new preset moves
 const APPEAR := 1.5               # seconds in which the far pictures of a new tile come in, and those of a dropped one go
 var tiles := {}                   # key -> {n: number, c: corner, rows: 16 numbers per plant, cells: 32 m cell -> {species|variant: Vector2i(first, end)}, cards: {species|variant: rows}, t: birth, or minus the time of death}
 var sets := {}                    # species|variant|level or part -> MultiMeshInstance3D
+const SUN_ONLY := 1 << 10          # core/shadow_plan.gd: lamps leave this layer out of their shadows
 const PROBE := 1 << 17; const EYE := 1 << 18          # rt/light: layers for probes only and for cameras only
 var _split := false               # the camera leaves out the probe layer, so probes can get light meshes of their own
 var _pos := Vector3.INF; var _dir := Vector3.ZERO; var _origin := Vector3.INF
@@ -81,7 +82,7 @@ static func pack(raw: Dictionary) -> Dictionary:
 var _lim := {}
 func _limits(k: String) -> Array:
 	if not _lim.has(k):
-		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, I.height > .3, 0, I.has("imp"), I.radius, k.begins_with("palm")]
+		var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var r: Array = I.lod; _lim[k] = [r[0] * _q, r[1] * _q, maxf(r[2] * _q, I.get("least", 0.)), I.radius + I.height * .5, I.height, I.height > .3, 0, I.has("imp"), I.radius, k.begins_with("palm"), I.get("mid", 0.) * _q]
 	return _lim[k]
 var _last := 0.
 func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
@@ -115,9 +116,9 @@ func follow(cam: Camera3D, origin := Vector3.ZERO, force := false) -> void:
 					v.y += L[4] * .5 * s; var dist := v.length(); var along := v.dot(d); var seen := root < last and along + rad * a[i + 15] >= dist * cc; var shade: bool = L[5] and root < far_shadow
 					if not seen and not shade: continue
 					if seen:
-						for l in 3:
-							var lo: float = 0. if l == 0 else L[l - 1]; var hi: float = L[l]; if root < lo * IN_A - m or root > hi * OUT_B + m: continue
-							var whole: bool = (l == 0 or root > lo * IN_B + m) and root < hi * (IN_B if l < 2 or L[7] else .8) - m; _push(out, k + ("|%d" % l if whole else "|%df" % l), id | n)
+						for l in (4 if L[10] > 0. else 3):
+							var end: bool = l == 3 or l == 2 and L[10] <= 0.; var lo: float = 0. if l == 0 else L[10] if l == 3 else L[l - 1]; var hi: float = L[2] if end else L[10] if l == 2 else L[l]; if root < lo * IN_A - m or root > hi * OUT_B + m: continue
+							var whole: bool = (l == 0 or root > lo * IN_B + m) and root < hi * (IN_B if not end or L[7] else .8) - m; _push(out, k + ("|%d" if whole else "|%df") % (4 if l == 3 else l), id | n)
 					if L[4] * s > 1.6 and root < UNDER and along > -9.: var u := "under palm" if L[9] else "under"; _push(out, u, id | n); _wides[u].append(L[8])
 					if shade: _push(out, k + ("|n" if root < NEAR_SHADE else "|a" if along < 0. else "|b" if along < 42. else "|c"), id | n)
 	for k in sets: if not out.has(k) and not k.ends_with("|card"): sets[k].visible = false
@@ -152,9 +153,9 @@ func _push(out: Dictionary, k: String, id: int) -> void:
 var _asked := {}; var _todo := []
 func _ask(k: String) -> void:
 	if _asked.has(k): return
-	_asked[k] = true; var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var parts := ["2", "2f", "1", "1f", "0", "0f"] + (["n", "a", "b", "c"] if I.height > .3 else []); for q in parts: _todo.append(k + "|" + q)
+	_asked[k] = true; var I: Dictionary = Nature.info()[k.get_slice("|", 0)]; var parts := ["2", "2f", "1", "1f", "0", "0f"] + (["4", "4f"] if I.has("mid") else []) + (["n", "a", "b", "c"] if I.height > .3 else []); for q in parts: _todo.append(k + "|" + q)
 func _make(n: int) -> void: while n > 0 and _todo: var k: String = _todo.pop_front(); if not sets.has(k): _node(k).visible = false; n -= 1
-## Parts: 0 1 2 = levels, "f" = in a change of level (the only ones whose shader may drop pixels); n a b c = shadow casters: near, behind the camera, up to 42 m, beyond, so that each shadow split draws only its own; card = far picture; under = shade below a crown.
+## Parts: 0 1 2 = levels, 4 = the last model of a palm, "f" = in a change of level (the only ones whose shader may drop pixels); n a b c = shadow casters: near, behind the camera, up to 42 m, beyond, so that each shadow split draws only its own; card = far picture; under = shade below a crown.
 func _node(k: String) -> MultiMeshInstance3D:
 	if sets.has(k): return sets[k]
 	var g := MultiMeshInstance3D.new(); var f := k.split("|"); var nm := MultiMesh.new(); nm.transform_format = MultiMesh.TRANSFORM_3D; nm.use_custom_data = true; g.multimesh = nm; g.name = k.replace("|", "_"); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -167,6 +168,7 @@ func _node(k: String) -> MultiMeshInstance3D:
 		if _split and f[2] == "n": g.layers = PROBE; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON          # near plants on all sides for the light probes too, with level 2 instead of level 0
 		if _split and f[2].begins_with("0"): g.layers = EYE
 	if not k.begins_with("under"): g.set_instance_shader_parameter("field_q", _q)
+	if f.size() > 2 and f[2] in ["a", "c"]: g.layers = SUN_ONLY      # behind the camera or more than 42 m ahead: no lamp whose shadow is drawn stands there, yet each lamp drew them again
 	add_child(g); sets[k] = g; return g
 func _show(k: String, ids: PackedInt64Array) -> void:
 	var g := _node(k); g.visible = true; if _what.get(k) == ids: return

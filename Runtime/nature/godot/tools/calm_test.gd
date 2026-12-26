@@ -4,10 +4,6 @@ var bad := 0
 func _init() -> void: _run.call_deferred()
 func _is(ok: bool, what: String) -> void:
 	print("ok    " if ok else "FAIL  ", what); if not ok: bad += 1
-## What the shader shows of level l (3: the far picture) at distance d: n_fade of nature.gdshaderinc
-func _fade(r: Array, least: float, l: int, d: float, q: float) -> float:
-	var lo: float = 0. if l == 0 else r[l - 1] * q if l < 3 else maxf(r[2] * q, least); var hi: float = INF if l == 3 else r[l] * q if l < 2 else maxf(r[2] * q, least)
-	var a := 1. if l == 0 else smoothstep(lo * .90, lo * .95, d); var b := 1. if l == 3 else 1. - smoothstep(hi * .95, hi, d); return b if b < 1. else a
 func _run() -> void:
 	Nature.globals(); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.fov = 54.; root.size = Vector2i(1280, 720); var f := NatureField.new(); root.add_child(f); f.clock = 10.; f.set_lod(1.)
 	var P := {"palm_coconut|0": [], "liveoak|1": [], "hedge|0": []}; for i in 60: for k: String in P: P[k].append_array([{"p": 9., "l": 245., "h": 236.}[k[0]], 0., 4. + i * 4.2, i * .7, 1. + .1 * sin(i), 120.4 if k[0] == "l" else .4, 0.])
@@ -25,7 +21,12 @@ func _run() -> void:
 				var at := Vector3(t.rows[n * 16 + 3], t.rows[n * 16 + 7], t.rows[n * 16 + 11]) + f.position; if not cam.is_position_in_frustum(at + Vector3(0., 1., 0.)): continue
 				var d := at.distance_to(cam.global_position); var id: int = t.n << 16 | n; var best := 0.
 				if not I.has("imp"): if d > I.lod[2] * f._q * .8: continue
-				for l in 4: if (l < 3 and (held.has("%s|%d%d" % [k, l, id]) or held.has("%s|%df%d" % [k, l, id]))) or (l == 3 and I.has("imp") and f.sets.has(k + "|card")): best = maxf(best, 1. if l < 3 and held.has("%s|%d%d" % [k, l, id]) else _fade(I.lod, I.get("least", 0.), l, d, f._q))
+				# hand-overs of this kind as pairs (part, near limit, far limit); a palm has one level more before its far picture
+				var q: float = f._q; var last: float = maxf(I.lod[2] * q, I.get("least", 0.)); var mid: float = I.get("mid", 0.) * q; var lv := [["0", 0., I.lod[0] * q], ["1", I.lod[0] * q, I.lod[1] * q], ["2", I.lod[1] * q, mid if mid > 0. else last]] + ([["4", mid, last]] if mid > 0. else [])
+				for e in lv:
+					if held.has("%s|%s%d" % [k, e[0], id]): best = maxf(best, 1.)
+					elif held.has("%s|%sf%d" % [k, e[0], id]): best = maxf(best, _band(d, e[1], e[2]))
+				if I.has("imp") and f.sets.has(k + "|card"): best = maxf(best, _band(d, last, 0.))
 				looks += 1; if best < .999: holes += 1
 	_is(looks > 5000 and holes == 0, "%d looks at plants in the picture, %d without a whole level" % [looks, holes]); _is(jumps == 0 and is_equal_approx(f._q, 1.3), "the detail factor moves slowly to its new value")
 	# 2: nothing is uploaded when nothing changes; a moved origin uploads nothing either
@@ -36,3 +37,5 @@ func _run() -> void:
 	f.add_tile("new", [0., 0., -1024.], P); f.follow(cam, o); _is(is_equal_approx(f.tiles["new"].t, f.clock) and f._until > f.clock, "a new tile fades in"); f.clock += 2.; f.remove_tile("new"); f.follow(cam, o); _is(f.tiles.values().any(func(t): return t.t < 0.), "a dropped tile is still there while it fades")
 	f.clock += 2.; f.follow(cam, o); f.follow(cam, o); _is(not f.tiles.values().any(func(t): return t.t < 0.), "and is gone after that")
 	print("CALM %s" % ("all good" if bad == 0 else "%d FAILED" % bad)); quit(bad)
+## Share of a level that is drawn at this distance, as n_fade in nature.gdshaderinc
+func _band(d: float, near: float, far: float) -> float: return minf(1. if near <= 0. else smoothstep(near * .90, near * .95, d), 1. if far <= 0. else 1. - smoothstep(far * .95, far, d))

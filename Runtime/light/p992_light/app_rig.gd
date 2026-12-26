@@ -13,6 +13,7 @@ var probes := P992StreetProbes.new()
 var lamps := P992StreetLamps.new()
 var _origin := Vector3.INF
 var _seen := {}
+var _new_posts: Array = []           # found, not lit yet: a tile stands at the new origin already while the other lamps still wait for shift()
 var _posts := {}                     # lamp posts found in the tiles, by instance id
 var _tiles_seen: Node
 var _poll := 0
@@ -136,7 +137,7 @@ func _tile_in(tile: Node) -> void:
 			n.material_override.set_shader_parameter("lamp_color", Color(glass.r, glass.g * 0.86, glass.b * 0.62).linear_to_srgb())
 			n.material_override.set_shader_parameter("lamp_nits", P992StreetLamps.glass_nits(String(n.name), kind))
 		if announced or String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the app lit it, or the same posts again, coarser
-		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
+		_new_posts.append(n)
 
 ## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
 ## From the first call on the rig no longer calls it by itself: twice a frame halved the time a probe has to be drawn (six faces in five frames) and,
@@ -153,6 +154,9 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 	if _origin != Vector3.INF and o != _origin:
 		probes.shift(_origin - o); lamps.shift(_origin - o)
 	_origin = o
+	for n: Variant in _new_posts:
+		if is_instance_valid(n) and n.is_inside_tree() and lamps.adopt(n, city): _posts[n.get_instance_id()] = true
+	_new_posts.clear()
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
 	probes.update(car, way, dt)
@@ -171,7 +175,7 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 			if is_instance_id_valid(k): now[k] = true
 		for k in _seen: if not now.has(k): lamps.remove_group(k)
 		_seen = now
-		for k in _posts.keys(): if not now.has(k): _posts.erase(k)
+		for k in _posts.keys(): if not now.has(k): lamps.remove_group(k); _posts.erase(k)      # also a tile that came and went between two looks
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self)
 

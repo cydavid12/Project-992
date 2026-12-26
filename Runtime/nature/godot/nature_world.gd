@@ -3,7 +3,6 @@ extends Node3D
 ##   setup(dir)                 dir = <world>/nature written by Runtime/nature/place.py; returns false when there is nothing to show
 ##   follow(camera, origin)     every frame; origin = the app's moving origin (Vector3 or [x, y, z])
 ##   set_quality(q)             the preset's nature_lod (0.6 battery .. 1.8 ultra)
-##   breeze(wind, delta)      every frame: the smoothed wind (m/s) of p992_wind and the time since the last picture
 ##   dress(tile_root, x, y)     optional: gives a tile's "grass", "dune" and "pitch" surfaces the scanned ground that matches the blades
 const LOAD := 860.; const DROP := 980.; const GRASS := 130.; const GROUND := 260.          # plants (only their far pictures out there: two triangles a band), then grass, then the masks and heights grass needs
 var dir := ""; var size := 256.; var have := {}; var on := {}; var ground := {}; var grass := {}; var wear := .6; var field: NatureField; var cover: NatureCover; var _q := 1.; var _job := -1; var _got := {}
@@ -12,8 +11,6 @@ func setup(d: String) -> bool:
 	var j = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("index.json"))); size = j.tile; wear = j.get("wear", .6); for t in j.tiles: have[Vector2i(int(t[0]), int(t[1]))] = true
 	field = NatureField.new(); add_child(field); cover = NatureCover.new(); add_child(cover); return true
 func set_quality(q: float) -> void: _q = q; if field: field.set_lod(q); cover.set_quality(clampf(q, .5, 1.2), clampf(q, .6, 1.4))
-var _drift := Vector2.ZERO
-func breeze(wind: Vector2, delta: float) -> void: _drift += wind * delta * .9; RenderingServer.global_shader_parameter_set("nature_drift", _drift.posmod(65536.))          # the gusts jump once in 65 km of wind, about six hours
 func follow(cam: Camera3D, origin = Vector3.ZERO, wait := false) -> void:
 	if field == null: return
 	Nature.msaa(get_viewport().msaa_3d != Viewport.MSAA_DISABLED)

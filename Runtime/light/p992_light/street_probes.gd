@@ -236,6 +236,7 @@ func _candidates() -> Array:
 	_scan -= 1
 	if _scan <= 0:
 		_scan = 8; _wins.clear(); _walk(get_tree().root)
+	_wins = _wins.filter(func(w: Variant) -> bool: return is_instance_valid(w))   # their tile may have gone since the last walk
 	return _wins
 
 func _choose(eye: Vector3) -> void:

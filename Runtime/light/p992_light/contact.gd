@@ -38,7 +38,7 @@ func close() -> void:
 	var n := count()
 	visible = n > 0
 	if n == 0: return
-	if mm.instance_count < n or mm.instance_count > n * 3 + 8: mm.instance_count = n + 4
+	if mm.instance_count < n or mm.instance_count > n * 3 + 64: mm.instance_count = n + n / 4 + 16   # with room: every new count is a new buffer on the graphics chip
 	var q := _rows.duplicate()
 	q.resize(mm.instance_count * 16)
 	mm.buffer = q

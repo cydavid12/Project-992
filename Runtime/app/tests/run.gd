@@ -6,7 +6,7 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _skyline(); _credits(); _bascule()
+	_scripts(); _power(); _governor(); _places(); _speed(); _motion(); _spread(); _set_path(); _profile(); _shadows(); _stream_limits(); _stream_memory(); _stream_disk(); _stream_broken(); _skyline(); _credits(); _bascule()
 	print("P992 tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## The text that names every source travels inside the app; the sentences some licences ask for word by word are in it.
@@ -14,6 +14,18 @@ func _credits() -> void:
 	var t := FileAccess.get_file_as_string("res://CREDITS.txt")
 	for s: String in ["© OpenStreetMap contributors", "Microsoft, Google, Esri Community Maps contributors", "U.S. Geological Survey", "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS", "do not incur any liability for any use of the Copernicus WorldDEM-30", "creativecommons.org/licenses/by/4.0", "Open-Meteo.com", "Poly Haven", "OFL-1.1"]:
 		ok(t.contains(s), "credits name " + s)
+
+## A tile that cannot be read once must come back; one that never can must neither be asked for in every plan nor hold up a start.
+func _stream_broken() -> void:
+	var dir := OS.get_cache_dir().path_join("p992-test-broken"); DirAccess.make_dir_recursive_absolute(dir.path_join("test")); var file := dir.path_join("test/a.scn")
+	var j := FileAccess.open(dir.path_join("test/world.json"), FileAccess.WRITE); j.store_string(JSON.stringify({"schema": 1, "slug": "test", "tile_size": 256, "tiles": [{"x": 0, "y": 0, "lods": [{"file": "a.scn", "max_distance": 900.0, "bytes": 1000}]}]})); j.close()
+	var b := FileAccess.open(file, FileAccess.WRITE); b.store_string("not a scene"); b.close()
+	var t := Streamer.new(); root.add_child(t); t.radius = 300.0; t.start(WorldSource.find("test", dir)); var t0 := Time.get_ticks_msec(); t.update(128.0, 128.0, PackedFloat64Array(), true)
+	ok(t.loaded.is_empty() and Time.get_ticks_msec() - t0 < 2000 and t._failed.has(Vector2i.ZERO), "a broken tile does not hold up the start")
+	for i in 600: t.update(128.0, 128.0, PackedFloat64Array())
+	ok(int(t._failed[Vector2i.ZERO][0]) == 1, "a broken tile rests before the next try (%d)" % t._failed[Vector2i.ZERO][0])
+	var n3 := Node3D.new(); var p := PackedScene.new(); p.pack(n3); n3.free(); ResourceSaver.save(p, file); t._failed[Vector2i.ZERO][1] = 0; t.update(128.0, 128.0, PackedFloat64Array(), true)
+	ok(t.loaded.has(Vector2i.ZERO) and t._failed.is_empty(), "the tile comes back when it can be read again"); t.free()
 
 ## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
 func _skyline() -> void:
@@ -194,9 +206,9 @@ func _shadows() -> void:
 	var q := PackedFloat32Array(); q.resize(16); for i in 16: q[i] = 1.0
 	var into := PackedFloat32Array(); S._put(into, q, 0, 0.5); S._put(into, q, 0, 0.0); ok(into.size() == 16 and into[0] == 0.5 and into[3] == 1.0 and into[7] == 1.0 and into[10] == 0.5 and into[15] == 1.0, "a person at the edge of the reach: smaller, same place")
 	var tile := Node3D.new(); var fx := Node3D.new(); fx.name = "fx_12"; tile.add_child(fx); var groups := []
-	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
+	for r: Array in [["ground", tile, 200.0], ["houses", tile, 200.0], ["houses_7_body", tile, 60.0], ["bridges", tile, 200.0], ["f_hydrant_1_1_0", tile, 0.7], ["f_lamp_acorn_1_1_0", tile, 0.7], ["f_sign_us_stop_1_1_0", tile, 3.0], ["b", fx, 40.0], ["near", fx, 40.0]]:
 		var n := MeshInstance3D.new(); n.name = r[0]; (r[1] as Node).add_child(n); groups.append(S.group(n, r[2]))
-	ok(groups == [S.SUN_ONLY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
+	ok(groups == [S.SUN_ONLY, S.CITY, S.CITY, 0, S.SUN_ONLY, 0, 0, S.CITY, S.SUN_ONLY], "who throws no shadow in lamp light %s" % [groups]); tile.free()
 	var moon: float = S.in_picture(0.17, 1000.0 / (1.2 * pow(2.0, 3.0))); var sun: float = S.in_picture(80000.0, 1000.0 / (1.2 * pow(2.0, 15.0))); ok(moon < 0.008 and sun > 0.3, "a full moon over a lit street is too weak for a shadow, the sun is not (%.4f, %.2f)" % [moon, sun])
 	for k: String in Presets.ORDER: ok(S.TABLE.has(k) and S.TABLE[k].lamps + 1 <= 4, "at most four lamps with a shadow: " + k)
 
