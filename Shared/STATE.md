@@ -819,3 +819,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 22:05 UTC
 - Merged **exotics** (139d3c4: wedge, GT, pastel convertible, open tourer, off-roader, limousine; own designs) and **solids** (solid world 159,000 obstacles, real street names on 492 of 504 masts, idle shake, headlamp answer, battery under 20 percent, music, birthday file, breath, exhaust rims, carbon). Focus is impossible without a permission question. run 300, all_scripts 210, exotics 245, vehicle ALL PASS, crowd 11, others 0 failed; alive.gd needs more than 90 s here, run in the background. build.sh now makes names and solids by itself.
+
+### 26 Dec 2026, 23:14 UTC
+- Merged **bcollins** part 1 (6a23f23): five kit houses and all others stay off the roads (build.py ends with an error if one is left), listed open walls closed. Python tests 0 failed; needs a full build with a new state. Seen in the new city: km 1.2 day and night (very good, neon works), but a **see-through grey sheet at the upper left, same place day and night**: hunted by hiding part after part.
