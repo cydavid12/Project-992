@@ -1,5 +1,5 @@
 # skyline: far towers from MacArthur, Venetian side and Julia Tuttle
-READY @@
+READY 1ef54eb
 
 **Changed.** New `model.py`: own shapes on real outlines and heights (setbacks, crowns, roof plant, masts), 12 facade pictures, lit rooms by floor, red obstruction lights, 935 invented low houses, tree line. New shader and loader. Loaded from `res://skyline`.
 **km 8 speckle.** Those towers were worldgen's far levels, not this part. worldgen now leaves them out beyond 600 m and the skyline stays until the near level loads. **The Miami tiles must be built and packed again**; until then km 8 looks as before.
