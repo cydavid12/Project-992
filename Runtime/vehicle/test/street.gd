@@ -46,7 +46,7 @@ func _sheet(cam: Camera3D, cars: Array, night: float) -> void:
 		var c: TrafficCar = o[0]; c.show(); c.position = Vector3.ZERO; c.rotation = Vector3.ZERO; var out: Image = null; var l: float = c._now.info.L * 0.5
 		for v: Array in [[24.0, 6.0], [205.0, 6.0], [90.0, 6.0], [15.0, 25.0]]:
 			var a := deg_to_rad(v[0]); var d := Vector3(sin(a), 0, cos(a)); var gap: float = v[1] + absf(d.z) * l * 0.6; cam.look_at_from_position(d * gap + Vector3(0, 1.75, 0), Vector3(0, 0.75, 0))
-			for i in 10:
+			for i in int(opt.get("frames", "10")):
 				var q := {"id": o[1], "seed": o[1], "speed": 0.0, "night": night}; if night > 0.5: q.brake = 0.0
 				c.drive(q, 1.0 / 30.0); await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var w := im.get_width(); var h := im.get_height(); if out == null: out = Image.create(w * 2, h * 2, false, Image.FORMAT_RGB8)

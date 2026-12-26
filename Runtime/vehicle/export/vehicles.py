@@ -171,7 +171,7 @@ def make(kind):
         seams = ready.seams(kind)
     if sheet["group"] != "bike":
         lines.maps(kind, (lambda: source(kind)) if kind not in SUPER else seams, sheet, parts["body"])
-    glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
+    glass = np.array([palette()[n]["glass"] > 0 for n in pal]); thin = glass | np.array([n[2:] == "Plate" for n in pal]); W = {}      # a front plate is not on every car: it hides and shades nothing
     for n, (V, N, F, M) in parts.items():
         miss = set(np.unique(M)) - set(idx); assert not miss, f"{kind}: no look for {miss}"
         cull.init(V[F].astype(np.float32)); bad = turned(V, F, n == "body")         # wheel barrels and some trim came inside out
@@ -179,9 +179,9 @@ def make(kind):
             own = np.zeros(len(V), bool); own[F[bad].ravel()] = True; N = np.where(own[:, None], -N, N); F = np.where(bad[:, None], F[:, ::-1], F)
         W[n] = (V, N, F, np.array([idx[x] for x in M], np.int32))
     place = [("body", np.zeros(3), 1)] + [("wheel_" + k[0], np.array(p), -1 if k[1] == "L" else 1) for k, p in sheet["wheels"].items()]
-    whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~glass[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
+    whole = np.concatenate([(W[n][0] * [s, s, 1] + p)[W[n][2]][~thin[W[n][3]]] for n, p, s in place]); road = np.array([[[-12, -12, 0], [12, -12, 0], [12, 16, 0]], [[-12, -12, 0], [12, 16, 0], [-12, 16, 0]]], float)
     done = {}
-    solid = W["body"][0][W["body"][2]][~glass[W["body"][3]]]
+    solid = W["body"][0][W["body"][2]][~thin[W["body"][3]]]
     for n in ("body", "wheel_F", "wheel_R"):                    # what no camera beside the road can see goes; a wheel is tried in five positions in its arch
         V, N, F, M = W[n]; seen = np.zeros(len(F), bool); at = [(np.zeros(3), 0.)] if n == "body" else [(np.array(p), a) for q, p in sheet["wheels"].items() if q == n[-1] + "R" for a in np.arange(5) * 1.257]
         for p, a in at:
@@ -205,8 +205,15 @@ def make(kind):
             tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
             if tris <= bud[lod]:
                 break
-        if tris > bud[lod]:
-            share = bud[lod] / tris * .95; R = {n: whole_triangles(*mesh.sloppy((r, share))) for n, r in R.items()}; k = "coarse"; tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
+        count = lambda: len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
+        for some in ((2,), (1, 2), (0, 1, 2)):                   # still over: the cabin and underside go through the coarse reducer, then trim, and the painted skin only at the farthest level. It tears whatever it touches
+            if tris <= bud[lod] or some != (2,) and lod < (2 if some == (1, 2) else 3):
+                break
+            hit = lambda r: np.isin(group[r[3][r[2][:, 0]]], some); n = sum((1 if q == "body" else sum(w[0] == q[-1] for w in sheet["wheels"])) * int(hit(R[q]).sum()) for q in R); share = max((bud[lod] - tris + n) / max(n, 1) * .95, .12); k = "coarse"
+            for q, r in R.items():
+                h = hit(r); a, b = mesh.compact(*r[:2], r[2][~h], r[3]) if (~h).any() else None, whole_triangles(*mesh.sloppy((mesh.compact(*r[:2], r[2][h], r[3]), share))) if h.any() else None
+                R[q] = a if b is None else b if a is None else tuple(np.concatenate([x, y + len(a[0]) if c == 2 else y]).astype(x.dtype) for c, (x, y) in enumerate(zip(a, b)))
+            tris = count()
         info.append(tris); print(kind, lod, "x", k, tris, flush=True); cull.init(np.concatenate([whole, road]).astype(np.float32)); fused = []
         for n in ("body", "wheel_F", "wheel_R"):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n == "body" else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
@@ -215,6 +222,7 @@ def make(kind):
             nn = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; uv = letters(P, np.array(pal)[M], n)
             if n == "body":
                 shade = ao.cast((P + nn * .002, nn, 3))
+                paint = np.array([n[2:] in ("Paint", "Livery", "LiveryBox") for n in pal])[M] & (nn[:, 2] > -.5); shade = np.where(paint, np.clip(shade, 0, 1) ** .55, shade)      # one value per point: on a large panel a dark one smears over half a metre
             else:
                 cull.init(P[I].astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
             for p, s in at:

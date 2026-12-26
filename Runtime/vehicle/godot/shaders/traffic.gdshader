@@ -18,7 +18,7 @@ void fragment() {
 		else if (top) uv = vec2(4.0 + fw * 1016.0, 396.0 + (1.0 - abs(p.x) / bx.w) * 232.0); else uv = vec2((p.z < 0.0 ? 4.0 : 516.0) + (p.x / bx.w * 0.5 + 0.5) * 504.0, 636.0 + up * 384.0);
 		if (more.x >= 0.0 && !(top && left_too)) q = texture(lines, vec3(uv / 1024.0, float(l)));
 		vec2 g = q.xy * 2.0 - 1.0; g = sign(g) * max(abs(g) - 0.035, 0.0) * 0.4 * smoothstep(0.03, 0.006, px); lean = side ? vec3(0.0, g.y, -g.x) : top ? vec3(sign(p.x) * g.y, 0.0, -g.x) : vec3(g, 0.0);
-		cut = clamp(line(q.a * 0.016, 0.0022, max(px, 0.0008)), 0.0, 1.0); shade = q.b;
+		cut = clamp(line(q.a * 0.016, 0.0018, max(px, 0.0008)), 0.0, 1.0); shade = q.b;
 		if (mode == 1) { c = paint.rgb; metal = max(metal, 0.0) + paint.a; c *= mix(1.0, 0.45, paint.a * pow(1.0 - facing, 2.0)); c *= 1.0 + paint.a * 0.25 * (h13(floor(p * 1500.0)) - 0.5) * smoothstep(0.0014, 0.0004, px);
 			vec2 w = (nz.ba * 2.0 - 1.0) * 0.03 * mix(0.55, 1.3, age); lean += side ? vec3(0.0, w.y, -w.x) : top ? vec3(w.y, 0.0, -w.x) : vec3(w, 0.0);
 			// The sun of many years: roof, bonnet and boot lid go chalky first, then the clear coat comes off in patches with a pale rim.

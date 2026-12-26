@@ -76,7 +76,7 @@ def maps(kind, build, sheet, body):
         hooked(build, seam)
     for n, (P, N, ok, d, a, b, (cx, cy, w, h)) in pts.items():
         d = np.where(ok, d, 1.).reshape(h, w); ok = ok.reshape(h, w); da, db = a[0, 1] - a[0, 0], b[0, 0] - b[1, 0]
-        z = relief(kind, n, a, b, sheet) - .0026 * np.exp(-(d / .0062) ** 2); z = cv2.GaussianBlur(z, (0, 0), .7); gb, ga = np.gradient(z); shade = 1 - .45 * np.exp(-(d / .008) ** 2) - np.clip(-relief(kind, n, a, b, sheet) * 22, 0, .25)
+        z = relief(kind, n, a, b, sheet) - .0026 * np.exp(-(d / .0062) ** 2); z = cv2.GaussianBlur(z, (0, 0), .7); gb, ga = np.gradient(z); shade = 1 - .30 * np.exp(-(d / .006) ** 2) - np.clip(-relief(kind, n, a, b, sheet) * 22, 0, .25)
         o = np.stack([.5 + np.clip(ga / da / SLOPE, -1, 1) / 2, .5 + np.clip(-gb / db / SLOPE, -1, 1) / 2, shade, np.clip((d - .0009) / FAR, 0, 1)], -1)
         if not ok.all() and ok.any():                            # beyond the outline the nearest point goes on, so that small copies do not bleed
             _, lab = cv2.distanceTransformWithLabels((~ok).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); at = np.zeros(lab.max() + 1, np.int64); at[lab[ok]] = np.nonzero(ok.ravel())[0]; o = o.reshape(-1, 4)[at[lab]]
