@@ -1,6 +1,6 @@
 extends "res://tests/events_play.gd"
 ## Accidents of other cars on the roads of the real city, with its real traffic, bays and houses, without drawing. Needs what events_play.gd needs.
-##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--k=4,16] [--only=junction_bump,..] [--trace] [--fast]
+##   godot --headless --path Runtime/app -s tests/crash_city.gd -- [--n=24] [--part=1/4] [--k=4,16] [--only=junction_bump,..] [--trace] [--fast] [--brake]
 ## For each: the Porsche's smallest distance to every body on the road, no wreck in a house, a parked car, the traffic or another wreck once it stands, the energy only falls,
 ## everything is taken away afterwards, and what it costs the processor in a picture.
 const IDS := ["junction_bump", "supercar_spin", "junction_bump", "load_shed", "recovery_truck", "junction_bump"]
@@ -16,6 +16,8 @@ func run() -> void:
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false); start("x", 4.0); for i in 10: frame()
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
+	if a.has("brake"):
+		list = []; for far_: float in [420.0, 360.0]: brake(far_)
 	for k: int in list: await crash(ids[k % ids.size()], k)
 	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; police came after %d of %d" % [all.played, list.size(), all.stories, all.near, all.police, all.calls])
 	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)
@@ -28,6 +30,7 @@ func share(l: Array) -> String:
 	l.sort(); return "middle %.2f, 95 of 100 under %.2f, worst %.2f, of %d" % [l[l.size() / 2], l[int(l.size() * 0.95)], l[-1], l.size()]
 
 func roll(dt: float) -> void:
+	if fast and "_act" in m.director.core: var c: Object = m.director.core; c._act = "dash"; c._act_t = 99.0; c._dash = 41.5; c._hard = 1.0      # one long burst, as fast as the road allows
 	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
 	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt)
 var k_only := false; var ticks := 0; var fast := false
@@ -36,16 +39,28 @@ func scene() -> CastCrash:
 	for s: Dictionary in cast.events._on.values(): if s.do == "wreck" and is_instance_valid(s.scene): return s.scene
 	return null
 
+## From 150 km/h with a wreck beside our lane: how fast it is when it gets there, and the hardest braking on the way.
+func brake(far_: float) -> void:
+	start("x", 22.0); for i in 30: frame()
+	var sim: Object = m.director.core.sim; for i in range(1, sim.CAP): if sim.on[i] == 1: sim.remove(i)      # an empty road
+	sim.v[0] = 41.5; sim.v0[0] = 41.5; var hard := 0.0; var passed := 99.0; var gone := 0.0
+	for i in 30 * 60:
+		var e: Dictionary = m.director.ego(); gone += e.speed * STEP; var d := far_ - gone
+		if d < 4.0: passed = e.speed; break
+		cast.events.also = [{"id": "test", "x": e.x, "y": e.y + 30.0, "z": e.z, "yaw": 0.0, "speed": 0.0, "length": 4.7, "width": 1.9, "hazard": true, "look": true, "ahead_m": d}]      # only its distance counts here
+		frame(); hard = minf(hard, m.director.ego().accel)
+	var good := passed < 9.5 and hard > -5.0; if not good: bad += 1
+	print("%s from 41.5 m/s, wreck %.0f m ahead: %.1f m/s when it gets there, never braked harder than %.1f m/s2" % ["PASS" if good else "FAIL", far_, passed, -hard])
+
 func crash(id: String, k: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4000 + k; var why := {}
 	for go in 4:
 		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), r.randf_range(20.9, 25.0)][k % 2]      # the causeways first: that is where it has room
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
-		if fast: m.director.core.sim.pace = 2.2                    # as in a burst: up to 36 m/s, 130 km/h
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		var x: Dictionary = core.events.play(id, core.local); x.seed = 77 + k * 13 + go
-		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var top_v := 0.0; var times := {}
+		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var top_v := 0.0; var quickest := 0.0; var times := {}
 		while t < (600.0 if on else 150.0):
 			ticks += 1; if ticks % 15 == 0: await process_frame
 			var dt := STEP if on or sc != null and sc.state != "look" else 0.1      # quicker while nothing is on
@@ -57,6 +72,7 @@ func crash(id: String, k: int) -> void:
 				why[sc.why] = int(why.get(sc.why, 0)) + 1
 				if trace and ticks % 200 == 0: print("   looking for %3.0f s at metre %d: %s" % [t, ev.at_m, why])
 				continue
+			quickest = maxf(quickest, m.director.ego().speed)
 			if not on: on = true; at = t; top_v = m.director.ego().speed; plan = sc.plan; times = sc.times
 			var e: Dictionary = m.director.ego(); var l := INF
 			for g: Dictionary in ev.guests:
@@ -91,7 +107,7 @@ func crash(id: String, k: int) -> void:
 				if ev.played.has("police_oncoming"): police = "after %.0f s" % (i * 0.1); all.police += 1; break
 			all.calls += 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
-		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), from %4.1f slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, top_v, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), from %4.1f (at most %4.1f) slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, top_v, quickest, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	all.none += 1; print("none %2d %-14s found no fitting traffic in ten minutes and hands its turn back: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.

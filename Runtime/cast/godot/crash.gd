@@ -429,7 +429,8 @@ func _make_lorry() -> void:
 			var was := m.mesh; m.mesh = CrashParts.strip(was, cab, 1.0)
 			for k in m.mesh.get_surface_count(): m.set_surface_override_material(k, TrafficCar._glass if m.mesh.surface_get_material(k).resource_name.begins_with("glass") else TrafficCar._solid)
 		if _lorry._now.get("shade"): _lorry._now.shade.visible = false; for m: MeshInstance3D in _lorry._now.parts: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_deck = CrashParts.deck(back - cab - 0.15 + 0.4, 2.35); _lorry.add_child(_deck); _lorry_bar = CrashParts.bar(true); _lorry.add_child(_lorry_bar); _lorry_bar.position = Vector3(0, minf(float(i.H), 2.55) + 0.06, -back + 1.35); _tow = {"long": back - cab + 0.25, "back": back, "x": b[0], "z": b[1] - plan.cars[1].hl - back - 3.4, "on": 0.15}
+		_deck = CrashParts.deck(back - cab - 0.15 + 0.4, 2.35); _lorry.add_child(_deck); var wall := MeshInstance3D.new(); var wb := BoxMesh.new(); var top := minf(float(i.H), 2.55); wb.size = Vector3(minf(float(i.W) - 0.22, 2.08), top - 0.95, 0.05); wall.mesh = wb; wall.material_override = CrashParts._solid(_lorry._paint, 0.35); wall.position = Vector3(0, 0.95 + wb.size.y * 0.5, cab - 0.05); _lorry.add_child(wall);      # the back of the cab, which the box had hidden
+		_lorry_bar = CrashParts.bar(true); _lorry.add_child(_lorry_bar); _lorry_bar.position = Vector3(0, minf(float(i.H), 2.55) + 0.06, -back + 1.35); _tow = {"long": back - cab + 0.25, "back": back, "x": b[0], "z": b[1] - plan.cars[1].hl - back - 3.4, "on": 0.15}
 
 func _make_cones() -> void:
 	var a := plan.at(0, 99.0); var sd := signf(a[0]); var H := plan.cars[0].hl; var feet := PackedVector3Array()
