@@ -27,6 +27,8 @@ for lod in (0, 1, 2, 3):
 import pickle
 m0 = city.build(h, 0); h.st = pickle.loads(pickle.dumps(h.st)); m1 = city.build(h, 0)      # what wg_tiles.py builds is the city read back from its file
 ok(m0.tris() == m1.tris() and set(m0.parts) == set(m1.parts), "a city read back from its file is built the same: %d and %d triangles" % (m0.tris(), m1.tris()))
+import bare as BW
+left = [(round(x), round(l), g.id[:8] + g.id[36:]) for g in city.houses for r, l, H, x in BW.bare(city, g) if x > 9.9]; ok(sum(q[0] for q in left) < 60, "no wall of 12 m stays bare (bench/bare.py): %s" % left)
 a, b = C.Mesh(), C.Mesh(); a.merge(city.build(h, 0)); b.merge(city.build(h, 0))
 ok(all(np.array_equal(a.joined()[k][0], b.joined()[k][0]) for k in a.parts), "a second build is the same")
 ok(set(city.build(h, 0).parts) <= {"wall", "trim", "pane", "roof", "roof_unit", "rail_glass", "facade", "sign", "awning", "keystone"}, "one new surface (keystone), the rest the city already has")
