@@ -18,12 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_grime                                                            # noqa: E402
 import wg_bridge                                                           # noqa: E402
+import wg_rail                                                             # noqa: E402
 import wg_state                                                            # noqa: E402
 from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
-G = K = PR = PL = NEAR = SEEN = FINE = None
+G = K = PR = PL = NEAR = SEEN = FINE = RAIL = None
 
 
 def load_seen(slug):
@@ -256,6 +257,7 @@ def tile(ij):
     except OSError: skip = keep = set()
     gone, rings = hand_made(); skip |= gone                                           # known buildings that stand there as models (Runtime/venue/<slug>/place.json)
     hs = [h for h in hs if h.id in keep or h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    if RAIL and RAIL.skip: hs = [h for h in hs if h.id not in RAIL.skip]      # halls of the elevated railway: wg_rail.py builds them open, with the track through them
     for h in hs:                                                  # tower or set-back floors behind a hand-finished front: down into its roof, which is not at the scan's height to the centimetre
         if h.id in keep: h.foot = h.base - 2.5
     hs = [h for h in hs if not any(r.contains(Point(h.c[0], h.c[1])) for r in rings)]
@@ -285,6 +287,8 @@ def tile(ij):
             if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
                 nodes["verge"] = G.verge_mesh
             wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
+        if RAIL and detail:
+            RAIL.tile(nodes, B, min(lod, 1))                               # guideways, their columns and stations: in the node of the bridges, whose materials they share
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
         from wg_buildings import own
@@ -328,8 +332,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR, PL, NEAR, SEEN, FINE
-    global G, K, PR, PL, NEAR, SEEN, FINE
+    global G, K, PR, PL, NEAR, SEEN, FINE, RAIL
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -347,9 +350,11 @@ def main():
     from wg_buildings import own
     if hasattr(own(a.slug), "props"):                                      # furniture that only this place has
         own(a.slug).props(G, K, PR)
+    RAIL = wg_rail.Rail(a.slug, G)
     from scipy.spatial import cKDTree
     causeway_lamps()
     bridge_lamps()
+    RAIL.clear(PR)
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants

@@ -45,6 +45,10 @@ if [ "$own" = 0 ]; then
 fi
 # known buildings as models of their own: made first, because the tiles leave out only houses whose model exists
 [ ! -f "Runtime/venue/$slug/build.py" ] || { grep -qs city_landmark cache/venue/build/landmarks/catalogue.json && [ cache/venue/build/landmarks/catalogue.json -nt "Runtime/venue/$slug/build.py" ]; } || python3 "Runtime/venue/$slug/build.py" || echo "note: the landmarks of $slug could not be built; ordinary houses stay there"
+# elevated railways: no column in a lane, 5 m of air over every road, a guideway below every train. When roads or path have moved the layout is made again; when that does not help either, there is neither guideway nor train
+if [ -f "$W/districts/rail_$slug.json" ] && ! python3 "$W/wg_rail.py" "$slug" check; then
+  echo "the guideways do not fit this city any more: laid out again"; python3 "$W/wg_rail.py" "$slug" layout || { python3 "$W/wg_rail.py" "$slug" off; echo "NOTE: no elevated railway and no trains in this build"; }
+fi
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
 # the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
 if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
