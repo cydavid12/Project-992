@@ -390,16 +390,32 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     names = {"": 0}; nid = lambda s: names.setdefault(s, len(names))
     lp0, lpn, llen, ledge, lidx, lspd, lwid, el0, eln = [], [], [], [], [], [], [], [], []
     def add(p, z):
-        s = clen(p); lp0.append(len(ps)); lpn.append(len(p)); llen.append(s[-1]); k = kappa(p)
+        s = clen(p)
+        for _ in range(12):
+            if np.abs(s - np.linspace(0, s[-1], len(p))).max() <= 0.02: break      # road_graph.gd takes the points of a lane to be evenly spaced: a short last piece shifted cars by up to 3 m and let them jump at the line
+            n = max(int(np.ceil(s[-1] / 3.0)), len(p) - 1); t = np.linspace(0, s[-1], n + 1); p = np.stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])], -1); z = np.interp(t, s, z); s = clen(p)      # again: a corner cut short shifts the rest a little
+        lp0.append(len(ps)); lpn.append(len(p)); llen.append(s[-1]); k = kappa(p)
         px.extend(p[:, 0]); py.extend(z); pz.extend(-p[:, 1]); ps.extend(s); pk.extend(k); pv.extend(comfort(s, k))
     zend = {}
+    # ---- cars stop at the line that is painted: the lane ends 0.9 m before it, the piece that is cut off belongs to the turns
+    tail = {}; cuts = []
+    for i, e in enumerate(E):
+        e["uncut"] = list(e["lanes"])
+        for l, q in enumerate(e["lanes"] if bl.ok else []):
+            x = bl.stop(q); n = clen(q)
+            if x is None: continue
+            r = min(x + 0.9, n[-1] - 8.0); cuts.append(max(r, 0.0) - x)
+            if r < 0.15: continue
+            keep_ = n < n[-1] - r - 0.2; p = np.array([np.interp(n[-1] - r, n, q[:, k]) for k in (0, 1)]); e["lanes"][l] = np.vstack([q[keep_], p]); tail[i, l] = np.vstack([p, q[n > n[-1] - r + 0.2]]) if (n > n[-1] - r + 0.2).any() else np.stack([p, q[-1]])
+    cuts = np.array(cuts or [0.0]); stats["painted_stop_lines"] = dict(lanes=len(cuts), pulled_back=len(tail), front_0_5_to_2_m_before=round(float(np.mean((cuts > 0.4) & (cuts < 2.0))), 3), over_the_line=int((cuts < 0).sum()), more_than_2_m_before=int((cuts >= 2.0).sum()))
     for i, e in enumerate(E):
         el0.append(len(ledge)); eln.append(len(e["lanes"]))
-        for l, q in enumerate(e["lanes"]):
+        for l, q in enumerate(e["uncut"]):
             s = clen(q); zl = np.interp(s / max(s[-1], 1e-6), e["zs"] / e["zs"][-1], e["zv"])
             if e.get("built_z"):                              # every point of the lane on the surface that is there, not only the road's few heights
                 hz = bl.height(q, bool(e["bridge"]), e.get("ways", {e["way"]})) - zl; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
                 if ok.any(): zl = zl + np.interp(s, s[ok], hz[ok])
+            if (i, l) in tail: q = e["lanes"][l]; zl = np.interp(clen(q), s, zl)
             zend[i, l] = float(zl[0]), float(zl[-1]); add(q, zl); ledge.append(i); lidx.append(l); lspd.append(e["speed"]); lwid.append(e["width"][l])
     NL = len(ledge); W = []
     J = {}; jid = lambda k: J.setdefault(k, len(J))
@@ -408,6 +424,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for c in C:
         a, b = E[c["a"]]["lanes"][c["la"]], E[c["b"]]["lanes"][c["lb"]]
         c["p"] = np.stack([a[-1], a[-1] + tangent(a, 1) * 0.02]) if c["jump"] else bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))
+        if (c["a"], c["la"]) in tail and not c["jump"]: a = E[c["a"]]["uncut"][c["la"]]; c["p"] = np.vstack([tail[c["a"], c["la"]][:-1], bezier(a[-1], tangent(a, 1), b[0], tangent(b, 0))])
         za = zend[c["a"], c["la"]][1]; zb = za if c["jump"] else zend[c["b"], c["lb"]][0]; s = clen(c["p"]); u = s / max(s[-1], 1e-6); zt = za + (zb - za) * u * u * (3 - 2 * u)
         if bl.ok and not c["jump"] and s[-1] > 6 and (E[c["a"]].get("built_z") or E[c["b"]].get("built_z")):           # through a long junction as well on the surface that is there
             hz = bl.height(c["p"], bool(E[c["a"]]["bridge"] and E[c["b"]]["bridge"]), E[c["a"]].get("ways", set()) | E[c["b"]].get("ways", set())) - zt; ok = np.isfinite(hz) & (np.abs(hz) < 1.5)
@@ -462,7 +479,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
             if k == i or c["jump"] or C[k]["jump"]: continue
             q, t = resample(C[k]["p"], 1.0), cKDTree(resample(c["p"], 0.5)); far = np.flatnonzero(t.query(q)[0] > 2.6); sj.append(k); sd.append(float(far[0]) + 0.8 if len(far) else C[k]["len"] + 6.0)
         s0.append(len(sj))
-    short = {i for i, e in enumerate(E) if clen(e["lanes"][0])[-1] < 13}; inner = moved_back = 0; sin, sout = collections.defaultdict(list), collections.defaultdict(list)     # one stop line per crossing
+    short = {i for i, e in enumerate(E) if clen(e["uncut"][0])[-1] < 13}; inner = moved_back = 0; sin, sout = collections.defaultdict(list), collections.defaultdict(list)     # one stop line per crossing
     for c in C: sin[c["b"]].append(c); sout[c["a"]].append(c)
     inside = {c["b"] for c in C if c["tls"] and c["b"] in short}
     while True:                                               # stubs reached from a lamp, also over further stubs

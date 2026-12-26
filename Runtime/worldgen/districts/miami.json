@@ -213,6 +213,10 @@
    ]
   ]
  ],
+ "bascules": [
+  {"name": "Brickell Avenue Bridge", "note": "double leaf; the middle from the measured crest, leaf length from the 27 m wide channel; house and column stand where they are seen best, not surveyed", "ways": ["w128504278", "w992945513", "w992945512", "w992945511", "w992945514", "w42599476"], "centre": [-2833.1, -752.0], "axis": [0.042, -0.999], "leaf": 19.0, "half": 21.0, "z": 9.56, "stop": 34.0, "house": {"end": -1, "side": 1}, "column": {"end": 1, "side": -1}},
+  {"name": "South Miami Avenue Bridge", "note": "double leaf, plain: no house, no column", "ways": ["w992946538", "w49234653"], "centre": [-3182.4, -780.0], "axis": [0.034, -0.999], "leaf": 17.0, "half": 21.0, "z": 9.5, "stop": 32.0, "house": null, "column": null}
+ ],
  "bridges": [
   {
    "note": "rise estimated: fixed bridge, about 35 ft clearance; not in the terrain data",

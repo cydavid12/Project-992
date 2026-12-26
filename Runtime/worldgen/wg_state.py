@@ -13,12 +13,12 @@ def load(slug, fresh=False):
     import wg_buildings
     import wg_ground
     h = hashlib.sha256()
-    for f in ("wg_net.py", "wg_ground.py", "wg_decks.py", "wg_buildings.py", os.path.join("districts", slug + ".json")):
+    for f in ("wg_net.py", "wg_ground.py", "wg_decks.py", "wg_bridge.py", "wg_paint.py", "wg_buildings.py", os.path.join("districts", slug + ".json")):
         h.update(open(os.path.join(C.HERE, f), "rb").read())
     for f in ("style.py", "marks.py"):
         if os.path.exists(C.place_file(slug, f)):
             h.update(open(C.place_file(slug, f), "rb").read())
-    for f in ("steady.py", "street_paint.py", "measured_%s.json" % slug):                       # rt/streets: lanes, kerbs and paint
+    for f in ("steady.py", "street_paint.py", "lane_uv.py", "measured_%s.json" % slug):                       # rt/streets: lanes, kerbs and paint
         f = os.path.join(C.ROOT, "Runtime", "streets", f)
         if os.path.exists(f):
             h.update(open(f, "rb").read())

@@ -24,7 +24,7 @@ Tried from outside: the exact trim `(half_b + half_a cos t + r (1 + cos t)) / si
 
 ## Faults the clean-machine run found (owners please)
 - **nature**: `textures.py` and `species.py` need `cache/nature/tex` and `cache/nature/built`, which nobody creates on a new machine; `build.sh` ends with success although `species.py` failed. The pipeline makes the folders for now.
-- **scans**: `Runtime/ASSETS.csv` holds two tables with different columns (second header at line 19), so every row after it is misread by a normal CSV reader and credits can get lost. Use the first header.
+- **licences**: `Runtime/ASSETS.csv` is one table; write rows only with `Runtime/tech/assets.py put(track, rows)`. After a change `python3 Runtime/tech/check_assets.py --write` makes `Runtime/app/CREDITS.txt` again; `validate.py` and `package_mac.sh` stop on a fault.
 - **worldgen**: tile 12,-5 has 412,553 triangles at level 0; its own budget is 350,000.
 - **runtime / light**: `rt/light` does not merge into `rt/runtime` (`Runtime/app/core/environment.gd` deleted against changed, `main.gd`), seen 04:16 UTC. `Runtime/app/tools/package_mac.sh` refuses zips over 100 MB, while the installed parts are 709 MB before compression: not yet seen to fail, but likely.
 

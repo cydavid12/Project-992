@@ -13,6 +13,7 @@ var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
 var walkers: Array = []
 var still: Array = []
 var _r := RandomNumberGenerator.new()
+var _street := {}                       # Busy.pavement() of the street we are on; empty: the same everywhere
 var _t := 0.0; var _ask := 0.0; var _fresh := true; var _last := Vector3.ZERO
 
 func _init() -> void: add_child(crowd)
@@ -73,7 +74,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 	var keep := func(p: Vector3) -> bool:
 		var d := Vector2(p.x - car.x, p.z - car.z); return d.length() < NEAR + 12.0 and d.dot(fwd) > -BEHIND
 	walkers = walkers.filter(func(w: Dictionary) -> bool: return keep.call(w.p)); still = still.filter(func(s: Dictionary) -> bool: return keep.call(s.p))
-	var hour: float = ctx.hour; var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * (0.45 if ctx.rain > 0.12 else 1.0); var have := {}; var c0 := _cell(car); var reach := ceili(NEAR / CELL)
+	var hour: float = ctx.hour; _street = ctx.get("pavement", {}); var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * float(_street.get("crowd", 0.45 if ctx.rain > 0.12 else 1.0)); var have := {}; var c0 := _cell(car); var reach := ceili(NEAR / CELL)
 	for w: Dictionary in walkers: var k := Vector2i(w.walk, int(w.s / 16.0)); have[k] = int(have.get(k, 0)) + 1
 	var held := {}
 	for s: Dictionary in still: held[s.key] = true
@@ -95,17 +96,19 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 		var p := _seat_p[i]; var d := Vector2(p.x - car.x, p.z - car.z)
 		if held.has(-1 - i) or d.length() > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and d.length() < NEAR - 22.0 or ctx.rain > 0.12: continue
 		var u := fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
-		if u > 0.55 * busy: held[-1 - i] = true; continue
+		if u > (float(_street.seats) * minf(density, 1.0) if _street.has("seats") else 0.55 * busy): held[-1 - i] = true; continue
 		var two := fposmod(u * 97.0, 1.0) < 0.45; var side := Vector3(cos(_seat_yaw[i]), 0.0, -sin(_seat_yaw[i])); var clips := ["sit_sit", "sit_phone", "sit_chat"]
 		for k in (2 if two else 1): var b := _body(); still.append({"key": -1 - i, "p": p + side * ((0.38 if k == 0 else -0.38) if two else 0.15), "yaw": _seat_yaw[i], "body": b.x, "col": b.y, "clip": clips[2] if two else clips[_r.randi() % 2], "phase": _r.randf() * 15.0, "sit": true, "umb": false})
 
 func _spawn(walk: int, s: float) -> void:
 	var n := 1; var u := _r.randf()
-	if u < 0.34: n = 2
-	elif u < 0.40: n = 3
+	var g: float = _street.get("groups", 0.40)                       # share that is not alone; one group in six is a three
+	if u < g * 0.85: n = 2
+	elif u < g: n = 3
 	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.2, 0.2)
 	for k in n:
 		var b := _body(); var clips: Dictionary = crowd.bodies[b.x].clips; var c: String = "walk_talk" if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_strap", "walk_coffee", "walk_pockets"][_r.randi() % 7]
+		if n == 1 and _r.randf() < float(_street.get("bags", 0.0)): c = "walk_strap"       # to or from the beach
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = float(clips[c].speed) * _r.randf_range(0.92, 1.08)
 		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}

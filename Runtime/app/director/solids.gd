@@ -30,6 +30,7 @@ var _in: Array = []                 # 64-bit hash keys this solid occupies; a pa
 var _by := {}
 var _hash := {}
 var _alive := 0
+var _free := PackedInt32Array()   # places of solids whose tile has gone, for the next ones: a night drives past the same trees ten times
 var _seen := PackedInt32Array()
 var _gen := 0
 var _cand := PackedInt32Array()
@@ -60,15 +61,21 @@ func clear() -> void:
 	_ax = PackedFloat32Array(); _az = PackedFloat32Array(); _bx = PackedFloat32Array(); _bz = PackedFloat32Array()
 	_r = PackedFloat32Array(); _xx = PackedFloat32Array(); _xz = PackedFloat32Array(); _zx = PackedFloat32Array(); _zz = PackedFloat32Array()
 	_y = PackedFloat32Array(); _sh = PackedByteArray(); _on = PackedByteArray(); _kind = PackedStringArray()
-	_tile = []; _in = []; _by = {}; _hash = {}; _alive = 0; _seen = PackedInt32Array(); _gen = 0; _car = {}; _hold = {}; guest = {}; notes = PackedStringArray()
+	_tile = []; _in = []; _by = {}; _hash = {}; _alive = 0; _seen = PackedInt32Array(); _gen = 0; _car = {}; _hold = {}; guest = {}; notes = PackedStringArray(); _free = PackedInt32Array()
 
 
 ## kind: tree (size.x = trunk radius), post (size.x = radius, pole along local +Y), rail/wall (length size.x along local X, thickness size.z), parked (width size.x, length size.z, centred on the origin).
 func add(kind: String, xf: Transform3D, size: Vector3, tile = null) -> int:
 	var id := _ax.size()
-	_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
-	_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(xf.origin.y)
-	_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
+	if _free.is_empty():
+		_ax.append(0.0); _az.append(0.0); _bx.append(0.0); _bz.append(0.0); _r.append(0.0)
+		_xx.append(1.0); _xz.append(0.0); _zx.append(0.0); _zz.append(1.0); _y.append(xf.origin.y)
+		_sh.append(0); _on.append(1); _kind.append(""); _tile.append(tile); _in.append([])
+	else:
+		id = _free[_free.size() - 1]; _free.resize(_free.size() - 1)
+		_ax[id] = 0.0; _az[id] = 0.0; _bx[id] = 0.0; _bz[id] = 0.0; _r[id] = 0.0
+		_xx[id] = 1.0; _xz[id] = 0.0; _zx[id] = 0.0; _zz[id] = 1.0; _y[id] = xf.origin.y
+		_sh[id] = 0; _on[id] = 1; _kind[id] = ""; _tile[id] = tile; _in[id] = []
 	var k := kind
 	if k == "trunk":
 		k = "tree"
@@ -115,6 +122,7 @@ func remove(tile) -> int:
 			_unbind(id)
 			_alive -= 1
 			n += 1
+		_free.append(id)
 	_by.erase(tile)
 	return n
 
@@ -144,7 +152,8 @@ func guard(tile, path: PackedVector2Array, car_width: float, lanes: Array) -> Ar
 		if not moved and not dropped:
 			continue
 		var line := "solid %s km %.3f %s" % [_kind[id], km, "not drawn, in the lane" if dropped else "moved off the lane"]
-		notes.append(line)
+		if notes.size() < 400:
+			notes.append(line)
 		print(line)
 		out.append({"id": id, "kind": _kind[id], "km": km, "dropped": dropped})
 	return out
@@ -282,6 +291,15 @@ func present_guest(q: Dictionary, dt: float) -> void:
 	var r := present(id, pose, float(q.get("speed", 0.0)), float(q.get("length", 4.6)), float(q.get("width", 1.9)), "sedan", dt, float(q.get("seed", 1)))
 	if _hold.has(id):
 		guest[id] = r
+
+
+## No guest is on the road: what was kept about earlier ones goes (every wreck and spun car has a new name).
+func forget_guests() -> void:
+	guest.clear()
+	for id in _car.keys():
+		if id is String:
+			_car.erase(id)
+			_hold.erase(id)
 
 
 func _basis(yaw: float) -> Basis:
