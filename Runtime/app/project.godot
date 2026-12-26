@@ -51,6 +51,7 @@ p992_once={"type": "float", "value": 1.0}
 p992_plain={"type": "float", "value": 1000000.0}
 p992_lit_shop={"type": "float", "value": 0.0}
 p992_lit_office={"type": "float", "value": 0.0}
+p992_hour={"type": "float", "value": 13.0}
 p992_lit_home={"type": "float", "value": 0.0}
 p992_wetness={"type": "float", "value": 0.0}
 p992_rain={"type": "float", "value": 0.0}
