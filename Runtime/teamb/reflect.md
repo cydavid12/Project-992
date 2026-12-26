@@ -1,5 +1,5 @@
 # reflect: what paint, glass and carbon of the Porsche mirror (branch fin/reflect)
-READY a77e5f3
+READY e03c520 (a77e5f3 was the first hand-in)
 
 **Causes of the torn reflections, each proven**
 1. The reduced body. Its normals were those of whichever corner survived (up to a degree off) and ran straight across triangles centimetres long; every mirrored line broke at the triangle edges. `Handoff/renders/reflect/zebra_before_after.png` (stripes, at the Mac's pixel size) and `lacquer_before_after.jpg` (what the lacquer mirrors in a street of blocks; worked out in numpy from the real car files, not drawn by the engine).
