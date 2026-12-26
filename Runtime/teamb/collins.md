@@ -1,5 +1,5 @@
 # collins: 41st Street, Indian Creek Drive, Collins Avenue (km 24.3 to 29.7)
-READY COMMIT (origin/main merged). Needs a city build: `Runtime/facades/replace_miami.json` changed, so all tiles there and downtown change. NOT seen in the finished city.
+READY da8d5e8 (origin/main merged). Needs a city build: `Runtime/facades/replace_miami.json` changed, so all tiles there and downtown change. NOT seen in the finished city.
 ## FIRST: a crash of the city build is fixed here
 `places/tower.py: cheek()` on origin/main stops `build.py miami` with the real map (downtown office with one storey), and `build.sh` stops with it. With this branch the full facade build passes (349 pieces, 5.5 min).
 ## Changes
@@ -13,7 +13,7 @@ READY COMMIT (origin/main merged). Needs a city build: `Runtime/facades/replace_
 - Draw calls: rows behind and all of downtown are now one mesh a tile and material (587 houses in 135 pieces). Beside the drive still one mesh a house. Whole bench view km 28.2: 807 draws, 632,000 triangles, balanced (no plants, cars, Porsche).
 - Texture reads: wall `coast` 2 far, 5 near (stucco 12); shop glass 1; tower walls 1 to 2.
 ## Tests
-- `Runtime/facades/bench/test_collins.py`: 0 failed. App `tests/run.gd` (after the merge): 215 checks, 0 failed. Full `build.py miami` on the real map: no error. All 466 downtown houses, 4 levels: 0 bad.
+- `Runtime/facades/bench/test_collins.py`: 0 failed. App `tests/run.gd` (after the merge): 227 checks, 0 failed. Full `build.py miami` on the real map: no error. All 466 downtown houses, 4 levels: 0 bad.
 ## Pictures
 `Handoff/renders/collins/before_after_km28_km26.jpg`: left the Mac (round 3), right real tiles of this stretch on this machine, software, 1152x648. Plants, cars, people and the tiles east of x 3840 are missing there.
 ## NOT checked
