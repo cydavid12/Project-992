@@ -25,7 +25,7 @@ varying vec3 v_nc; varying vec3 v_nd;      // light of the signs at this corner 
 
 void vertex() {
 	v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95);
-	v_first = before_picture(VIEWPORT_SIZE.x); p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, v_nc, v_nd);
+	v_first = before_picture(VIEWPORT_SIZE.x); vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_nc = nc; v_nd = nd;
 	if (kind == 3) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float low = contact_y + 0.0005 - w.y;
 		if (low > 0.0 && low < 0.05) { w.y += low; float side = sign(VERTEX.x); vec3 ax = normalize(MODEL_MATRIX[0].xyz); w += ax * side * low * 0.35 * smoothstep(0.06, 0.13, abs(VERTEX.x)); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz; }
@@ -100,6 +100,6 @@ void fragment() {
 		EMISSION += vec3(1.0, 0.008, 0.02) * tail_glow * s.color * s.ao * 0.3 * pow(max(dot(n, to), 0.0) * max(-to.z, 0.0), 1.5) / (d + 0.03);
 	}
 	if (kind == 4) EMISSION = vec3(1.0, 0.16, 0.02) * disc_heat * disc_heat * 3.0 * nits;
-	}
 	if (p992_neon_at.w > 0.004) { vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; EMISSION += s.ao * p992_neon_body(v_nc, v_nd, normalize(mat3(INV_VIEW_MATRIX) * NORMAL), normalize(at - CAMERA_POSITION_WORLD), ALBEDO, s.coat); }      // colour of signs and lit fronts
+	}
 }

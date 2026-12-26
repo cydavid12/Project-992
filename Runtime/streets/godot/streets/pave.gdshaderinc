@@ -2,6 +2,7 @@
 // surfaces: 0 kerb, 1 main paving, 2 band beside the kerb, 3 tactile ramp plate, 4 plain concrete, 5 soil or grass bed, 6 gutter pan
 // Texture reads per pixel, dry: cast slabs, kerb, gutter 4 (3 beyond 25 m). It was 5 to 7: a slab now brings its own offset into the scan, so two blended copies are not needed there.
 #include "surface.gdshaderinc"
+#include "neon_light.gdshaderinc"
 uniform sampler2DArray pave_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray pave_nra : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform ivec3 layer = ivec3(0, 0, 0);            // kerb, main, band
@@ -123,6 +124,7 @@ void fragment() {
 	float low = flat_ ? clamp(vnoise(p * .5 + 3.) * .7 + .15 * mid + .5 * joint + (sf == 6 ? .35 * smoothstep(.40, .05, x) : 0.), 0., 1.) : 0.;       // water stands in joints and gutters first
 	if (max(max(WET, PUD), max(SNOW, sand)) > 0.) weather_at(c, rough, spec, n, ao, S.h, low, porous, p, p992_time, 0., WET, PUD * (sf == 6 ? .80 : .42));          // dry weather: ten noise lookups less. As on the road, but a pavement falls towards its gutter: fewer puddles, and the gutter runs
 	ALBEDO = c; ROUGHNESS = rough; SPECULAR = spec; AO = ao; AO_LIGHT_AFFECT = .3;
+	EMISSION = p992_neon_ground(wpos, normalize(wpos - p992_origin - CAMERA_POSITION_WORLD), ALBEDO, ROUGHNESS, WET);      // colour of signs and lit fronts
 	vec3 gn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.)).xyz);
 	tilt *= smoothstep(.05, .2, rough);      // a puddle lies level
 	 vec3 t1 = flat_ ? vec3(1., 0., 0.) : ts, t2 = flat_ ? vec3(0., 0., -1.) : vec3(0., 1., 0.);

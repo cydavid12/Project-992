@@ -6,7 +6,7 @@ global uniform vec3 p992_origin;
 uniform float lamp_gain = 1.0;
 varying vec3 v_nrm; varying vec3 v_nc; varying vec3 v_nd;      // light of the signs at this corner
 varying flat vec3 v_axle;              // middle of the wheel this point belongs to
-void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, v_nc, v_nd); }
+void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 127); v_axle = vec3(floor(UV.x) * 0.01, fract(UV.x), UV.y); if (int(look[v_id].z + 0.5) == 6) plate_size(VERTEX, UV); v_arch = whole_car(VERTEX, NORMAL, COLOR.b, UV); vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_nc = nc; v_nd = nd; }
 void fragment() {
 	int id = v_id;
 	 vec4 b = base_rough[id], k = look[id], e = lit_power[id]; int mode = int(k.z + 0.5); vec3 c = b.rgb; float metal = k.x, rough = b.a, coat = k.y; vec3 glow = e.rgb * e.a * level(int(k.w + 0.5));
