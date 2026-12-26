@@ -172,7 +172,7 @@ Shippori Mincho: FONTDASU. OFL-1.1. Copyright 2021 The Shippori Mincho Project A
 DejaVu Sans Bold: DejaVu fonts team, Bitstream, Inc. Bitstream Vera licence (permissive, MIT style). Copyright 2003 Bitstream, Inc.; DejaVu changes are public domain
 
 OWN WORK, PROJECT 992
-street furniture kit; road masks; Wynwood paintings; Wynwood drawn walls; hand-made fronts and their neon signs; far towers; the car; other traffic; people; shops; all sound; sky; plants (leaves and bark from the CC0 surfaces above). Shop, hotel and brand names on signs are invented.
+street furniture kit; road masks; Wynwood paintings; Wynwood drawn walls; hand-made fronts and their neon signs; far towers; the car; other traffic; people; shops; all sound; sky; elevated railways; plants (leaves and bark from the CC0 surfaces above). Shop, hotel and brand names on signs are invented.
 
 ONLY IN BUILDS WITH OTHER PLACES
 City of New York (NYC Open Data) (NYC Open Data terms)
