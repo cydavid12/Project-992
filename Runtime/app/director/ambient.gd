@@ -2,6 +2,7 @@ extends RefCounted
 ## Trains, boats, aircraft and birds. Every position is a pure function of time and seed, so nothing is stored and nothing drifts apart after a restart.
 const Seeds := preload("seeds.gd")
 const TRAIN := {"subway": [13.0, 130.0, 300.0], "light_rail": [9.0, 40.0, 240.0], "monorail": [9.0, 24.0, 150.0], "rail": [19.0, 180.0, 900.0], "tram": [8.0, 32.0, 360.0]}   # speed, length, gap in seconds
+const ON_TRACK := ["miami"]      # places whose trains run only on what the city really built: paths/<place>.guideway.json (worldgen/wg_rail.py)
 var rails: Array = []
 var boats: Array = []
 var air: Array = []
@@ -23,12 +24,20 @@ func load_file(path: String, slug: String) -> void:
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
 	for r in d.rails:
 		rails.append(_line(r))
+	if slug in ON_TRACK:                     # never a train without rails below it
+		rails = _built(slug)
 	for b in d.boats:
 		boats.append(_line(b))
 	air = d.approaches
 	drives = d.get("drives", {})
 	for e in d.get("bays", {}):
 		bays[int(e)] = PackedFloat32Array(d.bays[e])
+
+
+## Lines with a built guideway or track, each point with its own height. No file: no trains.
+func _built(slug: String) -> Array:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/%s.guideway.json" % slug)) if FileAccess.file_exists("res://director/paths/%s.guideway.json" % slug) else null
+	return d.lines.map(_line) if d is Dictionary else []
 
 
 func _line(r: Dictionary) -> Dictionary:
