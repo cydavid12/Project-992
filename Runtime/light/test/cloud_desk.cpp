@@ -61,6 +61,15 @@ int main(int c, char **v) {
 	size(t_lut, 256, 64, false); RUN(transmittance_, t_lut) size(m_lut, 64, 32, false); RUN(multiscatter_, m_lut) size(sky_lut, 256, 192, true); RUN(skyview_, sky_lut)
 	int W = j[60], H = j[61]; float yaw = j[62], pit = j[63], tf = tanf(j[64] / 2); int mode = j[65]; std::vector<float> out(W * H * 4); std::atomic<long> R{0}, ST{0}, LI{0}, NN{0};
 	vec3 fw = {cosf(pit) * sinf(yaw), sinf(pit), -cosf(pit) * cosf(yaw)}, rt = {cosf(yaw), 0, sinf(yaw)}, up = {-sinf(pit) * sinf(yaw), cosf(pit), sinf(pit) * cosf(yaw)};
+	// mode 2: the picture reads the finished map as sky.gdshader does (without its motion), so grain, stairs and texel size show as in the app. Only the texels the picture needs are worked out.
+	int MW = p.dim.x, MH = p.dim.y; std::vector<vec4> map; std::vector<uint8_t> need;
+	auto view = [&](int x, int y) { return normalize(fw + rt * ((x + .5f) / W * 2 - 1) * tf * float(W) / float(H) + up * (1 - (y + .5f) / H * 2) * tf); };
+	auto uv = [&](vec3 d) { float el = asinf(clamp(d.y, 0.f, 1.f)), a = atan2f(d.x, -d.z) - p.cyc.z; a -= 6.2831853f * floorf(a / 6.2831853f + .5f); float t = a * 4 / 3.14159265f, k = sqrtf(t * t * .25f / 9 + 1.f / 729), u = t / 6, X = cbrtf(k + fabsf(u)) - cbrtf(max(k - fabsf(u), 0.f)); X *= sign(t); return vec2{clamp((X * .5f + .5f) * MW - .5f, 0.f, MW - 1.001f), clamp(sqrtf(el / 1.5707963f) * MH - .5f, 0.f, MH - 1.001f)}; };
+	if (mode == 2) {
+		map.assign(MW * MH, vec4{0, 0, 0, 1}); need.assign(MW * MH, 0); float ph = p.cyc.x, n = p.cyc.y;
+		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { vec3 d = view(x, y); if (d.y <= 0) continue; vec2 u = uv(d); int i = u.x, k = u.y; need[k * MW + i] = need[k * MW + i + 1] = need[(k + 1) * MW + i] = need[(k + 1) * MW + i + 1] = 1; }
+		par(MH, [&](int y) { reads_ = steps_ = lights_ = 0; long n = 0; for (int x = 0; x < MW; x++) if (need[y * MW + x]) { G_view = false; gl_GlobalInvocationID = {unsigned(x), unsigned(y), 0}; clouds_::main_(); map[y * MW + x] = G_out; n++; } R += reads_; ST += steps_; LI += lights_; NN += n; });
+	}
 	par(H, [&](int y) {
 		reads_ = steps_ = lights_ = 0; long n = 0;
 		for (int x = 0; x < W; x++) {
@@ -68,7 +77,8 @@ int main(int c, char **v) {
 			if (mode == 1) { gl_GlobalInvocationID = {unsigned(x * int(p.dim.x) / W), unsigned(y * int(p.dim.y) / H), 0}; G_view = false; clouds_::main_(); o = G_out; n++; }   // the real map, thinned out: counts
 			else {
 				vec3 d = normalize(fw + rt * ((x + .5f) / W * 2 - 1) * tf * float(W) / float(H) + up * (1 - (y + .5f) / H * 2) * tf); gl_GlobalInvocationID = {unsigned(x), unsigned(y), 0}; G_view = true; vec3 L;
-				if (d.y > 0.f) { G_az = atan2f(d.x, -d.z); G_el = asinf(d.y); clouds_::main_(); n++; vec3 s = clouds_::sky_at(G_az, G_el); L = s * G_out.w + G_out.xyz; vec3 S = p.sun.xyz; if (dot(d, S) > .99998f) L += G_out.w * 3000.f; }
+				if (d.y > 0.f && mode == 2) { vec2 u = uv(d); int i = u.x, k = u.y; float a = u.x - i, b = u.y - k; vec4 m = (map[k * MW + i] * (1 - a) + map[k * MW + i + 1] * a) * (1 - b) + (map[(k + 1) * MW + i] * (1 - a) + map[(k + 1) * MW + i + 1] * a) * b; L = clouds_::sky_at(atan2f(d.x, -d.z), asinf(d.y)) * m.w + m.xyz; G_out = m; vec3 S = p.sun.xyz; if (dot(d, S) > .99998f) L += m.w * 3000.f; }
+				else if (d.y > 0.f) { G_az = atan2f(d.x, -d.z); G_el = asinf(d.y); clouds_::main_(); n++; vec3 s = clouds_::sky_at(G_az, G_el); L = s * G_out.w + G_out.xyz; vec3 S = p.sun.xyz; if (dot(d, S) > .99998f) L += G_out.w * 3000.f; }
 				else { float t = min(p.cam.y / max(-d.y, 1e-4f), 60000.f); vec2 g = {p.cam.x + d.x * t, p.cam.z + d.z * t}; vec3 S = p.sun.y > -.02f ? p.sun.xyz : p.moon.xyz, T; float sh = clouds_::through(g, S); vec3 E = vec3{j[67], j[68], j[69]} * max(S.y, 0.f) * sh + vec3{j[70], j[71], j[72]}; vec3 alb = fabsf(g.x) < 9 ? vec3{.09f, .09f, .09f} : vec3{.07f, .085f, .045f}; L = alb * E / 3.14159f; vec3 A = clouds_::march(p.cam.y, d, t, 16.f, 1.5f, T); L = L * T + A; }
 				o = {L.x, L.y, L.z, G_out.w};
 			}
