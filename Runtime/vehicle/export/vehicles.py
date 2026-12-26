@@ -165,15 +165,16 @@ def fork(q, WB, R):
     return part(~turns), part(turns)
 
 
-def openness(P, nn, I):
+def openness(P, nn, I, up_=.002):
     """Sky each point sees, 0..1. A flat panel ends up as a few triangles whose corners often lie under a rail or a bumper: measured only there, the whole panel turned black (the doors and flanks of the box truck).
+    up_: how far above the surface one looks: a coarse roof lies under the true one, which would hide the sky from it.
     So wide triangles are also measured inside, and a corner takes the mean of its panel where that is clearly brighter."""
     import ao
-    s = np.clip(ao.cast((P + nn * .002, nn, 3)), 0, 1); T = P[I]; g = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); A = np.linalg.norm(g, axis=1) / 2; big = np.nonzero(A > .004)[0]
+    s = np.clip(ao.cast((P + nn * up_, nn, 3)), 0, 1); T = P[I]; g = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); A = np.linalg.norm(g, axis=1) / 2; big = np.nonzero(A > .004)[0]
     if not len(big):
         return s
     w = np.array([[.6, .2, .2], [.2, .6, .2], [.2, .2, .6], [1 / 3] * 3]); n = g[big] / (2 * A[big])[:, None]; n = np.where((n * nn[I[big]].mean(1)).sum(1, keepdims=True) < 0, -n, n); Q = np.einsum("ab,tbc->tac", w, T[big]).reshape(-1, 3)
-    q = np.clip(ao.cast((Q + np.repeat(n, 4, 0) * .002, np.repeat(n, 4, 0), 4)), 0, 1).reshape(-1, 4).mean(1); up, dn = np.zeros(len(P)), np.zeros(len(P))
+    q = np.clip(ao.cast((Q + np.repeat(n, 4, 0) * up_, np.repeat(n, 4, 0), 4)), 0, 1).reshape(-1, 4).mean(1); up, dn = np.zeros(len(P)), np.zeros(len(P))
     for i in range(3):
         np.add.at(up, I[big][:, i], q * A[big]); np.add.at(dn, I[big][:, i], A[big])
     inner = up / np.maximum(dn, 1e-12); return np.where((dn > 0) & (inner > s + .25), inner, s)
@@ -260,9 +261,12 @@ def make(kind):
             P, N, I, M = R[n]; at = [(np.zeros(3), 1)] if n in still else [(np.array(p), -1 if q[1] == "L" else 1) for q, p in sheet["wheels"].items() if q[0] == n[-1]]
             if not at or not len(I):
                 continue
+            if lod == 3 and sheet["group"] == "large" and n == "body":          # one normal per point makes a flat lorry wall look like a crumpled sheet: wide triangles get their own three points
+                T = P[I]; g = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); g = g * np.sign((g * N[I].mean(1)).sum(1, keepdims=True) + 1e-12); a = np.linalg.norm(g, axis=1); q = a > .06; k = len(P); I = I.copy(); own = I[q].ravel()
+                P, N, M = np.concatenate([P, P[own]]), np.concatenate([N, np.repeat(g[q] / a[q][:, None], 3, 0)]).astype(N.dtype), np.concatenate([M, M[own]]); I[q] = (k + np.arange(len(own))).reshape(-1, 3)
             nn = N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; uv = letters(P, np.array(pal)[M], n)
             if n in still:
-                shade = openness(P, nn, I)
+                shade = openness(P, nn, I, (.002, .002, .012, .035)[lod])
                 paint = np.array([n[2:] in ("Paint", "Livery", "LiveryBox") for n in pal])[M] & (nn[:, 2] > -.5); shade = np.where(paint, np.clip(shade, 0, 1) ** .55, shade)      # one value per point: on a large panel a dark one smears over half a metre
             else:
                 cull.init(P[I].astype(np.float32)); shade = ao.cast((P + nn * .002, nn, 5)); cull.init(np.concatenate([whole, road]).astype(np.float32))
