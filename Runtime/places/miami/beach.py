@@ -76,6 +76,8 @@ def south():
 
 def faces(city, h, w):
     """A long side within sight of the drive is a front (portal, canopy, balconies) even behind a wide verge, and carries the shops of a "_here" house."""
+    if not h.n and not getattr(h, "z_min", 0) and h.gh > 3.9 and h.st["h"] < 2 and not h.st.get("shops"):      # a pavilion of one high storey: tall windows, not house windows lost in the wall. Here and not in finish: it works on a kept city too
+        h.st.update(sill=.55, h=min(2.7, h.gh - 1.5), w=1.95, bay=min(h.st["bay"], 2.75), frame="casement")
     if w.hide > 0 or w.L < 4.5 or getattr(h, "z_min", 0) or line().distance(h.poly) > REACH_SHOP:
         return
     m = w.a + w.t * w.L / 2 + w.n * .3
