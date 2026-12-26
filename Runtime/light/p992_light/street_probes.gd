@@ -18,6 +18,9 @@ extends Node3D
 @export var car_step := -1.0         ## metres between two pictures for the car's own probe; 0 = none, -1 = by quality (CAR_STEP)
 @export var spread := false          ## true (P992_PROBE=spread): one face a frame, measured walls, a probe for the car. false: the engine draws all six faces in one frame, as before
 
+var later := false                   ## a tile is coming in or the sea takes its mirror picture: no new picture in this frame. Stations are drawn 180 m ahead, so there is time
+var just := false                    ## a picture was asked for in this frame (without `spread` that is all six faces at once): nothing else heavy should be
+
 const BLEND := 9.0
 const COOK_FRAMES := 10              # one frame for the box (or the six faces: the engine draws them all at once), then the blurred copies, one a frame. Do not start a second probe before this.
 const MOST := 12                     # probes ever made. Each keeps about 10 MB of the engine's atlas; project.godot (reflection_count) has room for these and one of the passages. More than fit would not be drawn at all.
@@ -99,7 +102,7 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 		var went := minf(car.distance_to(_last), 60.0)
 		_travel += went
 		if dt > 0.0: _speed = lerpf(_speed, went / dt, minf(1.0, dt * 4.0))
-	_last = car
+	_last = car; just = false
 	if not _warmed(car): return
 	# Stations are fixed marks on the driven line, so a probe stays where it was drawn.
 	var here := int(floor(_travel / spacing))
@@ -109,9 +112,9 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 	if not _cook.is_empty():
 		_cook.wait -= 1
 		if _cook.wait <= 0: _done()
-	if _job.is_empty():
+	if _job.is_empty() and not later:
 		if _cook.is_empty() or spread and _cook.wait <= COOK_FRAMES - 2: _next(car, route, here)     # the box has been photographed: its six pictures may be painted over
-	elif not _job.ready and _eye.step(): _job.ready = true
+	elif not _job.is_empty() and not _job.ready and _eye.step(): _job.ready = true
 	if not _job.is_empty() and _job.ready and _cook.is_empty(): _place()
 	for s in _live:
 		var e: Dictionary = _live[s]
@@ -217,7 +220,7 @@ func _place() -> void:
 	p.blend_distance = 0.0 if own else BLEND
 	p.reflection_mask = hide_layers if own else (0xFFFFF & ~hide_layers if _step_m() > 0.0 else 0xFFFFF)
 	p.intensity = 0.001
-	p.visible = true
+	p.visible = true; just = true
 	_cook = _job; _cook.p = p; _cook.wait = COOK_FRAMES; _job = {}
 
 func _done() -> void:

@@ -1,0 +1,468 @@
+id,feature,status,evidence,what_is_missing,effort,visible_to_owner
+CAR01,GT3 RS 992 with accurate proportions and full Weissach parts,WORKS,"vehicle/godot/car.gd:63; vehicle/godot/check.gd size and height ALL PASS (teamb/porsche.md, teamb/reflect.md); pictures Handoff/renders/reflect/engine_after_chase.jpg, r3_km08_80","level 1 is only right from the rear quarter, which is the only view the app has",-,5
+CAR02,"Frozen silver paint, faint icy blue, fine flake, no sparkle",WORKS,"vehicle/godot/shaders/body.gdshader:16; Handoff/renders/vehicle_rt/rear_day_after.jpg; reflect e03c520 (lacquer .9, true normals)",new lacquer not yet seen on the Mac,-,5
+CAR03,Exposed carbon weave without moire,PART,vehicle/godot/shaders/body.gdshader:5; Handoff/renders/vehicle_rt/rear_day_after.jpg,"weave fades so early that the wing reads as smooth dark metal from the chase camera (teamb/porsche.md, seen in every city picture)",small,3
+CAR04,"Satin black wheels, black calipers readable in shadow",WORKS,"Handoff/renders/vehicle_rt/states.jpg, lead's city pictures of 26 Dec","calipers hardly readable in shadow, brake dust makes wheels brown at low sun (km 11.8)",small,2
+CAR05,"Black GT3 RS side graphics, never mirrored",WORKS,"Handoff/renders/vehicle_rt/states.jpg: GT3 RS script on the flank, readable, not mirrored",,-,3
+CAR06,Dark tinted glass with second inner reflection,PART,vehicle/godot/car.gd:133,"tint is there; the second, inner reflection was never built in the live glass shader",small,2
+CAR07,"Rear plate RXK 723, centred silver text only",WORKS,Handoff/renders/vehicle_rt/rear_night_after.jpg; tests/sharp.gd plate 100 % at 30 m/s,,-,5
+CAR08,"White plate lamp, letters never self-lit",WORKS,vehicle/godot/car.gd:151; Handoff/renders/night/ocean_km1_2_before_after.jpg,,-,3
+CAR09,Hollow exhaust outlets with depth and restrained rims,PART,Handoff/renders/vehicle_rt/states.jpg; vehicle/godot/car.gd:218,"hollow and dark inside; lips look slightly angular close up, bright rims by day (teamb/porsche.md)",small,3
+CAR10,"Four hubs, steering pivots, spins; calipers stay outside spin",WORKS,"vehicle/godot/car.gd:195; vehicle/godot/check.gd (no slip, Ackermann, one turning centre)",,-,3
+CAR11,Upper wing blade on real hinge with plausible motion,WORKS,vehicle/godot/habits.gd:16 called from vehicle/godot/car.gd:200; vehicle/test/habits.gd ALL PASS (run again for this audit),the moving blade was never seen in a picture,-,4
+CAR12,Articulated wipers that sweep in rain and snow,BUILT,"vehicle/godot/car.gd:226, app/main.gd:291; weather_play.gd checks when they run",windscreen is not visible from the rear quarter; no picture,-,1
+CAR13,"Helmeted, gloved driver seated naturally, hands on wheel",BUILT,"Vehicle/interior_driver.py makes helmet, suit and gloves; vehicle/godot/car.gd:95",no picture shows the driver through the tinted rear window,small,2
+CAR14,Hands and head react slightly to steering,PART,"hands ride on the wheel, vehicle/godot/car.gd:200",the head pivot P992_Head is collected but never moved,small,1
+CAR15,"Separate running, brake, high-stop, indicator and plate lamps",WORKS,"vehicle/godot/car.gd:204; vehicle/godot/check.gd ""lamps""; Handoff/renders/vehicle_rt/states.jpg",,-,4
+CAR16,"Reusable exported model, pivot map, masks, source record",WORKS,"vehicle/export/pack.py, car.json, vehicle/API.md; tech/check_assets.py PASSED (run for this audit)",,-,1
+WET01,"Rain film, beads and streams follow panels, avoid plate",PART,vehicle/godot/shaders/surface.gdshaderinc:51; Handoff/renders/porsche/rain_before_after.jpg,drops are flat dots close up; lead's rain picture shows splashes like popcorn on the lid (job rain2 works on it); NOW: rain look,medium,5
+WET02,"Wheel spray and mist, zero when stopped",BUILT,"app/core/fall.gd:2; vehicle/godot/check.gd ""spray""; tests/weather_play.gd",spray at speed never seen in a picture after the rewrite c513e5e (job rain2); NOW: rain look,small,4
+WET03,"Snow gathers at arches, bumper and sheltered recesses",OTHER_CITY,vehicle/godot/shaders/surface.gdshaderinc:42,no snow in Miami,-,1
+WET04,"Snow melts to slush, drops, then dry streaks",OTHER_CITY,snow only,no snow in Miami,-,1
+WET05,"Dust settles low and behind tyres, runs in rain",WORKS,"vehicle/godot/habits.gd:22; vehicle/test/habits.gd ""dirty after 30 km"", ""ten minutes of rain wash it""",hardly visible on the silver panels,small,2
+WET06,One UV layout for snow and dirt masks everywhere,WORKS,vehicle/godot/shaders/surface.gdshaderinc:7,,-,1
+WET07,Condensing exhaust in cold air,MISSING,"no condensation code in vehicle, cast or app/core (searched)","white breath at the pipes on cool Miami mornings (below about 12 degrees, a few days a year)",small,1
+WET08,Heat shimmer only above exhaust and hot far road,BUILT,"light/p992_light/light_rig.gd:550, lens_blur.glsl",far hot road only; none above the exhaust; never judged in a picture,small,2
+WET09,No water droplets on the viewer side of the screen,WORKS,"app/core/fall.gd:1: streaks and splashes lie in the world, nothing on the lens; Handoff/renders/weather/first_look_night.jpg",,-,3
+MOT01,"Distance-driven lane path, fixed 120 Hz simulation",PART,"app/director/world_director.gd:700: 10 steps a second, poses worked out for every picture (app/director/porsche.gd:57); lap.gd ""place continuous""","10 Hz with interpolation instead of 120 Hz; smooth in the tests, so nothing to see",-,1
+MOT02,"Wheel spin from distance and loaded radius, no wrong direction",WORKS,"vehicle/godot/car.gd:198; vehicle/godot/check.gd ""no slip""",,-,3
+MOT03,"Damped pitch, roll, heave; joints hit axles in order",WORKS,"vehicle/godot/car.gd:184; vehicle/godot/check.gd ""nose dips"", ""body leans""","joints of the deck are random waves, not the drawn seams",small,2
+MOT04,"Seven gears, shift thresholds, hold time, torque dip",WORKS,"app/director/porsche.gd:138, torque dip in venue/godot/sound.gd:100; venue/tests/mix.gd",,-,3
+MOT05,"Speed limited by curve, wetness, jerk and stopping distance",PART,app/director/weather.gd:224; director/reports/miami_laps.md 12 laps 0 contacts,"brake jolts up to 9.5 m/s2 now and then (director/STATUS.md, open)",medium,3
+MOT06,Pace varies by hour of day,PART,town traffic sets the pace by hour (app/director/world_director.gd:16); no rule of its own for the Porsche,the Porsche itself drives the same pace at 3:00 and 15:00 when the road is free,small,2
+MOT07,"Red light: approach, settle, 3-12 s hold, smooth release",WORKS,"director/tests/lamps.gd 6000 approaches, 0 on red; laps.md 1500",,-,5
+MOT08,Waits at lights vary; not the same stop every lap,WORKS,"director/tests/laps.gd: 0 to 9 stops a quarter, longest stands 54 to 217 s in 12 laps",stands of up to 202 s at km 10.77 behind a waiting car,medium,4
+MOT09,"Lane changes with early indicator, cancelled afterwards",WORKS,app/director/porsche.gd:107; director/tests/slow.gd (lane change off its heading 0.2 degrees),lane change never seen in a picture,-,4
+MOT10,"Chase view: car 22-35% wide, about 29%, tyres 80-86%",WORKS,"app/core/chase_camera.gd:4; tests/run.gd ""the tail a third of the picture""",rear quarter instead of dead astern since fin/sharp (ART.md),-,5
+MOT11,"No zoom, shake, roll or camera cuts; gentle float",WORKS,"tests/run.gd ""camera glides"", ""the camera does not shake at speed""",,-,4
+MOT12,Keeps car and horizon in every display crop,WORKS,app/core/chase_camera.gd:34,,-,2
+MOT13,Sharp car and strong directional blur on passing world,WORKS,light/p992_light/lens_effect.gd:4; tests/sharp.gd; city/n_km06_50,"parked cars beside us get a comb edge in stills (r3, n_km28_20); job details and rain2 look at the smear; NOW: details (palms, parked motorcycles, truck doors, paint spread)",small,4
+MOT14,"Natural motion blur, never heavy, car stays sharp",WORKS,"tests/sharp.gd (0 failed), tests/steady.gd 100",,-,4
+MOT15,"Startup: black, tail bar, engine, idle, pull away",WORKS,"app/core/wallpaper.gd:253; tests/start_show.gd 34 checks, 0 failed (run for this audit)",never seen on the Mac,-,5
+MOT16,"Wake: resync first, subtle light cue",WORKS,app/core/wallpaper.gd:169; tests/start_show.gd,never seen on the Mac,-,3
+MOT17,Tiny idle shake on the car only,MISSING,app/core/wallpaper.gd:252,the start show works out a shake but nobody passes it to the car; idle at a red light is perfectly still,small,3
+LOC01,All ten places finished in the live world,NOT_WANTED,"STATE.md 25 Dec 08:00 ""turn this into just miami""",,-,1
+LOC02,"One set best path per place, about an hour, closed, through its famous districts",WORKS,"app/director/paths/miami.json 29.8 km, closed; director/reports/miami_laps.md 46 to 62 minutes",,-,4
+LOC03,Three depth bands of detail with real parallax,WORKS,"near houses, far levels, skyline (app/main.gd:60); city/n_km06_50",,-,3
+LOC04,Clear sky corridor above the wing for landmarks,WORKS,"composition of the drive, city/n_km11_80, r3_km08_80",,-,2
+LOC05,"No repeated establishing view, no back-to-back landmark",WORKS,one closed loop without a stretch driven twice (paths/miami.json driven_twice_m 0),,-,2
+LOC06,"No reversed footage, stretched stills or sliding photos",WORKS,live 3D throughout; no film in Runtime/app,,-,3
+NOC01,"Dark granite port city, split-spire courthouse, elevated freight ring",OTHER_CITY,owner place-nocturne,,-,1
+NOC02,"Brick hall and viaduct, embankment, harbour suspension bridge",OTHER_CITY,owner place-nocturne,,-,1
+NOC03,"Rain 40, overcast 30, broken 20, storm 10; cloud lightning",OTHER_CITY,owner place-nocturne,,-,1
+NOC04,Searchlight sweep or freight train with moving reflections,OTHER_CITY,owner place-nocturne,,-,1
+NOC05,"Armoured rider crosses viaduct, hidden behind freight cars",OTHER_CITY,owner place-nocturne,,-,1
+NOC06,"Rail rattle, water, ship horn",OTHER_CITY,owner place-nocturne,,-,1
+NOC07,Riveted steel turns to dark rock toward Norway,OTHER_CITY,owner place-nocturne,,-,1
+NOC08,Viaduct light strips move with the road; seamless exit,OTHER_CITY,owner place-nocturne,,-,1
+NOR01,"Lofoten-like fjord, red cabins, warm lamps, big sky",OTHER_CITY,owner place-norway,,-,1
+NOR02,"Granite road, low bridges, village, waterfall, bore",OTHER_CITY,owner place-norway,,-,1
+NOR03,"Clear 35, cloud 30, drizzle 20, snow 15; slow aurora",OTHER_CITY,owner place-norway,,-,1
+NOR04,Fishing boat wake or ferry lamp behind rock,OTHER_CITY,owner place-norway,,-,1
+NOR05,"Two distant whales, breath plumes and rings",OTHER_CITY,owner place-norway,,-,1
+NOR06,"Bridge gusts, surf in coves, tunnel fans",OTHER_CITY,owner place-norway,,-,1
+NOR07,"Reflectors tighten, granite becomes basalt",OTHER_CITY,owner place-norway,,-,1
+NOR08,Aurora only in darkness; lamps really reflect in water,OTHER_CITY,owner place-norway,,-,1
+ICE01,"Black lava, moss, wet sand, glacier, lone farm lights",OTHER_CITY,owner place-iceland,,-,1
+ICE02,"Basalt mouth, truss bridge, shore, farm, falls, pass",OTHER_CITY,owner place-iceland,,-,1
+ICE03,"Broken 35, mist 30, windy rain 25, snow 10; steam",OTHER_CITY,owner place-iceland,,-,1
+ICE04,Seabirds along shore or wind-lifted waterfall,OTHER_CITY,owner place-iceland,,-,1
+ICE05,Faint distant fissure glow under cloud,OTHER_CITY,owner place-iceland,,-,1
+ICE06,"Crosswinds, bridge seams, low waterfall",OTHER_CITY,owner place-iceland,,-,1
+ICE07,"Volcanic rock turns to pale concrete, snow markers",OTHER_CITY,owner place-iceland,,-,1
+ICE08,"Steam, birds, mist share wind; frost carries on",OTHER_CITY,owner place-iceland,,-,1
+ALP01,"Pass, village, reservoir, cable cars, snow texture below clipping",OTHER_CITY,owner place-swiss-alps,,-,1
+ALP02,"Gallery, switchbacks, reservoir, covered bridge, saddle, tunnel",OTHER_CITY,owner place-swiss-alps,,-,1
+ALP03,"Sun 35, snow 30, cloud 25, fog 10; tracks refill",OTHER_CITY,owner place-swiss-alps,,-,1
+ALP04,Gondola overhead or two hikers by trail,OTHER_CITY,owner place-swiss-alps,,-,1
+ALP05,Distant powder slide with delayed rumble,OTHER_CITY,owner place-swiss-alps,,-,1
+ALP06,"Snow crunch, cowbells, hollow gallery echo",OTHER_CITY,owner place-swiss-alps,,-,1
+ALP07,"Snow stops in tunnel, stays on body into limestone",OTHER_CITY,owner place-swiss-alps,,-,1
+ALP08,Rear tyres track hairpin; seams felt axle by axle,OTHER_CITY,owner place-swiss-alps,,-,1
+AMA01,"Limestone, stacked pastel villas, lemons, bougainvillea, turquoise sea",OTHER_CITY,owner place-amalfi,,-,1
+AMA02,"Sea bend, compact village, arched bridge, cloudy ravine",OTHER_CITY,owner place-amalfi,,-,1
+AMA03,"Sun 55, haze 25, rain 15, low cloud 5; damp arches",OTHER_CITY,owner place-amalfi,,-,1
+AMA04,Ferry with white wake or scooters turning off,OTHER_CITY,owner place-amalfi,,-,1
+AMA05,"Three sailboats round headland, wind-consistent",OTHER_CITY,owner place-amalfi,,-,1
+AMA06,"Village echo, sea wind, gulls, boat engines",OTHER_CITY,owner place-amalfi,,-,1
+AMA07,"Deeper arches, then natural rock into Elysium",OTHER_CITY,owner place-amalfi,,-,1
+AMA08,Same residue dries through first bends; keeps lane by buses,OTHER_CITY,owner place-amalfi,,-,1
+ELY01,"Floating peaks over cloud sea; real light, shadow, undersides",OTHER_CITY,owner place-elysium,,-,1
+ELY02,"Root cavern, cedar forest, stone span, meadow, pale passage",OTHER_CITY,owner place-elysium,,-,1
+ELY03,"High sun 40, broken 30, mist 20, shower 10; lichen nights",OTHER_CITY,owner place-elysium,,-,1
+ELY04,Bird flock or moving sun shaft on falls,OTHER_CITY,owner place-elysium,,-,1
+ELY05,"Giant ribbed glider banks once, shadow on cloud",OTHER_CITY,owner place-elysium,,-,1
+ELY06,"Canopy wind, falls, low wingbeat",OTHER_CITY,owner place-elysium,,-,1
+ELY07,"Stone turns to concrete, humid haze to Miami",OTHER_CITY,owner place-elysium,,-,1
+ELY08,Believable depth; bridge meets rock at both ends,OTHER_CITY,owner place-elysium,,-,1
+MIA01,"Bay causeway, palms, Art Deco, white sun, towers",WORKS,"city/q_ocean_day, city/n_km06_50; facades, skyline, nature all called in main.gd",,-,5
+MIA02,"Bay crossing, deco boulevard, canal road, port tunnel",PART,"MacArthur, Julia Tuttle, Ocean Drive and Indian Creek (the canal road) are on the drive",the port tunnel is not: the agreed 30 km route has no tunnel (tunnel_joins_m 0),large,2
+MIA03,"Clear 40, broken 30, shower 25, storm 5; fast sheen",WORKS,"app/director/weather.gd:12; tests/weather_play.gd 9 kinds, 0 faults","shares follow ten years of records, not 40/30/25/5",-,4
+MIA04,Speedboat under bridge or convertible alongside,WORKS,"events speedboat, powerboats, convertible_alongside: tests/events_play.gd passed; bridge boats app/core/bridge_show.gd:1","the ""convertible"" is a closed coupe (job exotics); NOW: exotic cars",small,3
+MIA05,"Faint rainbow after shower, hidden by buildings",WORKS,cast/godot/heavens.gd:2; tests/sky_play.gd; Handoff/renders/skyshow/rainbow.jpg,,-,4
+MIA06,"Expansion joints, motorboats, palms, port",PART,boats and gulls in venue/godot/sound.gd:10,"no sound of deck joints, palms in the wind or surf on the beach; port cranes and ships are not in the picture (job sound runs); NOW: sound with siren",medium,2
+MIA07,"White waterproof strips, warm ventilation chamber",MISSING,no tunnel on the drive,white strips and ventilation chamber of the port tunnel; needs another route,large,1
+MIA08,Palm shadows sweep car; road dries gradually,WORKS,"palm shadows in city/q_ocean_day; app/director/weather.gd:204; tests/weather_play.gd ""drying road""",,-,4
+DUB01,"Desert to glass city, tapering supertall at true scale",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB02,"Desert highway, tower corridor, marina, flyovers, tunnel",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB03,"Dry 50, haze 25, dust 20, rain 5; sand ribbons",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB04,Metro on viaduct or aircraft over skyline,OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB05,"Two different exotics align beside the car, then leave",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB06,"Dry wind, rail hum, tower echoes",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB07,"Brushed panels become riveted ducts, cooler lamps",OTHER_CITY,owner place-tokyo-dubai,,-,1
+DUB08,Dust trace reaches New York; reflections follow towers,OTHER_CITY,owner place-tokyo-dubai,,-,1
+NYC01,"River skyline, cable bridge, avenues, water towers, theatre lights",OTHER_CITY,owner place-new-york,,-,1
+NYC02,"Bridge approach, signal avenue, warehouse side, riverside tunnel",OTHER_CITY,owner place-new-york,,-,1
+NYC03,"Dry 30, recent rain 30, rain 25, mist or snow 15",OTHER_CITY,owner place-new-york,,-,1
+NYC04,Crossing cab or small helicopter past rooftops,OTHER_CITY,owner place-new-york,,-,1
+NYC05,Two original aerial performers cross on anchored lines,OTHER_CITY,owner place-new-york,,-,1
+NYC06,"Grates, steam, far sirens, sidewalk murmur",OTHER_CITY,owner place-new-york,,-,1
+NYC07,Tiled tunnel; hidden change to left-hand traffic,OTHER_CITY,owner place-new-york,,-,1
+NYC08,"Red light reflects, cross traffic clears, 20:00 lands here",OTHER_CITY,owner place-new-york,,-,1
+TOK01,"Rain-polished district, small warm shops, correct short signs",OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK02,"Elevated road, compact district, canal, ribbons, tunnel",OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK03,"Light rain 35, heavy 20, wet 30, dry 15",OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK04,Parallel train or umbrella group crossing,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK05,Synchronised lit boats under canal bridges,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK06,Panned rail joints; rain softens under deck,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK07,Exit to right-hand traffic on separated roadway,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK08,Steady car at signal; midnight closes without restart,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK09,"26 s signature: stop, train, green, tunnel, midnight arches",OTHER_CITY,owner place-tokyo-dubai,,-,1
+TOK10,Dry variant of the signature approach,OTHER_CITY,owner place-tokyo-dubai,,-,1
+TUN01,Physical tunnel on all ten links,OTHER_CITY,venue/tunnels.py; links between ten places,only Miami is delivered,-,1
+TUN02,"Shared dark section matches speed, lane, camera, exposure",OTHER_CITY,"venue/tests/passage.gd, needs a second place",,-,1
+TUN03,"Cuts at the dark join, last 24 s of slot",OTHER_CITY,needs a second place,,-,1
+TUN04,Next place revealed on the boundary,OTHER_CITY,needs a second place,,-,1
+TUN05,Destination signs inside the world,OTHER_CITY,Handoff/renders/venue/tunnel_miami_to_second_place.jpg,,-,1
+TUN06,Lining gradually takes on next place character,OTHER_CITY,needs a second place,,-,1
+TUN07,"Thick mouth, markings, reflectors, drains, fans",OTHER_CITY,Handoff/renders/venue/tunnel_miami_to_second_place.jpg,,-,1
+TUN08,Lamp pools sweep across car in order,OTHER_CITY,Handoff/renders/venue/tunnel_miami_to_second_place.jpg,,-,1
+TUN09,Occasional supercar near tunnel,OTHER_CITY,"not wired, no tunnel on the drive",,-,1
+TUN10,Rain stops at roof; wet tyre spray enters,OTHER_CITY,venue/tests/passage.gd,no tunnel on the drive; rain under the I-395 deck and bridges is a different row (LIV11),-,1
+EVT01,"Secondary event each 1-3 minutes, seeded with jitter",WORKS,"app/director/world_events.gd:7; director/tests/events_rate.gd: one every 141 s, all passed",,-,5
+EVT02,"Rare chance per place, once per visit, 12 min gap",WORKS,app/director/world_events.gd:82; events_rate.gd big ones 0.7 a lap,,-,3
+EVT03,"Check hour, season, weather, visibility before event",WORKS,app/director/world_events.gd:43; cast/godot/events.gd:95; events_rate.gd,,-,3
+EVT04,Alternate ordinary events; never same twice running,WORKS,"app/director/world_events.gd:8; events_rate.gd ""nothing twice within an hour""",,-,4
+EVT05,Skip missed events after sleep; keep joins clear,WORKS,app/director/world_events.gd:178; world_director.gd resync(),,-,2
+EVT06,Patch clips: re-rendered rectangle locked to loop frame,NOT_WANTED,film patches; events are live 3D now,,-,1
+EVT07,"Full randomised catalogue, about 65 events",WORKS,"61 ids for Miami and ""*"" in app/director/events.json, 13 street shows; tests/events_play.gd 61 of 61, street_shows.gd",most were never looked at as a picture in the real city,medium,4
+EVT08,Original supercars pass or fall behind,PART,"events supercar_pass, supercar_falls_behind pass in events_play.gd","all sports cars are one model, ""concept"" (vehicle/godot/traffic.gd:12); job exotics; NOW: exotic cars",medium,4
+EVT09,"Original characters only, no copied costumes",WORKS,cast/API.md; tech/check_assets.py PASSED,,-,1
+CAL01,"Weather weights per place, impossible states removed",WORKS,app/director/weather.gd:2; no snow in climate.json for Miami; tests/longrun.gd counts bad steps,,-,3
+CAL02,Weather regimes with realistic length and gradual change,WORKS,app/director/weather.gd:125; teamb/weather.md 120 days a month simulated,,-,4
+CAL03,"Day length and light follow date, Mac hours kept",WORKS,"app/director/sky_clock.gd:58, summer time app/main.gd:276; light/test/check_almanac.gd",,-,4
+CAL04,Continuous light change inside each slot,WORKS,light/test/check_smooth.gd; tests/steady.gd,,-,4
+CAL05,"Seasonal snow, blossom, autumn leaves",PART,cast/godot/events.gd:39; clothes by temperature cast/godot/people.gd:41,"no flame trees in bloom in early summer, no change of the plants with the month; Miami has no autumn or snow",medium,2
+CAL06,"Holiday, Halloween, festival decorations",WORKS,app/core/holiday.gd:2; tests/holiday.gd 42 checks; city/q_ocean_night shows the Christmas lights,"by day only wire; Halloween, Pride and July never seen",-,5
+CAL07,"New Year's fireworks, meteor showers",WORKS,cast/godot/sky_plan.gd:1; tests/sky_play.gd 15 shows; Handoff/renders/skyshow/fireworks_4july.jpg; meteor_shower in events_play.gd,firework reflections in windows never seen,-,4
+CAL08,"Optional birthday effect, date typed locally",MISSING,"app/core/birthday.gd exists (36 checks pass, run for this audit) but nobody calls it",no place to type the date since the menu went; fin/react holds an unfinished drone show for it,small,3
+CAL09,"Persistent wetness, dirt, dust, snow, temperature, drying",WORKS,"app/director/weather.gd:237; app/core/wallpaper.gd:327; tests/run.gd ""car weather""",dirt on the Porsche starts again at every launch,small,2
+CAL10,Weather evolves with real time during sleep,WORKS,app/director/weather.gd:65,,-,3
+CAL11,"Snow from Alps carries into Amalfi, then melts",OTHER_CITY,Alps to Amalfi,,-,1
+CAL12,"Wind agrees across plants, spray, smoke, snow, waves",WORKS,"one wind from the director to plants, flags, sea and rain (app/main.gd:30); tests/weather_play.gd",,-,3
+CAL13,"Puddles in low points, tyre tracks dry first",WORKS,"streets/godot/streets/surface.gdshaderinc:9, streets/DRIVEN.md","only seen in a bench, puddles may lie as streaks (STATE 26 Dec 03:40); job rain2; NOW: rain look",small,4
+CAL14,Snow plough edges with height; dust by barriers,OTHER_CITY,snow plough edges and dust,no snow; sand at the kerb exists (DRIVEN.md),-,1
+CAL15,"Lightning lifts far clouds, no strobe",WORKS,"tests/run.gd ""at most three bright moments a second""; Handoff/renders/skyshow/lightning_bay.jpg",,-,4
+TRA01,"Varied ordinary cars, taxis, vans, buses, trucks, plough",PART,app/director/traffic_sim.gd:14; Handoff/renders/cars/kinds_1..4.jpg,"cars, vans, buses, trucks, pickups drive; no taxis or service vehicles in Miami's mix, truck rear doors black (job details); saloons look like one family; NOW: details (palms, parked motorcycles, truck doors, paint spread)",medium,4
+TRA02,"Scooters, bicycles, boats, trams, trains, metro",PART,"motorcycles, scooters, cyclists, boats play (events_play.gd); trains: cast/godot/movers.gd:19","TRAINS FLOAT (on average 117 s of every lap one is within 150 m of the Porsche, counted for this audit with ambient.gd): Metromover and Metrorail are drawn 7.2 m above the Porsche without any guideway (crossing the drive at km 8.6, 10.2, 10.8, 14.5, 16.1), the port branch likewise at km 9.6, and the coast railway runs at street level across the road at km 19.8 without rails, gates or anybody stopping; small: switch them off in Miami until the viaduct stands; large: finish fin/mover and fin/rail",small,5
+TRA03,"Aircraft, helicopter, gondola, birds, whales, animals",WORKS,"cast/godot/heavens.gd:221, helicopter, airship, seaplane, dolphins, birds in events_play.gd; dogs in crowd.gd",two sources draw airliners in Miami: heavens.gd and cast/godot/movers.gd:3,small,3
+TRA04,"Lane and headway planning, no overlaps, looped",PART,"tests/lap.gd, director/reports/miami_2x7_days_new_heights.md 0 contacts with the Porsche","other cars still brush each other at km 5.8 and 19.94 (lanes 2.27 m apart, 5 to 11 cm)",medium,3
+TRA05,"Signals, cross traffic and crossings share one clock",WORKS,"app/director/traffic_sim.gd:726; app/core/street_signals.gd:1; run.gd ""the city's traffic lights can be switched""",the little pedestrian signals are left out (app/core/street_signals.gd:10) and never change,small,2
+TRA06,"Pedestrians: locked feet, seasonal clothes, umbrellas, clear in time",WORKS,tests/crowd.gd 10 checks; umbrellas in city/n_ocean_rain; fall.gd opens them one by one,people beyond 9 m look like dolls in stills; new heads (148b509) not seen in the app,medium,5
+TRA07,"Traffic density follows hour, weekday, season",WORKS,app/director/busy.gd:68; director/tests/density.gd,,-,3
+TRA08,"Supercars of original design, never named as real cars",PART,"own designs were thrown out for crumpled bodies, one CC BY model took their place",one body for every supercar; job exotics builds more; NOW: exotic cars,medium,4
+TRA09,Correct side of road and markings per country,WORKS,"right-hand traffic, yellow and white American paint; test_lines.py good","few paint faults left, see LIV19",-,4
+SND01,"Flat-six from layered idle, low, mid, high",WORKS,venue/godot/sound.gd:23; venue/tests/mix.gd,no human ear has judged it; two engine layers measure as electronic (venue/API.md); job sound; NOW: sound with siren,medium,4
+SND02,Pitch follows gear and rpm; shift dip and blip,WORKS,venue/godot/sound.gd:31; venue/tests/mix.gd,,-,3
+SND03,"Independent engine, weather, ambience buses plus master",WORKS,venue/godot/sound.gd:5; mix.gd,,-,1
+SND04,"Muted at first run, soft first unmute, no clicks",WORKS,venue/godot/sound.gd:20; mix.gd; off until switched on in the panel,,-,3
+SND05,"Tunnel echo builds in half a second, fades at mouth",PART,venue/godot/sound.gd:140; mix.gd,only in link tunnels; under Miami's decks there is no echo at all (job sound: underpass echo); NOW: sound with siren,small,2
+SND06,Road hiss changes on wet; silent at stop,WORKS,venue/godot/sound.gd:117; mix.gd,,-,3
+SND07,Startup sound on launch,WORKS,app/core/wallpaper.gd:267; mix.gd,,-,4
+SND08,Cooling ticks after a hard run,BUILT,venue/godot/sound.gd:106,never observed in a run,small,1
+SND09,Passing vehicles and trains panned in place,WORKS,venue/godot/sound.gd:165; mix.gd,"event cars and boats sound from the middle, not from their place (job sound has it on its branch); NOW: sound with siren",small,3
+SND10,Distinct ambience for each place,WORKS,venue/godot/sound.gd:128; mix.gd,"one bed for the whole of Miami: Ocean Drive, causeway and Brickell sound the same; no surf; NOW: sound with siren",medium,3
+SND11,Peaks below about -2 dB true peak,WORKS,venue/tests/mix.gd peaks below -3.9 dBTP,,-,1
+SND12,"One stereo master, never doubled by second display",WORKS,"one audio scene, copies are only textures (app/core/wallpaper.gd:181)",,-,1
+APP01,"Native 992 menu bar item, no Dock icon",NOT_WANTED,owner 25 Dec 08:50: no menu,,-,1
+APP02,"Place, condition, time; hand sign when manual",NOT_WANTED,owner 25 Dec 08:50: no menu,,-,1
+APP03,"Previous, pause, next; exact freeze; clicks coalesced",NOT_WANTED,owner: no menu; Pause is in the panel,,-,1
+APP04,Volume and one-click mute remembering level,NOT_WANTED,"owner: panel holds only Sound, Pause, Quit; app/core/panel.gd:48",volume is fixed at half (venue/godot/collection.gd:10),small,2
+APP05,Follow Mac time clears manual locks,NOT_WANTED,no menu,,-,1
+APP06,Location and weather pickers with Automatic,NOT_WANTED,"no menu, Miami only",,-,1
+APP07,Pending change shown; unavailable weather explained,NOT_WANTED,no menu,,-,1
+APP08,"Quality choice, lower power, second display, real 60 fps only",NOT_WANTED,no menu; 30 fps,,-,1
+APP09,"Behaviour: reactions, calendar, birthday, quiet, login off",NOT_WANTED,"no menu; reactions and calendar run by themselves, login at first start (OWN32)",birthday: see CAL08,-,1
+APP10,"Liquid Glass with fallback; Reduce Transparency, Reduce Motion",NOT_WANTED,no menu; the panel is a plain system window,macOS Reduce Motion is not looked at,small,1
+APP11,"VoiceOver labels, Tab, Escape, text size, localisation",PART,"app/core/panel.gd:48; tests/panel.gd 46 checks, 0 failed (run for this audit)","labels, Tab, Escape are there; no other language, no larger text",small,1
+APP12,Reversible preview before desktop presentation,NOT_WANTED,"owner: ""install and it runs""",,-,1
+APP13,"Broken scene skipped, last frame held, note in menu",WORKS,"run.gd ""a broken tile does not hold up the start""; app/core/wallpaper.gd:290; first_start.gd 45",no note in a menu: there is none,-,3
+APP14,Manual place keeps Mac-local daylight,NOT_WANTED,"one place, always by the Mac's clock",,-,1
+MAC01,Plugging in gives gentle acceleration on open road,WORKS,"app/core/reactions.gd:66 through app/core/wallpaper.gd:232; tests/reactions.gd 23, 0 failed (run for this audit)",gentle (at most 12 % faster for ten seconds): the owner may not notice it,small,3
+MAC02,Never accelerates against a red light,WORKS,the traffic rules hold the car whatever the pace; director/tests/lamps.gd 0 on red,,-,3
+MAC03,"Unplugged or below 20%: calm, fewer extras",PART,"unplugged: calmer and fewer events (app/core/reactions.gd:11), light preset (app/core/power.gd:16)","below 20 %: the helper never reports the charge (app/core/mac.gd:3), so the second step can never happen",small,2
+MAC04,Focus mode makes it quieter when allowed,PART,app/core/wallpaper.gd:96,macOS answers only after a permission the app never asks for (app/MAC.md): in practice nothing happens,medium,2
+MAC05,Optional subtle music reaction via public interface,MISSING,"app/core/reactions.gd:26 has the rule, wallpaper.gd passes nothing, the helper cannot see music",fin/react holds an unfinished version,medium,2
+MAC06,"Heat trims live extras first, keeps clarity",WORKS,"app/core/power.gd:14, app/core/reactions.gd:13; run.gd, reactions.gd",never seen hot on the Mac,-,2
+PWR01,"Ten 144-minute slots, midnight, clock change, zone jumps",NOT_WANTED,"one place, no slots; clock changes and zone jumps: app/main.gd:299; soak.gd summer time",,-,1
+PWR02,"Sleep saves once, stops sound and decoding",WORKS,app/core/wallpaper.gd:219; tests/desktop.sh 20 of 20 (scripted Mac),real sleep of a Mac still to be tried (SHIP.md 7),-,3
+PWR03,"Wake returns to right place, no replay",WORKS,app/main.gd:134; tests/soak.gd 13 (sleep among ten disturbances),real Mac still to be tried,-,4
+PWR04,Pauses decoding while desktops hidden,WORKS,"app/core/power.gd:10; tests/desktop.sh, tests/covered.gd",real Mac still to be tried (SHIP.md 9),-,3
+PWR05,Preloads only next clip; frees memory under pressure,NOT_WANTED,film clips; tile streaming took its place,,-,1
+PWR06,"Manual skip through neutral tunnel, then return",NOT_WANTED,"no menu, one place",,-,1
+PWR07,Same seed reproducible; separate random streams,WORKS,"app/director/seeds.gd:1; steady.gd, longrun.gd by seed",,-,1
+DSP01,"Click-through window behind Finder icons, every Space",BUILT,app/core/mac.gd:3; Mac round 2 saw the window at desktop level below the icons (Handoff/renders/mac REPORT.md); tests/desktop.sh 20 of 20 with a scripted Mac,"the finished app was never tried on the Mac (SHIP.md 2, 3); NOW: Mac round 5 (build, install, measure)",small,5
+DSP02,"Mission Control, Stage Manager, full screen, lock screen safe",BUILT,"tests/desktop.sh (scripted), app/core/power.gd:6","Mission Control, Stage Manager, lock screen never tried; NOW: Mac round 5 (build, install, measure)",small,4
+DSP03,Quit restores normal desktop at once,BUILT,app/core/wallpaper.gd:332,"Quit from the panel never pressed on the Mac (SHIP.md 4); NOW: Mac round 5 (build, install, measure)",small,4
+DSP04,"Same timeline on second display, late join, unplug",WORKS,"app/core/wallpaper.gd:181; tests/desktop.sh 2 screens, 20 of 20 (scripted)",no real second screen tried,-,2
+DSP05,Never stretched; safe crop for each shape,WORKS,"app/core/wallpaper.gd:188, KEEP_WIDTH",,-,2
+DSP06,Steady 30 fps at 2560 x 1664,PART,app/core/presets.gd:10; Mac round 3 (r3 build),"28 to 31 fps by day, 22 at dusk and night, 20 in rain, 23 in Brickell; many cuts since, nothing measured yet (Mac round 5 runs); NOW: Mac round 5 (build, install, measure)",large,5
+DSP07,4K output path for external display,BUILT,picture follows the size of the first screen,4K speed and memory unknown,medium,1
+DSP08,60 fps offered only if the Mac really reaches it,NOT_WANTED,30 fps decided,,-,1
+DSP09,"10-bit HEVC, one-second keys, no banding, tagged colour",NOT_WANTED,film codec,,-,1
+DSP10,Live rain hidden behind geometry and car,NOT_WANTED,film overlay; rain is live,,-,1
+DSP11,"Live snow, mist, dust and distant extras",WORKS,"app/core/fall.gd:1 rain, mist, spray, swathes; sand on dry streets app/main.gd:292; tests/weather_play.gd",no snow in Miami,-,3
+STO01,"Hard 100 GB ceiling, reservation before each batch",NOT_WANTED,film batches; the city is 1.5 GB,,-,1
+STO02,"Resumes after interruption, no repeated frames",NOT_WANTED,film frames,,-,1
+STO03,Checks and safely imports finished packs,NOT_WANTED,film packs,,-,1
+STO04,"Manifest, version, checksums, path safety, damaged pack rejected",WORKS,"app/director/world_director.gd:376 checksums of graph, drive and city; app/tools/pack_check.py 20, make_app.sh 27, tests/safe_path.gd",,-,1
+STO05,"Segment records full pose, lane, grade, surface, acoustics",NOT_WANTED,film segments,,-,1
+STO06,Side depth and mask files within size budget,NOT_WANTED,film side files,,-,1
+STO07,"About 167 min distinct footage ceiling, varied segments",NOT_WANTED,film footage,,-,1
+STO08,Never claim unique minutes; report repeat interval,WORKS,nothing in app/README.md claims unique minutes; events_rate.gd reports the repeat interval,,-,1
+STO09,"Author, licence, checksum, changes for every asset",WORKS,"Runtime/ASSETS.csv 449 rows, CREDITS.txt; tech/check_assets.py PASSED (0) (run for this audit)",,-,1
+STO10,"Only free, allowed or original assets",WORKS,tech/check_assets.py PASSED (0),,-,1
+INS01,"One command checks, builds and starts",BUILT,app/tools/make_app_mac.sh --install; tests/make_app.sh 27 checks,"never run to the end on the Mac (round 5, step 4); NOW: Mac round 5 (build, install, measure)",small,5
+INS02,One scene-preparation command with estimate,PART,"tech/build.sh, worldgen/build.sh; estimates in Runtime/mac/ORDERS.md","the Mac still needs about ten commands in the right order (cast after the city, drips after the pack); not one",medium,1
+INS03,"No silent tools, login or wallpaper changes; no tests",NOT_WANTED,"owner 25 Dec: install, it starts at login by itself (OWN32)",,-,1
+INS04,Uninstall and exact removal steps for media and settings,WORKS,"app/README.md ""Remove it completely"", SHIP.md 16",,-,2
+INS05,"README with launch, settings, credits, removal",PART,app/README.md is right,"the README on the front page of the repository still describes the old film app: Settings, ten places, 60 fps",small,2
+INS06,"Reproducible cloud setup, pinned versions, small fixture",WORKS,"tech/setup.sh, tech/deps.lock, tech/test_build.py RUNNER PASSED (teamb/licence.md)",,-,1
+PRV01,"Works offline after setup, no accounts or analytics",WORKS,no network call in the app's scripts (searched for HTTP and sockets: none),,-,2
+PRV02,"No location, calendar, contacts, microphone, screen, accessibility access",WORKS,export_presets.cfg asks for no such right; app/native/p992_native.c:96,,-,2
+PRV03,No personal identifiers or private paths in notices,WORKS,tech/check_assets.py private check; Tools/checkpoint.sh,,-,1
+PRV04,Zero extra spending,WORKS,no paid service in code or asset list,,-,1
+PRV05,"Project stays private, nothing pushed",NOT_WANTED,owner approved the public repository,,-,1
+TST01,"Exactly one final run, one record, never repeated",NOT_WANTED,replaced by repeated testing,,-,1
+TST02,"Portable part: clock, links, events, weather, licences, repeats",WORKS,"tests/run.gd 278, events_rate.gd, weather_play.gd, check_assets.py (STATE 26 Dec 15:02)",,-,1
+TST03,Mac part: ten-minute scripted session with counters,PART,"app/core/selftest.gd:1, core/profile.gd, Runtime/mac/stutter.sh","60 s self test and profile exist; the scripted session on the finished app has not run; NOW: Mac round 5 (build, install, measure)",small,2
+TST04,"Honest PASS, FAIL, OPEN report with owner",WORKS,"teamb/*.md, Runtime/mac/REPORT.md, STATE.md",,-,1
+TST05,"Assertions: seams, stopped wheels, plate, scale, duplicate effects",WORKS,"vehicle/godot/check.gd, tests/sharp.gd (plate), tests/lap.gd, tests/steady.gd",,-,1
+TST06,No tests or previews while building,NOT_WANTED,replaced by the continuous lab,,-,1
+TST07,"Sixteen roles, at most three workers",NOT_WANTED,replaced by the swarm,,-,1
+TST08,"Cloud, simulated and Mac evidence kept apart",WORKS,every hand-in says what was drawn where; REPORT.md for the Mac,,-,1
+TST09,"Real Mac build, frame time, power, desktop behaviour proven",PART,rounds 1 to 3 in Runtime/mac/REPORT.md,"frame time of today's code, power, sleep, quit, one night: open; NOW: Mac round 5 (build, install, measure)",medium,4
+SPE01,all with lanes: original supercars in varied colours pass or fall behind: low mid-engine wedge,PART,supercar_pass in events_play.gd; vehicle/godot/traffic.gd:12,"comes as ""concept"", not as a wedge (job exotics); NOW: exotic cars",medium,3
+SPE02,all with lanes: long-nose front-engine GT,PART,supercars_oncoming in events_play.gd,"the long-nose GT is the same ""concept"" body; NOW: exotic cars",medium,3
+SPE03,all with lanes: open roadster,PART,roadster_pair in events_play.gd,"there is no open car: closed ""concept"" body; NOW: exotic cars",medium,4
+SPE04,all with lanes: hypercar with active wing,PART,hypercar_oncoming in events_play.gd,"same body, no moving wing; NOW: exotic cars",medium,2
+SPE05,all with lanes: a convoy of three supercars,WORKS,supercar_convoy in events_play.gd; Handoff/renders/runtime/cast_people_supercars.jpg,three equal bodies today; NOW: exotic cars,medium,3
+SPE06,all with lanes: one classic racer with yellow headlamps,WORKS,"classic_racer in events_play.gd (km 2.7, 3.9 s in the picture)",yellow lamps not looked at since the car change; NOW: exotic cars,small,2
+SPE07,new-york: cab crosses,OTHER_CITY,event of another city,,-,1
+SPE08,new-york: helicopter beyond rooftops,OTHER_CITY,event of another city; helicopter is played in Miami as helicopter_bay,,-,1
+SPE09,new-york: steam plume bursts,OTHER_CITY,event of another city,,-,1
+SPE10,new-york: police lights down a side street,OTHER_CITY,event of another city; police lights are played in Miami as police_crosses,,-,1
+SPE11,new-york: masked acrobat swinging on lines between towers (own suit design),OTHER_CITY,event of another city,,-,1
+SPE12,new-york: glider-cape partner crossing after them,OTHER_CITY,event of another city,,-,1
+SPE13,new-york: a caped figure watching from a rooftop ledge,OTHER_CITY,event of another city,,-,1
+SPE14,new-york: signal light sweeping the clouds,OTHER_CITY,event of another city,,-,1
+SPE15,tokyo: train,OTHER_CITY,event of another city,,-,1
+SPE16,tokyo: umbrellas crossing,OTHER_CITY,event of another city,,-,1
+SPE17,tokyo: drift coupe idling in a side street,OTHER_CITY,event of another city,,-,1
+SPE18,tokyo: neon sign flickers,OTHER_CITY,event of another city,,-,1
+SPE19,tokyo: giant original hologram fish swimming between buildings,OTHER_CITY,event of another city,,-,1
+SPE20,tokyo: courier on a light-trail motorcycle,OTHER_CITY,event of another city,,-,1
+SPE21,tokyo: a huge shadowy creature silhouette far behind the skyline during lightning,OTHER_CITY,event of another city,,-,1
+SPE22,nocturne: freight train,OTHER_CITY,event of another city,,-,1
+SPE23,nocturne: searchlight,OTHER_CITY,event of another city,,-,1
+SPE24,nocturne: armoured motorcyclist,OTHER_CITY,event of another city,,-,1
+SPE25,nocturne: masked vigilante silhouette on a gargoyle in lightning,OTHER_CITY,event of another city,,-,1
+SPE26,nocturne: an unmarked black armoured car passes the other way,OTHER_CITY,event of another city,,-,1
+SPE27,miami: speedboat,WORKS,"speedboat, powerboats: events_play.gd; director/tests/miami_show.gd",a parapet hides near water from the low camera on parts of the causeway,small,4
+SPE28,miami: convertible alongside,PART,convertible_alongside: events_play.gd,the car alongside is a closed coupe (job exotics); NOW: exotic cars,medium,4
+SPE29,miami: seaplane,WORKS,"seaplane: events_play.gd, director/tests/miami_show.gd",,-,3
+SPE30,miami: partial rainbow,WORKS,cast/godot/heavens.gd:2; tests/sky_play.gd; Handoff/renders/skyshow/rainbow.jpg,,-,4
+SPE31,miami: dolphins beside the causeway,WORKS,dolphins: events_play.gd on the real water,never looked at as a picture,small,4
+SPE32,miami: waterspout far offshore,WORKS,waterspout: events_play.gd 120 s in the picture at km 4.6,"a column of soft sprites, never looked at",small,3
+SPE33,dubai: metro,OTHER_CITY,event of another city,,-,1
+SPE34,dubai: aircraft,OTHER_CITY,event of another city,,-,1
+SPE35,dubai: gold supercar,OTHER_CITY,event of another city,,-,1
+SPE36,dubai: jet-wing flyer trailing smoke past the tower,OTHER_CITY,event of another city,,-,1
+SPE37,dubai: falcon crossing close,OTHER_CITY,event of another city,,-,1
+SPE38,dubai: drone show forming shapes,OTHER_CITY,event of another city; drone show is played in Miami as drone_show_bay,,-,1
+SPE39,amalfi: ferry,OTHER_CITY,event of another city,,-,1
+SPE40,amalfi: scooters,OTHER_CITY,event of another city,,-,1
+SPE41,amalfi: classic roadster on the way down,OTHER_CITY,event of another city,,-,1
+SPE42,amalfi: sailboats rounding the headland,OTHER_CITY,event of another city,,-,1
+SPE43,amalfi: vintage race cars in line,OTHER_CITY,event of another city,,-,1
+SPE44,swiss-alps: gondola,OTHER_CITY,event of another city,,-,1
+SPE45,swiss-alps: hikers,OTHER_CITY,event of another city,,-,1
+SPE46,swiss-alps: ski bus,OTHER_CITY,event of another city,,-,1
+SPE47,swiss-alps: powder slide,OTHER_CITY,event of another city,,-,1
+SPE48,swiss-alps: wingsuit flyer along the ridge,OTHER_CITY,event of another city,,-,1
+SPE49,swiss-alps: ibex on a ledge,OTHER_CITY,event of another city,,-,1
+SPE50,swiss-alps: steam train on a viaduct,OTHER_CITY,event of another city,,-,1
+SPE51,norway: fishing boat,OTHER_CITY,event of another city,,-,1
+SPE52,norway: distant ferry,OTHER_CITY,event of another city,,-,1
+SPE53,norway: two whales,OTHER_CITY,event of another city,,-,1
+SPE54,norway: aurora surge,OTHER_CITY,event of another city,,-,1
+SPE55,norway: meteor fireball reflected in the fjord,OTHER_CITY,event of another city,,-,1
+SPE56,iceland: seabirds,OTHER_CITY,event of another city,,-,1
+SPE57,iceland: wind-lifted waterfall,OTHER_CITY,event of another city,,-,1
+SPE58,iceland: distant fissure glow,OTHER_CITY,event of another city,,-,1
+SPE59,iceland: geyser burst,OTHER_CITY,event of another city,,-,1
+SPE60,iceland: giant troll-like rock that turns its head once,OTHER_CITY,event of another city,,-,1
+SPE61,elysium: bird flock,OTHER_CITY,event of another city,,-,1
+SPE62,elysium: sun shaft,OTHER_CITY,event of another city,,-,1
+SPE63,elysium: giant ribbed-wing glider,OTHER_CITY,event of another city,,-,1
+SPE64,elysium: floating island drifting out of cloud,OTHER_CITY,event of another city,,-,1
+SPE65,"elysium: dragon-like creature far off, partly hidden by mist",OTHER_CITY,event of another city,,-,1
+XTR01,Chains: some events continue in the next place: the New York acrobat's silhouette on a Tokyo roof later the same night,OTHER_CITY,New York to Tokyo,,-,1
+XTR02,Chains: the same black armoured car in Nocturne and Miami,PART,"app/director/events.json:60 needs ""armoured-car"", which only another city gives","can never play in the Miami app; drop ""requires"" and it does",small,2
+XTR03,Chains: the fireball seen in Norway leaves a faint smoke trail at dawn in Iceland. Stored as local state only,OTHER_CITY,Norway to Iceland,,-,1
+XTR04,Once-only moments: one secret event per place that plays at most once a month,WORKS,app/director/world_events.gd:9: rocket_launch at most every 30 days; events_play.gd,the rocket itself never looked at,small,3
+XTR05,Once-only moments: a total of ten completes the collection in the menu,NOT_WANTED,no menu,,-,1
+XTR06,"World clock: real moon phase, meteor showers on their dates, solstice light, first snow, New Year's fireworks at local midnight, Halloween and holiday windows, optional local birthday sky-writing",PART,"moon, planets, meteor showers, New Year, holidays: tests/sky_play.gd, tests/holiday.gd",birthday sky-writing is called by nobody (CAL08); first snow does not apply,small,3
+XTR07,Car touches: wing drops flat on open straights and rises under braking,WORKS,vehicle/godot/habits.gd:16; vehicle/test/habits.gd,never seen in a picture or on the Mac,-,4
+XTR08,Car touches: exhaust crackle flash on lift-off,WORKS,"vehicle/godot/car.gd:213; vehicle/test/habits.gd ""two to four pops""",never seen in a picture,-,4
+XTR09,Car touches: brake discs glow after hard braking at night,BUILT,vehicle/godot/car.gd:259,glow never seen in a picture; mostly hidden behind the rear wheels,small,2
+XTR10,Car touches: indicators before lane changes,WORKS,see MOT09,,-,3
+XTR11,Car touches: headlamp flash answered by a passing supercar,PART,headlamp_flash in events_play.gd: an oncoming sports car flashes,the Porsche never flashes first or answers,small,2
+XTR12,"Car touches: snow, dust, salt and rain carried from place to place and washed off",PART,"dirt and rain on the car, vehicle/godot/habits.gd:22",no salt spray; forgotten at each start; the rest concerns other cities,small,1
+XTR13,Drive moments: convoy with two supercars for half a minute,WORKS,"supercar_convoy, supercar_pair: events_play.gd",,-,3
+XTR14,Drive moments: tunnel blast with light streaks,MISSING,no tunnel on the drive,"short dark stretch with lamp streaks under the I-395 deck (km 13.9, 14.1) is the nearest thing; needs another route or a lit underpass (fin/under unfinished)",large,3
+XTR15,Drive moments: following a snowplough,OTHER_CITY,snowplough,,-,1
+XTR16,Drive moments: drawbridge or level crossing stop,WORKS,"app/core/bridge_show.gd:1, app/director/bascule.gd:1; run.gd nine bridge checks, director/tests/bridge.gd",open leaves never seen in the real city; opens rarely (7 % per approach),small,4
+XTR17,Drive moments: ferry queue,OTHER_CITY,ferry queue belongs to coast places; none on the Miami drive,,-,1
+XTR18,Drive moments: police car passes on another call,WORKS,"police_passes_on_call, police_oncoming: events_play.gd; Handoff/renders/events",no siren to be heard yet (job sound has it); NOW: sound with siren,small,4
+SPE66,new-york: subway sparks on an elevated line,OTHER_CITY,event of another city,,-,1
+SPE67,new-york: airship with abstract light panels,OTHER_CITY,event of another city; airship is played in Miami as airship_bay,,-,1
+SPE68,new-york: yellow-cab gridlock parting,OTHER_CITY,event of another city; cab gridlock is not in the Miami list,,-,1
+SPE69,new-york: steam-lit chase of three original villains' vehicles two streets away,OTHER_CITY,event of another city,,-,1
+SPE70,new-york: rooftop pigeons bursting up,OTHER_CITY,event of another city; pigeons are played in Miami as pigeons_up,,-,1
+SPE71,new-york: ticker-paper parade morning,OTHER_CITY,event of another city,,-,1
+SPE72,tokyo: drift meet glimpsed in a car park,OTHER_CITY,event of another city,,-,1
+SPE73,tokyo: giant robot statue whose eyes light up,OTHER_CITY,event of another city,,-,1
+SPE74,tokyo: delivery drones in formation,OTHER_CITY,event of another city,,-,1
+SPE75,tokyo: cherry petals in spring,OTHER_CITY,event of another city; petals are played in Miami as blossom_drift,,-,1
+SPE76,tokyo: lightning over the towers,OTHER_CITY,event of another city,,-,1
+SPE77,nocturne: swarm of bats across the moon,OTHER_CITY,event of another city,,-,1
+SPE78,nocturne: clock tower striking with light,OTHER_CITY,event of another city,,-,1
+SPE79,nocturne: gliding hero crossing between towers,OTHER_CITY,event of another city,,-,1
+SPE80,nocturne: ghostly tram with no driver,OTHER_CITY,event of another city,,-,1
+SPE81,miami: heat lightning over the sea,WORKS,"cast/godot/heavens.gd:34; events_play.gd (59 s), sky_play.gd","made stronger, not looked at again",small,3
+SPE82,miami: neon hotel fronts switching on in a wave,WORKS,cast/godot/events.gd:890; events_play.gd,glowing sticks before the roof edge instead of the real tubes of the hotels; job neon; NOW: neon,small,4
+SPE83,miami: airboat,WORKS,airboat: events_play.gd,"on open bay, far away; model never looked at",small,2
+SPE84,miami: flamingos,PART,cast/godot/events.gd:25; events_play.gd,"gulls coloured pink, no flamingo body",medium,3
+SPE85,miami: low-rider hopping at a light,PART,cast/godot/events.gd:22; events_play.gd,an ordinary modern saloon that hops,medium,3
+SPE86,miami: rocket launch far up the coast,WORKS,rocket_launch: events_play.gd; once in 30 days,never looked at,small,3
+SPE87,dubai: sandstorm wall on the horizon,OTHER_CITY,event of another city,,-,1
+SPE88,dubai: camels on a dune,OTHER_CITY,event of another city,,-,1
+SPE89,dubai: fountain show,OTHER_CITY,event of another city,,-,1
+SPE90,dubai: supercar parade,OTHER_CITY,event of another city; supercar parade is not in the Miami list,,-,1
+SPE91,dubai: hot-air balloons at dawn,OTHER_CITY,event of another city,,-,1
+SPE92,amalfi: wedding fireworks over the bay,OTHER_CITY,event of another city; fireworks are played in Miami as fireworks_bay,,-,1
+SPE93,amalfi: lemon truck spilling a few lemons,OTHER_CITY,event of another city; lemon truck is not in the Miami list,,-,1
+SPE94,amalfi: seaplane landing,OTHER_CITY,event of another city,,-,1
+SPE95,amalfi: church procession with lanterns,OTHER_CITY,event of another city,,-,1
+SPE96,amalfi: dolphins,OTHER_CITY,event of another city,,-,1
+SPE97,swiss-alps: avalanche-control helicopter,OTHER_CITY,event of another city,,-,1
+SPE98,swiss-alps: hot-air balloon,OTHER_CITY,event of another city,,-,1
+SPE99,swiss-alps: bobsleigh run beside the road,OTHER_CITY,event of another city,,-,1
+SPE100,swiss-alps: ice climbers with lamps,OTHER_CITY,event of another city,,-,1
+SPE101,swiss-alps: alpenglow surge,OTHER_CITY,event of another city,,-,1
+SPE102,norway: orca pod,OTHER_CITY,event of another city,,-,1
+SPE103,norway: ice hotel glow,OTHER_CITY,event of another city,,-,1
+SPE104,norway: longship replica under sail,OTHER_CITY,event of another city,,-,1
+SPE105,norway: northern-lights corona,OTHER_CITY,event of another city,,-,1
+SPE106,norway: reindeer on the shoreline,OTHER_CITY,event of another city,,-,1
+SPE107,iceland: lava river seen far off,OTHER_CITY,event of another city,,-,1
+SPE108,iceland: ice cave glowing blue,OTHER_CITY,event of another city,,-,1
+SPE109,iceland: column of steam lit by a rainbow,OTHER_CITY,event of another city,,-,1
+SPE110,iceland: horses running with the car behind a fence,OTHER_CITY,event of another city,,-,1
+SPE111,iceland: calving glacier,OTHER_CITY,event of another city,,-,1
+SPE112,elysium: waterfall that flows upward for a few seconds,OTHER_CITY,event of another city,,-,1
+SPE113,elysium: whale-shaped cloud swimming,OTHER_CITY,event of another city,,-,1
+SPE114,elysium: glowing forest pulse,OTHER_CITY,event of another city,,-,1
+SPE115,elysium: floating temple,OTHER_CITY,event of another city,,-,1
+SPE116,elysium: second moon rising,OTHER_CITY,event of another city,,-,1
+CRS01,"Supercar spins on a wet or dusty patch ahead, slides to the barrier, hazards on (branch clip: the Porsche brakes and steers round)",WORKS,supercar_spin: events_play.gd; Handoff/renders/runtime/cast/miami_spin_zoom2.jpg,recorded clip with the old crumpled sports car; job crash replaces it; NOW: accidents of other cars,medium,4
+CRS02,"Two ordinary cars touch at a junction or lane merge, a bumper and glass scatter, hazards on (patch, side street or opposite lane)",WORKS,junction_bump: events_play.gd; miami_two_cars_contact.jpg,job crash; NOW: accidents of other cars,medium,3
+CRS03,"Truck sheds part of its load (boxes, lemons, hay) across the other carriageway (patch)",WORKS,load_shed: events_play.gd; miami_load_shed_zoom2.jpg,lemons are not in Miami's list; NOW: accidents of other cars,small,3
+CRS04,"Aftermath scenes: car on a recovery truck, police and amber lights, cones, skid marks left on the road for the rest of that drive",PART,recovery_truck: events_play.gd,"cones, police and truck in one recorded scene; no skid marks that stay for the rest of the lap (nothing in the code); NOW: accidents of other cars",medium,2
+CRS05,"Place-specific: taxi clips a hydrant and water jets up (new-york); car slides into a snowbank (swiss-alps, norway); drift car taps the wall in a car park (tokyo); speedboat runs aground on a sandbar (miami); villain vehicle rolls two streets away during the chase (new-york, legendary)",PART,boat_aground in events_play.gd,hydrant scene exists but is not in Miami's list; the rest belongs to other cities; NOW: accidents of other cars,small,3
+CRS06,The Porsche is never hit or damaged; it brakes or steers round; no injuries,WORKS,"director/tests/guests.gd; tests/lap.gd ""Porsche against guests""; events_play.gd nearest 1.2 m",one trial of eight brakes at 4.0 m/s2,-,3
+OWN01,"Looks like real life in every place: lab 95 or more, independent reviewer, per place, never averaged",PART,Runtime/lab/SCORE_miami.md: 25 to 49 of 85 on the pictures of 25 Dec,no independent score of today's city; the goal 95 is far,large,5
+OWN02,"Never pixelated: sharp edges, no shimmer, native resolution",PART,app/core/presets.gd:4; tests/sharp.gd,"Mac draws at 67 % per side and scales up; lab found shimmer of railings, signs and leaves; fin/edges unfinished",medium,5
+OWN03,"Everything is real 3D in the live engine, no prerecorded film as the main experience",WORKS,everything in main.gd is live,,-,3
+OWN04,Real city data for every real place,WORKS,"OSM, Overture, laser scan: worldgen/API.md, wg_check.py; 640 tiles","street name signs are wrong, see LIV19 and LIV22",-,3
+OWN05,Real free 3D scans used in every place,WORKS,"Runtime/ASSETS.csv (Poly Haven, ambientCG, Rocketbox); streets/scans_use.json",,-,2
+OWN06,"City lights in every city: floodlit fronts, signs, lit rooms, street lamps, skyline",WORKS,"city/q_ocean_night; rooms fb15310, night ab02bea",hotels on Ocean Drive have no floodlight or neon to speak of (job neon); NOW: neon,medium,5
+OWN07,Manhattan loop of about 73 minutes through its best real parts,OTHER_CITY,owner place-new-york,,-,1
+OWN08,Real-looking stocked stores (invented names) in every city,WORKS,"venue/godot/shops.gd:1, venue/fronts.py; tests/test_fronts.py 15; Handoff/renders/shops",not yet seen in the finished city by day; some signs overlap or repeat (n_km28_20),small,4
+OWN09,Tunnels blend seamlessly into both places on all ten links,OTHER_CITY,ten links,,-,1
+OWN10,"Iceland ocean with real wave physics, foam and shore break",OTHER_CITY,Iceland,,-,1
+OWN11,Real ocean and water in every place with water,WORKS,app/main.gd:341; tests/run.gd sea checks; Handoff/renders/water/bay_day_after.jpg,new water never seen in the real city from the causeway,small,4
+OWN12,"Porsche changes lanes, reacts to traffic, weather and surroundings",WORKS,director/reports/miami_laps.md overtaking 1 to 7 a lap; tests/lap.gd; weather.pace(),,-,4
+OWN13,"Speed and mood react to the Mac (power, battery, heat, load)",PART,"power, heat, load: app/core/wallpaper.gd:232","charge below 20 %, music and Focus do nothing (MAC03 to MAC05)",medium,2
+OWN14,Everything random: no two laps alike,WORKS,"seeds per system, history of events; tests/lap.gd by turn and seed; events_rate.gd","a plan ""every lap another character"" (2007322) was dropped",medium,3
+OWN15,Supercars appear in traffic in every place,WORKS,app/director/traffic_sim.gd:14; events supercar_*,one model only (job exotics); NOW: exotic cars,medium,4
+OWN16,"Silver Porsche as approved, improved without heavy cost",WORKS,"see CAR01, CAR02",frame cost on the Mac open,-,5
+OWN17,Six landscape and fictional places reach the same quality as Miami,OTHER_CITY,six landscape places,,-,1
+OWN18,"All earlier libraries (World, Effects, Audio, Locations) in use",PART,"traffic, stores, incidents, heroes, craft, showpieces are used by cast and venue",17 landmarks of the old library stand unused; Metromover viaduct missing,medium,2
+OWN19,"People, seated guests and crowds in the streets",WORKS,"tests/crowd.gd 10; street_shows.gd 13 kinds; city/n_km11_80, n_km18_20",see TRA06 for their look,-,5
+OWN20,Vegetation real and moving in the wind,WORKS,app/main.gd:335; nature/tools/calm_test.gd,"flashing while driving not proven gone (teamb/plants.md); palms too yellow (job details); NOW: details (palms, parked motorcycles, truck doors, paint spread)",medium,5
+LIV01,Interconnected real road network under the path; no road ends at an edge,WORKS,app/director/road_graph.gd:1; director/tests/check_height.py 99.9 % within 5 cm; wg_check.py,"24 road ends in the Mac's build of 25 Dec, most of them out of sight",small,2
+LIV02,Persistent world state between sessions,WORKS,"app/core/wallpaper.gd:330, app/director/world_director.gd:863; soak.gd",,-,2
+LIV03,Permanent geography never changes; events do,WORKS,"city is built once, events come from seeds",,-,2
+LIV04,"Independent seeds per subsystem, reproducible",WORKS,app/director/seeds.gd:1; longrun.gd,,-,1
+LIV05,History and novelty scoring prevents repeats,WORKS,app/director/world_events.gd:15; events_rate.gd,,-,3
+LIV06,"Diagnostics: stuck cars, deadlocks, repeats, bad weather",WORKS,"director/tests/longrun.gd, report.py; app/core/hitches.gd:1",,-,1
+LIV07,"Independent traffic with own destinations and behaviour, merging, parking",WORKS,app/director/traffic_sim.gd:102; leaving and parking counted in longrun.gd,,-,3
+LIV08,"Pedestrians, cyclists, boats, trains, wildlife, aircraft where they belong",PART,"people, cyclists, boats, birds, aircraft: crowd.gd, events_play.gd","trains without tracks or viaduct (TRA02); no lizards, iguanas or pelicans: the small bay life is off because its bodies are boxes (cast/godot/miami.gd:5)",medium,4
+LIV09,Parked cars on the streets,WORKS,"cast/godot/parked.gd:1; city/n_km18_20, n_km28_20; tests/street_life.gd 658","parked motorcycles carry riders (job details); NOW: details (palms, parked motorcycles, truck doors, paint spread)",small,4
+LIV10,"Location-aware weather: clear, cloud, rain, thunder, fog, snow, wind, haze",WORKS,"app/director/weather.gd:3; tests/weather_play.gd 9 kinds, 0 faults",,-,4
+LIV11,"Rain changes road, reflections, car, visibility, speed, grip and sound",PART,"speed, grip app/director/weather.gd:219, sound, wipers, umbrellas: weather_play.gd","the look: road hardly mirrors, splashes too big (city/n_ocean_rain; job rain2); it also rains under bridges and decks, fin/wet has an unfinished shelter; NOW: rain look",medium,5
+LIV12,"Sun, moon, sunrise, sunset and season follow the clock",WORKS,light/test/check_almanac.gd; app/director/sky_clock.gd:68,,-,4
+LIV13,Volumetric natural clouds that evolve,WORKS,light/test/check_clouds.gd; Handoff/renders/clouds/km6_before_after.jpg,flat grey undersides with ragged edges at dusk in city/n_km06_50,medium,4
+LIV14,"Exposure adapts; no heavy bloom, blur or saturation",WORKS,"light/test/check_eye.gd 13, check_smooth.gd",not checked on Metal; NOW: Metal shader faults,-,4
+LIV15,"Reflections follow surroundings on car, glass and wet road",WORKS,light/p992_light/street_probes.gd:2; light/test/check_probes.gd; miami_hotels_night_rain.jpg,wet road mirrors too little (LIV11); NOW: rain look,medium,4
+LIV16,"Building classes, facade modules, aligned windows, real entrances",WORKS,"facades bench/test_deco.py, test_towers.py, test_collins, test_wynwood 3340: 0 failed; city/n_km28_20",km 20 to 24 and side streets keep simple houses,medium,4
+LIV17,"Rooms behind windows, varied window light by hour",WORKS,worldgen/tools/test_lamps.py; Handoff/renders/rooms/km1_2_2015_before_after.jpg,new rooms not yet seen in the city; in q_ocean_night windows are still white squares; NOW: neon,small,4
+LIV18,"Roof equipment, fire escapes, balconies, signs",PART,"balconies, signs, coolers, lift rooms: facades/places/tower.py, places/miami/beach.py; city/n_km28_20",roofs of most houses are bare from the causeways and ramps; fin/rooftops unfinished; fire escapes do not belong to Miami,medium,2
+LIV19,"Roads with crossings, manholes, drains, repairs, bus stops, barriers, bridges",PART,"crossings, manholes, drains, repairs, stops, barriers, bridges: pave_bench.py, test_lines.py; city/n_km11_80","left paint faults at km 3.43, 8.02, 10.8, 24.5, 25.72, 26.6, 28.2 (teamb/lines.md; stray lines in n_km28_20); big chunky kerb stones at Brickell",medium,4
+LIV20,Traffic lights shown match traffic logic,WORKS,"app/core/street_signals.gd:17; run.gd ""each tile its own""; city/n_km11_80 green, n_km18_20 red",pedestrian signals do not change (TRA05),small,3
+LIV21,Recognisable landmarks per place,MISSING,"venue/godot/landmarks.gd:2 is called, but no landmarks.json for Miami exists and facades leave the three places empty for it (facades/places/downtown.py:8)","Freedom Tower, the arena and the white frame tower at km 9.2 to 9.6 are plain houses; the skyline has seven own shapes far away; fin/landmarks holds six models, unfinished",medium,5
+LIV22,"Place-specific plants, furniture, traffic mix, light, sound",PART,"palms by street, Miami furniture, light and traffic mix","street signs over the road carry invented names picked by chance (streets/signs.py:59): ""Hudspeth St"" on Brickell Avenue, ""Linden St"" on Biscayne",medium,4
+LIV23,"Tile streaming ahead of the car, no pop-in, bounded memory",WORKS,"app/core/streamer.gd:1; run.gd streaming checks; lap.gd ""tile ahead""","crash and hang at the causeway on the Mac in round 3: cause likely found, not proven cured; NOW: Metal shader faults",medium,5
+LIV24,Detail levels without visible steps,PART,app/core/quality.gd:1; run.gd,"plants and houses still change in view: 88 sudden changes in the one film (teamb/plants.md), steps at 45 and 170 m not looked at",medium,5
+LIV25,"Presets Battery Saver, Balanced, High, Ultra, Automatic",NOT_WANTED,no menu; automatic governor app/core/governor.gd:1,,-,1
+LIV26,"Less work when covered, on battery, or display asleep",WORKS,app/core/power.gd:7; run.gd; desktop.sh,,-,2
+LIV27,Steady 30 fps or better measured on the Mac,PART,see DSP06,"22 fps at night, 20 in rain in the last measurement; NOW: Mac round 5 (build, install, measure)",large,5
+LIV28,"No memory growth, no stalls; normal desktop stays responsive",PART,"tests/soak.gd 13, endurance.gd 17 (no graphics chip); teamb/stutter.md","Mac round 3: 41 stalls over 50 ms and 12 over 250 ms in ten minutes; cures since are not measured; NOW: Mac round 5 (build, install, measure)",medium,5
+LIV29,"Visual lab: fixed views, defect detection, photo comparison",WORKS,"Runtime/lab, Runtime/reference/likeness.py; SCORE_miami.md",not run on today's city,small,1
+LIV30,"24 hour, 7 day and 30 day simulation runs",PART,"director/reports/miami_4x7_days.md, miami_2x7_days_new_heights.md: 0 contacts",no 30-day run finished; the traffic code changed since the 7-day runs,small,1
+LIV31,Rendered endurance run,PART,"app/core/endurance.gd:1; Mac round 3: ten minutes, pass_ok false","no rendered night on the Mac yet; NOW: Mac round 5 (build, install, measure)",medium,3
+LIV32,"Automatic startup option, place selection and rotation, pause, settings",WORKS,"login item app/core/wallpaper.gd:79, Pause in the panel; tests/panel.gd 46, first_start.gd 45",place choice and settings: no menu wanted,-,4
+LIV33,Recovery after sleep and after restart,WORKS,app/core/wallpaper.gd:167; soak.gd; crash guard app/core/wallpaper.gd:297,"real Mac still to be tried (SHIP.md 6, 7, 11)",-,4
+LIV34,"Clean install and removal, no terminal or editor needed",PART,zip with the app: app/tools/package_mac.sh; README,today it needs a Mac session with terminal and Godot to build; no ready file to download and open,medium,3
+LIV35,Asset licence manifest complete,WORKS,tech/check_assets.py PASSED (0) (run for this audit),,-,1
+LIV36,Shared physics ready for a later playable mode,PART,app/director/solids.gd:185; tests/solids.gd,"sweeps exist, nothing fills them (OWN37)",medium,1
+LIV37,"No HUD, no cinematic modes",WORKS,app/main.gd:449 writes only when a part is missing; no other text in main.tscn,"a missing part would put ""STAND-IN: ..."" on the desktop: only in a broken build",small,3
+OWN21,"No visible pixels: at least 67% of display pixels per side in every preset, smooth edges on car, plants, railings, signs",PART,"app/core/presets.gd:4; run.gd ""never below the pixel floor""; tests/sharp.gd","67 % is held; edges of railings, signs and plants still crawl (lab), comb edges on near cars; fin/edges unfinished",medium,5
+OWN22,"Textures near the car sharp: 512 px per metre within 10 m, mipmaps and anisotropic filtering everywhere",PART,"asphalt, broomed concrete, eight wall scans; anisotropy 16 in project.godot","512 px per metre near the car was only reached on fin/textures (unfinished, audit tool there)",medium,3
+OWN23,"One set best path per place, about an hour, closed",WORKS,"paths/miami.json, 46 to 62 minutes a lap",,-,3
+OWN24,"Long Miami path of 90 to 110 km through all parts of Greater Miami, with highways and towns",NOT_WANTED,"owner 25 Dec 08:42: version one is the 30 km route, the long route postponed",,-,2
+OWN25,Six to ten alternate branches in Miami chosen per lap; no two laps alike,NOT_WANTED,"later decision OWN35: the same route every lap; miami.json has no branches, the code for them is in app/director/world_director.gd:533",,-,2
+OWN26,"Speed choice in the menu: Relaxed, Normal, Spirited, Automatic (hour, weather, traffic, Mac); always lawful and smooth",NOT_WANTED,no menu,,-,1
+OWN27,"Time choice in the menu: follow the Mac clock, or hold morning, day, sunset, night, or a faster day",NOT_WANTED,no menu,,-,1
+OWN28,"Miami follows the real map, with its real bridges in true shape and height: MacArthur, Julia Tuttle, Venetian or Rickenbacker, Brickell Avenue bascule bridge, I-95 and I-395 decks",PART,"MacArthur, Julia Tuttle, Brickell bascule bridge in measured heights: check_height.py, run.gd bridge checks, Handoff/renders/bridges","I-395 signature arches are not built (teamb/bridges.md), and the people mover's bridges are missing",large,4
+OWN29,Calibration loop: engine pictures measured against real Miami in five lights until gains level off and a human agrees,PART,"Runtime/reference/calibrate.py, reports of 25 Dec",no round on today's city; night and rain have hardly any references,medium,2
+OWN30,"At least 60 real Miami reference sequences: day, sunrise, sunset, night, overcast, rain",PART,46 KartaView rows in sequences.csv and 596 Mapillary sequences listed in mapillary.csv,"only a handful at night, dawn or in rain",medium,1
+OWN31,"Speed changes along the route: hard pulls and fast stretches on both causeways and open boulevards, slow cruising on Ocean Drive, sound, gears, wing and brakes follow",WORKS,"app/director/world_director.gd:500; reports/miami_laps.md: Tuttle 84 km/h, Ocean Drive 23",,-,5
+OWN32,"No menu and no icon: install, it starts, starts again after a restart, runs by itself",BUILT,"app/core/wallpaper.gd:1; tests/panel.gd, first_start.gd","start after a restart of the Mac never tried (SHIP.md 6); NOW: Mac round 5 (build, install, measure)",small,5
+OWN33,"Opening the app a second time shows one small panel: Sound, Pause, Quit; nothing else",WORKS,"app/core/panel.gd:1; tests/panel.gd 46, 0 failed (run for this audit); Mac round 2 saw the panel open",,-,4
+OWN34,Everything the camera sees along the route is at full quality; what it cannot see is not built,PART,visibility list worldgen seen_miami.json; wg_check.py,"see OWN01, LIV16, LIV21, LIV24",large,5
+OWN35,"The same route every lap, never the same lap: light, weather, hour, traffic, people, events, lanes and speed differ",WORKS,"events_rate.gd 100 laps, lap.gd by hour and seed, weather, traffic by hour",,-,4
+OWN36,"Biscayne Bay from the causeways: real depth colours, short waves, boat wakes, skyline reflections; rain on the water",WORKS,"app/main.gd:341; Handoff/renders/water, Handoff/renders/ocean/miami_tuttle_day_after.jpg",new water not seen in the real city; rain rings and wakes never seen,small,4
+OWN37,"Real physics: no car passes through trees, posts, walls or cars; crash events hit them, stop, bend and scatter",PART,"build: worldgen/wg_clear.py turns or drops whatever hangs over a lane (""left in lanes: 0; left on the path: 0"" in the build of today); app/director/solids.gd:185","NOTHING fills the solid world: no tile calls solids.add, and cast/godot/parked.gd:173-185 asks for ""world"" and later(), which solids.gd does not have, so solids.live() stays false and other cars and wrecks still go through trees, posts and walls; clips are recorded and straight; fin/wire has the wiring, unfinished; job crash runs; NOW: accidents of other cars",medium,4

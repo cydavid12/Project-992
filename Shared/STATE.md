@@ -777,3 +777,21 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 15:30 UTC: the owner's goal
 - "i want the whole world, every building, every part to look photo realistic", "every feature we talked about at high quality and actually work", "not break and run comfortably", "that vice city and miami feeling"; **"its fine if its done by tomorrow and we get it fully right"**: quality before the clock, finished on 27 December (owner's time UTC-5). People seen from close up may stay as they are.
 - Next as slots get free (ten at most): `Runtime/teamb/jobs/buildings.txt`, parts downtown, skyline, collins, beach, midtown. The Mac (round 5 running since 15:20 UTC) also draws one picture a kilometre (sv_km*).
+
+### 26 Dec 2026, 15:50 UTC: check of every feature
+- Merged **audit** (Runtime/teamb/audit.md, audit.csv): of 236 rows that count for Miami 156 work, 12 built, 61 partly, 7 missing; 37 not wanted any more, 194 other cities. Nothing there says that it looks real. New finds: trains fly without viaduct (job **rails** runs), nothing fills the solid world (job wire next), street signs with chance names, landmarks at km 9.2 to 9.6 are plain houses, birthday never called.
+- Done here: the black car may appear in Miami (`requires` dropped), README describes the live app. run 278, events_rate: 0 failed.
+- Waiting jobs, in this order: buildings downtown (with landmarks), skyline, collins; wire (solids) with street names; small (idle shake, headlamp flash back, battery charge, birthday file, hydrant, exhaust lips); edges (crawl of railings and leaves); plants (steps at 45 and 170 m); life (pelicans, flamingos); buildings beach, midtown.
+
+### 26 Dec 2026, 15:58 UTC
+- Owner: "the miami city skyline should actually be whats in miami, make it real": job **realskyline** started (real towers by shape, far and near, with Freedom Tower and arena). Job **lanes** paused for its slot (work folder kept, nothing handed in): start it again when a slot is free.
+
+### 26 Dec 2026, 18:10 UTC
+- The usage limit stopped all ten workers from 16:32 to 17:40 UTC, and the machine restarted; nothing lost. Fewer at a time from now on (six), so that the next window lasts.
+- **The owner watched the app on the Mac** (round 5 test window, code ce2e02d): "pretty good, but the wheels are off, the camera is to the side, always the same speed, it turned through a building, people go through buildings, some buildings are above the ground". These come first: **lanes** (speeds with real bursts, body swept against the packed city, wheels), **ground** (floating houses, holes, seen_miami.json measured anew), **walls** (people against real triangles). Camera: now straight behind (side 0). Our stills never showed these faults: tests on the packed city must find them.
+- Merged: **metal** (3776adb: false movement of everything that appears, the likely cause of the flashing plants), **speed2** (governor reaches 33 ms in seconds in the simulation; last resort 58 percent size, below the agreed 67: take back if the Mac does not need it), **neon** (b2ad6fb, shaders guarded for Metal; needs `Runtime/facades/install.sh miami`; preview looks right, not seen in the city).
+- City of 15:00 seen: km 1.2 night (warm windows good), 17.6, 18.2, 19.1 (Wynwood very good), 10.2 evening good, 28.2 (thin arcs on the road still there).
+- Waiting with their work saved: exotics, crash, rails (step 1 ready), sound, solids, bcollins. Running: lanes, ground, walls, rain2, details, realskyline.
+
+### 26 Dec 2026, 18:28 UTC
+- Merged **rain2** (9ca1153): splashes are points instead of popcorn, lamps draw long streaks on the wet road, wet tyres satin. run 291, weather_play 9 kinds 0 faults, all others 0 failed. Real tiles seen before and after: clearly better; road between lamps still plain dark, neon in the road not seen yet. Job **surface** (glass, walls, bloom, lit air) runs; **rails** goes on.
