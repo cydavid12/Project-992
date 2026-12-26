@@ -24,8 +24,6 @@ const DRIVES := {
 	"night": {"time": "2026-12-31T23:35", "sky": {0.0: 0, 0.6: 3}},
 	"rain": {"time": "2026-09-16T15:00", "sky": {0.0: 2, 0.12: 5, 0.4: 6, 0.75: 1}}}
 const FAULTS := ["contact", "person", "hole", "jump", "stop", "error", "camera"]
-## Lines that are no fault here. Each with its reason; keep this short.
-const NO_CHIP: Array[String] = ["WARNING: 1 ObjectDB instance was leaked at exit"]      # one object at quitting in one drive of four, harmless; cause not found
 const BAD := "SCRIPT ERROR|SHADER ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error|^\\s*ERROR:|P992 ERROR|handle_crash|Program crashed|Segmentation|leaked at exit|still in use at exit"
 const PERSON := 0.25            # m, half a body
 const LONG := 4.57
@@ -127,7 +125,7 @@ func _wipe_in(d: String) -> void:
 static func faults_in(log: String) -> Dictionary:
 	var re := RegEx.create_from_string(BAD); var out := {}
 	for l in log.split("\n"):
-		if re.search(l) == null or NO_CHIP.any(func(k: String) -> bool: return k in l): continue
+		if re.search(l) == null: continue
 		out[l.strip_edges().left(220)] = int(out.get(l.strip_edges().left(220), 0)) + 1
 	return out
 
@@ -146,7 +144,7 @@ func _verdict() -> void:
 		if A.has("prove"):
 			var seen := j is Dictionary and (j.faults as Array).any(func(f: Dictionary) -> bool: return f.kind == {"stop": "lap", "person": "contact", "jump": "position"}.get(n, n)) or n == "error" and not lines.is_empty()
 			print("%-8s %s   %s" % [n, "noticed" if seen else "NOT NOTICED", "" if why.is_empty() else String(why[0]).left(160)]); bad += 0 if seen else 1; continue
-		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s, %d cars met, weather %s; %d stops at red, lamps passed %s, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.cars, ", ".join(j.weathers), j.red_stops, "%d green %d yellow %d red" % ["3", "1", "0"].map(func(q: String) -> int: return int(j.get("lamps", {}).get(q, 0))), j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
+		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s (%s), %d cars met, weather %s; %d stops at red, lamps passed %s, camera hidden %.1f s, swings up to %d degrees/s, %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.get("longest_at", ""), j.cars, ", ".join(j.weathers), j.red_stops, "%d green %d yellow %d red" % ["3", "1", "0"].map(func(q: String) -> int: return int(j.get("lamps", {}).get(q, 0))), j.get("camera_hidden_s", 0.0), j.get("camera_fastest_swing", 0.0), j.frames, j.cpu_s, j.start_s, r.s])
 		else: print("%-6s FAULT  %.0f s" % [n, r.s])
 		for w: String in why.slice(0, 25): print("       ", w)
 		if why.size() > 25: print("        and %d more, see %s" % [why.size() - 25, r.log])
@@ -391,7 +389,7 @@ func _tile(x: float, z: float) -> Node3D:
 
 func _progress(dt: float) -> void:
 	R.km += _me.v * dt / 1000.0; R.minutes += dt / 60.0; R.top_kmh = maxf(R.top_kmh, _me.v * 3.6)
-	var was_still := _still; _still = _still + dt if _me.v < 0.3 else 0.0; R.longest_stand_s = maxf(R.longest_stand_s, _still)
+	var was_still := _still; _still = _still + dt if _me.v < 0.3 else 0.0; if _still > R.longest_stand_s: R.longest_stand_s = _still; R.longest_at = "km %.2f" % _place_km() + ("" if core.sim.why[0] == "" else ", " + core.sim.why[0]) + (", behind another" if core.sim.lead0.x < 12.0 else "")
 	var red: bool = _me.v < 0.3 and _lamp_red()
 	if _me.v < 0.3 and red: _at_red = true
 	elif _me.v > 3.0 and _at_red: _at_red = false; _stands += 1          # stood at red and drove on

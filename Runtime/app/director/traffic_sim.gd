@@ -923,7 +923,7 @@ func _never_touch() -> void:
 
 
 ## Buses and lorries near the Porsche swing wide in a turn, and two lanes that turn side by side run together there: a van stood 0.2 m inside a bus. The step that would bring
-## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same, before the street stands still for good.
+## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same when that one waits for it in turn.
 func _long_ones() -> void:
 	var at := {}                                              # their boxes, worked out at most once
 	for i in range(1, CAP):
@@ -942,9 +942,9 @@ func _long_ones() -> void:
 			if _meet(_box(i, odo0[i]), ln[i], wd[i], _box(j, odo0[j]), ln[j], wd[j]):      # they were together before: only moving on takes them apart
 				continue
 			var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
-			if v[k] < 0.01 and v0[k] < 0.01 or still[k] > 10.0:
+			if v[k] < 0.01 and v0[k] < 0.01:                  # it stands: then it is the other one that drives into it
 				k = i + j - k
-			if still[k] > 10.0:
+			if still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
 				continue
 			_undo(k)
 			at[k] = _box(k, odo[k])

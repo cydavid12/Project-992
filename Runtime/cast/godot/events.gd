@@ -131,6 +131,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	if _skip == 0:                                                 # nothing on: five pictures out of six do without a new look along the way
 		var way: PackedFloat64Array = director.route_ahead(400.0, 4.0); _ahead = [here]
 		for i in way.size() / 3: _ahead.append(Vector3(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]))
+		if _ahead.size() > 2: _ahead[0] = _ahead[1] * 2.0 - _ahead[2]      # the lane, not the car in it: while the Porsche changes lanes the line had a kink
 	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e, true)
 	_where_on_path()
 	for k: String in _pending.keys():
@@ -246,7 +247,9 @@ func way(s: float, side := 0.0) -> Array:
 ## to the next into the Porsche. So what drives (`c`, at c.s metres) keeps its place on the road: this is what its distance aside changes by.
 func _slip(c: Dictionary, delta: float) -> float:
 	var by := 0.0
-	if c.has("was"): var q := way(c.was[1] - ctx.speed * delta); var d: Vector3 = q[1]; by = ((c.was[0] as Vector3) - q[0]).dot(Vector3(-d.z, 0.0, d.x))
+	if c.has("was"):
+		var s: float = c.was[1] - ctx.speed * delta; var q := way(s); var d: Vector3 = q[1]; var right := Vector3(-d.z, 0.0, d.x); by = ((c.was[0] as Vector3) - q[0]).dot(right)
+		if (s < 0.0) != (c.s < 0.0): by += (Vector3(ctx.x, ctx.y, ctx.z) - way(0.0)[0]).dot(right) * (1.0 if s < 0.0 else -1.0)      # behind us our own track counts, ahead of us the lane
 	c.was = [way(c.s)[0], c.s]; return by if absf(by) < 12.0 else 0.0
 
 ## A straight stretch of `length` that starts at least `from` metres ahead: its start, or -1.

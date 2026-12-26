@@ -232,6 +232,15 @@ func _motion() -> void:
 	var near := ChaseCamera.new(); near.cut(); near.approach(near.distance, 0.0); near._fresh = false; near._reach = near.distance; var rate := 0.0; var low := 9.0
 	for i in 420: var r0 := near._reach; near.approach(5.6 if i < 120 else 9.0, 1.0 / 30.0); rate = maxf(rate, absf(near._reach - r0) * 30.0); low = minf(low, near._reach)
 	ok(rate < 2.0 and low > 5.59 and low < 5.62 and absf(near._reach - near.distance) < 0.05, "a lorry close behind: the eye comes up to %.2f m, at most %.1f m/s, and goes back" % [low, rate]); near.free()
+	if ResourceLoader.exists("res://cast/events.gd"):      # our way jumps a lane to the left when the Porsche begins to change: a visitor beside us stays where it is on the road
+		var ev: Node = load("res://cast/events.gd").new(); ev.ctx = {"speed": 15.0, "x": 0.0, "y": 0.0, "z": 0.0, "fwd": Vector2(0, -1)}; var car := {"s": -9.0}; var off := 3.3; var hop := 0.0; var air := 9.0; var plain := 0.0; var at_x := 3.3
+		for i in 90:                                       # it comes up from behind, our own car takes 4.6 s to get over
+			var z := -i * 1.5; var lane := -3.3 if i > 12 else 0.0; var x_us := -3.3 * smoothstep(12.0, 58.0, i); ev.ctx.z = z; ev.ctx.x = x_us; car.s = -9.0 + i * 0.3
+			ev._ahead = []; for k in 30: ev._ahead.append(Vector3(lane, 0, z - k * 4.0))
+			if ev._trail.is_empty() or ev._trail[-1].distance_to(Vector3(x_us, 0, z)) > 2.0: ev._trail.append(Vector3(x_us, 0, z))
+			off += ev._slip(car, 0.1); var x: float = ev.way(car.s, off)[0].x; if i > 8: hop = maxf(hop, absf(x - at_x)); plain = maxf(plain, absf(ev.way(car.s, 3.3)[0].x - 3.3))
+			at_x = x; if i > 8: air = minf(air, x - x_us)
+		ok(hop < 0.35 and air > 3.1 and plain > 2.5, "a visitor in the next lane stays there: moves %.2f m sideways in one picture and never comes nearer than %.2f m, before it moved %.2f" % [hop, air, plain]); ev.free()
 	# What is drawn ends every tick exactly where the traffic has the vehicle, also when it was held at a line.
 	var sim: Object = load("res://director/traffic_sim.gd").new(load("res://director/road_graph.gd").new(), RandomNumberGenerator.new(), RandomNumberGenerator.new())
 	sim.odo0[1] = 50.0; sim.v0[1] = 6.0; sim.v[1] = 0.0; sim.odo[1] = 50.0; ok(absf(sim.shown(1, 1.0) - 50.0) < 1e-6 and sim.shown(1, 0.5) < 50.08, "held back at a touch: drawn there, not %.2f m further" % 0.3)
