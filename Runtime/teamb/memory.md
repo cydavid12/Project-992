@@ -1,30 +1,31 @@
-# memory: crash at the causeway (suspected cause removed), graphics memory
-READY 138b4ec (branch fin/memory, origin/main with soak merged in)
+# memory: crash at the causeway (one suspected cause removed), graphics memory
+READY @@@ (branch fin/memory, origin/main with soak and plants merged in)
 
-**Suspected cause, from reading, not proven.** macOS draws no covered window, but Godot keeps calling `_process` (at most every 6.9 ms, about 145 a second; main.cpp `wants_present`, os.cpp `add_frame_delay`). Without a drawn picture the graphics device never ends its frame. Every step then adds sea and sky compute, people and plants to ONE frame, until 128 MB of uploads are full; then all of it goes out as one command buffer (rendering_device.cpp, `STAGING_REQUIRED_ACTION_FLUSH_AND_STALL_ALL`). This fits all three signs:
-- `timeout waiting for fence`, first from `crowd.gd _send`: that upload is the one that finds the 128 MB full. 6.8 GB held: the endless frame.
-- `Failed to allocate IOGPUDeviceShmem`: too much in too few command buffers.
-- silent stop after `P992 at km 5.51`: that line is printed AFTER at least 40 pictures of the causeway, so the jump itself had worked; next the profile waits for a drawn picture, and if none is drawn, for ever.
-Not explained: why the window was covered in 2 of 2 tries just there. `--profile` was outside every earlier hold: it calls `main._frame` itself, with a fixed step.
+**Suspected, from reading; not proven and NOT reproduced here.** macOS draws no covered window, but Godot goes on calling `_process`. If a step frees nothing, the graphics device ends no frame: sea, sky, people and plants of every step join ONE frame until 128 MB of uploads are full, then all goes out as one command buffer (rendering_device.cpp, `_flush_and_stall_for_all_frames`).
+- For it: `timeout waiting for fence` first from `crowd.gd _send` (the upload that finds the 128 MB full), 6.8 GB held, `Failed to allocate IOGPUDeviceShmem`, and a silent stop after `P992 at km 5.51`, a line printed only after 40 or more pictures of the causeway: the jump had worked, next the profile waits for a drawn picture.
+- Against it: any freed resource makes the engine draw an unseen picture and end the frame (`frames_pending_resources_for_processing`). So soak's "nothing freed is given back" is not right. In the software run with stand-ins every step freed something: no pile-up, only full drawing work for nobody. And nobody saw that the window was covered.
 
 **Changed**
-- `core/draw_guard.gd`: one step for one drawn picture; otherwise the whole tree is held (also Cast, light, `--profile`, `--shot`, `--bench`, fixed step; the wallpaper's rules and panel run on). It replaces soak's `_nobody_draws` (90 steps, not with a fixed step). Says `P992 no picture is being drawn` after 2 s; pictures and measurements end with code 3 after 120 s instead of hanging.
-- A jump: after 48 MB or 12 tiles the engine's frame is ended without drawing the scene (`main.end_frame`), and three times after the old place is dropped, so old and new are not held together. Line: `P992 streamer: N tiles at once, spread over F frames, at most M MB in one`. Plants and ground masks near the car still come in one frame.
-- The profile window stays on top.
-- Earlier steps: ground masks only near the car, room for 13 probes instead of 16, tile limit follows the engine's figure, sea depth map 41 MB instead of 72 (by calculation; its new shader reads were not drawn here).
-Files of others: main.gd, profile.gd, streamer.gd, ocean/*, street_probes.gd, nature_world.gd, nature_cover.gd.
+- `core/draw_guard.gd`: one step for one SHOWN picture, else the whole tree is held, also Cast, light, `--profile`, `--shot`, `--bench` and fixed step, which soak's `_nobody_draws` left out (replaced). Says `P992 no picture is being drawn` after 2 s; pictures and measurements stop with code 3 after 120 s instead of hanging.
+- A jump: after 48 MB or 12 tiles the engine's frame is ended without drawing the scene, and three times once the old place is dropped. Line: `P992 streamer: N tiles at once, spread over F frames, at most M MB in one`. Plants still come in one frame.
+- Plants: shadow casters and shade cards keep their buffers. Seen plants still get new ones: reusing them rightly needs a ring shown two frames late, not built. Not bounded per frame either: that would leave holes.
+- The profile window stays on top. Reflection room 13 instead of 16, tile limit follows the engine's figure, sea depth map 41 MB instead of 72 (calculated, its shader not drawn here).
+Files of others: main.gd, profile.gd, streamer.gd, nature_field.gd, ocean/*, street_probes.gd.
 
-**Tests:** `tests/run.gd` 190 checks, 0 failed (7 parts and the city are missing on this machine); `light/test/probe_room.gd`, `nature/test/masks.gd` pass.
-`tests/covered.gd` (software renderer, 10 s without a picture): not finished: waited for a free drawing slot. Run it on a quiet machine
+**Tests**
+- `tests/run.gd` 212 checks, 0 failed (6 parts missing here). One test now waits 1400 looks, not 400: main's new rule keeps a thrown-out tile away for 900.
+- `tests/covered.gd`, software renderer, 10 s with drawing off: without the guard 5 turns, all 5 drawn unseen, 4 steps; with it 47275 idle turns, 0 steps, next picture normal. Run before the last merge.
+- `nature/tools/calm_test.gd` all good. `nature/tools/buffers.gd`, made-up street, 8 kinds: 14 m/s 371 uploads a second, 221 into new buffers; 31 m/s 894 and 530, at most 31 new in a frame; a jump 48. Before, every upload was a new buffer.
 
-**Graphics memory: not solved, only divided up** (Mac, ocean-day): 2192 MB = textures 1290 + buffers 224 + 677 held by the driver (heaps, upscaler, staging). The counted parts make about 660 of the 1514; about 850 are screen buffers, shadow maps, probes, sky and unknown. `--profile` now names the largest textures.
+**Graphics memory: not solved.** Mac, ocean-day: 2192 MB = textures 1290 + buffers 224 + 677 held by the driver. Counted parts make about 660 of the 1514; about 850 are screen buffers, shadows, probes, sky and unknown. `--profile` now names the largest textures.
 
-**Not checked:** Metal, the real city, any picture. A driver fault of its own is still possible.
+**Not checked:** Metal, the real city, any picture. A normal lap past the causeway.
 
-**Mac, shortest proof** (window may be covered on purpose in the second run):
-1. `godot --path Runtime/app --audio-driver Dummy -- --profile=passes --spots=ocean-day,causeway,brickell --out="$PWD/cache/mac/p4_jump"`: must end with `P992 profile written`.
-2. The same with `P992_NO_DRAW_GUARD=1` in front and `--out=.../p4_old`; once `P992 at km` appears, cover the window fully (it stays on top: switch to another Space). If it hangs or crashes as before while run 1, covered in the same way for under 2 minutes, says `no picture is being drawn` and goes on, the cause is proven.
-3. Only if run 1 fails WITHOUT that line: the cause is another one. Run it once with `GODOT_MTL_SYNC_MODE=none` in front (Godot's other way of ordering work on Metal). Passing then points at the engine's barriers.
-Send back: the whole log of each run, exit code, `footprint` while it hangs, and `sample <pid> 5` taken during a hang.
+**Mac, in this order** (from the project folder):
+1. `godot --path Runtime/app --audio-driver Dummy -- --profile=passes --spots=ocean-rain,causeway,brickell --out="$PWD/cache/mac/p4_jump"` with the window in view. Good: ends with `P992 profile written ... complete: true`.
+2. Only if 1 fails WITHOUT the line `no picture is being drawn`: the covered window is not the cause. Run it again with `GODOT_MTL_SYNC_MODE=none` in front (Godot's other way of ordering work on Metal). If that passes, suspect the engine's barriers.
+3. If 1 passes, to prove the cause: the same with `P992_NO_DRAW_GUARD=1` in front; after the first `P992 at km` switch to another Space for one minute. Then once more without the variable. Proven only if the first fails as before and the second goes on.
+4. A normal lap: `godot --path Runtime/app -- --world=miami --km=0.7 --window`, until past km 6.
+Send back: whole log and exit code of each run; during a hang `footprint <pid>` and `sample <pid> 5`; whether the window was in view.
 
-**Switch off:** `P992_NO_DRAW_GUARD=1`; `AT_ONCE_MB` in streamer.gd very large.
+**Switch off:** `P992_NO_DRAW_GUARD=1`; `AT_ONCE_MB` and `AT_ONCE_N` in streamer.gd very large.

@@ -12,7 +12,7 @@ Open, in this order:
 5. A continuous long drive, `tests/desktop.sh 2` and `tests/hitch.gd` have not been run since the no-menu change and the shadow cut.
 6. At a refused start keep the last good picture instead of quitting; `tools/package_mac.sh` must stop when road graph and path do not belong together.
 7. Ladder pattern in rain streaks (`core/fall.gd`, `fall.gdshader`); throttle to engine sound, pull to wing, pitch and exhaust; palm fading; car 8 m above Julia Tuttle.
-8. Far skyline: `BRIEF_SKYLINE.md`.
+8. Far skyline (`BRIEF_SKYLINE.md`): built (`Runtime/skyline/API.md`); not yet timed or seen on the Mac.
 9. Brickell at 10:00 is dark because the exposure knows only the open sky: exposure value 13.59 there and on open Ocean Drive alike, cloud shade 1, not in a tunnel, no cover on the picture (the start show's black cover exists only in the running wallpaper).
    A driver's eye or camera would open up under crowns and between towers; `use_meter` in rt/light is declared but read nowhere. For rt/light: measure the light at the car (its reflection probe, or the engine's meter) and let `ev_bias` follow it slowly, about +1.5 stops here (`--switches=brighter` shows that picture).
 
@@ -20,6 +20,5 @@ Proposals to other tracks: ocean `bed_from_world.py:58`, a 4 m grid instead of 2
 worldgen, houses in 64 m cells instead of one mesh per tile (day shadows), and what is slow in tile (9,2).
 
 **After merging main (25 December, evening):** `patches/worldgen_once.patch` was redone for the new facade shader; that facade part has not been compiled or drawn yet.
-**Far skyline in the packaged app:** `main.gd` reads `../skyline/skyline.gd` beside the app folder and `tools/package_mac.sh` does not mention it, so the packaged app
-would very probably have no far towers (it leaves them out without a word). Copy the folder in with `tools/plug_in.sh` and load it from `res://` before packaging.
+**Far skyline in the packaged app:** done: `tools/plug_in.sh` copies it to `res://skyline`, `main.gd` loads it from there, `tools/package_mac.sh` stops without it.
 **Brickell picture** (`Handoff/renders/app/brickell_brighter.jpg`): this machine's city has water instead of road there; it shows only the brightness.
