@@ -100,6 +100,13 @@ def main():
         h = a[:, 2] - deck.near(a)
         ok(what + " lies 1 cm above it everywhere", abs(h.min() - .01) < .0021 and abs(h.max() - .01) < .0021, (round(h.min(), 4), round(h.max(), 4), len(f)))
         ok("  and nothing of it is lost", abs(shapely.area(shapely.polygons(v[f])).sum() - g.area) < 1e-6 * 38)
+    flat = cell.copy()                                                     # no cross fall, a corner of the paint on every row of the deck: the outline always fits, the long triangles between far corners do not
+    flat[..., 2] = .002 * flat[..., 0] ** 2
+    x = np.arange(4, 37, 4.)
+    v, f, z = D._laid(Polygon(np.c_[np.r_[x, x[::-1]], np.r_[0 * x + 2, 0 * x + 2.12]]), flat, tree)
+    a, _ = wg_laid.inside(np.c_[v, z + .01][f], .1)
+    h = a[:, 2] - wg_laid.Top(flat).near(a)
+    ok("a line with many corners is right inside too", abs(h - .01).max() < .0021, (round(h.min(), 4), round(h.max(), 4), len(f)))
     v, f, z = D._laid(shapely.box(1, 1, 2, 1.12), cell, tree)
     ok("a short line keeps its two triangles", len(f) == 2, len(f))
     q, y = np.arange(0, 100.), np.arange(0, 100.)

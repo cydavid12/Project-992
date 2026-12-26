@@ -528,7 +528,17 @@ class Decks:
             self._no = {id(l): i for i, l in enumerate(self.L)}
         i = self._no[id(l)]
         T, tree = self._tris(i, getattr(self.g, "mark_lod", 0))
-        for q in polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3):
+        Q = polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3)
+        for q in list(Q):                                                    # long lines in pieces of 4 m, or their triangles run lengthways through the hump
+            a = self._along(i, shapely.get_coordinates(q))
+            if np.ptp(a) > 5:
+                e = np.r_[np.arange(a.min(), a.max() - 2, 4.0), a.max()]
+                e[0], e[-1] = max(0, e[0] - .1), min(l.length, e[-1] + .1)
+                n = [r for x in zip(e, e[1:]) for r in polygons(q.intersection(l.strip(-40, 40, *x)), 1e-5)]
+                if sum(r.area for r in n) > .995 * q.area:
+                    Q.remove(q)
+                    Q += n
+        for q in Q:
             v, f, z = self._laid(q, T, tree)
             if len(f):
                 uv, w = lane_uv.on_link(self.g, l, v[None])
@@ -560,7 +570,15 @@ class Decks:
                 b = np.stack([e(1, 2), e(2, 0), e(0, 1)], 2)
                 j = b.min(2).argmax(1)                                       # the paint's triangle over each of these points
                 if np.abs((b[np.arange(len(C2)), j] * z[f][j]).sum(1) - H2).max() < self.FLAT:
-                    return v, f, z
+                    x = np.r_[(t + np.roll(t, 1, 1)).reshape(-1, 2) / 2, t.mean(1)]      # and inside: a triangle between far corners of the outline can leave the deck though the outline fits
+                    y = np.r_[(z[f] + np.roll(z[f], 1, 1)).ravel() / 2, z[f].mean(1)]
+                    d = T[k]
+                    e = lambda i, j: (d[None, :, i, 0] - x[:, None, 0]) * (d[None, :, j, 1] - x[:, None, 1]) - (d[None, :, i, 1] - x[:, None, 1]) * (d[None, :, j, 0] - x[:, None, 0])
+                    b = np.stack([e(1, 2), e(2, 0), e(0, 1)], 2)
+                    b = b / b.sum(2, keepdims=True)
+                    j = b.min(2).argmax(1)
+                    if np.abs((b[np.arange(len(x)), j] * d[j, :, 2]).sum(1) - y).max() < self.FLAT:
+                        return v, f, z
         V, F, Z, n = [], [], [], 0
         for e, t in P:
             v, f = ear(e)
