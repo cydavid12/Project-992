@@ -88,9 +88,9 @@ def tree(name, var, lod):
     return mesh
 
 # ---- palms
-PV = {  # trunk height per variant, dead hanging fronds, share of fronds
-    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(5, 7, 2, 10), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 1, 0, 1), n=(17, 16, 13, 13)),
-    "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(3, 5, 0, 14), n=(60, 56, 44, 46))}
+PV = {  # trunk height per variant, dead hanging fronds (the city trims its street palms: only the old variant keeps a few), share of fronds
+    "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(0, 0, 0, 4), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 0, 0, 1), n=(17, 16, 13, 13)),
+    "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(0, 0, 0, 6), n=(60, 56, 44, 46))}
 CROWN = {  # pairs per LOD, steps along a leaflet, leaflet m, width m, hang, V, elevation top..bottom, droop, spread of all of them, share of missing leaflets, wind combing
     "palm_coconut": dict(pairs=(88, 64, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34),
     "palm_royal": dict(pairs=(84, 60, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16),
@@ -120,7 +120,7 @@ def palm(name, var, lod):
     c = m.v[0][m.v[0][:, 2] > m.v[0][:, 2].max() - .25].mean(0); top = c + Z * (1.4 if name == "palm_royal" else .05); n = v["n"][var] + (4 if name == "palm_coconut" else 0); q = (np.arange(n) + g.uniform(0, 1, n)) / n
     a = np.arange(n) * vm.GOLDEN + g.normal(0, .22, n); el = np.radians(C["el"][0] + (C["el"][1] - C["el"][0]) * q ** 1.1 + g.normal(0, 26 * C["wild"], n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); d = unit(d + np.array([1., .25, .05]) * C["comb"] * (.3 + .7 * q)[:, None])      # the trade wind combs crowns toward local +X
     ln = Lf * (.62 + .42 * np.minimum(1, q * 3.2)) * g.uniform(1 - .55 * C["wild"], 1.06, n); fronds(m, g, top + d * .13 - Z * (.32 * q)[:, None], d, ln, (C["droop"][0] + (C["droop"][1] - C["droop"][0]) * q) * g.uniform(1 - C["wild"], 1 + C["wild"], n), C, lod, "leaf." + name, np.clip(.78 - .62 * q ** 1.4 + g.normal(0, .10, n), 0, 1), C["hang"][0] + (C["hang"][1] - C["hang"][0]) * q ** 1.5, gap=C["gap"])
-    n = v["dead"][var] + (name == "palm_coconut")
+    n = v["dead"][var]
     if n:       # brown fronds that hang against the trunk, half stripped
         a = g.uniform(0, TAU, n); el = np.radians(g.uniform(-80, -50, n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); fronds(m, g, top + d * .12 - .3 * Z, d, Lf * g.uniform(.5, .9, n), g.uniform(.3, .7, n), C, lod, "leaf.dead", g.random(n), np.full(n, 3.), leaflet=.75, gap=.35, rach="palm.dead")
     return m
@@ -143,7 +143,7 @@ def fan_palm(name, var, lod):
         tn = g.random(n); gl = np.random.default_rng(int(g.integers(1 << 30))); s = (36, 24, 9, 0, 7)[lod]; i, k = np.repeat(np.arange(n), s), np.tile(np.arange(s), n); p, tan, _, sway = pet.at(i, np.ones(len(i))); sd, up = vm.side_up(tan); x = (k + .5) / s * 2 - 1; t = np.radians(112 * x); p = p + tan * (.32 * (1 - abs(x)))[:, None] - Z * (.12 * (1 - abs(x)))[:, None]
         dr = np.cos(t)[:, None] * tan + np.sin(t)[:, None] * sd + (.42 * np.abs(np.sin(t)) + .07 * (-1.) ** k)[:, None] * up; l2 = 1.0 * (.70 + .3 * np.cos(t * .7)) * gl.uniform(.88, 1.06, len(i)); tone = np.clip((tn if dead else .66 - .45 * q)[i] + gl.normal(0, .07, len(i)), 0, 1)
         vp._ribbons(m, p, dr, l2, np.full(len(i), .052 * 36 / s), np.where(dead, 1.9, 1.05) * gl.uniform(.7, 1.3, len(i)), (4, 3, 2, 0, 1)[lod], "leaf.dead" if dead else "leaf.palm_fan", tone, sway, pet.phase[i], lod < 1)
-    n = (42, 38, 26, 26)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (10, 13, 4, 20)[var]; fans(n, g.random(n), True); return m
+    n = (42, 38, 26, 26)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (0, 0, 0, 9)[var]; n and fans(n, g.random(n), True); return m
 
 # ---- shrubs that are not trees
 def hedge(name, var, lod):

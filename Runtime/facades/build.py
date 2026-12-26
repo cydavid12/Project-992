@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Hand-finished fronts -> cache/facades/<slug>/<id>_lod<n>.glb + <id>.json + signs.png, and Runtime/facades/replace_<slug>.json (ids worldgen leaves out).
-  python3 Runtime/facades/build.py miami [id-prefix ...]  (--list: only the list of replaced houses, in seconds)       then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
+  python3 Runtime/facades/build.py miami [id-prefix ...]  (--list: only the list of replaced houses, in seconds; --few: only the houses named, for a test bench)       then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
 Needs worldgen's cache/worldgen/<slug>/buildings.json and network.json (Runtime/worldgen/build.sh)."""
 import importlib, json, math, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); sys.path.insert(0, HERE)
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
+from fx import neon
 
 
 def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
@@ -42,8 +43,19 @@ def levels(s, spec):
     b = bare(s, spec); return [s.m.collect(0, False), s.m.collect(2), b.collect(2), b.collect(3)]
 
 
+def dump(out, s, spec):
+    """One finished front to disk: four levels, the near parts, and what the engine side must know. Returns the triangles (levels 0 to 3, near parts)."""
+    tr = []
+    for lod, g in enumerate(levels(s, spec)): write_glb(os.path.join(out, "%s_lod%d.glb" % (s.id, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
+    g = s.m.collect(0, True); write_glb(os.path.join(out, s.id + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
+    json.dump({"id": s.id, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
+               "lamps": getattr(s.m, "lamps", []), "panels": getattr(s, "panels", []), "wall_lamps": neon.strongest(s.m), "edges": getattr(s, "edges", [0] * 8),
+               "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, s.id + ".json"), "w"))
+    return tr + [near]
+
+
 def main():
-    slug = sys.argv[1]; listing = "--list" in sys.argv; only = [a for a in sys.argv[2:] if a != "--list"]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
+    slug = sys.argv[1]; listing = "--list" in sys.argv; few = "--few" in sys.argv; only = [a for a in sys.argv[2:] if not a.startswith("--")]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
@@ -63,17 +75,16 @@ def main():
             if "site" not in spec: paint[bid] = [spec.get("body", "#f5f3ec"), spec.get("trim", "#f7f5ee"), spec.get("accent", "#b9c7cc")]
         if listing: continue
         if only and not any(pre.startswith(o) for o in only):
-            if os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
-        for lod, g in enumerate(levels(s, spec)): write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
-        g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
-        json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
-                   "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
-        print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr, len(s.objects)))
+            if few or os.path.exists(os.path.join(out, bid + ".json")): continue
+        s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = dump(out, s, spec)
+        print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr[:4], len(s.objects)))
     if not listing: sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))
+    done = [i for i in ids if os.path.exists(os.path.join(out, i + ".json"))]
+    if not listing: print("light of the signs:", len(neon.bake([json.load(open(os.path.join(out, i + ".json"))) for i in done], os.path.join(out, "neon"))), "pictures")
     for f in os.listdir(out) if not listing else []:      # fronts of an earlier build that the map no longer has (pack.gd takes every .json it finds)
-        if f != "signs.png" and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
+        if f not in ("signs.png", "neon") and not any(f.startswith(i + ".") or f.startswith(i + "_") for i in ids): os.remove(os.path.join(out, f))
     if rows and not listing: place.rows_save(os.path.join(out, "tower_rows.bin"))
+    if few: return      # the list of replaced houses belongs to a whole build
     ids += [next(i for i in B if i.startswith(p)) for p in getattr(place, "REMOVE", [])] + [i for s in specs.values() for i in s.get("also", [])]      # also: houses that share one mesh with the first of them
     json.dump({"schema": "p992.facades/1", "skip": sorted(ids), "keep": sorted(keep), "paint": dict(sorted(paint.items())), "known": sorted(s["num"] for s in specs.values() if "num" in s)}, open(os.path.join(HERE, "replace_%s.json" % slug), "w"), indent=0)
 

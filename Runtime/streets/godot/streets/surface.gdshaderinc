@@ -54,14 +54,18 @@ vec2 ripple(vec2 p, float t) {
 }
 // low: 0 high spot .. 1 lowest point. porous: 1 asphalt, 0 paint or metal. wet, pud: water film and standing water here. What the weather does not ask for is not computed.
 void weather_at(inout vec3 alb, inout float rough, inout float spec, inout vec2 n, inout float ao, float h, float low, float porous, vec2 p, float t, float cleared, float wet, float pd) {
+	float px = max(length(dFdx(p)), length(dFdy(p)));      // out here: inside a branch a derivative may come from a pixel that never ran it
 	if (wet > 0.) { float film = clamp(wet * 1.25 - .25 * h, 0., 1.), damp = clamp(wet * 2.4 - .30 * h, 0., 1.); alb *= mix(1., mix(.82, .46, porous), damp);      // first the pores fill and it darkens, then a film closes over the stones and shines
-		 rough = mix(rough, mix(.34, .42, porous), film); }
+		// The film fills the pits between the stones: what mirrors is water, nearly level, and only the tops of the stones still stir it (some 3 degrees). That small stir is what draws a lamp out into a long
+		// upright streak; the full relief of the dry stones (11 degrees at night) threw the light of lamps, tail lamps and neon anywhere, and the street looked dry however wet it was.
+		rough = mix(rough, mix(.14, .27, h), film); n *= 1. - .72 * film; }
 	if (pd > 0.) { float pud = smoothstep(0., .22, pd * 1.25 - (1. - low) - h * .16);
-		vec2 rip = vec2(0.); if (pud > .001) { if (max(rain, p992_rain) > 0.) rip = ripple(p, t) * max(rain, p992_rain) * .22;      // no standing water: no rings, no read
+		float fall_ = max(rain, p992_rain), near = smoothstep(.035, .008, px);      // a ring is 2 cm from crest to crest: finer than the picture it glittered as white dots, so far off it is only a rougher mirror
+		vec2 rip = vec2(0.); if (pud > .001) { if (fall_ * near > 0.) rip = ripple(p, t) * fall_ * .22 * near;      // no standing water: no rings, no read
 			if (p992_puddle_win.w > .5) { vec2 uv = (p - p992_puddle_win.xy) / p992_puddle_win.z; if (all(greaterThan(uv, vec2(.01))) && all(lessThan(uv, vec2(.99)))) {
 				const vec2 e = vec2(1. / 256., 0.); float h0 = textureLod(p992_puddle, uv, 0.).r, hx = textureLod(p992_puddle, uv + e, 0.).r, hz = textureLod(p992_puddle, uv + e.yx, 0.).r;
 				rip += clamp(vec2(h0 - hx, h0 - hz) * (256. / p992_puddle_win.z), vec2(-.3), vec2(.3)); pud *= smoothstep(-.013, -.004, h0); } } }      // three reads; under the tread the road is bare for a moment
-		alb *= mix(1., .82, pud); rough = mix(rough, .045, pud); n = mix(n, rip, pud); ao = mix(ao, 1., pud); spec = mix(spec, .3, pud); }
+		alb *= mix(1., .82, pud); rough = mix(rough, .045 + .085 * fall_ * (1. - near), pud); n = mix(n, rip, pud); ao = mix(ao, 1., pud); spec = mix(spec, .3, pud); }
 	if (sand <= 0. && SNOW <= 0.) return;
 	float dn = vnoise(p * .35) * .6 + vnoise(p * 1.7) * .3 + vnoise(p * 9.) * .1;
 	if (sand > 0.) { float sd = smoothstep(.0, .35, sand * 1.35 - dn - h * .2 - cleared * .45); alb = mix(alb, sand_color * (.85 + .3 * vnoise(p * 60.)), sd * .92); rough = mix(rough, .95, sd); n *= 1. - .7 * sd; }

@@ -25,7 +25,7 @@ MacArthur: halls at the foot, Marquis, Casa Bella, Melody, 900 Biscayne, Ten Mus
 | memory | about 15 MB | about 17 MB |
 | street version, a tower | 2,100 (mean of the kit's other houses) | 7,600 mean of 50, largest 27,000; at 300 m 4,200; far 440 |
 
-**Tests.** app suite 302 checks, 0 failed; steady 100, 0 failed; all scripts 182 load, 137 shaders compile, 0 to look at; `check.gd` ok (612 towers); new `check_known.py --near`: far 45 of 45, street 40 of 40 at the right place (12 m) and height (3 %); test_towers 183,120 corners, 0 wrong; worldgen grime, lines, thin ok; check_assets passed.
+**Tests.** after merging main: app suite 314 checks, 0 failed; steady 117, 0 failed; all scripts 187 load, 138 shaders compile, 0 to look at; `check.gd` ok (612 towers); new `check_known.py --near`: far 45 of 45, street 40 of 40 at the right place (12 m) and height (3 %); test_towers 183,120 corners, 0 wrong; worldgen grime, lines, thin ok; check_assets passed.
 **Shimmer** (no smoothing, 8 frames at 25 m/s, km 6.5): 0.084 % of the band by day, 0.185 % at night (the old one, at km 6.0 and 12 frames: 0.076 and 0.196).
 **Pictures:** `Handoff/renders/realskyline`. In each strip of km 4.6, 5.5, 6.5, 8.0: before, then day, sunset, night. After them two paints (green glass tower, copper tower in Edgewater) were toned down and the night windows made softer; `km65_night_final.jpg` has that.
 
