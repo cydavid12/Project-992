@@ -54,7 +54,7 @@ func _run(delta: float, traffic: Array) -> bool:
 			if clock > 900.0: why = "no fitting traffic in 15 minutes"; return false
 			_ask -= delta
 			if _ask <= 0.0 or _step > 0:
-				if _step == 0: _ask = 0.5
+				if _step == 0: _ask = 0.35
 				why = _seek(traffic)
 		"plan":
 			_prepare()
@@ -80,11 +80,11 @@ func _lanes(s: float, sense: float) -> Array:
 	var g: Object = ev.ctx.graph; var out := []
 	if g == null: return out
 	var q := line.along(s); var p: Vector3 = q[0]; var fwd := Vector2(-sin(q[1]), -cos(q[1])); var right := Vector2(-fwd.y, fwd.x)
-	for e: int in g.edges_near(p.x, p.z, 20.0):
+	for e: int in g.edges_near(p.x, p.z, 26.0):
 		var l0: int = g.edge_lane0[e]
 		for l in range(l0, l0 + g.edge_lanes[e]):
 			var u := _nearest(g, l, p); var x: Vector3 = g.pos(l, u); var v := Vector2(x.x - p.x, x.z - p.z); var side := v.dot(right); var hit := Vector2.ZERO
-			if absf(v.dot(fwd)) < 1.5 and absf(x.y - p.y) < 2.0 and (g.dir(l, u) as Vector2).dot(fwd) * sense > 0.97 and absf(side) > 2.7 and absf(side) < 19.0: hit = Vector2(side, x.y - p.y)
+			if absf(v.dot(fwd)) < 1.5 and absf(x.y - p.y) < 2.0 and (g.dir(l, u) as Vector2).dot(fwd) * sense > 0.97 and absf(side) > 2.7 and absf(side) < 25.0: hit = Vector2(side, x.y - p.y)
 			if hit != Vector2.ZERO and not out.any(func(o: Vector2) -> bool: return absf(o.x - hit.x) < 1.0): out.append(hit)
 	out.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(a.x) < absf(b.x)); return out
 
@@ -135,7 +135,7 @@ func _plain(g: Object, e: int) -> int:
 			to = n
 	return to
 
-## The look round for a place, in steps of one a picture so that none of them is felt: every half a second another place and direction ahead.
+## The look round for a place, in steps of one a picture so that none of them is felt: three times a second another place and direction ahead.
 var _step := 0; var _reach := 0.0; var _ahead := 0.0; var _sense := 1.0; var _found: Array = []
 func _seek(traffic: Array) -> String:
 	var k := _step; _step = 0

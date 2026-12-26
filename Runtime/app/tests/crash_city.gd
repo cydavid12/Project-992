@@ -4,7 +4,7 @@ extends "res://tests/events_play.gd"
 ## For each: the Porsche's smallest distance to every body on the road, no wreck in a house, a parked car, the traffic or another wreck once it stands, the energy only falls,
 ## everything is taken away afterwards, and what it costs the processor in a picture.
 const IDS := ["junction_bump", "supercar_spin", "junction_bump", "load_shed", "recovery_truck", "junction_bump"]
-var all := {"near": 1e9, "played": 0, "none": 0, "stories": {}, "look": [], "ready": [], "begin": [], "play": []}
+var all := {"near": 1e9, "played": 0, "none": 0, "police": 0, "calls": 0, "stories": {}, "look": [], "ready": [], "begin": [], "play": []}
 
 func run() -> void:
 	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
@@ -17,7 +17,7 @@ func run() -> void:
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false); start("x", 4.0); for i in 10: frame()
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
 	for k: int in list: await crash(ids[k % ids.size()], k)
-	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m" % [all.played, list.size(), all.stories, all.near])
+	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; police came after %d of %d" % [all.played, list.size(), all.stories, all.near, all.police, all.calls])
 	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)
 	for k: String in ["look", "ready", "begin", "play"]: print("  milliseconds of one picture, %-5s: %s" % [k, share(all[k])])
 	print("crash_city: ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
@@ -81,8 +81,16 @@ func crash(id: String, k: int) -> void:
 		if not faults.is_empty(): bad += 1
 		for q: String in times: all[q].append_array(Array(times[q]))
 		all.played += 1; all.near = minf(all.near, near); all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
+		var police := "-"
+		if k < 9 and id != "recovery_truck":                       # the call: a police car comes towards us within two minutes, if the road has room
+			police = "none"; ev.played.erase("police_oncoming"); core.events.next_t = 1e18
+			for i in 1200:
+				roll(0.1)
+				if i % 15 == 0: await process_frame
+				if ev.played.has("police_oncoming"): police = "after %.0f s" % (i * 0.1); all.police += 1; break
+			all.calls += 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
-		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, slow, given, folk, t - at, share(Array(times.play)), more, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	all.none += 1; print("none %2d %-14s found no fitting traffic in ten minutes and hands its turn back: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.
