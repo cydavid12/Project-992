@@ -587,3 +587,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Correction:** the merge tests noted at 03:30 (sharp) had merged a stale local `main`, so they did not test the combined code. Repeated on the real combined code (sharp + asphalt + look, light plugged in): 156 checks, 0 failed. Test merges in the worktree `/home/user/wt/merged` (`git checkout --detach <commit>`, `Runtime/app/tools/plug_in.sh`, `tests/run.gd`); merge `origin/main`, never plain `main`.
 - Open: `check_eye.gd` and `sharp.gd` as real drawings on the combined code (queued; the machine is overloaded).
 - `governor` started. Running: ship, speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, governor.
+
+### 26 Dec 2026, 04:10 UTC
+- Merged **fin/governor** (786305e + my fix 0659654: the way back from a slow pace now has the even steps in between; before, 10 fps stayed until 30 was possible). steady.gd 100, run.gd 158 checks, 0 failed. Later: merge `fin/memory` (conflicts in presets.gd, streamer.gd; see Runtime/teamb/governor.md).
+- **Mac round 3 speed** (build 508d3e5, balanced, scale 0.67): Ocean day 28 to 31 fps, dusk 22, night 22 to 24, rain 20, Brickell 23 (round 2: 8 to 14). Plants cost most (7 to 13 ms). **Crash at the MacArthur Causeway** (`Failed to allocate IOGPUDeviceShmem`), hang on the retry, `timeout waiting for fence` with --gpu-profile. With job `memory`; must be cured and proven on the Mac before the app is handed over.
+- Next Mac round only when the crash fix, ship and the newest main are together: rebuild the city (asphalt changed tiles), causeway first, then speed, drive, pictures.
+- Disk here: under 6 GB free. City build is still at the plants (21 of 23).
