@@ -1,5 +1,5 @@
 # wynwood: km 14 to 21, Wynwood and Midtown (branch fin/wynwood)
-READY 20e8a7e (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
+READY 42baaf8 (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
 
 **Better** (real outlines and heights, km 15.4 to 15.9, 16.1 to 16.6 and 17.4 to 19.4 looked at)
 - `Runtime/places/miami/wynwood.py`: 340 houses get a kit: warehouse, gallery, workshop, shops with awnings and invented names, metal shed; 11 to 46 m high: new flats with loggias, shop floor, garage and louvres on the sides. Real openings, roller doors, stepped parapets, pipes, meters, lamps, coolers, tags, bills.
@@ -12,7 +12,7 @@ READY 20e8a7e (code, origin/main merged; this file comes after it). Needs a full
 - Triangles of the five tiles km 17.5 to 18.5, whole tile: level 0 164,282 before, 270,753 now; level 1 52,438 / 103,981; levels 2 and 3 the same. In a picture at km 18.2: 196,000. At km 15.6 level 0 is about 7 % more.
 - Surfaces (draw calls if all 72 cells of the five tiles were in view): near 299 before, 394 now; far 218 / 288. About one more for each cell of 64 m in view.
 
-**Tests**: `test_wynwood.py` 2896 checks, 0 failed (areas, holes, pickle, no bare wall); `bench/test_shaders.gd` 92 compiled, 0 failed; `test_deco.py` 0 failed; app tests 215 checks, 0 failed; `check_assets.py` passed.
+**Tests**: `test_wynwood.py` 2896 checks, 0 failed (areas, holes, pickle, no bare wall); `bench/test_shaders.gd` 104 compiled, 0 failed; `test_deco.py` 0 failed; app tests 227 checks, 0 failed; `check_assets.py` passed.
 **White murals**: `pack.gd` now names a shader that does not compile and ends with an error.
 **New bench**: `bench/slice.py` builds half a kilometre of the real city in 2 minutes, `slice_view.py` shows it in 10 seconds, `slice.sh` draws it.
 
@@ -20,4 +20,4 @@ READY 20e8a7e (code, origin/main merged; this file comes after it). Needs a full
 **Still fake**: pavements in front are clean and empty; flats repeat one white palette; drum housings are plain boxes; side streets keep the old houses.
 **Off**: `classify` in `style.py` without `wynwood()`, then build the city.
 **Files of others**: `wg_buildings.py` (hooks `facade`, `built`), `wg_state.py`, `wg_tiles.py` (shadow of painted walls), `pack.gd`, `ASSETS.csv`.
-Pictures, `Handoff/renders/wynwood/`: km18_2_before_after (above the owner's Mac, below this, software renderer, no plants, people or cars); two shape previews without materials.
+Pictures, `Handoff/renders/wynwood/`: km18_2_before_after (above the owner's Mac, below this, software renderer, no plants, people or cars); km18_2_left_after; two shape previews without materials.
