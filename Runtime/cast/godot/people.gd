@@ -126,7 +126,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 			for i: int in _spots.get(c, []):
 				if held.has(i): continue
 				var p := _spot_p[i]; var d := Vector2(p.x - car.x, p.z - car.z); var u := _spot_a[i * 3 + 2]; var shop := _spot_a[i * 3 + 1]; var far := d.length()
-				if u > (0.26 if shop > 0.0 else 0.05) * busy or far > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and far < NEAR - 22.0: continue
+				if u > (0.34 if shop > 0.0 else 0.06) * busy or far > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and far < NEAR - 22.0: continue
 				if not _blocked(p): _group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
 	for i in _seat_p.size():
 		var p := _seat_p[i]; var d := Vector2(p.x - car.x, p.z - car.z)

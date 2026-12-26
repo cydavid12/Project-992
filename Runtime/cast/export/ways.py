@@ -123,7 +123,7 @@ def level(W, L):
             a = [q[i][:, [0, 2]] + x[i] * np.where(s < 0, s * w[i, 0], s * w[i, 1])[:, None] for i in (k, k + 1)]
             for v in u:
                 p = a[0] * (1 - v) + a[1] * v; y = q[k, 1] * (1 - v) + q[k + 1, 1] * v; g, _ = W.ground(np.c_[p[:, 0], y, p[:, 1]]); d = W.clear(np.c_[p[:, 0], np.where(np.isnan(g), y, g), p[:, 1]]); e = np.abs(g - y); worst = np.maximum(worst, np.where(np.isnan(e) | (d < ROOM - .02), 9, e))
-        b = worst > .055
+        b = worst > .045
         if share == 0:
             bad[k[b]] = True
         else:
@@ -166,7 +166,7 @@ def links(W, L):
     for s in np.linspace(-1, 1, 11):
         side = np.where(s < 0, s * w[k, 0], s * w[k, 1]); far = np.clip(side * turn, -w[j, 0], w[j, 1]); a = q[k][:, [0, 2]] + x[k] * side[:, None]; b = q[j][:, [0, 2]] + x[j] * far[:, None]
         for v in u:
-            p = a * (1 - v) + b * v; y = q[k, 1] * (1 - v) + q[j, 1] * v; g, m = W.ground(np.c_[p[:, 0], y, p[:, 1]], .3, .3); good &= ~np.isnan(g) & (np.abs(g - y) < .06) & (W.clear(np.c_[p[:, 0], np.where(np.isnan(g), y, g), p[:, 1]]) >= ROOM - .02)
+            p = a * (1 - v) + b * v; y = q[k, 1] * (1 - v) + q[j, 1] * v; g, m = W.ground(np.c_[p[:, 0], y, p[:, 1]], .3, .3); good &= ~np.isnan(g) & (np.abs(g - y) < .06) & (W.clear(np.c_[p[:, 0], np.where(np.isnan(g), y, g), p[:, 1]]) >= ROOM + .02)
     for c in np.nonzero(good)[0][np.argsort(-C[good, 4])]:                      # the best comes last and stays
         out[i[c], e[c]] = [who[j[c]], j[c] - at[who[j[c]]], r[c]]
     return out
@@ -175,20 +175,20 @@ def links(W, L):
 def stand(W, p, yaw, reach=1.3):
     """The nearest place to each spot with room for a body, and the room there: (places, metres)."""
     f = np.stack([-np.sin(yaw), -np.cos(yaw)], 1); r = np.stack([-f[:, 1], f[:, 0]], 1); best = np.full(len(p), -1e9); at = p.copy(); room = np.zeros(len(p))
-    for o in np.arange(-.2, reach + .01, .15):
-        for s in (0, .3, -.3, .6, -.6, 1., -1., 1.4, -1.4):
-            q = p.copy(); q[:, [0, 2]] += f * o + r * s; g, d = _open(W, q); q[:, 1] = np.where(np.isnan(g), q[:, 1], g); v = np.minimum(d, 1.4) * 1.6 - abs(s) * .25 - max(o, 0) * .35 - (d < ROOM + .02) * 100; k = v > best; best[k], at[k], room[k] = v[k], q[k], d[k]
+    O = [(o, s) for o in np.arange(-.2, reach + .01, .15) for s in (0, .3, -.3, .6, -.6, 1., -1., 1.4, -1.4)]
+    for c in range(0, len(O), 11):
+        q = np.concatenate([p + np.insert(f * o + r * s, 1, 0, axis=1) for o, s in O[c:c + 11]]); g, d = _open(W, q); q[:, 1] = np.where(np.isnan(g), q[:, 1], g)
+        for i, (o, s) in enumerate(O[c:c + 11]):
+            w = slice(i * len(p), (i + 1) * len(p)); v = np.minimum(d[w], 1.4) * 1.6 - abs(s) * .25 - max(o, 0) * .35 - (d[w] < ROOM + .02) * 100; k = v > best; best[k], at[k], room[k] = v[k], q[w][k], d[w][k]
     return at, np.maximum(room - ROOM, 0) * (best > -50)
 
 
 def _open(W, q):
     """Ground under q and the free radius round it for a body and for level feet, at most 1.45."""
     g, m = W.ground(q); ok = WALK[m] & ~np.isnan(g); d = np.zeros(len(q)); d[ok] = W.clear(np.c_[q[ok, 0], g[ok], q[ok, 2]])
-    for r in (.25, .6, .95, 1.3):
-        for a in np.arange(12) * math.tau / 12:
-            k = np.nonzero(ok & (d > r))[0]
-            if len(k):
-                h, n = W.ground(np.c_[q[k, 0] + r * math.cos(a), g[k], q[k, 2] + r * math.sin(a)]); b = np.isnan(h) | (np.abs(h - g[k]) > .05); d[k[b]] = r
+    t = np.arange(12) * math.tau / 12; k = np.nonzero(ok & (d > .25))[0]; R = np.array([.25, .6, .95, 1.3])      # the ground of all circles in one call: many small ones wait for each other on a busy machine
+    if len(k):
+        x = q[k, 0][:, None, None] + R[:, None] * np.cos(t); z = q[k, 2][:, None, None] + R[:, None] * np.sin(t); h, _ = W.ground(np.stack([x.ravel(), np.broadcast_to(g[k][:, None, None], x.shape).ravel(), z.ravel()], 1)); bad = (~(np.abs(h.reshape(x.shape) - g[k][:, None, None]) <= .05)).any(2); first = np.where(bad.any(1), R[bad.argmax(1)], 9.); d[k] = np.minimum(d[k], first)
     return np.where(ok, g, np.nan), d
 
 
@@ -218,6 +218,7 @@ def corners(slug, zone):
 
 def fit(slug, A, W=None, say=print):
     """A: the arrays of cast.p9ca as places.py plans them -> the same, free of walls."""
+    numba.set_num_threads(int(np.clip(numba.get_num_threads() - os.getloadavg()[0], 1, numba.get_num_threads())))      # threads that wait for a busy core cost more than they bring
     t0 = time.time(); A = {k: np.array(v) for k, v in A.items()}; v3 = lambda k: A[k].reshape(-1, 3).astype(float); bays = np.c_[v3("bay_p"), A["bay_yaw"]]      # noqa: E731
     W = W or walls.city(slug, bays=bays, say=say); zone = W.way.simplify(3).buffer(OUT); shapely.prepare(zone); near = lambda p: shapely.contains_xy(zone, p[:, 0], p[:, 2]); say("ways: the city after %d s" % (time.time() - t0))      # noqa: E731
     L = lines(W, v3("walk_p"), A["walk_n"].astype(int), zone); say("ways: %d lines after %d s" % (len(L), time.time() - t0)); L = level(W, L); K = links(W, L); L = [l for l, k in zip(L, K) if len(l[0]) >= 9 or (k[:, 0] >= 0).any()]; K = links(W, L); q = np.concatenate([l[0] for l in L]); was = near(v3("walk_p")).sum()
@@ -253,12 +254,8 @@ def _stage(W, p, a):
     for i in np.nonzero(keep)[0]:
         if a[i, 0] == 3:
             b = a[i, 2]; f, r = np.array([-math.sin(b), -math.cos(b)]), np.array([math.cos(b), -math.sin(b)]); q = np.array([np.r_[p[i, 0], p[i, 2]] + r * x - f * z for x, z in ((0, 0), (1.42, -7.15), (1.55, -2.6), (0, -7.5))]); h, _ = W.ground(np.c_[q[:, 0], np.full(4, p[i, 1]), q[:, 1]]); d = W.clear(np.c_[q[:, 0], np.where(np.isnan(h), 0, h), q[:, 1]]); keep[i] = not np.isnan(h).any() and (np.abs(h - p[i, 1]) < .25).all() and d.min() > .3; continue
-        good = 0.
-        for r in np.arange(0, a[i, 1] + .01, .3):
-            t = np.linspace(0, math.tau, max(1, int(r * 20)), endpoint=False); q = np.c_[p[i, 0] + r * np.cos(t), np.full(len(t), p[i, 1]), p[i, 2] + r * np.sin(t)]; h, _ = W.ground(q, .4, .4)
-            if np.isnan(h).any() or np.abs(h - p[i, 1]).max() > .06 or W.clear(np.c_[q[:, 0], h, q[:, 2]]).min() < .28:
-                break
-            good = r
+        good = 0.; R = np.arange(0, a[i, 1] + .01, .3); r = np.concatenate([np.full(max(1, int(x * 20)), x) for x in R]); t = np.concatenate([np.linspace(0, math.tau, max(1, int(x * 20)), endpoint=False) for x in R])
+        q = np.c_[p[i, 0] + r * np.cos(t), np.full(len(t), p[i, 1]), p[i, 2] + r * np.sin(t)]; h, _ = W.ground(q, .4, .4); bad = ~(np.abs(h - p[i, 1]) <= .06) | (W.clear(np.c_[q[:, 0], np.nan_to_num(h), q[:, 2]]) < .28); good = max(r[bad].min() - .3 if bad.any() else R[-1], 0)
         a[i, 1] = min(a[i, 1], good + .3); keep[i] = a[i, 1] >= 3
     return p, a, keep
 
