@@ -19,7 +19,7 @@ float to_light(vec3 P, vec2 off, vec3 S, float f) {
 		vec3 q = P + S * (t + len * 0.5);
 		float h = length(q) - RG;
 		if (h > p.cl0.y) break;
-		od += (i < 3 ? cloud_in(q.xz - off, h, i > 1 ? 1.0 : 0.0, f) : cloud(q.xz - off, h, 1.0)) * len;   // the field is kilometres wide: the first 130 m share its value; from the third step on (100 m) single lumps are smaller than the step
+		od += (i < 3 ? cloud_in(q.xz - off, h, i > 0 ? 1.0 : 0.0, f) : cloud(q.xz - off, h, 1.0)) * len;   // the field is kilometres wide: the first 130 m share its value; from the third step on (100 m) single lumps are smaller than the step
 		t += len;
 		len *= 2.2;
 	}
@@ -103,11 +103,11 @@ void main() {
 				for (int k = 0; k < 4; k++) { sca += wa * exp(-od * wb) * phase_cloud(c, wc); wa *= 0.42; wb *= 0.26; wc *= 0.5; }
 				J = Tl * sca * 2.45;
 				// Sky light comes from above through the rest of the cell: thin puffs stay pale underneath, big ones carry a dark base.
-				J += amb * (0.40 + 0.60 * exp(-od * 0.05)) / (1.0 + p.cl0.w * above * 0.05) * mix(1.0, 0.35, p.cl1.y) * mix(mix(0.55, 1.18, lump), 1.0, max(p.cl1.y, smoothstep(150.0, 900.0, hb)));
+				J += amb * (0.40 + 0.60 * exp(-od * 0.05)) / (1.0 + p.cl0.w * above * 0.05) * mix(1.0, 0.35, p.cl1.y) * mix(mix(0.42, 1.25, lump), 1.0, max(p.cl1.y, smoothstep(150.0, 900.0, hb)));
 				J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y) * mix(0.45, 1.25, smoothstep(40.0, 460.0, hb)) * mix(1.6, 0.55, smoothstep(0.34, 0.66, str)) * mix(1.0, mix(0.55, 1.25, lump), storm);
 				vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
 				J += below * 0.45 * exp(-hb / 550.0);
-				J *= mix(mix(0.80, 1.08, lump), 1.0, max(p.cl1.y, smoothstep(150.0, 700.0, hb)));   // light finds its way out of a lump more easily than out of a crease
+				J *= mix(mix(0.72, 1.10, lump), 1.0, max(p.cl1.y, smoothstep(150.0, 700.0, hb)));   // light finds its way out of a lump more easily than out of a crease
 				if (p.ci2.z > 0.0) {   // the city lights the bellies: what looks down is bright, what has cloud below it is not. One look down gives them relief.
 					float dn = cloud_in(P.xz - p.capwind.xy, h - 110.0, 1.0, f) * 110.0;
 					J += mix(vec3(1.0, p.ci2.w, p.ground.w), vec3(0.76), 0.4) * p.ci2.z * town * (0.25 + 0.75 * exp(-dn * 0.22)) * mix(0.55, 1.25, lump) * exp(-hb / 700.0);
