@@ -27,7 +27,7 @@ the grey houses stayed grey (tubes were left out on every storey with balconies,
 `Runtime/facades/install.sh miami` (build.py and pack.gd, 5 to 10 minutes on a free machine; puts the fronts into the packed tiles again), then `Runtime/app/tools/plug_in.sh`.
 Without it the old fronts keep working with the three lamps as before.
 ## Tests
-`bench/test_neon.py` 12 checks, 0 failed (new). `bench/test_neon_shaders.gd` 19 shaders, 0 failed (new; it found the 6). App `run.gd` 290 checks, 0 failed; `steady.gd` 100, 0; `all_scripts.sh` 181, 0 do not load; `check_assets.py` passed.
+`bench/test_neon.py` 12 checks, 0 failed (new). `bench/test_neon_shaders.gd` 19 shaders, 0 failed (new; it found the 6). App `run.gd` 290 checks, 0 failed; `steady.gd` 100, 0; `all_scripts.sh` 181, 0 do not load; `check_assets.py` passed. `test_deco.py` ok; `test_collins.py` 0 failed (its stand-in for the sign sheet now returns what the sheet returns; checks unchanged).
 ## Pictures
 `Handoff/renders/neon/ocean_choice.jpg`, `collins_choice.jpg`: composition by `bench/neon_view.py` (the sums of the shaders written out in Python, real geometry, 5 seconds), NOT the engine: no street lamps, plants, cars; glass is flat
 ## NOT checked

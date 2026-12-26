@@ -23,7 +23,7 @@ same = sum(A[a]["face"] == A[b]["face"] and A[a].get("manner") == A[b].get("mann
 ok(K.twins(B) == {twin["id"]}, "a scanned volume that is a house of its own is not built twice"); ok(A == {} or str(K.auto(B, so, set()).keys()) == str(A.keys()), "a second run chooses the same houses")
 G = K.behind(B, set(A), seen); ok(len(G) == 1 and len(next(iter(G.values()))["members"]) == 4 and len(next(iter(G.values()))["also"]) == 3, "the rows behind share one mesh a tile, all four are taken out of the city")
 class Sg(Signs):
-    def text(self, *a, **k): return (0.0, 0.0, 0.1, 0.02, 4.0)      # no fonts needed
+    def text(self, *a, **k): return (lambda a, b: (0.1 * a, 0.02 * (1 - b)), 0, 0, 0, 4.0, [0.0, 1.0], 60.0, 80)      # no fonts needed; what fx/neon.py Signs.text returns
 sg = Sg(build.ROOT); tri = np.zeros(4); fine = True; low = 9.0; kinds = set()
 for i in ids[:14] + [k for k in ids[14:] if A[k]["face"] not in {A[q]["face"] for q in ids[:14]}][:4] + list(G):
     s = (A.get(i) or G.get(i)); site = s["site"](B[i], None, s, sg) if "site" in s else build.Site(B[i], so(s["street"]), s, sg); s["make"](site, s); kinds.add(s["face"])
