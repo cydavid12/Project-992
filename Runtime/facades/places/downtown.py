@@ -61,4 +61,4 @@ def rows_load(path):      # a partial build keeps the numbers of the rows that f
         for v in np.fromfile(path, "<f4").reshape(-1, 32).round(4).tolist(): v = tuple(round(x, 4) for x in v); T._rows.setdefault(v, len(T.ROWS)); T.ROWS.append(v)
 
 
-def rows_save(path): np.array(T.ROWS, "<f4").reshape(-1, 32).tofile(path)
+def rows_save(path): np.array(T.ROWS + [(0.0,) * 32] * (-len(T.ROWS) % 8), "<f4").reshape(-1, 32).tofile(path)      # eight rows a line of the texture

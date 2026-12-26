@@ -1,20 +1,22 @@
 // One wall of a downtown tower, drawn on a flat sheet: windows that lie back in their openings, panes that each mirror a little differently, spandrels, blinds,
 // lit rooms at night, stone joints. No picture of a facade is repeated: every pane is worked out from its own number, and every edge is the exact share of the
 // pixel it covers, so a far wall melts into its mean colour instead of a flickering grid.
-// UV = bays along, storeys up (whole numbers = grid lines). UV2.x = row of row_t, + 0.5 = far level (balconies painted, no geometry in front). UV2.y = metres above the foot.
-// COLOR = wall paint, alpha = seed. One or two reads of noise_t a pixel, none of the rooms uses a texture.
+// UV = bays along, storeys up (whole numbers = grid lines). UV2.x = row of row_t (low byte), + 0.5 = far level (balconies painted, no geometry in front). UV2.y = metres above the foot.
+// COLOR = wall paint, alpha = high byte of the row. One or two reads of noise_t a pixel, none of the rooms uses a texture.
 shader_type spatial;
 global uniform float p992_night; global uniform float p992_wetness;
 global uniform float p992_lit_home; global uniform float p992_lit_office; global uniform float p992_lit_shop;
 global uniform vec3 p992_origin;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
-uniform sampler2D row_t : filter_nearest, repeat_disable;      // 8 texels a row, places/tower.py: ROW
+uniform sampler2D row_t : filter_nearest, repeat_disable;      // 8 texels a row, 8 rows side by side: places/tower.py, row()
 varying flat vec4 r0; varying flat vec4 r1; varying flat vec4 r2; varying flat vec4 r3; varying flat vec4 r4; varying flat vec4 r5; varying flat vec4 r6; varying flat vec4 r7;
 varying vec3 vt; varying vec3 wp; varying flat vec3 wn; varying flat vec2 fl;      // fl: far level, seed
 void vertex() {
-	int k = int(UV2.x + 0.12); fl = vec2(step(0.25, fract(UV2.x + 0.12)), COLOR.a * 255.0);      // stored in 16 bits: room for its rounding
-	r0 = texelFetch(row_t, ivec2(0, k), 0); r1 = texelFetch(row_t, ivec2(1, k), 0); r2 = texelFetch(row_t, ivec2(2, k), 0); r3 = texelFetch(row_t, ivec2(3, k), 0);
-	r4 = texelFetch(row_t, ivec2(4, k), 0); r5 = texelFetch(row_t, ivec2(5, k), 0); r6 = texelFetch(row_t, ivec2(6, k), 0); r7 = texelFetch(row_t, ivec2(7, k), 0);
+	int k = int(UV2.x + 0.12) + 256 * int(COLOR.a * 255.0 + 0.5); float lv = step(0.25, fract(UV2.x + 0.12));      // UV2 is stored in 16 bits: room for its rounding
+	ivec2 at = ivec2(8 * (k & 7), k >> 3);
+	r0 = texelFetch(row_t, ivec2(at.x + 0, at.y), 0); r1 = texelFetch(row_t, ivec2(at.x + 1, at.y), 0); r2 = texelFetch(row_t, ivec2(at.x + 2, at.y), 0); r3 = texelFetch(row_t, ivec2(at.x + 3, at.y), 0);
+	r4 = texelFetch(row_t, ivec2(at.x + 4, at.y), 0); r5 = texelFetch(row_t, ivec2(at.x + 5, at.y), 0); r6 = texelFetch(row_t, ivec2(at.x + 6, at.y), 0); r7 = texelFetch(row_t, ivec2(at.x + 7, at.y), 0);
+	fl = vec2(lv, floor(fract(dot(r3.rgb, vec3(91.7, 57.3, 131.9))) * 255.0));      // the house's own number, out of its glass
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 d = wp - INV_VIEW_MATRIX[3].xyz; vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), wn)); vt = vec3(dot(d, t), d.y, dot(d, wn));
 }

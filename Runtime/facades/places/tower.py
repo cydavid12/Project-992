@@ -58,6 +58,13 @@ class Kit:
     def quads(self, mat, P, N, UV, U2, col):
         P = np.asarray(P, float).reshape(-1, 4, 3); k = len(P)
         if not k: return
+        if mat == "tower_face":      # the row's number in two parts, low byte in UV2.x and high byte in the colour's alpha: UV2 is stored in 16 bits, thousands of rows would not fit
+            U2 = np.array(np.broadcast_to(U2, (k, 4, 2))); hi = np.floor(U2[:, 0, 0] / 256.0); h = np.unique(hi)
+            if len(h) > 1:
+                UV, N = np.broadcast_to(UV, (k, 4, 2)), np.broadcast_to(np.asarray(N, float).reshape(-1, 3), (k, 3))
+                for q in h: m = hi == q; self.quads(mat, P[m], N[m], UV[m], U2[m], col)
+                return
+            U2[..., 0] -= h[0] * 256.0; col = list(col[:3]) + [h[0] / 255.0]
         N = np.broadcast_to(np.asarray(N, float).reshape(-1, 1, 3), (k, 4, 3)); f = (np.arange(k)[:, None] * 4)
         self.m.add(mat, P.reshape(-1, 3), N.reshape(-1, 3), np.broadcast_to(UV, (k, 4, 2)).reshape(-1, 2), np.concatenate([f + [0, 1, 2], f + [0, 2, 3]]), col, np.broadcast_to(U2, (k, 4, 2)).reshape(-1, 2))
 

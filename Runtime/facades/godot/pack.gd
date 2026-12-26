@@ -35,8 +35,8 @@ func _materials() -> void:
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
 		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}],
 		"tower_face": ["tower_face", {}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}]}
-	if FileAccess.file_exists(src.path_join("tower_rows.bin")):      # downtown's kinds of walls: 8 texels a row (places/tower.py)
-		var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rt := ImageTexture.create_from_image(Image.create_from_data(8, rb.size() / 128, false, Image.FORMAT_RGBAF, rb)); _keep(rt, "t_tower_rows"); defs["tower_face"][1]["row_t"] = rt
+	if FileAccess.file_exists(src.path_join("tower_rows.bin")):      # downtown's kinds of walls: 8 texels a row, 8 rows side by side (places/tower.py)
+		var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rt := ImageTexture.create_from_image(Image.create_from_data(64, rb.size() / 1024, false, Image.FORMAT_RGBAF, rb)); _keep(rt, "t_tower_rows"); defs["tower_face"][1]["row_t"] = rt
 	for n: String in defs:
 		var m := ShaderMaterial.new(); m.shader = sh[defs[n][0]]; m.resource_name = n
 		if not defs[n][0] in ["neon", "glow", "lamp", "shade", "bulb", "tower_rail"]: m.set_shader_parameter("noise_t", noise)
