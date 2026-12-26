@@ -747,3 +747,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 10:38 UTC
 - Merged **night** ab02bea: lamps are lit with the next picture (before: only every 45th, so 1.5 s of dark at the start and probably whenever a tile changed level), beam edge soft, moon and sky light things nearly neutral. Seen in the real city at km 1.2: road and car lit. run 269, all_scripts 177, steady 100, holiday 42: 0 failed.
+
+### 26 Dec 2026, 12:46 UTC
+- Usage limit 10:46 to 12:40 UTC and a restart of the machine; nothing lost. swapon and /tmp/x/prio.sh run again.
+- **The full city from 0fe3724 was built with the Mac command: rc 0, 634 tiles, route clear, nothing on the path** (10:39 to 11:46). wg_check: 41 wall points and 20 lamps on roads off the drive (lines looks).
+- Merged since: lines (1e163c5), night, holiday second hand-in. Resumed: people (heads without holes), rooms, lines, reflect, wynwood (beach 0 of 7,203 m bare). READY 14:30.
+- Pictures of the new city are being drawn (/tmp/x/series.sh). Mac: no push since c5b3227 (04:23 UTC).
