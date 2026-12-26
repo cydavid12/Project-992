@@ -5,42 +5,20 @@ render_mode diffuse_burley;
 //   -8 and below: bare wall, -8 - w = height of the sill above this piece (0: none), UV.x = length of the wall / 128
 //   -1 to 0: cut out along the picture's alpha (tag, bill, door). UV: atlas, v = 0 at the top of the picture
 //   0 to 99: painted wall, cd/m2 of the lamps at its head at night. 100: painted steel slats of a roller door, 101: bare ones in the wall colour
-// Reads of a near pixel: those of wall.gdshader (plaster, dirt, streaks, waves), and the picture where there is one. Joints of block and brick are worked out, not read.
+// Reads of a near pixel: those of wall.gdshader (surface, dirt, water marks, waves), and the picture where there is one. Joints of block and brick are worked out, not read.
 uniform sampler2D mural_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-<<<<<<< HEAD
-uniform float bumpiness = 0.55;
-varying vec3 w;
-#include wallfn
-void vertex() {
-	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin;
-	CUSTOM0_v = CUSTOM0; wall_span = 0.0; wall_look = wall_kind(floor(CUSTOM0.x + 1e-4), CUSTOM0.x, COLOR.a);
-}
-void fragment() {
-	vec2 m = UV2;
-	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 c = vec3(0.0);
-	float r = 1.0;
-	float px = max(length(fwidth(m)), 1e-4); vec4 pm = wall_read(m);
-	wall_colour(m, px, pm, wn, w, CUSTOM0_v.z, CUSTOM0_v.y, COLOR, vec3(1e4), c, r);
-	float topd = CUSTOM0_v.z - m.y;
-	if (CUSTOM0_v.z > 0.01 && topd > 0.0) wall_wear(topd, m, COLOR.a, px, c, r);
-	vec4 paint = texture(mural_t, UV);
-	if (CUSTOM0_v.w < 0.0 && paint.a < 0.45) discard;
-	float cover = smoothstep(0.02, 0.55, paint.a);
-	// plaster grain and the dirt already in c show through the paint; the foot scuff is not painted over
-	vec3 grain = clamp(c / max(COLOR.rgb, vec3(0.05)), vec3(0.45), vec3(1.25));
-	vec3 alb = mix(c, paint.rgb * grain, cover);
-	ALBEDO = alb;
-	ROUGHNESS = mix(mix(r, 0.72, cover), 0.35, p992_wetness * 0.6);
-	NORMAL = lean(normalize(NORMAL), VERTEX, m, wall_slope(m, px, COLOR.a, pm, bumpiness));
-	EMISSION = alb * abs(CUSTOM0_v.w) * smoothstep(0.05, 0.6, p992_night);
-=======
-uniform float size = 2.4;
 uniform float bumpiness = 0.6;
 varying vec3 w;
 #include wallfn
 void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM0_v = CUSTOM0; wall_span = CUSTOM0.w < -7.0 ? 1.0 : 0.0;
+	// the grain under the paint, from the array of house walls. Joints are drawn below, so block and brick take a surface without any
+	wall_look = wall_kind(floor(CUSTOM0.x + 1e-4), CUSTOM0.x, COLOR.a);
+	float stone = CUSTOM0.w > 99.0 ? 0.0 : fract(CUSTOM0.x + 0.02);
+	if (stone > 0.75) wall_look.xy = vec2(6.0, 1.0 / 2.71);
+	else if (stone > 0.55) wall_look.xy = vec2(2.0, 0.5);
+	else if (stone > 0.25) wall_look.xy = vec2(0.0, 0.5);
+	else if (wall_look.x > 3.5) wall_look.xy = vec2(1.0, 1.0 / 1.8);
 }
 // x share of the pixel that is joint, yz slope towards the joint, w number of the stone
 vec4 bond(vec2 p, vec2 s, float jw, float px) {
@@ -86,7 +64,7 @@ void fragment() {
 	vec3 edge = vec3(1e4);
 	if (bare) { float L = UV.x * 128.0, sill = -8.0 - kind; edge.x = L > 0.5 ? min(m.x, max(L - m.x, 0.0)) : 1e4; if (sill > 0.05 && m.y <= sill) edge.y = sill - m.y; }
 	float r = 1.0; vec3 c = vec3(0.0);
-	vec4 pm = texture(p_t, m / size);
+	vec4 pm = wall_read(m);
 	wall_colour(m, px, pm, wn, w, top, CUSTOM0_v.y, vec4(vec3(0.5), COLOR.a), edge, c, r);     // dirt, streaks and grain of a mid-grey wall; the paint takes them over
 	vec3 grime = clamp(c / 0.5, vec3(0.30), vec3(1.2));
 	// a picture bleaches toward the top, where the sun stands longest; what it is painted on shows through it
@@ -115,6 +93,5 @@ void fragment() {
 		lamp *= exp(-x * x / (s * s)) * 1.5 / (0.6 + y * 0.8) * step(m.y, 5.0);
 	}
 	EMISSION = ALBEDO * vec3(1.0, 0.84, 0.62) * lamp * smoothstep(0.05, 0.6, p992_night);
->>>>>>> origin/main
 }
 #include bounce

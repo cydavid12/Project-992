@@ -16,6 +16,6 @@ READY b633bea (needs a fresh pack with `P992_MATS=1`; `build.sh` makes the new t
 
 **Still fake** Roofs, awnings and window frames are as uniform as before; the hand-made fronts (`Runtime/facades`, stucco) still use the old plaster; no joints in the stucco at the floors.
 
-**Files of others** `places/miami/shaders/mural.gdshader` (3 words, new wall functions). `wg_buildings.py`: sill height only under windows, height of the coping in the facade's CUSTOM0.z (hundreds); merge with care if wynwood or collins changed these lines.
+**Files of others** `places/miami/shaders/mural.gdshader` and one line of `materials.json` (Wynwood's walls take their grain from the same array; its own joints stay). `wg_buildings.py`: sill height only under windows, height of the coping in the facade's CUSTOM0.z (hundreds); merge with care if wynwood or collins changed these lines.
 
 **Switch off** revert `wallfn.inc`, `wall`, `facade`, `pane`, `mural` shaders and `godot/pack.gd`, pack with `P992_MATS=1`.
