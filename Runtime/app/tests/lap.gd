@@ -33,6 +33,11 @@ var A := {}
 var main: Node3D
 var core: Object
 var _app: Node
+## Comes right before the wallpaper's own step. A machine so busy that a picture takes 20 s has not slept; the app would cut to the present (its own test: run.gd).
+class Awake extends Node:
+	var app: Node
+	func _process(_d: float) -> void:
+		if Time.get_ticks_msec() - int(app._mono) > 10000: app._mono = Time.get_ticks_msec() - 1000; app._wall = Time.get_unix_time_from_system() - 1.0
 var R := {}
 var _km_len := 0.0
 
@@ -201,8 +206,7 @@ func _watch() -> void:
 		if core == null or core.path.is_empty(): print("lap: no road graph with a set drive for %s here; run Runtime/director/build_all.sh %s" % [main.slug, main.slug]); _over = true; quit(2); return
 		_way = SetPath.of(core); _km_len = _way.length / 1000.0; _goal = _km_len; _what_is_missing(); _set_out(); _resumes = main.resumes; _drawn = main.elapsed; R.start_s = snappedf(_cpu(), 0.1); return
 	if main.elapsed == _drawn: return                  # nothing new was drawn
-	if _app == null: for n: Node in main.get_children(): if n.get("_mono") != null: _app = n
-	if _app and Time.get_ticks_msec() - int(_app._mono) > 10000: _app._mono = Time.get_ticks_msec() - 1000; _app._wall = Time.get_unix_time_from_system() - 1.0      # a machine so busy that a step takes 20 s has not slept; the app would cut to the present (its own test: run.gd)
+	if _app == null: for n: Node in main.get_children(): if n.get("_mono") != null: _app = n; var a := Awake.new(); a.app = n; main.add_child(a); main.move_child(a, n.get_index())
 	var dt: float = main.elapsed - _drawn; _drawn = main.elapsed; _n += 1
 	_sky()
 	if A.has("fault") and R.km > 0.4 and not _broke: _break()
