@@ -1,0 +1,350 @@
+extends SceneTree
+## One whole lap of the set drive with the REAL app (main.tscn, all parts that are plugged in), no picture, several hours and weathers side by side:
+##   godot --headless --path Runtime/app -s tests/lap.gd                 after every merge; exit code 0 good, 1 fault found, 2 could not run
+##   ... -- [only=day,rain] [jobs=4] [limit=170] [wall=900] [world=miami] [world-root=<dir>] [out=<dir>] [step=0.1] [seed=1]
+##   ... -- prove=1          does the test notice? One short drive per fault (contact, person, hole, jump, stop, error) that must each come out as a fault.
+## Every drive is a process of its own (a crash is a result too), with an own user folder: settings and state of a real installation are never touched.
+## What is checked, from what the app DRAWS and not from the counters of the simulation:
+##   log        no error line of script, shader or engine, also not at quitting
+##   contact    the Porsche's box meets no car, parked car, wreck, guest or person; cars near it do not pass through each other
+##   hole       a tile lies under the car and on its next 60 m, the road is drawn within 0.5 m of the wheels, the way ahead never ends or breaks
+##   position   no jump, sideways slip, step in height or snap round of the Porsche; no other car near it jumps; the camera stays behind it
+##   lap        every road of the drive in its order, over the seam into the next lap, no red light, no stand of five minutes
+## `limit` counts processor seconds of a drive, so a busy machine changes nothing; `wall` is the clock on the wall after which a drive hangs.
+## A part that is not on this machine is named under NOT CHECKED, never counted as good.
+
+## Times are Miami's; a year's end, a storm that comes and goes, the evening rush and a clear summer noon. `sky`: from kilometre on -> state of director/weather.gd
+const DRIVES := {
+	"day": {"time": "2026-06-20T12:30", "sky": {0.0: 0, 15.0: 1}},
+	"dusk": {"time": "2026-12-23T17:05", "sky": {0.0: 1, 20.0: 2}},
+	"night": {"time": "2026-12-31T23:35", "sky": {0.0: 0, 18.0: 3}},
+	"rain": {"time": "2026-09-16T15:00", "sky": {0.0: 2, 4.0: 5, 11.0: 6, 23.0: 1}}}
+const FAULTS := ["contact", "person", "hole", "jump", "stop", "error"]
+## Lines that only the missing graphics chip of --headless makes. Each with its reason; keep this short.
+const NO_CHIP: Array[String] = []
+const BAD := "SCRIPT ERROR|SHADER ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error|^\\s*ERROR:|P992 ERROR|handle_crash|Program crashed|Segmentation|leaked at exit|still in use at exit"
+const PERSON := 0.25            # m, half a body
+const LONG := 4.57
+const WIDE := 1.90
+
+var A := {}
+var main: Node3D
+var core: Object
+var R := {}
+var _km_len := 0.0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1); A[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if A.has("drive"): _begin()
+	else: _launch()
+
+
+# ---- the parent: starts the drives, reads their logs, gives one verdict --------------------------------------------------------
+var _todo: Array = []; var _running := {}; var _done := {}; var _dir := ""; var _began := 0
+
+func _launch() -> void:
+	if OS.get_name() == "macOS": print("lap: runs on Linux only (on a Mac the drives would use the installed app's own user folder)"); quit(2); return
+	_began = Time.get_ticks_msec()
+	_dir = A.get("out", ProjectSettings.globalize_path("res://").path_join("../../cache/lap").simplify_path())
+	DirAccess.make_dir_recursive_absolute(_dir)
+	if A.has("prove"): _todo = FAULTS.duplicate()
+	else: _todo = Array(String(A.only).split(",")) if A.has("only") else DRIVES.keys()
+	for n: String in _todo:
+		if not A.has("prove") and not DRIVES.has(n): print("lap: no drive named ", n); quit(2); return
+
+func _launching() -> void:
+	var wall := float(A.get("wall", "900"))
+	while not _todo.is_empty() and _running.size() < int(A.get("jobs", str(clampi(OS.get_processor_count(), 1, 4)))):
+		var n: String = _todo.pop_front(); var d: Dictionary = DRIVES.day if A.has("prove") else DRIVES[n]; var home := _dir.path_join("home_" + n)
+		_wipe(home); DirAccess.make_dir_recursive_absolute(home); DirAccess.remove_absolute(_dir.path_join(n + ".json"))
+		var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy", "-s", "tests/lap.gd", "--", "--drive=" + n, "--out=" + _dir, "--time=" + String(d.time),
+			"--step=" + A.get("step", "0.1"), "--seed=" + A.get("seed", str(41 + DRIVES.keys().find(n))), "--preset=balanced", "--world=" + A.get("world", "miami"), "--limit=" + A.get("limit", "170"), "--wall=" + str(maxf(wall - 15.0, 10.0))]
+		if A.has("world-root"): args.append("--world-root=" + A["world-root"])
+		if A.has("prove"): args.append("--fault=" + n)
+		OS.set_environment("XDG_DATA_HOME", home); OS.set_environment("XDG_CONFIG_HOME", home); OS.set_environment("XDG_CACHE_HOME", home)
+		var log := _dir.path_join(n + ".log")
+		var pid := OS.create_process("/bin/bash", ["-c", "l=$1; shift; exec \"$@\" > \"$l\" 2>&1", "lap", log, OS.get_executable_path()] + args)
+		if pid <= 0: print("lap: cannot start ", n); _over = true; quit(2); return
+		_running[n] = {"pid": pid, "log": log, "t": Time.get_ticks_msec()}
+	for n: String in _running.keys():
+		var r: Dictionary = _running[n]
+		if OS.is_process_running(r.pid):
+			var big := FileAccess.open(r.log, FileAccess.READ)
+			if (Time.get_ticks_msec() - r.t) / 1000.0 > wall: OS.kill(r.pid); r.killed = "stopped by the parent after %d s: hangs, or this machine is far too busy" % int(wall)
+			elif big and big.get_length() > 30000000: OS.kill(r.pid); r.killed = "stopped: 30 MB of log"
+			else: continue
+		else: r.code = OS.get_process_exit_code(r.pid)
+		_running.erase(n); r.s = (Time.get_ticks_msec() - r.t) / 1000.0; _done[n] = r
+	if _running.is_empty() and _todo.is_empty(): _over = true; _verdict(); return
+	OS.delay_msec(50)
+
+func _wipe(d: String) -> void:
+	if not DirAccess.dir_exists_absolute(d) or not d.get_file().begins_with("home_"): return
+	var x := DirAccess.open(d); x.include_hidden = true
+	for f in x.get_files(): x.remove(f)
+	for s in x.get_directories():
+		if x.is_link(s): x.remove(s)
+		else: _wipe_in(d.path_join(s))
+func _wipe_in(d: String) -> void:
+	var x := DirAccess.open(d); x.include_hidden = true
+	for f in x.get_files(): x.remove(f)
+	for s in x.get_directories():
+		if x.is_link(s): x.remove(s)
+		else: _wipe_in(d.path_join(s))
+	DirAccess.remove_absolute(d)
+
+## Error lines of a log, the same line only once with its number.
+static func faults_in(log: String) -> Dictionary:
+	var re := RegEx.create_from_string(BAD); var out := {}
+	for l in log.split("\n"):
+		if re.search(l) == null or NO_CHIP.any(func(k: String) -> bool: return k in l): continue
+		out[l.strip_edges().left(220)] = int(out.get(l.strip_edges().left(220), 0)) + 1
+	return out
+
+func _verdict() -> void:
+	var bad := 0; var missing := {}; var could := true
+	for n: String in _done:
+		var r: Dictionary = _done[n]; var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(_dir.path_join(n + ".json"))) if FileAccess.file_exists(_dir.path_join(n + ".json")) else null
+		var why: Array = []; var lines := faults_in(FileAccess.get_file_as_string(r.log))
+		if r.has("killed"): why.append(r.killed)
+		elif int(r.code) != 0 and int(r.code) != 1: why.append("ended with code %d: crash" % int(r.code) if int(r.code) != 2 else "could not start")
+		if j is Dictionary:
+			for f: Dictionary in j.faults: why.append("%s: %s" % [f.kind, f.what])
+			for m: String in j.not_checked: missing[m] = true
+		else: why.append("no result written"); could = could and int(r.get("code", 1)) != 2
+		for l: String in lines: why.append("log (%d times): %s" % [lines[l], l])
+		if A.has("prove"):
+			var seen := j is Dictionary and (j.faults as Array).any(func(f: Dictionary) -> bool: return f.kind == {"stop": "lap", "person": "contact", "jump": "position"}.get(n, n)) or n == "error" and not lines.is_empty()
+			print("%-8s %s   %s" % [n, "noticed" if seen else "NOT NOTICED", "" if why.is_empty() else String(why[0]).left(160)]); bad += 0 if seen else 1; continue
+		if j is Dictionary: print("%-6s %s  %s, %.1f km in %d min, top %d km/h, longest stand %d s, %d cars met, weather %s; %d frames, %.0f s of processor (%.0f to start), %.0f s" % [n, "good " if why.is_empty() else "FAULT", String(j.time), j.km, j.minutes, j.top_kmh, j.longest_stand_s, j.cars, ", ".join(j.weathers), j.frames, j.cpu_s, j.start_s, r.s])
+		else: print("%-6s FAULT  %.0f s" % [n, r.s])
+		for w: String in why.slice(0, 25): print("       ", w)
+		if why.size() > 25: print("        and %d more, see %s" % [why.size() - 25, r.log])
+		bad += 0 if why.is_empty() else 1
+	if not missing.is_empty(): print("NOT CHECKED here: ", "; ".join(missing.keys()))
+	print("P992 lap test: %d of %d %s, %.0f s" % [_done.size() - bad, _done.size(), "faults noticed" if A.has("prove") else "drives good", (Time.get_ticks_msec() - _began) / 1000.0])
+	quit(2 if not could else 1 if bad else 0)
+
+
+# ---- one drive -----------------------------------------------------------------------------------------------------------------
+var _t0 := 0; var _n := 0; var _step := 0.1; var _drawn := -1.0; var _me := {}; var _was := {}; var _near := {}; var _hit := {}; var _resumes := 0; var _ring := -1; var _seen := {}; var _laps := 0
+var _since_check := 1e9; var _asked := 0; var _off := 0.0; var _still := 0.0; var _red := 0; var _tail := 0.0; var _over := false; var _ids := {}; var _way: SetPath; var _broke := false; var _roads := {}
+
+func _fault(kind: String, what: String) -> void:
+	var c: int = int(R.count.get(kind, 0)) + 1; R.count[kind] = c
+	if c <= 6: R.faults.append({"kind": kind, "what": "km %.2f, %s: %s" % [R.km, Time.get_time_string_from_unix_time(int(main.civil_unix())) if main else "", what]})
+
+func _begin() -> void:
+	_t0 = Time.get_ticks_msec(); _step = float(A.step)
+	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "frames": 0, "time": A.time}
+	Engine.max_fps = 0
+	var s: PackedScene = load("res://main.tscn")
+	if s == null: quit(2); return
+	main = s.instantiate(); root.add_child(main)      # its _ready runs with the first frame
+
+func _process(_delta: float) -> bool:
+	if not A.has("drive"):
+		if _dir != "" and not _over: _launching()
+		return false
+	if main == null: return false
+	if not _over: _watch()
+	return false
+
+## Called before the nodes of a frame move: looks at what the last frame left on the stage.
+func _watch() -> void:
+	if not main.is_node_ready(): return
+	if main.refused != "": _fault("lap", "the app refuses to drive: " + main.refused); _finish(); return
+	if core == null:
+		core = main.director.get("core")
+		if core == null or core.path.is_empty(): print("lap: no road graph with a set drive for %s here; run Runtime/director/build_all.sh %s" % [main.slug, main.slug]); _over = true; quit(2); return
+		_way = SetPath.of(core); _km_len = _way.length / 1000.0; _what_is_missing(); _resumes = main.resumes; _drawn = main.elapsed; R.start_s = snappedf(_cpu(), 0.1); return
+	if main.elapsed == _drawn: return                  # nothing new was drawn
+	var dt: float = main.elapsed - _drawn; _drawn = main.elapsed; _n += 1
+	_sky()
+	if A.has("fault") and R.km > 0.4 and not _broke: _break()
+	var o: PackedFloat64Array = main.origin; var c: Vector3 = main.car.position; var now: Dictionary = main.director.ego()
+	_me = {"x": c.x + o[0], "y": c.y + o[1], "z": c.z + o[2], "yaw": main.car.basis.get_euler().y, "v": float(now.speed)}
+	_position(dt); _contacts(dt); _ground(); _progress(dt)
+	_was = _me
+	if not _over and _n % 50 == 0 and (_cpu() > float(A.limit) or (Time.get_ticks_msec() - _t0) / 1000.0 > float(A.wall)): _fault("lap", "time is up after %d processor seconds (%d on the wall), only %.1f of %.1f km driven" % [int(_cpu()), (Time.get_ticks_msec() - _t0) / 1000, R.km, _km_len]); _finish()
+
+## Processor seconds of this process, all threads.
+func _cpu() -> float:
+	var f := FileAccess.open("/proc/self/stat", FileAccess.READ); if f == null: return (Time.get_ticks_msec() - _t0) / 1000.0
+	var q := f.get_line().get_slice(") ", 1).split(" "); return (float(q[11]) + float(q[12])) / 100.0      # a file without a length: only by line
+
+func _what_is_missing() -> void:
+	var m: Array = R.not_checked
+	if not main.tiles.source is WorldSource: m.append("the built city (tiles, holes, height over the drawn road)")
+	for s: String in main.standins: if s != "world": m.append(s + " (stand-in)")
+	if main.nature == null: m.append("plants")
+	if main.venue == null: m.append("venue (sound, shops)")
+	if main.skyline == null and main.slug == "miami": m.append("skyline")
+	var k: Node = main.get_node_or_null("Cast")
+	if k == null: m.append("cast (people, parked cars, events)")
+	elif k.people._p.is_empty(): m.append("people on the pavements (no walk lines or bodies here)")
+	m.append("picture, graphics chip, speed (no renderer in this test)")
+
+## The weather goes through the director's own steps, so grip, pace, people and light all follow. Never a jump: values glide as in the app.
+func _sky() -> void:
+	var want := 0; var w: Object = core.weather
+	if A.has("fault"): return
+	for km: float in DRIVES[A.drive].sky: if R.km >= km: want = DRIVES[A.drive].sky[km]
+	if _n == 1: w.state = want; w.aim = want; w._targets(w._month(core.local)); w.cloud = w._c_aim; w.visibility = w._vis_aim; w.rain = 0.0; w.wet = 0.0
+	w.aim = want; w.held = 0.0 if w.state == want else w.hold_min
+	var s: String = w.STATES[w.state]
+	if not s in R.weathers: R.weathers.append(s)
+
+func _position(dt: float) -> void:
+	if not is_finite(_me.x + _me.y + _me.z + _me.yaw): _fault("position", "the car's place is not a number"); _finish(); return
+	if main.resumes != _resumes: _fault("position", "the app cut to another place (left the built area %d times)" % main.off_map); _resumes = main.resumes
+	var eye: Vector3 = main.cam.global_position - main.car.position; var r := Vector2(eye.x, eye.z).length()
+	if _n > 5 and not (r > 2.0 and r < 16.0 and eye.y > 0.2 and eye.y < 8.0): _fault("position", "the camera is %.1f m away and %.1f m above the car" % [r, eye.y])
+	if _was.is_empty(): return
+	var d := Vector2(_me.x - _was.x, _me.z - _was.z); var fwd := Vector2(-sin(_me.yaw), -cos(_me.yaw)); var go := d.length(); var top := maxf(_me.v, _was.v); var low := minf(_me.v, _was.v)
+	if go > top * dt * 1.1 + 0.12 or go < low * dt * 0.8 - 0.12: _fault("position", "moved %.2f m in %.2f s at %.1f m/s" % [go, dt, _me.v])
+	if go > 0.3 and absf(d.normalized().dot(Vector2(-fwd.y, fwd.x))) > 0.35 and go * absf(d.normalized().dot(Vector2(-fwd.y, fwd.x))) > 0.25: _fault("position", "slips %.2f m sideways" % (go * absf(d.normalized().dot(Vector2(-fwd.y, fwd.x)))))
+	if absf(_me.y - _was.y) > go * 0.14 + 0.03: _fault("position", "steps %.2f m in height over %.2f m" % [_me.y - _was.y, go])
+	if absf(angle_difference(_me.yaw, _was.yaw)) > go / 3.2 + 0.02: _fault("position", "turns %.0f degrees over %.2f m" % [rad_to_deg(angle_difference(_me.yaw, _was.yaw)), go])
+
+## Two boxes on the road, seen from above. Each: [x, z, yaw, length, width]. How deep they stand in each other, 0 when apart.
+static func depth(a: Array, b: Array) -> float:
+	var d := Vector2(b[0] - a[0], b[1] - a[1]); var least := INF
+	var af := Vector2(-sin(a[2]), -cos(a[2])); var bf := Vector2(-sin(b[2]), -cos(b[2])); var ar := Vector2(-af.y, af.x); var br := Vector2(-bf.y, bf.x)
+	for u: Vector2 in [af, ar, bf, br]:
+		var gap: float = (absf(af.dot(u)) * a[3] + absf(ar.dot(u)) * a[4] + absf(bf.dot(u)) * b[3] + absf(br.dot(u)) * b[4]) * 0.5 - absf(d.dot(u))
+		if gap <= 0.0: return 0.0
+		least = minf(least, gap)
+	return least
+
+func _touch(key: String, what: String, on: bool, kind := "contact") -> void:
+	if on and not _hit.has(key): _fault(kind, what)
+	if on: _hit[key] = _n
+	elif _hit.has(key) and _n - int(_hit[key]) > 20: _hit.erase(key)
+
+func _contacts(dt: float) -> void:
+	var me := [_me.x, _me.z, _me.yaw, LONG, WIDE]; var o: PackedFloat64Array = main.origin; var close := {}; var K: Dictionary = core.sim.KINDS; var fresh: bool = main.resumes != _resumes
+	for id: Variant in main._traffic:
+		var n: Node3D = main._traffic[id]; var x := n.position.x + o[0]; var z := n.position.z + o[2]
+		if absf(x - _me.x) > 130.0 or absf(z - _me.z) > 130.0: continue
+		var kind: String = n.get_meta("kind"); var k: Array = K.get(kind, [4.8, 1.9]); var y := n.position.y + o[1]; var b := [x, z, n.basis.get_euler().y, k[0], k[1], y, kind]; close[id] = b
+		if not is_finite(x + y + z): _fault("position", "a %s stands nowhere" % kind); continue
+		if absf(y - _me.y) < 1.9 and absf(x - _me.x) < 10.0 and absf(z - _me.z) < 10.0:
+			var deep := depth(me, b); _touch("t%s" % id, "%s, %.2f m deep, Porsche at %.1f m/s" % [kind, deep, _me.v], deep > 0.0)
+		# No car within sight jumps: as far as 45 m/s and a lane's sway allow.
+		if _near.has(id) and not fresh and Vector2(x - _me.x, z - _me.z).length() < 110.0:
+			var w: Array = _near[id]; var far := Vector2(x - w[0], z - w[1]).length()
+			if far > 45.0 * dt + 0.5: _fault("position", "a %s jumps %.1f m, %.0f m from the Porsche" % [kind, far, Vector2(x - _me.x, z - _me.z).length()])
+		if not _ids.has(id): _ids[id] = true
+	_near = close
+	for q: Dictionary in core.sim.guests:                       # what the cast draws and the traffic knows: wrecks, police, tow trucks
+		if absf(float(q.get("y", _me.y)) - _me.y) < 1.9: _touch("g%s" % q.get("id", q.x), "a guest of the cast, %s" % q.get("id", ""), depth(me, [q.x, q.z, q.yaw, q.length, q.width]) > 0.0)
+	for p: Dictionary in core._last.get("people", []):
+		var at: Vector3 = p.at
+		if absf(at.y - _me.y) < 1.9 and absf(at.x - _me.x) < 8.0 and absf(at.z - _me.z) < 8.0: _touch("p%s" % p.id, "a person on a crossing, Porsche at %.1f m/s" % _me.v, depth(me, [at.x, at.z, 0.0, PERSON * 2.0, PERSON * 2.0]) > 0.0)
+	var solids: Object = core.solids
+	if solids and solids.live(): _solid(solids)
+	if _n % 5 == 0: _others(close); _kerb(me, o)
+
+## Trunks, posts, rails, walls and parked cars that the city gave to director/solids.gd.
+func _solid(s: Object) -> void:
+	var near: Dictionary = s.nearest_ahead(Vector2(_me.x, _me.z), Vector2(-sin(_me.yaw), -cos(_me.yaw)), LONG * 0.5, WIDE * 0.5 - 0.05)
+	_touch("solid", "a solid thing of the city: %s" % str(near).left(120), not near.is_empty() and float(near.d) < LONG * 0.5 - 0.05)
+
+## Cars that stand at the kerb: those the cast draws, else those the traffic counts with.
+func _kerb(me: Array, o: PackedFloat64Array) -> void:
+	var k: Node = main.get_node_or_null("Cast")
+	if k:
+		for i: Variant in k.parked._on:
+			var n: Node3D = k.parked._on[i]; var x := n.position.x + o[0]; var z := n.position.z + o[2]
+			if absf(x - _me.x) < 9.0 and absf(z - _me.z) < 9.0 and absf(n.position.y + o[1] - _me.y) < 1.9: _touch("k%s" % i, "a parked car", depth(me, [x, z, n.basis.get_euler().y, 4.6, 1.85]) > 0.0)
+	for q: Dictionary in main.director.parked(12.0):
+		if absf(q.y - _me.y) < 1.9: var s: Array = core.sim.KINDS.get(q.kind, [4.6, 1.85]); _touch(String(q.id), "a parked %s of the director" % q.kind, depth(me, [q.x, q.z, q.yaw, s[0], s[1]]) > 0.0)
+
+## Cars through cars, within sight. Two wrecks of a crash are meant to touch: they are guests and not in this list.
+func _others(close: Dictionary) -> void:
+	var l: Array = close.values(); var ids: Array = close.keys()
+	for i in l.size():
+		var a: Array = l[i]
+		if absf(a[0] - _me.x) > 90.0 or absf(a[1] - _me.z) > 90.0: continue
+		for j in range(i + 1, l.size()):
+			var b: Array = l[j]
+			if absf(a[0] - b[0]) > 12.0 or absf(a[1] - b[1]) > 12.0 or absf(a[5] - b[5]) > 1.9: continue
+			var deep := depth(a, b); _touch("%s-%s" % [ids[i], ids[j]], "a %s stands %.2f m inside a %s, %.0f m from the Porsche" % [a[6], deep, b[6], Vector2(a[0] - _me.x, a[1] - _me.z).length()], deep > 0.05, "contact between others")
+
+## Every 12 m driven: is there ground, and is the way ahead whole?
+func _ground() -> void:
+	_since_check += _me.v * _step
+	if _since_check < 12.0: return
+	_since_check = 0.0; _asked += 1
+	var ahead: PackedFloat64Array = main.director.route_ahead(260.0, 10.0); var n := ahead.size() / 3
+	if n < 26: _fault("hole", "the way ahead ends after %d m" % (n * 10))
+	var p := Vector3(_me.x, _me.y, _me.z)
+	for i in n:
+		var q := Vector3(ahead[i * 3], ahead[i * 3 + 1], ahead[i * 3 + 2]); var far := Vector2(q.x - p.x, q.z - p.z).length()
+		if far > 14.5 or absf(q.y - p.y) > 1.6: _fault("hole", "the way ahead breaks: %.1f m apart and %.1f m in height, %d m ahead" % [far, q.y - p.y, i * 10]); break
+		p = q
+	if not main.tiles.source is WorldSource: return
+	# The drive runs many times faster than the world can be read from disk: wait here for what belongs near, as the app does at a start.
+	if _tile(_me.x, _me.z) == null or _tile(ahead[15], ahead[17]) == null: main.tiles.update(_me.x, _me.z, main.director.route_ahead(300.0, 32.0), true)
+	for k in [0, 3, 5]:
+		var x: float = _me.x if k == 0 else ahead[k * 3]; var z: float = _me.z if k == 0 else ahead[k * 3 + 2]
+		if main.tiles.source.depth(x, z) == 0 or _tile(x, z) == null: _fault("hole", "no tile %d m ahead at x %.0f z %.0f" % [k * 10, x, z]); return
+	var t := _tile(_me.x, _me.z); var over := SetPath.gap(t, main.car.position)
+	if is_nan(over): _fault("hole", "no road is drawn under the car, x %.1f z %.1f %s" % [_me.x, _me.z, _way.street(R.km)])
+	elif absf(over) > 0.5: _fault("hole", "the car is %.2f m %s the road, x %.1f z %.1f" % [absf(over), "above" if over > 0.0 else "below", _me.x, _me.z])
+	else: _off = maxf(_off, absf(over))
+
+func _tile(x: float, z: float) -> Node3D:
+	var t := Vector2i(floori(x / main.tiles.tile_size), floori(z / main.tiles.tile_size)); return main.tiles.loaded[t].node if main.tiles.loaded.has(t) else null
+
+func _progress(dt: float) -> void:
+	R.km += _me.v * dt / 1000.0; R.minutes += dt / 60.0; R.top_kmh = maxf(R.top_kmh, _me.v * 3.6)
+	var was_still := _still; _still = _still + dt if _me.v < 0.3 else 0.0; R.longest_stand_s = maxf(R.longest_stand_s, _still)
+	if _still > 300.0 and was_still <= 300.0: _fault("lap", "stands for five minutes: %s, lead %s, blocker %s" % [core.sim.why[0], core.sim.lead0, core.sim.blocker])
+	if int(core.sim.stat.red_ego) > _red: _red = core.sim.stat.red_ego; _fault("lap", "ran a red light")
+	if core.off_path > 0 and not _hit.has("off"): _hit["off"] = 1 << 40; _fault("lap", "missed a turn and left the set drive")
+	var e: int = core._edge; var N: int = core.path.size(); if e < 0: return
+	_roads[e] = true; var i: int = core.path.find(e, maxi(_ring, 0)); if i < 0: i = core.path.find(e)
+	if i >= 0 and i != _ring:
+		if _ring >= 0:
+			var skip := posmod(i - _ring, N)
+			if skip > N / 2: _fault("lap", "goes back from road %d to %d of the drive" % [_ring, i])
+			elif skip > 1 and not core.branches.any(func(b: Dictionary) -> bool: return posmod(int(b.joins) - _ring, N) <= skip and posmod(int(b.leaves) - _ring, N) <= skip) and not _short(_ring, i): _fault("lap", "roads %d to %d of the drive are left out" % [_ring + 1, i - 1])
+			if i < _ring: _laps += 1; _tail = R.km
+		_ring = i
+	if _laps > 0 and R.km > _tail + 0.3: _finish()                # over the seam and on
+	elif R.km > _km_len * 1.4 + 2.0: _fault("lap", "%.1f km driven and still no lap" % R.km); _finish()
+
+## Roads so short that one step can pass over them.
+func _short(a: int, b: int) -> bool:
+	var m := 0.0
+	for k in posmod(b - a, core.path.size()) - 1: m += core.graph.edge_len[core.path[(a + 1 + k) % core.path.size()]]
+	return m < 45.0 * _step + 1.0
+
+func _finish() -> void:
+	if _over: return
+	_over = true; R.cars = _ids.size(); R.frames = _n; R.km = snappedf(R.km, 0.01); R.ground_checks = _asked; R.most_off_road_m = _off; R.roads = _roads.size(); R.cpu_s = snappedf(_cpu(), 0.1)
+	for k: String in R.count: if int(R.count[k]) > 6: R.faults.append({"kind": k, "what": "%d times in all" % int(R.count[k])})
+	var f := FileAccess.open(String(A.out).path_join(A.drive + ".json"), FileAccess.WRITE); f.store_string(JSON.stringify(R, "\t")); f.close()
+	main.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)      # the app's own way out: saves, lets go, quits; errors at the end are in the log
+	_leave.call_deferred()
+func _leave() -> void:
+	for k in 3: await process_frame
+	quit(1 if not R.faults.is_empty() else 0)
+
+
+# ---- faults made on purpose (prove=1) --------------------------------------------------------------------------------------------
+func _break() -> void:
+	_broke = true
+	match String(A.fault):
+		"contact":      # a car stands across the lane where the Porsche is
+			var n: Node3D = main._traffic_car("sedan", 7); n.position = main.car.position + main.car.basis.z * -1.5; main._traffic["planted"] = n
+			main.director.now.traffic.append({"id": 0})
+		"person": core._last.people.append({"id": 1, "at": Vector3(_was.x, _was.y, _was.z), "dir": Vector2.RIGHT, "count": 1, "seed": 1, "walking": false})
+		"hole": var L: int = core.sim.path[0].size() - 1; core.sim.route = PackedInt32Array([core.sim.route[core.sim.ridx]]); core.sim.ridx = 0; core.path = PackedInt32Array(); core.sim.path[0].resize(mini(L + 1, core.sim.pi[0] + 1))
+		"jump": core.sim.odo[0] += 6.0
+		"stop": core.speed_choice = 0.0; core.sim.still[0] = 0.0; core.sim.v[0] = 0.0; _still = 299.0; _me = {}
+		"error": printerr("P992 ERROR made on purpose by tests/lap.gd"); _finish()
