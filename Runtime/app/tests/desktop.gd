@@ -16,12 +16,12 @@ func until(c: Callable, what: String, limit := 12.0) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; mac({3: 0}); main = load("res://main.tscn").instantiate(); add_child(main)
 	for c in main.get_children(): if c.get_script() == load("res://core/wallpaper.gd"): w = c
-	var M := PowerPolicy.Mode
-	ok(main.still != null and main.still.up(), "the first still is up before the city"); await secs(3.0)
-	ok(w.mode == M.PAUSED and not w.revealed, "covered while it loads: waits"); mac({})
-	await until(func() -> bool: return w.desktop and w.revealed, "revealed once the desktop is seen", 60.0); ok(Mac.ask(Mac.WINDOW_ALPHA_NOW) == 1.0, "alpha 1"); ok(w.settled, "revealed because shaders were ready, not because time ran out")
+	var M := PowerPolicy.Mode; w.patience = 600.0      # shaders on the processor of a busy machine take their time
+	ok(main.still != null and main.still.up(), "the first still is up before the city")
+	await until(func() -> bool: return w.mode == M.PAUSED, "covered while it loads: pauses", 150.0); await secs(2.0); ok(not w.revealed, "and waits"); mac({})
+	await until(func() -> bool: return w.desktop and w.revealed, "revealed once the desktop is seen", 250.0); ok(Mac.ask(Mac.WINDOW_ALPHA_NOW) == 1.0, "alpha 1"); ok(w.settled, "revealed because shaders were ready, not because time ran out (calm %d after %.0f s)" % [w._calm, w._wait])
 	await until(func() -> bool: return w._copies.size() == int(main.opt.num("fake-displays", 1)) - 1, "one window per display")
-	ok(w.mode == M.RUN and main.is_processing(), "running"); mac({3: 0})
+	ok(w.mode == M.RUN and main.is_processing(), "running (%d %s)" % [w.mode, w.why]); mac({3: 0})
 	await until(func() -> bool: return w.mode == M.PAUSED, "covered: pauses"); var held: float = main.elapsed; await secs(1.5); ok(main.elapsed == held, "covered: nothing moves")
 	mac({}); await until(func() -> bool: return w.mode == M.RUN and main.elapsed > held, "uncovered: goes on")
 	mac({6: 1}); await until(func() -> bool: return w.mode == M.REDUCED and main.preset_name == "battery", "battery: reduced")

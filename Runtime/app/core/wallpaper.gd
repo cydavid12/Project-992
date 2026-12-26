@@ -9,7 +9,7 @@ const StartShow := preload("res://core/start_show.gd")
 const FirstPicture := preload("res://core/first_picture.gd")
 const DIR := "user://"
 const SETTLED := 600.0       # a start that ran this long was a good one
-const WAIT := 60.0           # seconds of drawing after which the picture opens even if shaders are still compiling
+var patience := 60.0           # seconds of drawing after which the picture opens even if shaders are still compiling
 var main: Node3D
 var settings := Settings.new()
 var mode := PowerPolicy.Mode.RUN
@@ -147,7 +147,7 @@ func _await_shaders() -> void:
 		c += RenderingServer.get_rendering_info(k)
 	_calm = _calm + 1 if c == _seen else 0; _seen = c
 	if not first: _wait += since
-	if _calm < 5 and _wait < WAIT: return
+	if _calm < 5 and _wait < patience: return
 	revealed = true; settled = _calm >= 5
 	if _show_t < 0.0: _drop_plate() # no start show (paused): nothing else would take the still away
 

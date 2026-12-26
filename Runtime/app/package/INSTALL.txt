@@ -1,20 +1,20 @@
 PROJECT 992, real-time wallpaper
 
-This app was built on Linux and has never run on a Mac. Please expect faults and report them.
+This packaged app has not been tried on a Mac yet. Please expect faults and report them.
 It needs an Apple silicon Mac with macOS 13 or later. There is no menu and no Dock icon.
 
 INSTALL
 1. Move "Project 992" to the Applications folder.
 2. Open it. macOS says it cannot check the app, because this copy is not registered with Apple. Click Done. Do not turn off any security setting.
 3. Open System Settings, then Privacy & Security, scroll down, and choose Open Anyway next to Project 992. Then choose Open.
-4. If Open Anyway is not there: in Finder, hold Control and click the app, choose Open, then choose Open. You only do this once.
+4. On macOS 13 or 14 there is a shorter way: in Finder, hold Control and click the app, choose Open, then Open. You only do this once.
 The first start can take a minute while the Mac prepares the graphics. A calm still picture stays on screen until the drive is ready. It should not sit on a black or frozen window.
 It then runs behind your icons. It also starts when you log in. If System Settings asks you to allow that, allow it. If you turn it off there, it stays off.
 
 USE
 Open the app again for one small panel: Sound (off at first), Pause, Quit. Escape closes the panel.
 Quit gives you your own desktop picture back.
-Sleep, a second screen, a full-screen app, battery, Low Power Mode and heat are handled for you. Two crashes in a row start a lighter picture until a start stays up.
+Sleep, a second screen, a full-screen app, battery, Low Power Mode and heat are handled for you. After a crash it opens itself again; two in a row start a lighter picture.
 
 BENCHMARK
 Plug the Mac in, close other apps, and leave this running for about three minutes:
@@ -23,10 +23,10 @@ A file called "Project 992 benchmark ....zip" appears on the Desktop. Send back 
 the Mac's chip and macOS version, and pictures of the scene. It contains no name, no serial number and no other files.
 
 SCENES
-Scenes go into this folder, one folder each:  ~/Library/Application Support/Project 992/worlds
+Scenes go into this folder, one folder each:  ~/Library/Application Support/Project 992 Wallpaper/worlds
 
 REMOVE
-Turn Project 992 off under System Settings, General, Login Items. Open the app again, choose Quit, then delete the app and the folder ~/Library/Application Support/Project 992.
+Turn Project 992 off under System Settings, General, Login Items. Open the app again, choose Quit, then delete the app and the folder ~/Library/Application Support/Project 992 Wallpaper.
 
 UPDATE
-Replace the app with the new one. macOS may ask you to open it with Open Anyway once more. If you had turned off the login item, it stays off.
+Open the app again, choose Quit, then replace the app with the new one. macOS may ask you to open it with Open Anyway once more. If you had turned off the login item, it stays off.

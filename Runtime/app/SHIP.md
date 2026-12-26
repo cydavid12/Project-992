@@ -1,28 +1,17 @@
-# First start — cost and what a Mac must still prove
-
-The compile wait is a still, not the scene: one RGB texture, linear filter, one canvas pass, two triangles, one texture read per pixel. No shader. Built at 160 px wide on the CPU, then scaled. Freed when the intro opens (about 4 s after the shaders are ready, show ends at 7 s). While it is up the clear colour is the same sky, so a missed frame is not black.
-
-Switch off the still: `--no-calm` (hidden window, black cover, as before).
-Switch off the safe light: `--no-safe`. Force it: `--safe`. Or delete ~/Library/Application Support/Project 992/boot.txt. Two unfinished starts set the battery preset and pin Automatic at that floor until a start stays up 8 s. A clean quit is not an extra crash. `--preset` still wins over the safe light.
-
-## Try on one Mac (never tried here)
-1. Unzip, move to Applications. Do not turn off Gatekeeper or SIP.
-2. First open: cannot check the app, Done, then Privacy & Security, Open Anyway, Open. If missing: Control-click, Open, Open.
-3. Within a second, a calm sky, sea and road. Not a black or frozen window. Then the drive fades in.
-4. No Dock icon, no menu. Second open: Sound, Pause, Quit. Escape closes it.
-5. Quit restores the desktop picture. Login stays as set.
-6. After a Mac restart it starts at login. Allow it if asked. Turning it off in System Settings stays off.
-7. Sleep and wake: the right time of day, a short tail-lamp dip, no long freeze.
-8. A second screen shows the same picture behind the icons.
-9. A full-screen app pauses the drive; leaving it resumes.
-10. Battery and Low Power Mode use the lighter picture; plugged in and cool, it returns.
-11. Warm reduces, critical heat pauses, cool resumes.
-12. Focus, if already allowed, quiets the drive. No permission dialog appears by itself.
-13. A memory warning reduces; critical pauses. A healthy Mac does not drop quality.
-14. Kill it twice: the next start stays on the light picture. A start of about ten seconds clears that.
-15. Delete or garble boot.txt: next start is normal. Garble settings.cfg: defaults, not a crash.
-16. Replace with a newer build. Open Anyway may be needed again. A vanished login item comes back. Off stays off.
-17. Remove: Login Items off, Quit, delete the app and ~/Library/Application Support/Project 992.
-
-## Not checked
-Never ran on a Mac, so none of the list above. The boot splash can still be black for a moment (project.godot). If the road graph and the drive disagree, main.gd still quits before this still exists. Other places' path files stay inside the .pck. The engine binary is not scanned for paths. The copy of SIZES.txt inside the zip is written before zip_bytes; build/SIZES.txt has that line. Occlusion, SMAppService, Focus privacy, the memory sysctl and Metal shader time are unproven.
+# To try on the Mac with the packaged app (nothing here is proven yet)
+1. `Runtime/app/tools/make_app_mac.sh` ends with READY; `build/selftest.jpg` shows the drive, not a still.
+2. `--install`: within two seconds a calm evening sky behind the icons, never black; then the drive opens. Note the seconds.
+3. No Dock icon, no menu. Open it again: Sound, Pause, Quit. Escape closes.
+4. Quit gives the own desktop picture back; the next start shows the last picture of the drive first.
+5. Start it with a full-screen app in front: it waits, and opens when the desktop is seen.
+6. Restart the Mac: it starts at login. Switched off in System Settings, it stays off.
+7. Sleep and wake: right time of day, tail lamps dip once, no long freeze.
+8. Second screen: same picture behind the icons; pull the plug: nothing breaks.
+9. Full-screen app: load falls to about nothing; leaving it goes on.
+10. Battery and Low Power Mode: lighter picture; on power it returns.
+11. `kill -SEGV <pid>`: it opens itself again within about half a minute. Force Quit: it stays closed.
+12. Twice `kill -SEGV`: the third start uses the light picture.
+13. Put a newer app over the running one: within two minutes the new one runs.
+14. Move the app to the Trash while it runs: it quits within a minute.
+15. One night running: still there, memory not growing.
+16. Remove: Quit, delete the app and `~/Library/Application Support/Project 992 Wallpaper`.
