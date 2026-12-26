@@ -1,5 +1,5 @@
 # neon: tubes, signs and their light, Ocean Drive and Collins (branch fin/neon)
-READY @@
+READY b2ad6fb (origin/main merged; this line comes after it)
 ## Taken over from the unfinished commits (25 December)
 Good and kept: letters as distances with real tubes, tubes as ribbons, wall light worked out in the wall's own shader, one picture of the district for road and cars.
 Wrong, repaired: the light picture was never switched on (`_attach_neon` was not called), 6 of 19 shaders did not compile or had lost the light in the merge, letters were read at twice their scale,
