@@ -25,7 +25,7 @@ float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b)
 float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.5, 1.2, w)); }      // the same for a pattern that repeats
 float lines(float x, float n, float half_, float w) { float t = fract(x * n + 0.5) - 0.5; w *= n; float h = half_ * n; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.5, 1.2, w)); }
 void fragment() {
-	vec2 bay = r0.xy; float D = r0.z, rec = r0.w; vec2 f = fract(UV), id = floor(UV);
+	float mode = mod(r7.w, 2.0), led = floor(r7.w * 0.5 + 0.01) * 0.1; vec2 bay = r0.xy; float D = r0.z, rec = r0.w; vec2 f = fract(UV), id = floor(UV);
 	vec2 fw = vec2(length(vec2(dFdx(UV.x), dFdy(UV.x))), length(vec2(dFdx(UV.y), dFdy(UV.y)))) + 1e-4;
 	vec3 d = normalize(vt); d.z = min(d.z, -0.06); bool far = fl.x > 0.5; float seed = fl.y;
 	vec2 slope = d.xy / -d.z / bay;      // how far the look moves along the wall per metre into it
@@ -51,9 +51,9 @@ void fragment() {
 	float ceil_y = (1.0 - gf.y) * bay.y; float deep = d.y > 0.02 ? ceil_y * -d.z / d.y : 40.0; float ceilv = exp(-deep / 2.2);
 	float room_day = 0.02 + 0.16 * ceilv; vec3 day = vec3(room_day);
 	float down = use == 1 ? step(0.45, h.x) * (0.08 + 0.55 * h.y * h.y) : step(0.72, h.x) * h.y;      // blinds let down from the head
-	float drape = use == 0 ? step(0.5, h.z) * (step(pane.x, 0.12 + 0.5 * h2.x * step(0.6, h2.y)) + step(1.0 - 0.1 - 0.2 * h2.z, pane.x)) : 0.0;
+	float drape = use == 0 ? step(D > 0.05 ? 0.22 : 0.5, h.z) * (step(pane.x, 0.12 + 0.5 * h2.x * step(0.6, h2.y)) + step(1.0 - 0.1 - 0.2 * h2.z, pane.x)) : 0.0;
 	float bl = use > 1 ? 0.0 : mix(use == 0 ? 0.34 : 0.22, clamp(step(1.0 - down, o.y) + drape, 0.0, 1.0), see);
-	vec3 blc = mix(vec3(0.46, 0.45, 0.42), vec3(0.40, 0.36, 0.30), h2.z * see); day = mix(day, blc * 0.62, bl);
+	vec3 blc = mix(vec3(0.46, 0.45, 0.42), vec3(0.40, 0.36, 0.30), h2.z * see); day = mix(day, blc * (D > 0.05 ? 0.85 : 0.62), bl);
 	float n_floor = h3(vec2(gid.y + seed, 3.1)).x; vec3 lamp = vec3(1.0, 0.86, 0.68); float lit = 0.0; float power = 0.0;
 	if (p992_night > 0.0) {      // offices keep whole floors and groups of bays on, flats single rooms of their own colour
 		vec3 g = use == 1 ? h3(vec2(floor(gid.x / 5.0 + n_floor * 3.0), gid.y) + seed) : h3(vec2(floor(gid.x / 2.0), gid.y) + seed * 1.3); float share = use == 1 ? p992_lit_office : use == 0 ? p992_lit_home : use == 3 ? 1.0 : p992_lit_shop;
@@ -89,13 +89,13 @@ void fragment() {
 	float mc = use == 4 ? 0.0 : city * shade;                                         // and the mirrored neighbours are sunlit walls, not black
 	vec3 dif = day * through + r3.rgb * mc * vec3(0.30, 0.285, 0.26); float rough = mix(r3.w, 0.16, big.y);
 	// spandrel: glass with nothing behind it, a shade off the panes above
-	vec3 spf = F * 0.8; vec3 spd = r7.rgb * 0.55; float spk = r7.w > 0.5 ? 1.0 : 0.0; if (spk > 0.5) { spf = vec3(0.04); spd = r7.rgb; }
+	vec3 spf = F * 0.8; vec3 spd = r7.rgb * 0.55; float spk = mode > 0.5 ? 1.0 : 0.0; if (spk > 0.5) { spf = vec3(0.04); spd = r7.rgb; }
 	F = mix(F, spf, sp); dif = mix(dif, spd, sp); vec3 glowc = lamp * power * (1.0 - sp);
 	if (use == 4) { float sl = lines(o.y, floor(om.y / 0.16), 0.052 / om.y, ow.y); dif = mix(vec3(0.02), r4.rgb * 0.9, sl); F = vec3(0.03); glowc = vec3(0.0); rough = 0.55; fr = 0.0; }
 	if (use == 3) F = vec3(0.0);
 	// the wall: paint or stone in panels, soot that runs from the sills, dirt at the foot
 	vec2 m = vec2(UV.x * bay.x + seed * 1.7, UV2.y); vec4 nz = texture(noise_t, m * 0.043); vec4 nz2 = texture(noise_t, vec2(m.x * 0.21, m.y * 0.052) + 0.31); float px = length(fwidth(m)) + 1e-4;
-	float zone = 1.0; if (r7.w > 0.25 && r7.w < 0.75) zone = 1.0 - (1.0 - part(f.y, r1.z, r1.w, fw.y)) * step(0.0, 1.0);      // band of its own colour between the rows of windows
+	float zone = 1.0; if (mode > 0.25 && mode < 0.75) zone = 1.0 - (1.0 - part(f.y, r1.z, r1.w, fw.y)) * step(0.0, 1.0);      // band of its own colour between the rows of windows
 	vec3 wall = mix(r7.rgb, COLOR.rgb, zone); float joint = 0.0;
 	if (r6.x > 0.0) { joint = max(lines(m.x / r6.x, 1.0, 0.006 / r6.x, px / r6.x), lines(m.y / r6.y, 1.0, 0.006 / r6.y, px / r6.y)); vec3 pn = h3(floor(m / r6.xy) + seed); wall *= 1.0 + (pn.x - 0.5) * 0.10 * (1.0 - smoothstep(0.3, 1.0, px / r6.y)); }
 	wall *= 0.93 + 0.14 * nz.r + (nz2.b - 0.5) * r6.w; wall *= 1.0 - joint * r6.z;
@@ -109,6 +109,9 @@ void fragment() {
 		float slab = part(f.y, 1.0 - r5.x / bay.y, 1.0, fw.y), rail = part(f.y, 0.0, 1.05 / bay.y, fw.y); vec3 rc = r5.y < 1.5 ? r3.rgb * 0.5 + 0.05 : COLOR.rgb * 0.9; float k = r5.y < 1.5 ? 0.45 : r5.y < 2.5 ? 1.0 : 0.3;
 		A *= vis; Fs *= vis; A = mix(A, rc, rail * k); Fs *= 1.0 - rail * k * 0.4; A = mix(A, COLOR.rgb * 0.95, slab); Fs *= 1.0 - slab; Em *= (1.0 - slab) * (1.0 - rail * k * 0.5); rr = mix(rr, 0.8, slab);
 	}
+	if (far && led > 0.05) {      // far level: a ledge over the windows, a light edge and its shade on the glass and the wall below
+		float y0 = (tall ? 0.0 : r1.w) + 0.05 / bay.y, y1 = y0 + 0.13 / bay.y; float edge = part(f.y, y0, y1, fw.y), sh = part(f.y, y0 - led * 0.95 / bay.y, y0, fw.y) * smoothstep(0.0, 0.3, led) * 0.5;
+		A *= 1.0 - sh; Fs *= 1.0 - sh; A = mix(A, COLOR.rgb * 0.95, edge); Fs *= 1.0 - edge; Em *= 1.0 - edge; }
 	vec3 S = A + Fs; float metal = clamp(dot(Fs, vec3(0.33)) / max(dot(S, vec3(0.33)), 1e-3), 0.0, 1.0);      // F0 and the light from behind, as the engine's one colour and its share of metal
 	ALBEDO = S; METALLIC = metal; SPECULAR = 0.35; ROUGHNESS = mix(rr, rr * 0.75, p992_wetness); EMISSION = Em * p992_night; AO = vis * (1.0 - 0.35 * reveal); AO_LIGHT_AFFECT = 0.25;
 	vec3 n = normalize(wn + (T * tilt.x + vec3(0.0, tilt.y, 0.0)) * G); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
