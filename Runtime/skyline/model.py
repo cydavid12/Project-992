@@ -170,8 +170,9 @@ def exo(b, body, h):
     """The museum tower: glass behind a white outer skeleton whose lines leave the corners low down, cross and close again at the crown."""
     b.block(poly_of(body[0]["ring"]), 0, body[0]["z1"], GARAGE); big = max(body[1:], key=lambda q: poly_of(q["ring"]).area); p = poly_of(big["ring"]).convex_hull; core = inset(p, 2.0)
     b.block(core, body[0]["z1"], h, CURTAIN); m, ax, L, W = axes_of(p); si = np.array([-ax[1], ax[0]]); z0 = body[0]["z1"]
-    for face in (si, -si):          # the two long fronts: two lines a side that leave the corners, lean in and out again; the short ones carry only the edge columns
-        along = np.array([-face[1], face[0]]); base = m + face * (((np.asarray(core.exterior.coords) - m) @ face).max() + .5)
+    edge = np.asarray(core.exterior.coords)
+    for face in (si if si[0] > 0 else -si,):          # the long front toward the bay: two lines a side that leave the corners, lean in and out again; the short ones carry only the edge columns
+        along = np.array([-face[1], face[0]]); far = (edge - m) @ face; on = ((edge - m) @ along)[far > far.max() - 5]; L = float(np.ptp(on)); base = m + face * (far.max() + .5) + along * (on.max() + on.min()) / 2
         for sg in (-1, 1):
             for a0, a1, k0 in ((.94, .30, 1.0), (.42, .94, 1.0)):
                 last = None
@@ -283,11 +284,11 @@ def tower(mesh, t, own):
             g = poly_of(q["ring"])
             if shape and shape[0].buffer(2).covers(g.centroid): b.block(g.intersection(shape[0].buffer(1)) if g.intersection(shape[0].buffer(1)).geom_type == "Polygon" else g, max(q["z0"], h - 1), max(q["z1"], h + 3), PLANT)
         shape = shape or [P[0]]
-    # obstruction lights: steady red on what is over 60 m, a red flasher on what is over 107 m
+    # obstruction lights, steady ones stronger than their 32 candela because a lens flares on them: steady red on what is over 60 m, a red flasher on what is over 107 m
     if h > 60:
         q = shape[0]; m, ax, L, W = axes_of(q); z = h + 6.0
-        if h > 107 and roll(i, 71) < .8: x = m + ax * (roll(i, 72) - .5) * L * .3; y = z + 5 + 13 * roll(i, 73); b.mast(x[0], x[1], h, y, .7); b.lamp(x[0], x[1], y + .6, 2000.0 if h > 130 else 32.0, 1 if h > 130 else 0)
-        for s in ((-1, 1) if L > 28 else (0,)): x = m + ax * s * L * .42; b.lamp(x[0], x[1], h + 1.5, 32.0, 0)
+        if h > 107 and roll(i, 71) < .8: x = m + ax * (roll(i, 72) - .5) * L * .3; y = z + 5 + 13 * roll(i, 73); b.mast(x[0], x[1], h, y, .7); b.lamp(x[0], x[1], y + .6, 1500.0 if h > 130 else 160.0, 1 if h > 130 else 0)
+        for s in ((-1, 1) if L > 28 else (0,)): x = m + ax * s * L * .42; b.lamp(x[0], x[1], h + 1.5, 160.0, 0)
     return b, h, shape
 
 
@@ -330,7 +331,7 @@ def between(mesh, shapes, own):
     for line, sg in ((MAIN, -1), (BEACH, 1)):          # lamps of the shore path and the streets behind it
         for y in np.arange(line[0][0], line[-1][0], 38.0):
             if rng.random() < .3: continue
-            back = rng.choice([9, 9, 30, 75]); x = shore(line, y) + sg * back; bit(x, y, 9.0).lamp(x + (2 if sg < 0 else -2), y, rng.uniform(5, 9.5), float(rng.uniform(250, 900)), 2)
+            back = rng.choice([2, 2, 2, 40]); x = shore(line, y) + sg * back; bit(x, y, 9.0).lamp(x + (2 if sg < 0 else -2), y, rng.uniform(5, 9.5), float(rng.uniform(250, 900)), 2)
     return n
 
 
@@ -421,11 +422,11 @@ def lights():
         for f in range(n):
             x = 0; mood = rng.random()
             while x < n:
-                w = int(rng.integers(6, 40)) if office else int(rng.integers(1, 4)); w = min(w, n - x)
+                w = int(rng.integers(3, 26)) if office else int(rng.integers(1, 4)); w = min(w, n - x)
                 r = rng.random() * (.55 + .9 * mood) if office else rng.random(); r = r * 1.0; s = 0 if r < .08 else 1 if r < .22 else 2 if r < .40 else 3 if r < .60 else -1
                 if s >= 0:
                     v = rng.uniform(.45, 1.0) * np.ones(w) if office else rng.uniform(.18, 1.0, w) ** 1.3
-                    if office: v *= rng.uniform(.8, 1.0, w)
+                    if office: v *= rng.uniform(.35, 1.0, w)
                     else: v[rng.random(w) < .2] *= .15
                     im[f, x:x + w, s] = v
                 x += w

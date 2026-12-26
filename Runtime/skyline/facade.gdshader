@@ -34,7 +34,7 @@ void vertex() {
 		vec3 side = normalize(cross(at, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), rise = normalize(cross(side, at));
 		if (layer < 14.5) {
 			float k = floor((UV.x + 1.0) / 4.0 + 0.25); card.x = UV.x - 4.0 * k; float s = max(0.35, pixel * 1.15);   // half size
-			float beat = k > 0.5 && k < 1.5 ? pow(max(sin(p992_time * 3.1416 + seed), 0.0), 3.0) : 1.0;               // 30 flashes a minute, each house in its own time
+			float beat = k > 0.5 && k < 1.5 ? 0.15 + 0.85 * pow(max(sin(p992_time * 3.1416 + seed), 0.0), 2.0) : 1.0;               // 30 flashes a minute, each house in its own time
 			vec3 c = k > 1.5 ? mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.86, 0.70), step(0.5, h1(seed, 4.0))) : vec3(1.0, 0.045, 0.02);
 			crown = vec4(c, CUSTOM0.w * beat * smoothstep(0.35, 0.8, night) / (s * s * 1.6));                            // strength over its size: cd/m2
 			if (night < 0.35) gone = 1.0;
@@ -73,8 +73,8 @@ void fragment() {
 		vec4 t = texture(facade, vec3(UV / 64.0, layer)); float g = t.a, seed = kind.z, up = max(fwidth(over), 0.05);
 		vec3 wall = t.rgb * mix(paint, vec3(1.0), g);
 		// One storey of plant part of the way up a tall house, a plain band under the roof.
-		float belt = kind.y > 120.0 && layer < 7.5 ? kind.y * mix(0.42, 0.66, h1(seed, 21.0)) : -99.0;
-		float dark = (smoothstep(-up, up, over - belt) - smoothstep(-up, up, over - belt - 5.0)) * 0.8, rim = layer < 7.5 ? smoothstep(-up, up, over - kind.y + 1.3) : 0.0;
+		float belt = kind.y > 120.0 && layer < 7.5 && h1(seed, 22.0) < 0.4 ? kind.y * mix(0.42, 0.66, h1(seed, 21.0)) : -99.0;
+		float dark = (smoothstep(-up, up, over - belt) - smoothstep(-up, up, over - belt - 4.0)) * 0.6, rim = layer < 7.5 ? smoothstep(-up, up, over - kind.y + 1.3) : 0.0;
 		wall = mix(mix(wall, vec3(0.085), dark), 0.60 * paint, rim); g *= (1.0 - dark) * (1.0 - rim);
 		// Tower glass is coated: it throws back a sixth of the sky, tinted, and lets little out. Colour and metal are chosen so that the mean of wall and glass comes out right.
 		vec3 coat = mix(vec3(0.115, 0.15, 0.175), mix(vec3(0.10, 0.155, 0.15), vec3(0.16, 0.15, 0.135), step(0.6, h1(seed, 6.0))), step(0.5, h1(seed, 5.0))) * g;
@@ -83,10 +83,10 @@ void fragment() {
 		// After dark: rooms by floor and flat, the lamps of the street on the lowest floors, light on the crown.
 		if (night > 0.02) {
 			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w)) * lit;
-			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.80, 0.84, 0.90) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.90, 0.82, 0.80);
+			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.95, 0.80, 0.64) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.95, 0.72, 0.50);
 			float glass = layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
-			EMISSION = warm * (kind.w > 0.5 ? 95.0 : 120.0) * glass * (1.0 - dark);
-			EMISSION += wall * night * vec3(1.0, 0.70, 0.42) * 7.0 * exp(-over / 16.0);
+			EMISSION = warm * (kind.w > 0.5 ? 60.0 : 110.0) * glass * (1.0 - dark);
+			EMISSION += wall * night * vec3(1.0, 0.70, 0.42) * (1.0 + 14.0 * exp(-over / 18.0));      // glow of the lit city, strongest above the street
 			if (crown.a > 0.0) { float from_top = kind.y - over, line = clamp(0.8 / up, 0.0, 1.0) * (1.0 - smoothstep(0.0, 1.2 + up, abs(from_top - 0.6))); EMISSION += crown.rgb * crown.a * (120.0 * line + (wall + 0.05) * 60.0 * exp(-max(from_top, 0.0) / 7.0)); }
 			else if (crown.a < 0.0) EMISSION += crown.rgb * -crown.a * (wall + 0.03) * 55.0 * (0.35 + 0.65 * smoothstep(20.0, 45.0, over + 30.0 * step(kind.y, 100.0)));
 		}
