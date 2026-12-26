@@ -22,9 +22,8 @@ const BLEND := 9.0
 const COOK_FRAMES := 10              # one frame for the box (or the six faces: the engine draws them all at once), then the blurred copies, one a frame. Do not start a second probe before this.
 const MOST := 12                     # probes ever made. Each keeps about 10 MB of the engine's atlas; project.godot (reflection_count) has room for these and one of the passages. More than fit would not be drawn at all.
 const MIRROR_LAYER := 1 << 19        # chosen front, hidden from its own mirror camera only (visual layer 20)
-const CAR_STEP := {"test": 12.0, "low": 0.0, "medium": 14.0, "high": 9.0, "photo": 6.0}
+const CAR_STEP := {"test": 12.0, "low": 0.0, "medium": 30.0, "high": 14.0, "photo": 9.0}      # worked out in a street of blocks (test/mirror_plan.py): the lacquer is wrong by .041 of white without a probe of its own, by .012 / .010 / .009 with one, and only with one it moves as the true reflection does
 const CAR_HEIGHT := 1.0
-const CAR_FADE := 0.35
 const HALF := 27.0                   # half the length of a station's box
 
 var _live := {}                      # station -> {p, age, fade, light}
@@ -127,9 +126,12 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 	var full := false
 	for c in _car.duplicate():
 		if full: _drop(c.p); _car.erase(c); continue
-		c.age += dt; c.fade = minf(1.0, c.fade + dt / CAR_FADE); c.p.intensity = maxf(c.fade, 0.001)
+		c.age += dt; c.fade = minf(1.0, c.fade + dt / fade_s(_speed)); c.p.intensity = maxf(c.fade, 0.001)
 		full = c.fade >= 1.0
 	_glass(dt)
+
+## Seconds in which a new picture of the car takes over: over about nine metres, never slower than the next one comes.
+static func fade_s(speed: float) -> float: return clampf(9.0 / maxf(speed, 0.1), 0.35, 0.8)
 
 func _drop(p: ReflectionProbe) -> void: p.visible = false; _free.append(p)
 
