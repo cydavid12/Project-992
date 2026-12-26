@@ -10,7 +10,8 @@ enum { OP_VERSION = 0, OP_ACCESSORY = 1, OP_DESKTOP_WINDOW = 2, OP_WINDOW_VISIBL
 	OP_FOOTPRINT_MB = 7, OP_GPU_PERCENT = 8, OP_DISPLAY_ASLEEP = 9, OP_LOGIN_STATUS = 10, OP_LOGIN_ON = 11, OP_LOGIN_OFF = 12,
 	OP_ACTIVITY_BEGIN = 13, OP_ACTIVITY_END = 14, OP_SCREEN_LOCKED = 15,
 	OP_WINDOW_ALPHA = 16, OP_CPU_SECONDS = 17, OP_REOPENED = 18, OP_FOCUS = 19, OP_MEMORY = 20,
-	OP_WINDOW_ALPHA_NOW = 21, OP_WINDOW_LEVEL_OFF = 22, OP_WINDOW_FRONT = 23, OP_WINDOW_SHOWN = 24 };
+	OP_WINDOW_ALPHA_NOW = 21, OP_WINDOW_LEVEL_OFF = 22, OP_WINDOW_FRONT = 23, OP_WINDOW_SHOWN = 24,
+	OP_BATTERY = 25, OP_OTHERS_AUDIO = 26, OP_REDUCE_MOTION = 27 };
 
 #ifdef __APPLE__
 #if !defined(__aarch64__)
@@ -128,6 +129,47 @@ static double take_reopened(void) {
 	return (double)n;
 }
 
+// Charge of the built-in battery, 0 to 100. -1: no battery, or unknown.
+static double battery_percent(void) {
+	void *(*info)(void) = lib(IOKIT, "IOPSCopyPowerSourcesInfo"); void *(*list)(void *) = lib(IOKIT, "IOPSCopyPowerSourcesList");
+	void *(*describe)(void *, const void *) = lib(IOKIT, "IOPSGetPowerSourceDescription");
+	long (*count)(void *) = lib(CF, "CFArrayGetCount"); const void *(*at)(void *, long) = lib(CF, "CFArrayGetValueAtIndex");
+	const void *(*value)(void *, const void *) = lib(CF, "CFDictionaryGetValue"); unsigned char (*number)(const void *, long, void *) = lib(CF, "CFNumberGetValue");
+	unsigned char (*equal)(const void *, const void *) = lib(CF, "CFEqual");
+	if (!info || !list || !describe || !count || !at || !value || !number || !equal) return -1;
+	void *blob = info(), *all = blob ? list(blob) : 0; double best = -1;
+	void *type = cfstr("Type"), *inside = cfstr("InternalBattery"), *now = cfstr("Current Capacity"), *full = cfstr("Max Capacity");
+	for (long i = 0; all && type && inside && now && full && i < count(all); i++) {
+		void *d = describe(blob, at(all, i)); if (!d) continue; /* belongs to blob: not released */
+		const void *t = value(d, type), *n = value(d, now), *m = value(d, full); double c = 0, f = 0;
+		if (t && equal(t, inside) && n && m && number(n, 13, &c) && number(m, 13, &f) && f > 0) best = 100.0 * c / f;
+	}
+	cfrelease(type); cfrelease(inside); cfrelease(now); cfrelease(full); cfrelease(all); cfrelease(blob); return best;
+}
+
+// Is another app playing sound (1), or playing and recording at once, as a call does (2)? The public list of audio processes, macOS 14.2 and
+// later. It says who plays, never what: no sound is read, so macOS asks for no permission. -1: older system or unknown.
+#define AUDIO "/System/Library/Frameworks/CoreAudio.framework/CoreAudio"
+typedef struct { uint32_t what, scope, element; } Address;
+static double others_audio(void) {
+	int (*size_of)(uint32_t, const Address *, uint32_t, const void *, uint32_t *) = lib(AUDIO, "AudioObjectGetPropertyDataSize");
+	int (*get)(uint32_t, const Address *, uint32_t, const void *, uint32_t *, void *) = lib(AUDIO, "AudioObjectGetPropertyData"); int (*pid)(void) = dlsym(ANY, "getpid");
+	if (!size_of || !get || !pid) return -1;
+	Address a = { 0x70727323u /* prs# */, 0x676c6f62u /* glob */, 0 }; uint32_t ids[256] = { 0 }, n = 0; double r = 0;
+	if (size_of(1, &a, 0, 0, &n) != 0) return -1;
+	if (n > sizeof ids) n = sizeof ids;
+	if (get(1, &a, 0, 0, &n, ids) != 0) return -1;
+	for (uint32_t i = 0; i < n / 4; i++) {
+		int32_t who = 0; uint32_t plays = 0, records = 0, z = 4;
+		a.what = 0x70706964u /* ppid */; if (get(ids[i], &a, 0, 0, &z, &who) != 0 || who == pid()) continue;
+		z = 4; a.what = 0x7069726fu /* piro */; if (get(ids[i], &a, 0, 0, &z, &plays) != 0 || !plays) continue;
+		z = 4; a.what = 0x70697269u /* piri */; if (get(ids[i], &a, 0, 0, &z, &records) != 0) records = 0;
+		if (records) return 2;
+		r = 1;
+	}
+	return r;
+}
+
 static id activity;
 static double run(int64_t op, int64_t a) {
 	if (op == OP_VERSION) return 1;
@@ -148,6 +190,9 @@ static double run(int64_t op, int64_t a) {
 		case OP_GPU_PERCENT: return gpu_percent();
 		case OP_FOCUS: return focus_on();
 		case OP_MEMORY: return memory_level();
+		case OP_BATTERY: return battery_percent();
+		case OP_OTHERS_AUDIO: return others_audio();
+		case OP_REDUCE_MOTION: { id space = MSG(id)(cls("NSWorkspace"), sel("sharedWorkspace")); return space ? MSG(unsigned char)(space, sel("accessibilityDisplayShouldReduceMotion")) : -1; }
 		case OP_WINDOW_ALPHA_NOW: return a ? MSG(double)((id)a, sel("alphaValue")) : -1;
 		case OP_WINDOW_SHOWN: return a ? MSG(unsigned char)((id)a, sel("isVisible")) : -1;
 		case OP_WINDOW_LEVEL_OFF: return level_off((id)a);

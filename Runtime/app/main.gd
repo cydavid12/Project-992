@@ -123,6 +123,7 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
+	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one
 	if not opt.has("no-holiday"): var days := Holiday.new(); days.main = self; add_child(days)      # the season's lights, by the date
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
 	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
@@ -297,9 +298,17 @@ func _rebase(e: Dictionary, force := false) -> void:
 	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
+## What the engine and a greeting do to the car: the tiny shake at a red lamp, and the headlamps for a moment (cast/events.gd).
+const StartShow := preload("res://core/start_show.gd")
+var still_body := false        # the Mac asks for less motion
+var wink := 0.0                # 1: the Porsche flashes its headlamps now
+static func alive_on(e: Dictionary, t: float, engine: float, still: bool, flash: float) -> void:
+	e.shake = Vector3.ZERO if still or engine < 1.0 else StartShow.idle_shake(t, float(e.get("rpm", 800.0)), float(e.speed))
+	if flash > 0.0: var l: Dictionary = e.lamps.duplicate() if e.get("lamps") is Dictionary else {}; l.head = 2.5 * flash; e.lamps = l
+
 ## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
 static func weather_on(e: Dictionary, w: Dictionary) -> void:
-	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0); e.temperature = w.get("temperature", 22.0)
 	e.wipers = maxf(float(e.get("wipers", 0.0)), clampf(float(e.rain), 0.25, 1.0) if float(e.rain) > 0.1 else 0.0)      # the lab's weather has no driver to switch them on
 	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
 
@@ -324,6 +333,7 @@ func _frame(delta: float, eager: bool) -> void:
 	var e: Dictionary = director.ego()
 	if intro.has("lamps"): e.lamps = intro.lamps
 	if held: e.speed = 0.0; e.accel = 0.0
+	alive_on(e, elapsed, float(intro.get("engine", 1.0)), still_body, wink)
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
 	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0 and elapsed - _off_at > 10.0:      # not in every frame: loading everything again freezes the picture

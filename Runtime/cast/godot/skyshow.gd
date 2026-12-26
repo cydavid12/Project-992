@@ -1,13 +1,13 @@
 class_name CastSkyShow extends Node3D
 ## Lights in the sky: fireworks, a drone show, beams, meteors, a rocket far away, lightning. Everything is a function of time.
-var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var big := false; var far := 1000.0; var many := false; var heavens: CastHeavens
+var kind := ""; var out := Vector3.FORWARD; var pts: CastFx.Points; var rng := RandomNumberGenerator.new(); var at := Vector3.ZERO; var beams: Array = []; var flash: DirectionalLight3D; var big := false; var far := 1000.0; var many := false; var party := false; var heavens: CastHeavens
 const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.85, 0.30), Color(0.25, 0.45, 1.0), Color(0.95, 0.85, 0.70), Color(0.85, 0.20, 0.75)]
 
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 	kind = s.f; var ahead: Vector2 = c.get("look", c.fwd); out = Vector3(ahead.x, 0, ahead.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
 	if dir == Vector3.ZERO: return
 	heavens = get_tree().get_first_node_in_group("heavens")
-	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
+	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); party = s.get("wish", false); var r = float(s.e.distance)
 	match kind:
 		"fireworks":
 			at = Vector3(c.x, c.y, c.z) + out * clampf(r, 900.0, 2000.0); far = clampf(r, 900.0, 2000.0); if heavens: heavens.works.fire(at, out.cross(Vector3.UP), 62.0, 58.0)
@@ -62,11 +62,31 @@ static func _figure(n: int) -> Array:
 			out.append([4, Vector2(-40, -22), Vector2(44, -22), Vector2(30, -38), Vector2(-28, -38), Vector2(-40, -22)]); out.append([1, Vector2(0, -22), Vector2(0, 58)]); out.append([0, Vector2(4, 54), Vector2(40, -14), Vector2(4, -14), Vector2(4, 54)]); out.append([5, Vector2(-4, 48), Vector2(-32, -14), Vector2(-4, -14), Vector2(-4, 48)]); var l := [3]; out.append(l); for u in 25: var x := -62.0 + u * 5.2; l.append(Vector2(x, -48.0 + 4.0 * sin(x * 0.17)))
 	return out
 
+## A birthday (app/core/party.gd): a cake with a candle, HAPPY BIRTHDAY, the name if there is one, the cake again. Letters of single strokes on a grid of 4 by 6.
+static var wish := ""
+const STROKES := {"A": "00 26 40|12 32", "B": "00 06 36 45 44 33 03|33 42 41 30 00", "C": "45 36 16 05 01 10 30 41", "D": "00 06 26 44 42 20 00", "E": "46 06 00 40|03 33", "F": "46 06 00|03 33", "G": "45 36 16 05 01 10 30 41 43 23", "H": "00 06|40 46|03 43", "I": "20 26", "J": "46 41 30 10 01", "K": "00 06|46 03 40", "L": "06 00 40", "M": "00 06 23 46 40", "N": "00 06 40 46", "O": "10 01 05 16 36 45 41 30 10",
+	"P": "00 06 36 45 44 33 03", "Q": "10 01 05 16 36 45 41 30 10|22 40", "R": "00 06 36 45 44 33 03|23 40", "S": "45 36 16 05 04 13 33 42 41 30 10 01", "T": "06 46|26 20", "U": "06 01 10 30 41 46", "V": "06 20 46", "W": "06 10 24 30 46", "X": "00 46|06 40", "Y": "06 23 46|23 20", "Z": "06 46 00 40"}
+static func write(lines: PackedStringArray, col: int, wide := 150.0) -> Array:
+	var out := []; var most := 1; for l in lines: most = maxi(most, l.length())
+	var k := minf(wide / (most * 5.6 - 1.6), 9.0)
+	for r in lines.size():
+		for i in lines[r].length():
+			var o := Vector2((i - (lines[r].length() - 1) * 0.5) * 5.6 - 2.0, ((lines.size() - 1) * 0.5 - r) * 9.0 - 3.0)
+			for part: String in String(STROKES.get(lines[r][i], "")).split("|", false): var l := [col]; out.append(l); for q: String in part.split(" "): l.append((o + Vector2(int(q[0]), int(q[1]))) * k)
+	return out
+static func _party(n: int, named: String) -> Array:
+	match n % (4 if named != "" else 3):
+		1: return write(["HAPPY", "BIRTHDAY"], 0)
+		2: if named != "": return write([named], 5, 150.0 if named.length() < 8 else 200.0)
+	var out := [[4, Vector2(-44, -40), Vector2(44, -40), Vector2(44, -8), Vector2(-44, -8), Vector2(-44, -40)], [5, Vector2(-26, -8), Vector2(-26, 16), Vector2(26, 16), Vector2(26, -8)], [3, Vector2(0, 16), Vector2(0, 36)], [0, Vector2(0, 40), Vector2(5, 48), Vector2(0, 60), Vector2(-5, 48), Vector2(0, 40)]]
+	var icing := [5]; out.append(icing); for u in 23: icing.append(Vector2(-44.0 + u * 4.0, -18.0 + 4.0 * cos(u * PI * 0.5)))
+	return out
+
 const FLEET := 300
 var _seats: Array = []                                       # per figure: [positions, colours], every drone keeps its number
 func _seat(n: int) -> Array:
-	while _seats.size() < 5:
-		var lines := _figure(_seats.size()); var all := 0.0; var at := []
+	while _seats.size() < (5 if not party else 4 if wish != "" else 3):
+		var lines := _party(_seats.size(), wish) if party else _figure(_seats.size()); var all := 0.0; var at := []
 		for l: Array in lines: for i in range(2, l.size()): all += (l[i] as Vector2).distance_to(l[i - 1])
 		var gap := all / FLEET; var due := 0.0
 		for l: Array in lines:
@@ -77,11 +97,11 @@ func _seat(n: int) -> Array:
 		while at.size() < FLEET: at.append(at[at.size() % 7])
 		at.sort_custom(func(a: Array, b: Array) -> bool: return a[0].x + a[0].y * 0.3 < b[0].x + b[0].y * 0.3)            # neighbours stay neighbours, so nobody crosses the whole picture
 		_seats.append([at.map(func(q: Array) -> Vector2: return q[0]), at.map(func(q: Array) -> Color: return COLOURS[q[1]])])
-	return _seats[n % 5]
+	return _seats[n % _seats.size()]
 
 func _drones(t: float, c: Dictionary, o: Vector3) -> bool:
 	_keep(c)
-	const TURN := 21.0; var n := int(t / TURN) + rng.seed % 5; var u := fmod(t, TURN); var w := smoothstep(TURN - 5.5, TURN, u); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 11.0, t); var a := _seat(n); var b := _seat(n + 1); var size := far / 1150.0; var yaw := 0.35 * sin(t * 0.16); var wind := Vector2(sin(t * 0.7), cos(t * 0.9)) * 0.4
+	const TURN := 21.0; var n := int(t / TURN) + (0 if party else rng.seed % 5); var u := fmod(t, TURN); var w := smoothstep(TURN - 5.5, TURN, u); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 11.0, t); var a := _seat(n); var b := _seat(n + 1); var size := far / 1150.0; var yaw := 0.35 * sin(t * 0.16); var wind := Vector2(sin(t * 0.7), cos(t * 0.9)) * 0.4
 	var k := minf(260.0 * _nit(), 9.0) * smoothstep(0.0, 5.0, t); var dark := 1.0 - 0.55 * sin(PI * w)                       # they dim while they change places
 	for i in FLEET:
 		var j := fposmod(sin(i * 12.9898) * 43758.5, 1.0); var p := (a[0][i] as Vector2).lerp(b[0][i], w) + wind; var depth := sin(PI * w) * (j - 0.5) * 34.0

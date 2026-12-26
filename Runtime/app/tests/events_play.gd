@@ -9,7 +9,7 @@ extends SceneTree
 const STEP := 1.0 / 30.0
 const READABLE := 40.0      # pixels of 2940: about what a coin is at arm's length on the desktop
 const WIDE := 2940.0; const HIGH := 1912.0
-const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "searchlights", "car_meet", "underglow_pass"]
+const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "birthday_drones", "searchlights", "car_meet", "underglow_pass"]
 const DATES := {"heat_lightning": "2026-07-10", "new_year_fireworks": "2026-01-01", "halloween_lights": "2026-10-30", "holiday_lights": "2026-12-18", "meteor_shower": "2026-08-12", "waterspout": "2026-07-10"}
 const HOURS := {"new_year_fireworks": 0.05, "partial_rainbow": 18.3, "rocket_launch": 19.0, "fishing_boat_home": 7.5, "cyclists_pack": 8.0}
 const BRIEF := {"meteor": 0.7, "meteor_shower": 1.5, "police_crosses": 1.5, "dolphins": 1.2}      # seconds that are enough; else 2.5
@@ -53,6 +53,7 @@ func start(id: String, km: float) -> void:
 	var day: String = DATES.get(id, "2026-06-12"); var hour: float = HOURS.get(id, 22.0 if id in NIGHT else 14.0); m.civil = Time.get_unix_time_from_datetime_string(day + "T00:00:00") + hour * 3600.0
 	m.director = load("res://director/director.gd").new(); m.add_child(m.director)
 	if not m.director.setup({"slug": "miami", "world_dir": "", "seed": 11, "civil_unix": m.civil}): print("FAIL no drive: ", m.director.failed); quit(1); return
+	m.director.core.solid_tiles.open(ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami/solids.p9s"))      # trunks, posts, walls and houses of the real city, when it is built here
 	var core: Object = m.director.core; core.events.next_t = 1e18; var way := SetPath.of(core); var at := way.at_km(km); var st: Dictionary = m.director.save_state(); st.edge = at.edge; st.s = at.s; st.path_i = at.i; m.director.load_state(st); core = m.director.core; core.events.next_t = 1e18; core.events.active.clear()
 	m.weather_fixed = {"cloud": 0.3, "rain": 0.0, "wetness": 0.3 if id == "partial_rainbow" else 0.0, "state": "clear", "wind_x": 4.0, "wind_z": 1.0, "temperature": 27.0}
 	var e: Dictionary = m.director.ego(); m.origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)]); m.cam.cut(); cast._world = "?"
