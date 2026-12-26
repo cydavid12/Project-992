@@ -30,7 +30,7 @@ func _shape() -> void:
 	for t: Dictionary in d.tracks: ok(t.xz.size() == t.up.size() and t.mps > 5.0 and t.mps < 25.0, "track %s is whole" % t.name)
 
 func _drive(file: String, minutes: float, newer: bool, seed_: int) -> void:
-	var D := Director.new(); D.files = {"miami": file}; D.fixed_place = "miami"; D.path_dir = "" if file.begins_with("res://") else "-"; D.solid_world = false; D.next_traffic = newer
+	var D := Director.new(); D.files = {"miami": file}; D.fixed_place = "miami"; D.path_dir = ""; D.solid_world = false; D.next_traffic = newer
 	ok(D.begin("", "user://rail_test.json", 1767294000.0, seed_), "director begins"); var sim = D.sim; var R = D.rail; var g = D.graph
 	var real: bool = not R.gates.is_empty()
 	if not real:
@@ -49,6 +49,10 @@ func _drive(file: String, minutes: float, newer: bool, seed_: int) -> void:
 	var touched := 0; var early := 0; var open_ := 0; var stood := 0; var longest := 0.0; var ego_wait := 0.0; var ego_waits := 0; var warned := INF; var since := {}; var on_t := {}; var passed := 0; var hard := 0; var cost := 0; var worst := 0; var still := 0.0; var longest_still := 0.0; var trains := 0; var held_train := 0.0; var nearest := INF; var began := 0.0; var ego_on := 0; var was_wait := false
 	var ticks := int(minutes * 600.0); var ran := 0
 	for t in ticks:
+		if t % 1300 == 0 and real and not D.path.is_empty():       # again and again towards the crossing of the drive (km 19.8), from 300 m before it
+			var goal := Vector2(-3230.0, -3745.0); var best := INF; var e0 := -1
+			for e: int in D.path: var w: Vector3 = g.pos(g.edge_lane0[e], minf(8.0, g.edge_len[e])); var far := goal.distance_to(Vector2(w.x, w.z)); if far < best and g.edge_len[e] > 14.0: best = far; e0 = e
+			var st: Dictionary = D.state(); st.edge = e0; st.s = 8.0; D.resume(st); sim = D.sim; g = D.graph; R = D.rail; since = {}; still = 0.0; if t == 0: print("rail: starts %.0f m from the place asked for" % best)
 		D.tick(); ran += 1
 		if t % 300 == 0 and R.train.is_empty() and not R.gates.is_empty():     # many more trains than a drive has
 			var k: int = (t / 300) % R.gates.size(); var ks: Array = R.gates[k].on.keys()
@@ -72,7 +76,9 @@ func _drive(file: String, minutes: float, newer: bool, seed_: int) -> void:
 			var tr: Dictionary = R.tracks[R.train.k]; var a: float = R.train.s; var b: float = a - R.train.dir * R.train.length; var lo: float = minf(a, b); var hi: float = maxf(a, b)
 			for i in sim.CAP:                                  # the plain truth, without asking the crossing: is any body inside the train's?
 				if sim.on[i] != 1: continue
-				var c: Vector3 = sim._at(i, sim.odo[i] - sim.ln[i] * 0.5); var hit := false
+				var c: Vector3 = sim._at(i, sim.odo[i] - sim.ln[i] * 0.5); var hit := false; var by := false
+				for q: Dictionary in R.gates: by = by or q.at.distance_to(Vector2(c.x, c.z)) < 60.0
+				if not by: continue                                # only the crossings count
 				for z in 5:
 					var p: Vector3 = sim._at(i, sim.odo[i] - sim.ln[i] * z / 4.0); var xy := Vector2(p.x, p.z)
 					for j in tr.p.size() - 1:

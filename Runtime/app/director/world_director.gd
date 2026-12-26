@@ -172,7 +172,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.show = sim_show
 	sim.room = sim_room
 	sim.brisk = sim_brisk
-	rail.load_place(p, graph, sim)
+	sim.rail = rail if rail.load_place(p, graph, sim) else null
 	bascule = Bascule.new(graph, seeds.of("bascule"), p) if opening_bridges else null
 	if bascule != null and bascule.list.is_empty():
 		bascule = null
@@ -777,7 +777,7 @@ func _people_now() -> Array:
 			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
-		if x < 0 or h.skip or sim.now < h.t0:
+		if h.skip or sim.now < h.t0:
 			continue
 		var l := graph.xing_lane[graph.xing0[x]]
 		var t := graph.dir(l, graph.xing_s[graph.xing0[x]])
