@@ -1,6 +1,6 @@
 extends SceneTree
 ## Finds every loose lower edge of an awning or umbrella in a packed city, so that rain can drip from it (core/fall.gd). Reading meshes back while driving would stop the picture; so it is done once:
-##   godot --headless --path Runtime/app -s tools/drips.gd -- [user://worlds/miami]         after every pack; writes drips.bin beside world.json (about 50 bytes an edge). Without that file nothing drips.
+##   godot --headless --path Runtime/app -s tools/drips.gd -- [user://worlds/miami [out file]]         after every pack; writes drips.bin beside world.json (about 50 bytes an edge). Without that file nothing drips.
 const SURFACES := ["awning", "cloth"]
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var dir: String = a[0] if a.size() else "user://worlds/miami"; var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
@@ -11,7 +11,7 @@ func _init() -> void:
 		if p == null: print("drips: cannot read ", file); continue
 		var n := p.instantiate(); var got := of(n); n.free(); tiles += 1; var o := Vector3(float(t.x) * float(j.tile_size), 0, float(t.y) * float(j.tile_size))
 		for e: Array in got: var q: Vector3 = e[0] + o; var r: Vector3 = e[1] + o; all.append_array([q.x, q.y, q.z, r.x, r.y, r.z])
-	var f := FileAccess.open(dir.path_join("drips.bin"), FileAccess.WRITE); f.store_32(0x31445039); f.store_32(all.size() / 6); f.store_buffer(all.to_byte_array()); f.close()
+	var f := FileAccess.open(a[1] if a.size() > 1 else dir.path_join("drips.bin"), FileAccess.WRITE); f.store_32(0x31445039); f.store_32(all.size() / 6); f.store_buffer(all.to_byte_array()); f.close()
 	print("drips: %d edges in %d tiles" % [all.size() / 6, tiles]); quit(0)
 
 ## Edges [from, to] in the space of the tile.

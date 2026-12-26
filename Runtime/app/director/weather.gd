@@ -114,6 +114,8 @@ func _targets(m: Dictionary) -> void:
 	var q = m.wind[state]
 	_w_aim = maxf(0.3, rng.randfn(4.0, 2.0) if q == null else rng.randfn(q[0], float(q[1]) * 0.7))
 	gust = _w_aim * 1.4 if q == null else _w_aim * clampf(float(q[2]) / maxf(q[0], 0.5), 1.15, 2.2)
+	if slug in SHOWERS and (state == 6 or burst and state == 5):      # the cold air that falls out of a thundercloud: the mean over 25 km hides it
+		_w_aim = maxf(_w_aim, clampf(rng.randfn(8.0, 1.6), 5.0, 12.0)); gust = maxf(gust, _w_aim * 1.7)
 	_vis_aim = FOG_VIS[state] * rng.randf_range(0.7, 1.4) if state != 3 else exp(rng.randf_range(log(180.0), log(3500.0)))
 	var mean: float = m.rain[state] if m.rain[state] > 0.0 else [0.0, 0.0, 0.0, 0.0, 0.8, 5.0, 7.0, 0.8, 0.0][state]
 	_rate = 0.0 if not state in [4, 5, 6, 7] else clampf((mean if not burst else 17.0 if state == 5 else 4.0) * exp(rng.randfn(0.0, 0.45)), 0.2, 45.0)

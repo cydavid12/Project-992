@@ -58,6 +58,11 @@ func _swing() -> void:
 	if hubs.has("P992_Details_WiperPivot_L"): var t: Transform3D = hubs["P992_Details_WiperPivot_L"].transform; _rested = _rested + 1 if _wipe.has("at") and t.is_equal_approx(_wipe.at) else 0; _wipe.at = t
 	_wild = maxf(_wild, (main.rig._wind as Vector2).length() if main.rig.get("_wind") is Vector2 else 0.0)
 
+## Processor time of the falling water for one picture, median of 60 calls in a storm: no other part of the frame.
+func _cost() -> float:
+	var f: Fall = main.fall; var d: Dictionary = main.director.weather(); var c: Vector3 = main.cam.global_position; var t := []
+	for i in 60: var a := Time.get_ticks_usec(); f.follow(main.cam, c + Vector3(main.origin[0], main.origin[1], main.origin[2]), Vector3(0, 0, -13), d, Color(0.1, 0.1, 0.1), 0.0001); main.wipers.follow(main, main.cam, d, 0.0); t.append(Time.get_ticks_usec() - a)
+	t.sort(); return t[30] / 1000.0
 func _judge() -> void:
 	var name_: String = KINDS[_k][0]; var f: Fall = main.fall; var d: Dictionary = main.director.weather(); var s: Dictionary = w.sound(); var no := []; var on := []
 	var need := func(c: bool, what: String) -> void: (on if c else no).append(what)
@@ -75,6 +80,7 @@ func _judge() -> void:
 		if name_ == "morning mist": need.call(d.fog > 0.5 and _count(4) == 1 and f._veil.x > 0.004, "fog %.2f, banks over the road %.3f" % [d.fog, f._veil.x])
 		if name_ == "drying road": need.call(d.wetness > 0.02 and d.wetness < 0.995, "road still wet %.2f" % d.wetness); need.call(_rested > 30 or _wipe.is_empty(), "wipers at rest"); need.call(f.umbrellas < 0.05, "umbrellas shut")
 		if name_ == "dry again": need.call(d.wetness < 0.02, "road dry"); need.call(f.numbers.get("throwing", 0) == 0, "no spray"); need.call(not drawn, "pass off, nothing left behind"); need.call(_wipe.is_empty() or _rested > 30, "wipers at rest")
+	if name_ == "storm": var ms := _cost(); on.append("%.2f ms of processor a picture" % ms)
 	_strikes = w.strikes; var jump := ""; var most := 0.0
 	for k: String in _worst: if _worst[k] > most: most = _worst[k]; jump = k
 	if most > JUMP: no.append("%s jumped by %.2f" % [jump, most])
