@@ -792,3 +792,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged: **metal** (3776adb: false movement of everything that appears, the likely cause of the flashing plants), **speed2** (governor reaches 33 ms in seconds in the simulation; last resort 58 percent size, below the agreed 67: take back if the Mac does not need it), **neon** (b2ad6fb, shaders guarded for Metal; needs `Runtime/facades/install.sh miami`; preview looks right, not seen in the city).
 - City of 15:00 seen: km 1.2 night (warm windows good), 17.6, 18.2, 19.1 (Wynwood very good), 10.2 evening good, 28.2 (thin arcs on the road still there).
 - Waiting with their work saved: exotics, crash, rails (step 1 ready), sound, solids, bcollins. Running: lanes, ground, walls, rain2, details, realskyline.
+
+### 26 Dec 2026, 18:28 UTC
+- Merged **rain2** (9ca1153): splashes are points instead of popcorn, lamps draw long streaks on the wet road, wet tyres satin. run 291, weather_play 9 kinds 0 faults, all others 0 failed. Real tiles seen before and after: clearly better; road between lamps still plain dark, neon in the road not seen yet. Job **surface** (glass, walls, bloom, lit air) runs; **rails** goes on.
