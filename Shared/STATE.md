@@ -721,3 +721,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 09:26 UTC
 - Merged **fin/grime** (dd92698): eight real wall surfaces in true metres, no comb of streaks, same texture reads. Needs a fresh pack with P992_MATS=1. Wynwood 7ae0724 is in too. Combined: run 236 (three times alone; one timing check failed once under load 21), all_scripts 160, collins, deco, wynwood 2896, fronts, grime, assets: 0 failed.
 - The city being built here since 08:55 is from 58e8b0d, without grime: pack again with new textures afterwards.
+
+### 26 Dec 2026, 09:36 UTC
+- Merged **fin/events** (65bc54b: 61 moments, street shows connected, camera side corrected) and **fin/collins** (0d3e363: far levels; all kits together 464,000 triangles at level 1 instead of 617,000 of the boxes). run 236, all_scripts 164, steady 100, crowd 8, collins, assets: 0 failed; events_play runs in four parts on the merged code.
+- First full picture of the real city (km 2.19, city of 07:18): bare curved house, one yellow line under the asphalt, no people because `Runtime/cast/install.sh miami` must run AFTER the city (it writes cast.p9ca). Jobs lines and wynwood (whole route) are on it.
+- This machine: nice does nothing between sessions (autogroup); /tmp/x/prio.sh writes the group priority, build 16 tiles a minute instead of 1 to 5.
+- Asleep until the new people learn the motions: buskers, volleyball, weddings, yoga. No siren. birthday.gd is called by nobody.
