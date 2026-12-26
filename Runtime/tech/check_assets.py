@@ -397,6 +397,11 @@ def sharealike():
 ELSEWHERE = re.compile(r"new-york|NewYork|NYC|_NY_|NY_CMPG|tokyo|dubai|amalfi|norway|iceland|swiss|large_sandstone_blocks_01", re.I)
 
 
+MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+
+
 def credits(rows):
     """Short enough to show, complete for CC BY because that licence requires each attribution. Made from the table only."""
     rows = [r for r in rows if IDLE not in r["changes"]]
@@ -416,6 +421,8 @@ def credits(rows):
     lines += once(re.sub(r"\s+", " ", re.sub(r", licensed under CC BY 4\.0 \(\S+\); simplified, rescaled and re-textured$", "", cell(r))) for r in sorted(by(("scans",), "by"), key=lambda r: cell(r).lower().lstrip('"([')))
     cc0 = sorted({a.strip() for r in rows if kind(r)[1] == "free" and "cc0" in r["licence"].lower() for a in r["author"].split(",") if a.strip()})
     lines += ["", "TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)", "Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: " + ", ".join(cc0) + "."]
+    mit = [r for r in rows if r["track"] == "cast" and r["licence"] == "MIT"]
+    if mit: lines += ["", "PEOPLE AND DOGS UNDER THE MIT LICENCE"] + ["%s. %s" % (cell(r).rstrip("."), r["source"]) for r in mit] + [MIT]
     lines += ["", "LETTERING (letters drawn into pictures; no font file is in the app)"] + ["%s: %s. %s. %s" % (r["name"].split(" (")[0], r["author"].rstrip("."), r["licence"], cell(r)) for r in rows if r["track"] in ("fonts", "streets") and kind(r)[1] == "permissive"]
     lines += ["", "OWN WORK, PROJECT 992", "; ".join(once(r["name"].split(" (")[0].split(",")[0] for r in rows if kind(r)[1] == "own" and r["track"] != "nature")) + "; plants (leaves and bark from the CC0 surfaces above). Shop, hotel and brand names on signs are invented."]
     lines += ["", "ONLY IN BUILDS WITH OTHER PLACES"] + once("%s (%s)" % (cell(r).rstrip("."), r["licence"].split(" (")[0]) for r in by(maps, None, False) if "cc0" not in r["licence"].lower()) + ["Terrain Tiles outside the United States: see https://github.com/tilezen/joerd/blob/master/docs/attribution.md", ""]

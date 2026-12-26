@@ -3,7 +3,7 @@ class_name CastCrowd extends Node3D
 ## A person who is given a key keeps his place in the buffer, so that the picture's motion vectors always compare him with himself. When he changes to another
 ## level, his new place is filled one frame before it is used (HIDE: the new body stands inside the old one): its first real frame then has a true frame before it.
 const REACH := [9.0, 24.0, 62.0, 170.0]
-const STRIDE := 16; const FEET_M := 42.0; const HIDE := 0.5; const BAG_M := 75.0
+const STRIDE := 16; const FEET_M := 42.0; const HIDE := 0.5
 const PROPS := {"phone": 1, "walk_phone": 1, "sit_phone": 1, "call": 1, "photo": 1, "coffee": 1, "walk_coffee": 1, "umbrella": 2, "walk_umbrella": 2}
 static var _shared := {}                 # asset path -> meshes, materials: a second crowd costs no memory
 var info: Dictionary
@@ -12,10 +12,40 @@ var walkers := PackedInt32Array()        # bodies for the street; adults several
 var hikers := PackedInt32Array()         # none in this cast; events then take walkers
 var roles := {}                          # "jog" "beach" "police" "guard" "work" "evening" "office" "child" -> bodies
 var count := 0
-var lists: Array = []                    # one per MultiMesh: {mm, node, buf, n, top, slots, free, seen, level}
-var _far: Array = []; var _thing: Dictionary; var _feet: Dictionary; var _near: Array = []; var _prop: Array = []; var _auto := 0; var _cast: Array = []
-var _bags: Array = []; var _lead: Dictionary
+var lists: Array[Pool] = []              # one per MultiMesh
+var _far: Array = []; var _thing: Pool; var _feet: Pool; var _near: Array = []; var _prop: Array = []; var _auto := 0; var _cast: Array = []
+var _bags: Array = []; var _lead: Pool
 var _was := {}                           # key -> the MultiMesh he was in last
+
+## The rows of one MultiMesh: who stands in which, and which are empty (size 0).
+class Pool:
+	var mm: MultiMesh; var node: MultiMeshInstance3D; var buf := PackedFloat32Array(); var n := 0; var top := 0; var slots := {}; var free: Array[int] = []; var seen := PackedInt32Array(); var now := 1; var level := 0; var thing := false
+
+	func put(key: int, p: Vector3, c: float, s: float, a: float, b: float, share: float, who: float, size: float) -> int:
+		var i: int = slots.get(key, -1)
+		if i < 0:
+			if free.is_empty():
+				i = top; top += 1
+				if top * STRIDE > buf.size(): buf.resize((i + (64 if level > 1 else 8)) * STRIDE); seen.resize(buf.size() / STRIDE)      # in large steps: a new buffer forgets the last frame
+			else: i = free.pop_back()
+			slots[key] = i
+		seen[i] = now; n += 1; var o := i * STRIDE
+		buf[o] = c; buf[o + 1] = 0.0; buf[o + 2] = s; buf[o + 3] = p.x; buf[o + 4] = 0.0; buf[o + 5] = size; buf[o + 6] = 0.0; buf[o + 7] = p.y; buf[o + 8] = -s; buf[o + 9] = 0.0; buf[o + 10] = c; buf[o + 11] = p.z
+		buf[o + 12] = a; buf[o + 13] = b; buf[o + 14] = share; buf[o + 15] = who; return o
+
+	func send() -> void:
+		if slots.size() > n:                                                 # who was not named again: his place becomes empty until somebody needs it
+			for k: int in slots.keys():
+				var i: int = slots[k]
+				if seen[i] == now: continue
+				for j in 12: buf[i * STRIDE + j] = 0.0
+				slots.erase(k); free.append(i)
+			if n == 0: free.clear(); top = 0
+		node.visible = n > 0
+		if n > 0:
+			if mm.instance_count * STRIDE != buf.size(): mm.instance_count = buf.size() / STRIDE
+			mm.buffer = buf; mm.visible_instance_count = top
+		now += 1; n = 0
 
 func load_season(season: String) -> bool:
 	var p := "res://cast/assets/people_folk.res"
@@ -65,9 +95,9 @@ static func _soles() -> ArrayMesh:
 static func _line() -> Mesh: var c := CylinderMesh.new(); c.top_radius = 0.006; c.bottom_radius = 0.006; c.height = 1.0; c.radial_segments = 4; c.rings = 1; c.cap_top = false; c.cap_bottom = false; return c
 static func _leather() -> Material: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.04, 0.03); m.roughness = 0.7; return m
 
-func _list(m: Mesh, mat: Material, l: int) -> Dictionary:
+func _list(m: Mesh, mat: Material, l: int) -> Pool:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; n.visible = false
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); var d := {"mm": mm, "node": n, "buf": PackedFloat32Array(), "n": 0, "top": 0, "slots": {}, "free": [], "seen": {}, "level": l}; lists.append(d); return d
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if l < 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n); var d := Pool.new(); d.mm = mm; d.node = n; d.level = l; lists.append(d); return d
 
 ## The mesh and material that throw everybody's shadow in one draw call (level 2 or 3), for core/shadow_plan.gd.
 func caster(level: int) -> Array: return [(_far[level - 2].mm as MultiMesh).mesh, _cast[level - 2]] if level > 1 and not _far.is_empty() else []
@@ -79,24 +109,31 @@ static func size(body: int, colours: int) -> float: return 0.955 + 0.0113 * floa
 
 ## Row of the pose table. walk clips: at = metres walked; others: at = seconds. colours: gives the true stride of this person's height.
 func row(body: int, clip: String, at: float, colours := -1) -> float:
-	var c: Dictionary = bodies[body].clips.get(clip, bodies[body].clips.values()[0]); var f := float(c.frames)
-	return float(c.row) + (fposmod(at / (float(c.stride) * (size(body, colours) if colours >= 0 else 1.0)), 1.0) * f if c.has("stride") else fposmod(at * float(c.fps), f))
+	var t := track(body, clip, colours); return t.x + fposmod(at * t.z, 1.0) * t.y
+
+## First row, frames, and turns of the clip per metre (walks) or second. Whoever asks every frame keeps it.
+func track(body: int, clip: String, colours := -1) -> Vector3:
+	var all: Dictionary = bodies[body].clips; var c: Dictionary = all[clip] if all.has(clip) else all.values()[0]; var f := float(c.frames)
+	return Vector3(float(c.row), f, 1.0 / (float(c.stride) * (size(body, colours) if colours >= 0 else 1.0)) if c.has("stride") else float(c.fps) / f)
 
 ## pos relative to the drawing origin; far = metres to the camera; a, b, share: two rows of the pose table and how much of the second; key: who it is from frame to frame, any number but 0.
 func add(body: int, colours: int, pos: Vector3, yaw: float, a: float, b: float, share: float, far: float, _umbrella := false, key := 0, bag := 0) -> void:
 	if far > REACH[3]: return
 	if key == 0: _auto += 1; key = -_auto
-	var who := float(body * 64 + colours); var s := size(body, colours); var g: Array = _near[body]; count += 1; var old: Variant = _was.get(key); var k := 1.0
-	if old != null and (old.level > 1 or is_same(old, g[0]) or is_same(old, g[1])): k = 0.95 if old.level > (0 if far < REACH[0] else 1 if far < REACH[1] else 2 if far < REACH[2] else 3) else 1.05      # no flicker at the border
-	else: old = null
-	var to: Dictionary = g[0] if far < REACH[0] * k else g[1] if far < REACH[1] * k else _far[0] if far < REACH[2] * k else _far[1]
-	if old != null and not is_same(old, to): _place(old, key, pos, yaw, a, b, share, who, s); _place(to, key, pos, yaw, a, b, share, who + HIDE, s)
-	else: _place(to, key, pos, yaw, a, b, share, who, s)
-	_was[key] = to
-	var p: int = _prop[body][mini(int(a), _prop[body].size() - 1)]
-	if p == 2 or p == 1 and far < 30.0: _place(_thing, key, pos, yaw, a, b, share, who, s)
-	if bag > 0 and far < BAG_M: _place(_bags[bag - 1], key, pos, yaw, a, b, share, who, s)
-	if far < FEET_M: _place(_feet, key, pos, yaw, a, b, share, who, s)
+	var who := float(body * 64 + colours); var s := size(body, colours); var g: Array = _near[body]; count += 1; var old: Pool = _was.get(key); var k := 1.0; var co := cos(yaw) * s; var si := sin(yaw) * s
+	if old != null:
+		if old.level < 2 and old != g[0] and old != g[1]: old = null
+		else: k = 0.95 if old.level > (0 if far < REACH[0] else 1 if far < REACH[1] else 2 if far < REACH[2] else 3) else 1.05      # no flicker at the border
+	var to: Pool = g[0] if far < REACH[0] * k else g[1] if far < REACH[1] * k else _far[0] if far < REACH[2] * k else _far[1]
+	if to != old:
+		if old != null: old.put(key, pos, co, si, a, b, share, who, s); who += HIDE
+		_was[key] = to
+	to.put(key, pos, co, si, a, b, share, who, s); who = float(body * 64 + colours)
+	if far < 75.0:
+		var p: int = _prop[body][int(a)]
+		if p == 2 or p == 1 and far < 30.0: _thing.put(key, pos, co, si, a, b, share, who, s)
+		if bag > 0: (_bags[bag - 1] as Pool).put(key, pos, co, si, a, b, share, who, s)
+		if far < FEET_M: _feet.put(key, pos, co, si, a, b, share, who, s)
 
 ## Where the right hand is, relative to the person's place; clips walk_walk and wait only.
 func grip(body: int, clip: String, at: float, colours: int, yaw: float) -> Vector3:
@@ -104,40 +141,10 @@ func grip(body: int, clip: String, at: float, colours: int, yaw: float) -> Vecto
 	return Vector3(u[0], u[1], u[2]).lerp(Vector3(v[0], v[1], v[2]), f - i).rotated(Vector3.UP, yaw) * size(body, colours)
 
 func lead(from: Vector3, to: Vector3, key: int) -> void:
-	var y := to - from; var x := y.cross(Vector3.UP).normalized(); var z := x.cross(y.normalized()); var m := (from + to) * 0.5; _place(_lead, key, m, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0); var q: PackedFloat32Array = _lead.buf; var o: int = _lead.slots[key] * STRIDE
-	q[o] = x.x; q[o + 1] = y.x; q[o + 2] = z.x; q[o + 4] = x.y; q[o + 5] = y.y; q[o + 6] = z.y; q[o + 8] = x.z; q[o + 9] = y.z; q[o + 10] = z.z
-
-static func _place(d: Dictionary, key: int, p: Vector3, yaw: float, a: float, b: float, share: float, who: float, s: float) -> void:
-	var i: int = d.slots.get(key, -1)
-	if i < 0:
-		if d.free.is_empty(): i = d.top; d.top = i + 1
-		else: i = d.free.pop_back()
-		d.slots[key] = i
-		if (i + 1) * STRIDE > d.buf.size(): var g: PackedFloat32Array = d.buf; g.resize((i + (64 if d.level > 1 else 8)) * STRIDE); d.buf = g      # in large steps: a new buffer forgets the last frame
-	d.seen[key] = true; d.n += 1; _put(d.buf, i * STRIDE, p, yaw, a, b, share, who, s)
-
-static func _put(q: PackedFloat32Array, o: int, p: Vector3, yaw: float, a: float, b: float, share: float, who: float, size_ := 1.0) -> void:
-	var c := cos(yaw) * size_; var s := sin(yaw) * size_
-	q[o] = c; q[o + 1] = 0.0; q[o + 2] = s; q[o + 3] = p.x; q[o + 4] = 0.0; q[o + 5] = size_; q[o + 6] = 0.0; q[o + 7] = p.y; q[o + 8] = -s; q[o + 9] = 0.0; q[o + 10] = c; q[o + 11] = p.z
-	q[o + 12] = a; q[o + 13] = b; q[o + 14] = share; q[o + 15] = who
+	var y := to - from; var x := y.cross(Vector3.UP).normalized(); var z := x.cross(y.normalized()); var o := _lead.put(key, (from + to) * 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0); var q := _lead.buf
+	q[o] = x.x; q[o + 1] = y.x; q[o + 2] = z.x; q[o + 4] = x.y; q[o + 5] = y.y; q[o + 6] = z.y; q[o + 8] = x.z; q[o + 9] = y.z; q[o + 10] = z.z; _lead.buf = q
 
 func flush() -> void:
-	for d: Dictionary in lists:
-		if d.slots.size() > d.n:                                         # who was not named again: his place becomes empty (no size) until somebody needs it
-			var q: PackedFloat32Array = d.buf
-			for k: int in d.slots.keys():
-				if d.seen.has(k): continue
-				var i: int = d.slots[k]; for j in 12: q[i * STRIDE + j] = 0.0
-				d.slots.erase(k); d.free.append(i)
-			d.buf = q
-			if d.n == 0: d.free = []; d.top = 0
-		d.seen.clear(); _send(d); d.n = 0
+	for d in lists: d.send()
 	if _was.size() > 2 * count + 64: for k: int in _was.keys(): if not _was[k].slots.has(k): _was.erase(k)
 	count = 0; _auto = 0
-
-func _send(d: Dictionary) -> void:
-	var node: MultiMeshInstance3D = d.node; node.visible = d.n > 0
-	if d.n == 0: return
-	var mm: MultiMesh = d.mm; var q: PackedFloat32Array = d.buf
-	if mm.instance_count * STRIDE != q.size(): mm.instance_count = q.size() / STRIDE
-	mm.buffer = q; mm.visible_instance_count = d.top

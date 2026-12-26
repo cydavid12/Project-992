@@ -67,7 +67,7 @@ func step(delta: float, ctx: Dictionary) -> void:
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
 	for s: Dictionary in still:
 		if not s.has("id"): s.id = _next()
-		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
+		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; var t: Vector3 = s.get_or_add("track", crowd.track(s.body, s.clip)) if clip == s.clip else crowd.track(s.body, clip); crowd.add(s.body, s.col, p, s.yaw, t.x + fposmod((_t + s.phase) * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
 		if s.has("dog"): _with_dog(s.dog, s, p, s.yaw, "wait", _t + s.phase, eye)
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	crowd.flush()
@@ -97,7 +97,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 				if far > NEAR or along < -BEHIND + 8.0 or walkers.size() >= MOST or have.has(Vector2i(q.x, q.y / 8)): continue
 				if not everywhere and far < NEAR - 22.0 and along > -12.0: continue          # nobody appears in view
 				have[Vector2i(q.x, q.y / 8)] = 1
-				if _r.randf() < 0.62 * busy * _busy[q.x]: _spawn(q.x, q.y * 2.0 + _r.randf() * 14.0)
+				if _r.randf() < 0.62 * busy * _busy[q.x]: _spawn(q.x, q.y * 2.0 + _r.randf() * 14.0, car, Vector2.ZERO if everywhere else fwd)
 			for i: int in _spots.get(c, []):
 				if held.has(i): continue
 				var p := _spot_p[i]; var d := Vector2(p.x - car.x, p.z - car.z); var u := _spot_a[i * 3 + 2]; var shop := _spot_a[i * 3 + 1]; var far := d.length()
@@ -111,7 +111,9 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 		var two := fposmod(u * 97.0, 1.0) < 0.45; var side := Vector3(cos(_seat_yaw[i]), 0.0, -sin(_seat_yaw[i])); var clips := ["sit_sit", "sit_phone", "sit_chat"]
 		for k in (2 if two else 1): var b := _body(); still.append({"key": -1 - i, "p": p + side * ((0.38 if k == 0 else -0.38) if two else 0.15), "yaw": _seat_yaw[i], "body": b.x, "col": b.y, "clip": clips[2] if two else clips[_r.randi() % 2], "phase": _r.randf() * 15.0, "sit": true, "umb": false})
 
-func _spawn(walk: int, s: float) -> void:
+## fwd: nobody of a group may appear in view of the car, the scatter along the line included; zero: anywhere.
+func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> void:
+	var before := walkers.size()
 	var n := 1; var u := _r.randf()
 	var g: float = _street.get("groups", 0.40)                       # share that is not alone; one group in six is a three
 	if u < g * 0.85: n = 2
@@ -127,6 +129,8 @@ func _spawn(walk: int, s: float) -> void:
 		w.s += _r.randf_range(-0.22, 0.22) if n > 1 else 0.0
 		if n == 1 and _dogs > 0.0 and _r.randf() < _dogs: w.clip = "walk_walk"; w.v = float(clips.walk_walk.speed) * _r.randf_range(0.86, 0.98); w.dog = _dog(); w.s = clampf(w.s, 0.5, (_len[walk] - 1) * 2.0 - 0.5)
 		_where(w)
+		var d := Vector2(w.p.x - car.x, w.p.z - car.z)
+		if fwd != Vector2.ZERO and d.length() < NEAR - 22.0 and d.dot(fwd) > -12.0: walkers.resize(before); return
 		if not _blocked(w.p): walkers.append(w)
 
 func _dog() -> Vector2i: return Vector2i(crowd.roles.dog[_r.randi() % crowd.roles.dog.size()], _r.randi() % int(crowd.info.colours))
@@ -148,7 +152,8 @@ func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> 
 	if w.new: w.new = false; w.gap = Vector3.ZERO
 	w.gap *= exp(-delta * 1.6); var p: Vector3 = w.p + w.gap - o; var umb: bool = wet and w.umb and crowd.has_clip(w.body, "walk_umbrella")
 	if not w.has("id"): w.id = _next()
-	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist, w.col), 0.0, 0.0, p.distance_to(eye), umb, w.id, w.bag)
+	if w.get("wet") != umb: w.wet = umb; w.track = crowd.track(w.body, "walk_umbrella" if umb else w.clip, w.col)
+	var t: Vector3 = w.track; crowd.add(w.body, w.col, p, w.yaw, t.x + fposmod(w.dist * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), umb, w.id, w.bag)
 	if w.has("dog"): _with_dog(w.dog, w, p, w.yaw, "walk_walk", w.dist, eye)
 
 ## At the end of a line: go on along the nearest other line, or turn round.

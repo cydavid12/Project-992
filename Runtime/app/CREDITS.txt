@@ -142,6 +142,12 @@ Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplifi
 TEXTURES AND MODELS UNDER CC0 (no credit required, given with thanks)
 Poly Haven https://polyhaven.com , ambientCG https://ambientcg.com and others: Alexander Otterbeck, Alexander Shulha, Amal Kumar, Benny Weimer, Charlotte Baglioni, Dario Barresi, Dimitrios Savva, Gonçalo Felício, Greg Zaal, GurJas Studios, Hank Kaamura, James Ray Cock, Jan Burghardt, Jan Martens, Jenelle van Heerden, Joe Seabuhr, Josh Dean, Kless Gyzen, Kuutti Siitonen, Lennart Demes, Matterfield, Rahul Chaudhary, Rico Cilliers, Rob Tuytel, Sergej Majboroda, Stephan Seeliger, Tina, UM JOORIN, Yann Kervran, eye-candy.xyz.
 
+PEOPLE AND DOGS UNDER THE MIT LICENCE
+Microsoft Rocketbox avatar library, Copyright (c) 2020 Microsoft, MIT License. https://github.com/microsoft/Microsoft-Rocketbox
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 LETTERING (letters drawn into pictures; no font file is in the app)
 Overpass font: Delve Withrington, Dave Bailey, Thomas Jockin (Red Hat). OFL-1.1. Copyright 2021 The Overpass Project Authors
 Pacifico: Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova. OFL-1.1. Copyright 2018 The Pacifico Project Authors

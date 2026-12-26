@@ -27,7 +27,8 @@ def one(a):
     c.paste(read(d, "body_color", B), (0, 0)); c.paste(read(d, "head_color", H), (0, B)); o = read(d, "opacity_color", H, "RGBA")
     if o: c.paste(o, (H, B))
     for k, s, at in (("body", B // 2, (0, 0)), ("head", H // 2, (0, B // 2))):
-        N = np.asarray(read(d, k + "_normal", s), np.float32); S = np.asarray(read(d, k + "_specular", s), np.float32).max(2); g.paste(Image.fromarray(np.dstack([N[..., 0], N[..., 1], S]).astype(np.uint8)), at)
+        N = np.asarray(read(d, k + "_normal", s), np.float32); S = read(d, k + "_specular", s); S = np.full((s, s), 12.) if S is None else np.asarray(S, np.float32).max(2); g.paste(Image.fromarray(np.dstack([N[..., 0], N[..., 1], S]).astype(np.uint8)), at)
+        # the head's gloss is not fetched: one value for skin and hair
     if o: g.paste((128, 128, 70), (H // 2, B // 2, B // 2, (B + H) // 2))
     c.save(os.path.join(out, n + "_c.png"), compress_level=2); g.save(os.path.join(out, n + "_n.png"), compress_level=2); return n
 

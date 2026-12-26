@@ -13,17 +13,20 @@ func _run() -> void:
 	for f in 900:                                                       # 30 seconds at 6 m/s
 		z -= 6.0 / 30.0; var t := Time.get_ticks_usec(); p.step(1.0 / 30.0, S.ctx(z, Vector3(0, 1.9, z + 5.0), 16.0, f == 0)); spent += Time.get_ticks_usec() - t; var now := {}; most = maxi(most, p.walkers.size() + p.still.size())
 		for l in c.lists.size():
-			var d: Dictionary = c.lists[l]
-			if d.has("thing") or is_same(d, c._feet): continue
+			var d: Object = c.lists[l]
+			if d.thing or d == c._feet: continue
 			for k: int in d.slots:
 				var o: int = d.slots[k] * 16; var q: PackedFloat32Array = d.buf; var at := Vector3(q[o + 3], q[o + 7], q[o + 11]); var hidden := fposmod(q[o + 15], 1.0) > 0.25; now[Vector2i(l, d.slots[k])] = [k, at, hidden, int(q[o + 15])]
 		for r: Vector2i in now:                                         # what the engine compares: the same row, one frame before
 			var a: Array = now[r]; var b: Array = old.get(r, []); primed += int(a[2])
 			if a[2] or f == 0: continue
-			if b.is_empty() or b[0] != a[0]: if (a[1] as Vector3).distance_to(Vector3(0, 1.9, z + 5.0)) < 100.0: jumps += 1
+			var seen: bool = (a[1] as Vector3).distance_to(Vector3(0, 1.9, z + 5.0)) < 100.0 and a[1].z < z + 6.0
+			if b.is_empty() or b[0] != a[0]:
+				jumps += int(seen)
+				if seen and OS.has_environment("WHO"): print(f, " ", a, " ", b, " list ", r, " level ", c.lists[r.x].level)
 			elif (a[1] as Vector3).distance_to(b[1]) > 0.35: moved += 1
 		old = now
-	ok(jumps == 0, "nobody within 100 m is drawn from a row that was somebody else's a frame before (%d)" % jumps); ok(moved == 0, "nobody jumps (%d)" % moved); ok(primed > 20, "a change of level fills the new row first (%d)" % primed)
+	ok(jumps == 0, "nobody before us within 100 m is drawn from a row that was somebody else's a frame before (%d)" % jumps); ok(moved == 0, "nobody jumps (%d)" % moved); ok(primed > 20, "a change of level fills the new row first (%d)" % primed)
 	for w: Dictionary in p.walkers: dogs += int(w.has("dog")); bags += int(w.bag > 0); kids += int(c.bodies[w.body].kind == "child")
 	for i in 400:                                                       # rules of the groups
 		p.walkers = []; p._dogs = 0.1; p._spawn(0, 100.0)

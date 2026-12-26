@@ -110,8 +110,8 @@ func _people(p: Dictionary) -> void:
 	if c == null or c.lists.is_empty(): return
 	if c != _crowd or c.lists[0].mm != _first or p.body != _body: _crowd = c; _open(c, p.body)
 	var rig: Node3D = main.rig; var night: float = rig.lamp_level
-	for e: Dictionary in c.lists:
-		if e.level == 3 or e.has("thing"): continue
+	for e: Object in c.lists:
+		if e.level == 3 or e.thing: continue
 		var n: GeometryInstance3D = e.node; var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if light_people else GeometryInstance3D.SHADOW_CASTING_SETTING_ON; var ly := PEOPLE if near_people else 1
 		if n.cast_shadow != cs: n.cast_shadow = cs
 		if n.layers != ly: n.layers = ly
@@ -122,8 +122,8 @@ func _people(p: Dictionary) -> void:
 	var d := sun.global_basis.z; var fall := -d * minf(2.0 / maxf(d.y, 0.02), 60.0)          # from the feet to the end of a two metre shadow, seen from the head
 	var blobs := PackedFloat32Array(); var use_pad := _pad != null and contact
 	var s_buf := PackedFloat32Array(); var l_buf := PackedFloat32Array()
-	for e: Dictionary in c.lists:
-		if e.level == 3 or e.has("thing") or not e.node.visible: continue
+	for e: Object in c.lists:
+		if e.level == 3 or e.thing or not e.node.visible: continue
 		var q: PackedFloat32Array = e.buf
 		for i: int in e.top:
 			if q[i * STRIDE + 5] == 0.0: continue                             # an empty place
