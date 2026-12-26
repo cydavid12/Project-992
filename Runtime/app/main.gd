@@ -38,6 +38,7 @@ var _cam_last := Vector3.ZERO
 var intro := {}                # core/wallpaper.gd's start show: {hold, lamps}; empty when none
 var shadows: Node = preload("res://core/shadow_plan.gd").new()      # who throws a shadow into which light
 var speed: Node = preload("res://core/speed_plan.gd").new()         # what the picture does without to be fast
+var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
 
@@ -87,7 +88,7 @@ func _ready() -> void:
 		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
-	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed)
+	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.

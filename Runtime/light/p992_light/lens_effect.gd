@@ -1,18 +1,27 @@
 @tool
 class_name P992LensEffect
 extends CompositorEffect
-## Shutter blur per object, white balance and film response, in scene light. Owned by P992Light.
-## Runs before the engine's temporal anti-aliasing, which also smooths the blur's noise.
+## Shutter blur per object, heat haze, white balance, film response and vignette, in scene light. Owned by P992Light.
+## Runs before the engine's temporal anti-aliasing, which also smooths the blur's noise. Every pixel is written once; only tiles that move or lie in the haze
+## are drawn a second time (lens_blur). Costs: Runtime/teamb/sharp.md.
 var shutter := 0.5            ## share of the frame gap the shutter stays open; 0 switches the blur off
-var samples := 12
+var show_velocity := false    ## test only: paint the engine's velocity buffer instead of the picture (white: the engine wrote none)
+var samples := 10             ## most reads along a blur; short blurs take fewer
 var film := 1.0
 var film_stops := 0.0
 var colour := 1.15            ## colour strength of the finished picture; 1 = raw file, phones about 1.3
 var balance := Vector3.ONE
+var vignette := 0.0           ## light lost in the corners; 0 while the finish layer over the picture does it (core/speed_plan.gd)
+var haze_road := 0.0          ## how far hot air bends the far road, in pixels at 1440p; 0 = off
+var fx_time := 0.0
+const HAZE_FROM := 60.0
+const SHADERS := ["lens_tiles", "lens_blur", "lens"]
 var _rd: RenderingDevice
 var _s := {}
 var _p := {}
 var _near: RID
+var _lin: RID
+var _ubo: RID
 var _last := Projection()
 var _has_last := false
 var _n := 0
@@ -26,7 +35,7 @@ func _init() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
 		for k in _s: _rd.free_rid(_s[k])
-		_rd.free_rid(_near)
+		for r in [_near, _lin, _ubo]: if r.is_valid(): _rd.free_rid(r)
 
 func _u(type: int, b: int, ids: Array) -> RDUniform:
 	var u := RDUniform.new()
@@ -38,41 +47,61 @@ func _run(key: String, us: Array, pc: PackedFloat32Array, size: Vector2i) -> voi
 	var cl := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(cl, _p[key])
 	_rd.compute_list_bind_uniform_set(cl, UniformSetCacheRD.get_cache(_s[key], 0, us), 0)
-	_rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
+	if not pc.is_empty(): _rd.compute_list_set_push_constant(cl, pc.to_byte_array(), pc.size() * 4)
 	_rd.compute_list_dispatch(cl, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
 	_rd.compute_list_end()
 
+func _setup() -> void:
+	_rd = RenderingServer.get_rendering_device()
+	for k: String in SHADERS:
+		var f: RDShaderFile = load((get_script() as Script).resource_path.get_base_dir().path_join("shaders/%s.glsl" % k))
+		_s[k] = _rd.shader_create_from_spirv(f.get_spirv(), "p992_" + k)
+		_p[k] = _rd.compute_pipeline_create(_s[k])
+	_near = _rd.sampler_create(RDSamplerState.new())
+	var lin := RDSamplerState.new()
+	lin.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; lin.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	_lin = _rd.sampler_create(lin)
+	_ubo = _rd.uniform_buffer_create(112)
+
 func _render_callback(_t: int, data: RenderData) -> void:
-	if _p.is_empty():
-		_rd = RenderingServer.get_rendering_device()
-		for k in ["lens_tiles", "lens"]:
-			var f: RDShaderFile = load((get_script() as Script).resource_path.get_base_dir().path_join("shaders/%s.glsl" % k))
-			_s[k] = _rd.shader_create_from_spirv(f.get_spirv(), "p992_" + k)
-			_p[k] = _rd.compute_pipeline_create(_s[k])
-		_near = _rd.sampler_create(RDSamplerState.new())
+	if _p.is_empty(): _setup()
 	var b: RenderSceneBuffersRD = data.get_render_scene_buffers()
 	var s: RenderSceneDataRD = data.get_render_scene_data()
 	var size := b.get_internal_size()
-	if size.x == 0: return
+	var vel := b.get_velocity_texture()
+	if size.x == 0 or not vel.is_valid(): return
 	var use := RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-	var tiles := Vector2i(ceili(size.x / 16.0), ceili(size.y / 16.0))
-	b.create_texture("p992", "tiles", RenderingDevice.DATA_FORMAT_R16G16_SFLOAT, use, RenderingDevice.TEXTURE_SAMPLES_1, tiles, 1, 1, true, false)
-	b.create_texture("p992", "tmp", RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT, use, RenderingDevice.TEXTURE_SAMPLES_1, size, 1, 1, true, false)
-	var now := s.get_view_projection(0) * Projection(s.get_cam_transform().affine_inverse())
-	var m := (_last if _has_last else now) * now.inverse()
-	_last = now; _has_last = true; _n += 1
-	var pc := PackedFloat32Array()
-	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
-	pc.append_array([size.x, size.y, shutter if _n > 2 else 0.0, 0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, colour])
+	var F := RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	var IM := RenderingDevice.UNIFORM_TYPE_IMAGE
-	var vel := b.get_velocity_texture()
-	if not vel.is_valid(): return
-	var tt := b.get_texture("p992", "tiles")
-	var tmp := b.get_texture("p992", "tmp")
+	var tiles := Vector2i(ceili(size.x / 16.0), ceili(size.y / 16.0))
+	var cam := s.get_cam_transform()
+	var proj := s.get_view_projection(0)
+	var now := proj * Projection(cam.affine_inverse())
+	var m := (_last if _has_last else now) * now.inverse()
+	_last = now; _has_last = true; _n += 1
+	var open := shutter if _n > 2 else 0.0
+	var to_world := Projection(Transform3D(cam.basis, Vector3.ZERO)) * proj.inverse()     # as the air pass: direction and distance from the eye
+	var buf := PackedFloat32Array()
+	for i in 4: buf.append_array([to_world[i].x, to_world[i].y, to_world[i].z, to_world[i].w])
+	buf.append_array([vignette, 0, 0, 0, haze_road, fx_time, 0, 0, size.x, size.y, 0, 0])
+	_rd.buffer_update(_ubo, 0, 112, buf.to_byte_array())
+	var pc := PackedFloat32Array()
+	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
+	pc.append_array([size.x, size.y, open, 0.0, balance.x, balance.y, balance.z, film, film_stops, _n % 64, samples, colour])
+	for t: Array in [["near", tiles], ["tiles", tiles], ["tmp", size]]:
+		b.create_texture("p992", t[0], F, use, RenderingDevice.TEXTURE_SAMPLES_1, t[1], 1, 1, true, false)
 	var col := b.get_color_layer(0)
-	var base := [_u(ST, 0, [_near, vel]), _u(ST, 1, [_near, b.get_depth_layer(0)])]
-	_run("lens_tiles", base + [_u(IM, 2, [tt])], pc, tiles)
-	_run("lens", base + [_u(ST, 2, [_near, tt]), _u(ST, 3, [_near, col]), _u(IM, 4, [tmp])], pc, size)
-	pc[27] = -1.0
-	_run("lens", base + [_u(ST, 2, [_near, tt]), _u(ST, 3, [_near, tmp]), _u(IM, 4, [col])], pc, size)
+	var depth := _u(ST, 1, [_near, b.get_depth_layer(0)])
+	var air := _u(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 5, [_ubo])
+	var near := b.get_texture("p992", "near"); var around := b.get_texture("p992", "tiles"); var tmp := b.get_texture("p992", "tmp")
+	var v := _u(ST, 0, [_near, vel]); var tile := _u(ST, 2, [_near, around])
+	var pt := pc.duplicate()
+	var far_z := proj * Vector4(0, 0, -HAZE_FROM, 1)
+	pt[27] = far_z.z / far_z.w if haze_road > 0.0 else 0.0
+	_run("lens_tiles", [v, depth, _u(IM, 2, [near])], pt, tiles)
+	pt[19] = 1.0
+	_run("lens_tiles", [_u(ST, 0, [_near, near]), depth, _u(IM, 2, [around])], pt, tiles)
+	if open > 0.0 or haze_road > 0.0: _run("lens_blur", [v, depth, tile, _u(ST, 3, [_lin, col]), _u(IM, 4, [tmp]), air], pc, size)
+	pc[19] = 1.0 if show_velocity else 0.0
+	_run("lens", [v, tile, _u(ST, 3, [_near, tmp]), _u(IM, 4, [col]), air], pc, size)
