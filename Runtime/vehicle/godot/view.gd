@@ -74,7 +74,7 @@ func _debug(car: PorscheCar, what: int) -> void:
 		if q.get_shader_parameter("kind") != 1: continue
 		if _plain == null: _plain = q.shader
 		if what == 0: q.shader = _plain; continue
-		var sh := Shader.new(); var code := _plain.code.replace("void fragment() {", "void fragment() { vec3 gn = normalize(NORMAL);"); var k := code.rfind("}")
+		var sh := Shader.new(); var code := _plain.code.replace("void fragment() {", "void fragment() { vec3 gn = normalize(NORMAL);").replace("\"surface.gdshaderinc\"", "\"res://vehicle/shaders/surface.gdshaderinc\""); var k := code.rfind("}")
 		sh.code = code.substr(0, k) + ("vec3 q = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, gn); ALBEDO = vec3(0.0); SPECULAR = 0.0; METALLIC = 0.0; CLEARCOAT = 0.0; EMISSION = vec3(3000.0 * smoothstep(0.45, 0.55, abs(fract(q.y * 14.0) * 2.0 - 1.0)));" if what == 1 else "ALBEDO = vec3(0.0); SPECULAR = 0.0; METALLIC = 0.0; CLEARCOAT = 8.0; EMISSION = vec3(0.0);") + code.substr(k)
 		q.shader = sh
 

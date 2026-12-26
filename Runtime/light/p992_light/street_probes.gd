@@ -16,7 +16,7 @@ extends Node3D
 @export var refresh_s := 20.0        ## a probe older than this is redrawn when nothing else waits (standing at a red light); with a light rig above it only when the light has changed
 @export var mirror := true           ## one half-size planar shop front; only at high / photo / ultra unless P992_GLASS_MIRROR=1
 @export var car_step := -1.0         ## metres between two pictures for the car's own probe; 0 = none, -1 = by quality (CAR_STEP)
-@export var spread := true           ## false (P992_PROBE=direct): the engine draws all six faces in one frame, no measured walls, no probe for the car
+@export var spread := false          ## true (P992_PROBE=spread): one face a frame, measured walls, a probe for the car. false: the engine draws all six faces in one frame, as before
 
 const BLEND := 9.0
 const COOK_FRAMES := 10              # one frame for the box (or the six faces: the engine draws them all at once), then the blurred copies, one a frame. Do not start a second probe before this.
@@ -57,7 +57,7 @@ var _flattened := false
 var _wins: Array[MeshInstance3D] = []
 
 func _init() -> void:
-	if OS.get_environment("P992_PROBE") == "direct": spread = false
+	if OS.has_environment("P992_PROBE"): spread = OS.get_environment("P992_PROBE") == "spread"
 
 func _seen() -> int: return 0xFFFFF & ~hide_layers & ~hide_people & ~P992Light.LAYER_EYE & ~MIRROR_LAYER
 

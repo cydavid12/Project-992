@@ -22,7 +22,7 @@ func _init() -> void:
 		var s := P992StreetProbes.box_of(w, false, i); over = maxf(over, ((s[0] + s[1]) * 0.5).length()); grows = grows and minf(minf(c[0].x, c[1].x), minf(c[0].y, c[1].y)) >= 1.39 and minf(c[0].z, c[1].z) >= 75.0
 	ok(grows, "every new picture of the car lies over the one before and the car is inside it"); ok(over < 129.0, "and over every station (%.0f m)" % over)
 	for v: float in [0.0, 4.0, 13.0, 31.0]:
-		var p := P992StreetProbes.new(); p.mirror = false; p.car_step = 14.0 if v < 20.0 else 30.0; p.refresh_s = 1e9; root.add_child(p); var at := Vector3.ZERO; var yaw := 0.0
+		var p := P992StreetProbes.new(); p.mirror = false; p.spread = true; p.car_step = 14.0 if v < 20.0 else 30.0; p.refresh_s = 1e9; root.add_child(p); var at := Vector3.ZERO; var yaw := 0.0
 		var most := 0; var faces := 0; var twice := 0; var was := 99; var gap := 0; var no_car := 0; var jump := 0.0; var far := 0.0; var old := {}; var late := 0
 		for f in 1500:
 			if f > 300: at += Vector3(sin(yaw), 0, -cos(yaw)) * v / 30.0; yaw += v / 30.0 * (0.012 if f % 600 > 450 else 0.0)
