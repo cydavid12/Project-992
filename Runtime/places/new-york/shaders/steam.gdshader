@@ -14,7 +14,7 @@ void fragment() {
 	vec2 bend = (texture(noise_t, p * 0.7 + vec2(cu.x * 0.13, -t * 0.045)).rg - 0.5) * 0.22;
 	float a = texture(noise_t, p + bend + vec2(cu.x * 0.31, -t * 0.085)).r, b = texture(noise_t, p * 2.3 + bend * 1.6 + vec2(cu.x, -t * 0.16)).g;
 	float puff = 0.65 + 0.35 * sin(t * 0.8 + cu.x) * sin(t * 0.31 + cu.x * 2.0);
-	float edge = smoothstep(0.5, 0.08, abs(UV.x - 0.5)) * smoothstep(0.0, 0.05, UV.y) * pow(1.0 - UV.y, 1.3);
+	float edge = smoothstep(0.5, 0.08, abs(UV.x - 0.5)) * smoothstep(0.0, 0.05, UV.y) * pow(max(1.0 - UV.y, 0.0), 1.3);
 	ALPHA = clamp(smoothstep(0.32, 0.95, a * 0.65 + b * 0.35 + 0.25 * (1.0 - UV.y)) * edge * cu.y * puff * 1.5, 0.0, 0.7);
 	ALBEDO = vec3(0.86, 0.87, 0.88); ROUGHNESS = 1.0; BACKLIGHT = vec3(0.5);
 }

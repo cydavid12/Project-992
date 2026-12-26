@@ -25,7 +25,7 @@ void fragment() {
 	} else if (kind == 5 || kind == 6) {
 		vec2 cell = kind == 6 ? vec2(1.6, 3.735) : vec2(3.6, 3.4); vec2 f = fract(q / cell); float glass = 1.0;
 		if (kind == 6) { float a = w * 0.5; glass = smoothstep(0.16 - a, 0.18 + a, f.x) * smoothstep(0.84 + a, 0.82 - a, f.x) * smoothstep(0.22 - a, 0.24 + a, f.y) * smoothstep(0.86 + a, 0.84 - a, f.y); glass = mix(glass, 0.42, smoothstep(0.5, 1.6, w)); }
-		vec3 wv = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz; vec3 nn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), nn)); vec3 v = vec3(dot(wv, t), wv.y, max(-dot(wv, nn), 0.03)); float on;
+		vec3 wv = (INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz; vec3 nn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 t = normalize(cross(vec3(0.0, 1.0, 0.0), nn)); vec3 v = vec3(dot(wv, t), wv.y, max(-dot(wv, nn), 0.03)); float on = 0.0;
 		vec3 room = p992_room(q, v, vec3(cell, 4.5), house * 17.0, kind == 6 ? 0.34 : UV2.y > 0.5 ? 1.0 : 0.45, smoothstep(0.05, 0.6, p992_night), on);
 		c = mix(c * mix(0.85, 1.08, n), vec3(0.018, 0.022, 0.026), glass); ro = mix(ro, 0.07, glass); glow = room * 0.35 * glass;
 	} else if (kind == 9) { vec2 px = q * vec2(240.0, 160.0); float led = mix(1.0, 0.55 + 0.9 * (1.0 - smoothstep(0.2, 0.5, length(fract(px) - 0.5))), 1.0 - smoothstep(0.3, 0.9, fwidth(px.x))); c = film(fract(q), p992_time, house + floor(q.x) + own.r) * led; glow = c * mix(2200.0, 34.0, p992_night); ro = 0.25; }

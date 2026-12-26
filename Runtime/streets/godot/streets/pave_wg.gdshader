@@ -7,7 +7,7 @@ uniform int surface = 1;
 #define KERB_DIST (surface == 1 && UV2.y > .5 ? UV2.x : 9.)
 #define PAINT (COLOR.b < .5 ? 1 : 0)
 #define SEED 0.
-#define KIND (surface == 1 ? UV2.y : 0.)
+#define KIND (surface == 1 ? step(.5, UV2.y) : 0.)
 #define HOLE (surface == 0 || surface == 6 ? UV2 : vec2(9., 0.))
 #include "pave.gdshaderinc"
 void vertex() { wpos = WORLD_POS; wn0 = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz); }

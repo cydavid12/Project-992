@@ -14,7 +14,7 @@ float box(vec2 p, vec2 a, vec2 b, float w) { vec2 e = min(p - a, b - p); return 
 // muted goods: most things in a window are white, wood, black or one brand colour
 vec3 goods(float s, vec3 brand) { vec3 h = h31(s); vec3 k = h.x < 0.34 ? vec3(0.80, 0.78, 0.73) : h.x < 0.55 ? vec3(0.36, 0.24, 0.14) : h.x < 0.72 ? vec3(0.06) : h.x < 0.9 ? brand : h * 0.7 + 0.05; return k * (0.75 + 0.4 * h.y); }
 void fragment() {
-	vec2 size = UV2; float seed = COLOR.r * 251.0 + 3.0, trade = COLOR.b; vec3 a = h31(seed), b = h31(seed + 11.0); bool door = COLOR.a < 0.5;
+	vec2 size = UV2; float seed = floor(COLOR.r * 255.0 + 0.5) / 255.0 * 251.0 + 3.0, trade = COLOR.b; vec3 a = h31(seed), b = h31(seed + 11.0); bool door = COLOR.a < 0.5;
 	vec2 g = UV * size; float px = max(length(dFdx(g)), length(dFdy(g))); vec3 d = normalize(vt); d.z = min(d.z, -0.06);
 	float open = step(h11(seed + 5.0), p992_lit_shop * 1.02); float shut = (1.0 - open) * step(a.z, 0.22);
 	vec3 warm = mix(vec3(1.72, 0.80, 0.28), vec3(1.34, 0.88, 0.58), b.z);      // 3000 to 4200 K as light; the night picture is balanced to 3900 K, so (1, 0.88, 0.7) was a blue-white sheet

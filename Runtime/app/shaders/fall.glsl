@@ -50,7 +50,7 @@ vec3 lamps(vec3 p, float onward) {
 	vec3 sum = vec3(0.0); vec3 see = normalize(p);
 	for (int i = 0; i < int(u.light_n.x); i++) {
 		vec3 d = p - u.lamp[i].at.xyz; float r2 = max(dot(d, d), 0.04); vec3 L = d / sqrt(r2); float c = dot(L, u.lamp[i].dir.xyz), cone = u.lamp[i].at.w, shape = 1.0;
-		if (cone > -1.5) { if (c <= cone) continue; float rim = (1.0 - c) / max(1.0 - cone, 1e-4); shape = u.lamp[i].dir.w < 0.0 ? exp(-rim * 6.0) : 1.0 - pow(rim, u.lamp[i].dir.w); }
+		if (cone > -1.5) { if (c <= cone) continue; float rim = max(1.0 - c, 0.0) / max(1.0 - cone, 1e-4); shape = u.lamp[i].dir.w < 0.0 ? exp(-rim * 6.0) : 1.0 - pow(rim, u.lamp[i].dir.w); }
 		float f = max(dot(-L, see), 0.0); f *= f; f *= f;
 		sum += u.lamp[i].col.rgb * shape / r2 * mix(1.0, 0.45 + 3.2 * f, onward);
 	}

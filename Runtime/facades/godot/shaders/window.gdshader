@@ -56,9 +56,10 @@ vec3 h31(float p) { vec3 q = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); q +=
 void fragment() {
 	float kind = COLOR.b; vec2 size = UV2; bool shop = kind > 0.25 && kind < 0.75;
 	float nr = max(1.0, floor(size.x / (shop ? 5.5 : 3.4) + 0.5)); float ri = floor(UV.x * nr); float u = fract(UV.x * nr);
-	float seed = COLOR.r * 97.0 + COLOR.g * 31.0 + ri * 7.13; vec3 rs = h31(seed + 1.0), rs2 = h31(seed + 5.0);
+	float seed = floor(COLOR.r * 255.0 + 0.5) / 255.0 * 97.0 + floor(COLOR.g * 255.0 + 0.5) / 255.0 * 31.0 + ri * 7.13;      // whole steps: the last digits of an interpolated value differ per pixel, and the hash blows them up
+	vec3 rs = h31(seed + 1.0), rs2 = h31(seed + 5.0);
 	float rw = size.x / nr; float sill = shop ? 0.0 : 0.85; float rh = max(size.y + sill + 0.35, 2.5); float dep = shop ? 6.5 : 3.2 + rs.x * 1.5;
-	vec3 d = normalize(vt); d.z = min(d.z, -0.05);
+	vec3 d = normalize(vt); d = mix(d, vec3(1e-5), lessThan(abs(d), vec3(1e-5))); d.z = min(d.z, -0.05);
 	vec3 p = vec3(u * rw, UV.y * size.y + sill, 0.0);
 	// curtain plane 12 cm behind the glass
 	vec2 cu = (p.xy + d.xy / -d.z * 0.12) / vec2(rw, rh); cu.y = (cu.y * rh - sill) / size.y;
