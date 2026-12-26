@@ -147,6 +147,7 @@ func _on_spot(id: String) -> bool:
 func _offer(e: Dictionary) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
 	if _done.has(k): return
+	if _done.size() > 400: for q: String in _done.keys().slice(0, 200): _done.erase(q)      # long past
 	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; var spot: bool = SPOTS.get(ctx.slug, {}).has(e.id) or NEEDS.has(e.id)

@@ -60,7 +60,8 @@ def main(slug):
             seats.append([p[0], p[1], p[2], yaw])
     bays = []
     for b in G.bays:
-        x = np.array(b["xy"]); bays.append([x[0], x[1], float(G.H(x[None])[0]), b["yaw"]])
+        x = np.array(b["xy"]); a = b["yaw"]; f = np.array([-math.sin(a), math.cos(a)]); r = np.array([f[1], -f[0]]); h = G.H(np.stack([x, x + f * 1.35, x - f * 1.35, x + r * .8, x - r * .8]))
+        bays.append([x[0], x[1], float(h[1:].mean()), a, math.atan((h[1] - h[2]) / 2.7), math.atan((h[3] - h[4]) / 1.6)])      # height, pitch and roll of the ground under the four tyres
     # water: points of open water within 2.5 km of the built area, at least 45 m from the shore; ledges: roof edges over a street
     x0, y0, x1, y1 = d; land = G.shore.buffer(45); shapely.prepare(land); gx, gy = np.meshgrid(np.arange(x0 - 2500, x1 + 2500, 60.), np.arange(y0 - 2500, y1 + 2500, 60.)); q = np.stack([gx.ravel(), gy.ravel()], 1); ext = shapely.box(*G.shore.bounds); wet = q[~shapely.contains_xy(land, q[:, 0], q[:, 1])] if not G.shore.is_empty else q[:0]
     if len(wet):
@@ -80,9 +81,9 @@ def main(slug):
                 best = (g, m, n)
         if best:
             g, m, n = best; ledges.append([*m, float(h.roof_z + h.par), math.atan2(-n[0], n[1]), float(h.base)])
-    W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 4)
+    W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 6)
     E_ = np.array(ledges).reshape(-1, 5); out = os.path.join(ROOT, "cache", "worlds", slug, "cast.p9ca")
-    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32)))
+    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), bay_tilt=Y[:, 4:].astype(np.float32).ravel(), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32)))
     print(slug, len(walks), "walks,", round(len(W) * 2 / 1000, 1), "km;", len(S), "spots;", len(A), "seats;", len(Y), "bays;", len(wet), "water points;", len(E_), "ledges;", round(time.time() - t0), "s")
 
 

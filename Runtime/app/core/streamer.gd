@@ -1,6 +1,6 @@
 class_name Streamer extends Node3D
-## Loads world tiles ahead of the route on worker threads, swaps levels of detail, and frees what is behind. One finished tile enters
-## the scene per frame at most. `source` is either a TileSet3D folder (world.json) or a stand-in with the same three methods:
+## Loads world tiles ahead of the route on worker threads, swaps levels of detail, and frees what is behind. A finished tile enters in
+## four steps, one a frame and unseen until the last, and at most one old tile is freed a frame, so that no frame carries it all. `source` is either a TileSet3D folder (world.json) or a stand-in with the same three methods:
 ##   wanted(x, z, radius) -> Array[Vector2i]    lods(tile) -> Array of {max_distance, bytes}    begin/poll/take(tile, lod)
 signal entered(node: Node3D, tile: Vector2i, lod: int)
 var source: Object
@@ -16,17 +16,24 @@ var added := 0
 var late := 0         # tiles missing inside 150 m of the car
 var pending_mb := 0.0 # of the tiles being loaded now
 var patience_s := 60.0 # loading at once ends when nothing has arrived for so long
+var _failed := {}     # Vector2i -> [times, next try in msec]: a tile that did not load is asked for again, ever more seldom, never in every plan
 var _tick := 0
+var _entry := {}      # the tile entering now: {t, lod, node, stage}
+var _gone: Array[Node3D] = []      # hidden already, freed one a frame
+var _widest := 0.0    # a smaller radius lets go of what lies ahead only when it is behind: nothing vanishes in view
 var _at_once := false
 var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
-	loaded.clear(); jobs.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
+	if source and source.has_method("forget"):
+		for t: Vector2i in jobs: if _entry.get("t") != t: source.forget(t, jobs[t])
+	_forget_entry(); loaded.clear(); jobs.clear(); _failed.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
 
 func rebase(o: PackedFloat64Array) -> void:
 	origin = o
 	for t: Vector2i in loaded: _place(loaded[t].node, t)
+	if _entry.has("node"): _place(_entry.node, _entry.t)
 
 func _place(n: Node3D, t: Vector2i) -> void: n.position = Vector3(t.x * tile_size - origin[0], -origin[1], t.y * tile_size - origin[2])
 
@@ -47,12 +54,15 @@ func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> vo
 	if source == null: return
 	_tick += 1
 	if eager: _load_at_once(x, z, ahead); return
+	if not _gone.is_empty(): (_gone.pop_front() as Node3D).free()
 	if _tick % 6 == 0: _plan(x, z, ahead)
 	_collect(1)
 
 ## Ends when every tile that belongs here and fits the budget is there, however long that takes on a slow machine; it gives up only when loading stands still.
 func _load_at_once(x: float, z: float, ahead: PackedFloat64Array) -> void:
 	var moved := Time.get_ticks_msec(); var had := added; _at_once = true
+	for n: Node3D in _gone: n.free()
+	_gone.clear(); _widest = 0.0
 	while true:
 		_plan(x, z, ahead); _collect(8)
 		if jobs.is_empty() and _missing(x, z, ahead) == 0: break
@@ -83,16 +93,18 @@ func _mb(t: Vector2i, lod: int) -> float: return float(source.lods(t)[lod].bytes
 func _missing(x: float, z: float, ahead: PackedFloat64Array) -> int:
 	var n := 0; var need := _need(x, z, ahead)
 	for t: Vector2i in need:
-		if loaded.has(t): continue
+		if loaded.has(t) or _rests(t): continue
 		var lod := _lod(t, need[t][1])
 		if lod >= 0 and (jobs.has(t) or _fits(t, lod, need[t][1])): n += 1
 	return n
 
 func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
-	var need := _need(x, z, ahead); var order := need.keys()
+	_widest = maxf(radius, _widest); var need := _need(x, z, ahead); var order := need.keys()
 	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return need[a][0] < need[b][0])
 	for t: Vector2i in loaded.keys():
-		if not need.has(t) and _distance(t, x, z) > radius * 1.1: _drop(t)
+		if need.has(t): continue
+		var d := _distance(t, x, z)
+		if d > _widest * 1.1 or d > radius * 1.1 and not _in_front(t, x, z, ahead): _drop(t)
 	# Over budget: the farthest tiles go first, never those the car can reach.
 	if used_mb > budget_mb:
 		for i in range(order.size() - 1, -1, -1):
@@ -103,25 +115,59 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 	for t: Vector2i in order:
 		if need[t][1] < 150.0 and not loaded.has(t): late += 1
 		if jobs.size() >= max_jobs: continue
-		if jobs.has(t): continue
+		if jobs.has(t) or _rests(t): continue
 		var lod := _lod(t, need[t][1])
 		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
 		if not _fits(t, lod, need[t][1]): continue
 		if source.begin(t, lod): jobs[t] = lod; pending_mb += _mb(t, lod)
+		else: _fail(t, lod)
 
+## One hiccup of the disk must not leave a hole in the road for the rest of the night: again after 2, 8, 32 s and so on, at most every 5 minutes.
+const TELL := 3        # a broken tile is reported so many times, not every lap
+func _rests(t: Vector2i) -> bool: return _failed.has(t) and Time.get_ticks_msec() < int(_failed[t][1])
+func _fail(t: Vector2i, lod: int) -> void:
+	var n: int = _failed[t][0] + 1 if _failed.has(t) else 1
+	_failed[t] = [n, Time.get_ticks_msec() + int(minf(2.0 * pow(4.0, mini(n - 1, 6)), 300.0) * 1000.0)]
+	if n <= TELL: push_warning("tile %s lod %d failed (%d)" % [t, lod, n])
+
+func _in_front(t: Vector2i, x: float, z: float, ahead: PackedFloat64Array) -> bool:
+	if ahead.size() < 3: return false
+	return (Vector2(t) * tile_size + Vector2.ONE * tile_size * 0.5 - Vector2(x, z)).dot(Vector2(ahead[0] - x, ahead[2] - z)) > 0.0
+
+## `limit` 1: one step of one tile, the driving case. More: that many whole tiles.
 func _collect(limit: int) -> void:
 	var done := 0
+	if not _entry.is_empty():
+		_enter_step()
+		while limit > 1 and not _entry.is_empty(): _enter_step()
+		if limit == 1: return
 	for t: Vector2i in jobs.keys():
 		if done >= limit: return
 		var state: int = source.poll(t, jobs[t])
 		if state == 0: continue
-		var lod: int = jobs[t]; jobs.erase(t); pending_mb = maxf(pending_mb - _mb(t, lod), 0.0)
-		var n: Node3D = source.take(t, lod) if state == 1 else null
-		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
-		if loaded.has(t): _drop(t)
-		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); _keep_shaders(n); entered.emit(n, t, lod)
-		var mb := _mb(t, lod)
-		loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1; done += 1
+		var lod: int = jobs[t]; var n: Node3D = source.take(t, lod) if state == 1 else null
+		if n == null: jobs.erase(t); pending_mb = maxf(pending_mb - _mb(t, lod), 0.0); _fail(t, lod); continue
+		_failed.erase(t)
+		_entry = {"t": t, "lod": lod, "node": n, "stage": 0}; done += 1
+		while limit > 1 and not _entry.is_empty(): _enter_step()
+
+func _enter_step() -> void:
+	var t: Vector2i = _entry.t; var n: Node3D = _entry.node; var lod: int = _entry.lod; _entry.stage += 1
+	match int(_entry.stage):
+		1: StreetLights.announce(n); StreetSignals.announce(n); _keep_shaders(n)
+		2: n.visible = _at_once; _place(n, t); add_child(n)
+		3: entered.emit(n, t, lod)
+		4:
+			_entry = {}; jobs.erase(t); var mb := _mb(t, lod); pending_mb = maxf(pending_mb - mb, 0.0)
+			if loaded.has(t): _drop(t)
+			n.show(); loaded[t] = {"lod": lod, "node": n, "bytes": mb}; used_mb += mb; added += 1
+
+func _forget_entry() -> void:
+	if _entry.has("node"): (_entry.node as Node3D).free()
+	_entry = {}
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _entry.has("node") and is_instance_valid(_entry.node) and not _entry.node.is_inside_tree(): _entry.node.free()
 
 func _keep_shaders(tile: Node3D) -> void:
 	for g: GeometryInstance3D in tile.find_children("*", "GeometryInstance3D", true, false):
@@ -132,4 +178,4 @@ func _keep_shaders(tile: Node3D) -> void:
 func _drop(t: Vector2i) -> void:
 	used_mb -= loaded[t].bytes; var n: Node3D = loaded[t].node; loaded.erase(t)
 	if _at_once: n.free()          # a jump: no frame ends while everything new is loaded, so waiting for one would keep the old place in memory beside it
-	else: n.queue_free()
+	else: n.hide(); _gone.append(n)

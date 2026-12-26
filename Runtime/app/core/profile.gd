@@ -328,7 +328,9 @@ func _entries(id: String) -> Array:
 				for k: String in f.sets: if k.ends_with("|s") or k.ends_with("|t"): if f.sets[k].visible: out.append(f.sets[k])
 			return [] if _suns().is_empty() and _lamps().filter(func(q: Light3D) -> bool: return q.shadow_enabled).is_empty() else _sets(out, "visible", false)
 		"cast", "parked", "traffic", "facade_parts", "street_parts": return _sets(nodes(id), "visible", false)
-		"city_shadows": return _sets(nodes("city"), "cast_shadow", off)
+		"city_shadows": 
+			var body := func(q: GeometryInstance3D) -> bool: return q.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY      # shadow bodies are hidden: without the setting they would be drawn
+			var all := nodes("city"); return _sets(all.filter(body), "visible", false) + _sets(all.filter(func(q: GeometryInstance3D) -> bool: return not body.call(q)), "cast_shadow", off)
 		"small_shadows": return _sets(nodes("street_parts") + nodes("facade_parts"), "cast_shadow", off)
 		"clouds": return [] if not rig.gpu.ready or rig.weather.cover <= 0.0 and rig.weather.ci_cover <= 0.0 else [[rig, "gpu", Cloudless.new(rig.gpu), rig.gpu], [rig.sky_mat, "shader_parameter/has_clouds", 0.0, 1.0], [rig.air, "shade", 0.0, rig.air.shade]]
 		"ocean": var sea := nodes("ocean"); return [] if sea.is_empty() else [[main, "ocean", _still, sea[0]], [sea[0], "visible", false, true]]
