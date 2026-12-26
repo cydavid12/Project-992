@@ -76,14 +76,15 @@ class Storm extends Node3D:
 		return {"kind": kind, "km": km, "turn": turn, "s": CastHeavens.Plan.strokes(_r, km < 3.0), "mesh": channel(_r, kind == "crawler") if kind != "cloud" else null, "h": _r.randf_range(850.0, 1250.0)}
 
 	func step(delta: float, c: Dictionary, sky: CastHeavens) -> void:
-		var raging: bool = c.state == "storm" and c.rain > 0.15 or not force.is_empty()
+		var shower: bool = c.state == "heavy-rain" and c.rain > 0.5 and float(c.get("temperature", 20.0)) > 23.0 and CastHeavens.Plan.dice(int(float(c.now) / 7200.0) % 1000003, 61) < 0.6      # a warm cloudburst often has a few strokes of its own
+		var raging: bool = c.state == "storm" and c.rain > 0.15 or shower or not force.is_empty()
 		if on.is_empty():
 			now_lit = 0.0
 			if not raging: _next = {}; return
 			if _next.is_empty(): _next = _plan()
 			_wait -= delta
 			if _wait > 0.0: return
-			_wait = 1.6 - log(maxf(_r.randf(), 1e-6)) * 9.0; on = _next; _next = {}; on.t = 0.0; _stroke = -1; flashes += 1
+			_wait = 1.6 - log(maxf(_r.randf(), 1e-6)) * (22.0 if shower else 9.0); on = _next; _next = {}; on.t = 0.0; _stroke = -1; flashes += 1
 			var d := Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, on.turn); on.at = Vector3(c.x, 0, c.z) + d * on.km * 1000.0
 			var th: Array = CastHeavens.Plan.thunder(on.km); if not th.is_empty(): sky.hear(th[0], th[1], th[2])
 			if on.mesh:
