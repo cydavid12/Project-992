@@ -8,6 +8,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE]
 import folk_acts  # noqa: E402
 import folk_dog as K9  # noqa: E402
+import folk_face as FACE  # noqa: E402
 import folk_move as M  # noqa: E402
 import store  # noqa: E402
 F = os.path.join(ROOT, "cache", "runtime", "cast", "folk"); OUT = os.path.join(ROOT, "cache", "runtime", "cast", "raw"); C = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])
@@ -88,21 +89,35 @@ def paint(n, m, H):
         T = np.asarray(Image.fromarray((T * 255).astype(np.uint8)).resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.BILINEAR), np.float32) / 255; T = np.clip(T * 1.6 - .3, 0, 1)
     far, at = nd.distance_transform_edt(~used, return_indices=True); T, skin = (np.where(far < 10, v[at[0], at[1]], v) for v in (T, skin * used)); a = np.where(T > .3, .55 + .45 * T, .5 * skin);      # both run on past the seams of the sheet: no dark stitches
     a[body:, w // 2:] = A[body:, w // 2:, 3]; os.makedirs(os.path.join(F, "sheet"), exist_ok=True)
+    x = np.asarray(c.convert("RGB"), np.float32).copy(); g = g.copy(); FACE.paint(m, x, g); c = Image.fromarray(np.rint(np.clip(x, 0, 255)).astype(np.uint8))
     c.convert("RGB").resize(SHEET, Image.LANCZOS).save(os.path.join(F, "sheet", n + "_c.png"), compress_level=1); Image.fromarray(np.dstack([g, np.rint(a * 255).astype(np.uint8)])).resize((SHEET[0] // 2, SHEET[1] // 2), Image.BOX).save(os.path.join(F, "sheet", n + "_n.png"), compress_level=1)
     low = legs_ > .5; legs = float(lum(np.median(rgb[low] ** 2.2, 0))) if low.sum() > 500 else .1; bare = rgb[(hand > .6) & (np.arange(h)[:, None] < body)]
     return med, [float(x) for x in np.median(bare, 0)], legs
 
 
 def level(m, lod, n):
+    """One reduced level. A fold in the face: the corners round it stay as they are, once more."""
+    lock = np.zeros(len(m["p"]), np.uint8); place = FACE.weld(m["p"])
+    for _ in range(5):
+        parts = reduce(m, lod, n, lock)
+        if lod == 0 or n not in CAST: break
+        q = FACE.check(m, parts[0]); bad = np.concatenate([q[2].ravel(), q[3].ravel()]).astype(int)
+        if not len(bad): break
+        near = np.isin(place[m["i"]], place[bad]).any(1); lock[np.isin(place, place[m["i"][near].ravel()])] = 1
+    if lod and n in CAST: parts[0] = FACE.unfold(m, parts[0])
+    return parts
+
+
+def reduce(m, lod, n, lock):
     import ctypes, meshoptimizer as mo, meshoptimizer.simplifier as ms; _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
     ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ctypes.POINTER(ctypes.c_ubyte), _z, ctypes.c_float, ctypes.c_uint, _f]      # the wheel forgets to say so
-    I = m["i"]; parts = []; z = m["p"][:, 2] / m["p"][:, 2].max(); big = 1 + (1.6 if lod > 1 else .5) * np.clip((z - .84) / .05, 0, 1); mid = np.array([0, 0, .93 * m["p"][:, 2].max()]); Q = ((m["p"] - mid) * big[:, None] + mid).astype(np.float32) if n in CAST else m["p"].astype(np.float32)      # a head counts as larger than it is: the face keeps its corners
+    I = m["i"]; parts = []; z = m["p"][:, 2] / m["p"][:, 2].max(); big = 1 + (1.6 if lod > 1 else .5) * np.clip((z - (.76 if "Child" in n else .82)) / .05, 0, 1); mid = np.array([0, 0, .93 * m["p"][:, 2].max()]); Q = ((m["p"] - mid) * big[:, None] + mid).astype(np.float32) if n in CAST else m["p"].astype(np.float32)      # a head counts as larger than it is: the face keeps its corners
     for h in (False, True):
         J = I[m["hair"] == h]
         if not len(J) or h and lod > 1: continue
         share = min(1., TRIS[lod] / len(I))
         if share < 1:
-            a = np.concatenate([m["n"], m["uv"] * 3], 1).astype(np.float32); d = np.zeros(J.size, np.uint32); k = mo.simplify_with_attributes(d, J.ravel().astype(np.uint32), Q, a, np.array([.012, .012, .012, .05, .05], np.float32), target_index_count=int(len(J) * share) * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=np.zeros(1, np.float32)); q = d[:k].reshape(-1, 3)
+            a = np.concatenate([m["n"], m["uv"] * 3], 1).astype(np.float32); d = np.zeros(J.size, np.uint32); k = mo.simplify_with_attributes(d, J.ravel().astype(np.uint32), Q, a, np.array([.012, .012, .012, .05, .05], np.float32), target_index_count=int(len(J) * share) * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=np.zeros(1, np.float32), vertex_lock=lock); q = d[:k].reshape(-1, 3)
             if len(q) > TRIS[lod] * 1.15:                                # many small islands of the sheet: seams may then be bridged
                 d = np.zeros(J.size, np.uint32); k = mo.simplify_sloppy(d, J.ravel().astype(np.uint32), Q, target_index_count=int(TRIS[lod] * 1.) * 3, target_error=1.); q = d[:k].reshape(-1, 3)
             J = q.astype(int)
@@ -233,10 +248,15 @@ def bags():
     return out
 
 
+def table(m):
+    w = np.rint(m["w"] * 255).astype(int); w[:, 0] += 255 - w.sum(1); return dict(p=(m["p"] @ C.T).astype(np.float32), n=(m["n"] @ C.T).astype(np.float32), uv=m["uv"].astype(np.float32), j=m["j"].astype(np.uint8), w=np.clip(w, 0, 255).astype(np.uint8), ao=np.rint(m["ao"] * 255).astype(np.uint8), leg=m["leg"].astype(np.uint8))
+
+
 def pack(n, m, arrays, tris):
-    w = np.rint(m["w"] * 255).astype(int); w[:, 0] += 255 - w.sum(1); G = dict(p=(m["p"] @ C.T).astype(np.float32), n=(m["n"] @ C.T).astype(np.float32), uv=m["uv"].astype(np.float32), j=m["j"].astype(np.uint8), w=np.clip(w, 0, 255).astype(np.uint8), ao=np.rint(m["ao"] * 255).astype(np.uint8), leg=m["leg"].astype(np.uint8))
+    full = m; shut = FACE.shut(m) if n in CAST else m                     # the reduced heads are one skin with the eyes painted on
     for l in range(4):
-        parts = level(m, l, n); tris.append(int(sum(len(x) for x in parts)))
+        m = full if l == 0 else shut; G = table(m); parts = level(m, l, n); tris.append(int(sum(len(x) for x in parts)))
+        if n in CAST and l: bad = FACE.check(m, parts[0]); assert bad[:2] == (0, 0), f"{n} level {l}: {bad[0]} open edges, {bad[1]} turned triangles in the face"
         for h, I in enumerate(parts):
             if l < 2:
                 u, J = np.unique(I.ravel(), return_inverse=True)
