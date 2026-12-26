@@ -62,7 +62,7 @@ void fragment() {
 	float amb = 0.04 * exp(-abs(dh) / (flood_geo.z * 1.6));
 	float front = clamp(smoothstep(0.15, 0.75, ln.z) + smoothstep(-0.3, -0.8, up) * 0.6, 0.0, 1.0);      // only the street front is flooded
 	float low = smoothstep(flood_geo.x - 0.9, flood_geo.x + 0.1, lp.y);
-	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a);      // porch and cafe lamps below
+	vec3 warm = vec3(1.0, 0.74, 0.46) * (1.0 - low) * 0.2 * (0.5 + 1.0 * nz2.r) * smoothstep(-0.6, 0.3, ln.z) * step(0.01, flood.a) * (0.3 + 1.5 * exp(-dx * dx * 0.9)) * exp(min(dh + 0.6, 0.0) * 0.38);      // porch and cafe lamps below: pools under each lamp, dark between them and towards the floor
 	float under = mix(1.0, 2.2, smoothstep(-0.3, -0.8, up)) * mix(1.0, 0.25, topd);
 	vec3 fcol = mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.22), 0.32);      // paler than the lamp's gel
 	float ledge = 1.0 - 0.7 * smoothstep(1.5, 2.2, drip) * step(drip, 8.5) * step(up, 0.3);      // the wall just above a ledge lies in its shadow

@@ -71,14 +71,20 @@ func _init() -> void:
 	root.size = Vector2i(int(sz[0]), int(sz[1])); root.scaling_3d_scale = 1.0; root.use_taa = false; root.msaa_3d = Viewport.MSAA_2X; root.use_debanding = false
 	root.positional_shadow_atlas_size = 2048; for q in 4: root.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
 	root.add_child(rig); rig.env.ssr_enabled = false; rig.env.ssao_enabled = false; rig.manual = true; rig.moon.shadow_enabled = false; var first := true
+	var tile := Node3D.new(); root.add_child(tile)      # hotel fronts with a coloured flood, as facades/godot/pack.gd builds them
+	for i in 6:
+		var t: Color = [Color(1.0, 0.12, 0.5), Color(0.05, 0.6, 1.0), Color(1.0, 0.4, 0.08), Color(0.45, 0.2, 1.0), Color(0.1, 1.0, 0.5), Color(1.0, 0.12, 0.1)][i]; var fx := Node3D.new(); fx.name = "fx_%d" % i; tile.add_child(fx); fx.position = Vector3(12.6, 0.15, 2.0 - i * 17.0); fx.rotation.y = -PI / 2
+		var b := MeshInstance3D.new(); b.name = "b"; var bm := BoxMesh.new(); bm.size = Vector3(9.0, 0.12, 0.12); b.mesh = bm; fx.add_child(b); b.position.y = 4.0; b.set_instance_shader_parameter("flood", Vector4(t.r, t.g, t.b, 1.0)); b.set_instance_shader_parameter("flood_geo", Vector4(3.6, 3.2, 5.0, 0.0))
+		var m := StandardMaterial3D.new(); m.albedo_color = Color.BLACK; m.emission_enabled = true; m.emission = t.linear_to_srgb(); m.emission_intensity = 70.0; b.material_override = m
+	var neon := P992Neon.new(); root.add_child(neon); neon.adopt(tile)
 	for v: String in a.names.split(","):      # old: res://old/lamp_shadows.gd, a copy of the lamps to compare with, and the beams before 25 December
-		var old := v == "old"; root.positional_shadow_atlas_16_bits = old
+		var old := v == "old"; neon.most = 0 if old else 3; rig.sky_mat.set_shader_parameter("night_blue", Vector4(0.13, 0.30, 1.0, 0.0 if old else 0.30)); root.positional_shadow_atlas_16_bits = old
 		var lamps: Node3D = load("res://old/lamp_shadows.gd" if old else "res://core/lamp_shadows.gd").new(); root.add_child(lamps); await process_frame
 		while lamps._pool.size() > 20: lamps._pool.pop_back().free()
 		lamps.add_group("street", at, a.post, high); var beams: Array = _old_beams() if old else _beams(float(a.wet))
 		for shot: String in a.shots.split(","):
 			cam.position = SHOTS[shot][0]; cam.look_at(SHOTS[shot][1]); cam.fov = SHOTS[shot][2]; lamps._tick = 0; lamps._reach = 0.0; lamps.held = {}
-			for i in (int(a.frames) if first else 4): rig.step(0.03 if i > 3 else 0.0); lamps.update(cam, 1.0, rig); await process_frame
+			for i in (int(a.frames) if first else 4): rig.step(0.03 if i > 3 else 0.0); lamps.update(cam, 1.0, rig); neon.update(Vector3.ZERO, 1.0, rig); await process_frame
 			first = false; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s_%s_%s.jpg" % [a.out, a.post, shot, v], 0.93)
 			print("SHOT %s %s ev %.2f lamps %d reach %.0f bias %.5f %.2f, %d s" % [v, shot, rig.ev, lamps._pool.filter(func(l): return l.visible).size(), lamps._reach, lamps._pool[0].shadow_bias, lamps._pool[0].shadow_normal_bias, Time.get_ticks_msec() / 1000])
 		for n: Node in beams: n.free()
@@ -95,7 +101,7 @@ class NoRig extends P992Light:      # only what the lamps ask of it; needs no gr
 func _count_all() -> void:
 	var rig := NoRig.new(); rig.physical = true; var cam := Camera3D.new(); root.size = Vector2i(1280, 720); root.add_child(cam); cam.make_current(); await process_frame
 	for post: Array in [["post_top", 24.0, 3.75], ["led_warm", 38.0, 9.0]]:
-		var lamps: Node3D = load("res://core/lamp_shadows.gd").new(); root.add_child(lamps); await process_frame; var at: Array[Transform3D] = []
+		var lamps: Node3D = load(a.get("lamps", "res://core/lamp_shadows.gd")).new(); root.add_child(lamps); await process_frame; var at: Array[Transform3D] = []
 		while lamps._pool.size() > 20: lamps._pool.pop_back().free()
 		for i in 26: for x in [-7.7, 7.7]: at.append(Transform3D(Basis(), Vector3(x, post[2] + 0.15, 9.0 - i * post[1] - (post[1] * 0.45 if x > 0 else 0.0))))
 		lamps.add_group("street", at, post[0], post[2])

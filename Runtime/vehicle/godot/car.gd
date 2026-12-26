@@ -137,7 +137,7 @@ func set_lod(lod: int) -> void:
 func _lights() -> void:
 	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	_patch = Headlamps.patch(3.02 - WB / 2, CAR); add_child(_patch)
-	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 4.0], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.89, 0.76), 0.5]]:
+	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 2.6], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.89, 0.76), 0.5]]:
 		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] in ["tail", "plate"] else 0.3;       # a lamp strip and a plate lamp mirrored as one dot give themselves away
 		if d[0] == "tail": o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
 		body.add_child(o); _small[d[0]] = o
@@ -234,7 +234,7 @@ func _push(night := 0.0) -> void:
 	if _new("disc_heat", snappedf(_heat, 0.002)): for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
 	for b in _beams: _shine(b, 23.0, Headlamps.PEAK * PI, channels.head); b.visible = channels.head > 0.01
 	_patch.visible = channels.head > 0.01 and physical; _patch.emission_energy = Headlamps.patch_energy(channels.head * lamp_gain, wet)
-	_shine(_small.tail, 0.25, 1000.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
+	_shine(_small.tail, 0.12, 330.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
 	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001
 
 ## A lamp in picture units, or in real lumens (headlamps.gd: candela at its brightest point times PI, as the engine wants it) when the project is physical.

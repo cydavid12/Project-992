@@ -44,6 +44,7 @@ var ev_bias := 0.0                   ## stops, plus = brighter picture
 var day_lift := 1.0                   ## stops, by day only
 var night_k := 0.0                   ## white balance after dark in kelvin, 0 = by place
 var city_glow := 1.0                 ## share of the sky glow in places.json
+var moon_picture := 3.0              ## the moon on clouds and in the air, times nature: a long exposure shows them so. The light on the ground stays 1
 var night_lift := 0.85                ## stops, after dusk
 var vis := 30000.0                   ## visibility now, metres
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
@@ -302,7 +303,7 @@ func _update(dt: float) -> void:
 	var sd: Vector3 = state.sun_dir
 	var md: Vector3 = state.moon_dir
 	var ms: Vector3 = a.sca
-	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top, pos.x, maxf(height, 1.0), pos.z, clock,
+	var p := PackedFloat32Array([sd.x, sd.y, sd.z, TOA if alt > -18.5 else 0.0, md.x, md.y, md.z, moon_top * moon_picture, pos.x, maxf(height, 1.0), pos.z, clock,
 		ms.x, ms.y, ms.z, a.h, a.ext, a.g, fog, w.fog_h, deck.x, deck.y, deck.z, under, w.base + ground_m, w.top + ground_m, w.cover, w.ext, w.scale, w.layered, _low_wind.x, _low_wind.y,
 		w.ci_cover, w.ci_od, w.ci_scale, 9000.0 + ground_m, _high_wind.x, _high_wind.y, city * 0.25, city_rgb.y / city_rgb.x, _phase, _phases, m.az, m.seed, gpu.map_sizes[_maps[2]].x, gpu.map_sizes[_maps[2]].y, _steps, 8000.0,
 		ground.x, ground.y, ground.z, city_rgb.z / city_rgb.x, m.cam.x, m.cam.y, m.cam.z, m.t, m.low.x, m.low.y, m.high.x, m.high.y])

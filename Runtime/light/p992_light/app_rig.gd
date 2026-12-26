@@ -11,6 +11,7 @@ var _w := {}
 var _last_utc := -1.0
 var probes := P992StreetProbes.new()
 var lamps := P992StreetLamps.new()
+var neon := P992Neon.new()
 var _origin := Vector3.INF
 var _seen := {}
 var _posts := {}                     # lamp posts found in the tiles, by instance id
@@ -126,6 +127,7 @@ static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, clos
 
 ## A tile has arrived. Its lamp globes are for the eye only: inside a reflection probe they would light the street a second time.
 func _tile_in(tile: Node) -> void:
+	neon.adopt(tile)
 	var announced := false
 	for c in tile.get_children(): announced = announced or c.is_in_group("p992_lamps")
 	for n: MultiMeshInstance3D in tile.find_children("*lamp_*", "MultiMeshInstance3D", true, false):
@@ -148,7 +150,7 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
 	if probes.get_parent() == null:
 		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
-		add_child(probes); add_child(lamps)
+		add_child(probes); add_child(lamps); add_child(neon)
 	var o := Vector3(origin[0], origin[1], origin[2])
 	if _origin != Vector3.INF and o != _origin:
 		probes.shift(_origin - o); lamps.shift(_origin - o)
@@ -173,7 +175,7 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 		_seen = now
 		for k in _posts.keys(): if not now.has(k): _posts.erase(k)
 	var cam := get_viewport().get_camera_3d()
-	if cam: lamps.update(cam, lamp_level, self)
+	if cam: lamps.update(cam, lamp_level, self); neon.update(car, lamp_level, self)
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:
