@@ -46,7 +46,7 @@ def main(keys):
         n = 0
         for p in sorted(pages.values(), key=lambda p: p["index"]):
             ii = p["imageinfo"][0]; m = ii["extmetadata"]; lic = m.get("LicenseShortName", {}).get("value", "")
-            if not re.match(r"(CC0|CC BY|Public domain)", lic) or ii["width"] < 1200 or n >= 6: continue
+            if not re.match(r"(CC0|CC BY(?!-)|Public domain)", lic) or ii["width"] < 1200 or n >= 6: continue
             name = f"{k}_{n}.jpg"
             try: open(os.path.join(OUT, name), "wb").write(get(ii["thumburl"]))
             except Exception as e: print("skip", p["title"], e); continue

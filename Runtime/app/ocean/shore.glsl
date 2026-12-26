@@ -8,6 +8,7 @@ layout(set = 0, binding = 1, rgba32f) uniform restrict readonly image2D S1;    /
 layout(set = 0, binding = 2, rgba32f) uniform restrict writeonly image2D S2;
 layout(set = 0, binding = 3) uniform sampler2D bed;                            // metres, world rectangle pc.rect
 layout(set = 0, binding = 4) uniform sampler2D sea;                            // height and flow of the long waves
+layout(set = 0, binding = 5) uniform sampler2D open_map;                       // green: exposure to the open sea, a quarter of the bed's size
 layout(push_constant, std430) uniform PC { int stage; float dt, dx, level; vec2 corner; ivec2 shift; vec4 rect; float deep, t, pad0, pad1; } pc;
 const float G = 9.81, DRY = 1e-3;
 int M; ivec2 cl(ivec2 p) { return clamp(p, ivec2(0), ivec2(M - 1)); }
@@ -34,7 +35,7 @@ vec3 face(vec4 A, vec4 B, vec4 C, vec4 D, int s) {
 }
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy); M = imageSize(S2).x; if (any(greaterThanEqual(p, ivec2(M)))) return;
-	float z = zb(p); vec3 sea_now = inc(world(p)); if (pc.pad0 > .5) sea_now *= textureLod(bed, (world(p) - pc.rect.xy) / pc.rect.zw, 0.0).g;
+	float z = zb(p); vec3 sea_now = inc(world(p)); if (pc.pad0 > .5) sea_now *= textureLod(open_map, (world(p) - pc.rect.xy) / pc.rect.zw, 0.0).g;
 	if (pc.stage == 0) {                                                       // start, or the window has moved by pc.shift cells
 		ivec2 q = p + pc.shift; vec4 s = vec4(0); if (pc.shift.x < 9999 && all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, ivec2(M)))) s = imageLoad(S1, q); else { float k = smoothstep(1.0, pc.deep, -z); s = vec4(max(-z + sea_now.x * k, 0.0), sea_now.yz * k, 0); }
 		imageStore(S2, p, s); return;

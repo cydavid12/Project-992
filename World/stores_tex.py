@@ -287,7 +287,7 @@ def pack():
                     d.line((x0, y, x1 - rng.randint(0, 12), y), fill=(110, 108, 104), width=3)
         else:
             im = blob(rng, Z, Z, [tuple(rng.randint(10, 230) for _ in range(3)) for _ in range(3)], 5, .02)
-            text(im, (16, 16, Z - 16, 70), ["NIGHT SHIFT", "BLUE HOUR", "SIX WEST", "TIDES", "LOW SUN", "LONG WAVE", "SALT", "PLAZA"][i - 8], "tall", (250, 246, 230))
+            text(im, (16, 16, Z - 16, 70), ["NIGHT SHIFT", "BLUE HOUR", "SIX WEST", "SPRING TIDE", "LOW SUN", "LONG WAVE", "SALT", "PLAZA"][i - 8], "tall", (250, 246, 230))
         at(13, i, im)
     cards = ["128円", "298円", "¥980", "2 FOR $5", "$1.99", "$3.50", "$12.99", "€ 4,50", "€ 12,00", "€ 2,00", "CHF 4.80", "kr 39,90", "kr 129,-", "AED 45", "1/2 PRICE", "特価"]
     for i, s in enumerate(cards):
