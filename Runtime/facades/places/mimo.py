@@ -5,7 +5,7 @@ import math
 import numpy as np
 from fx.mesh import lin, mixc
 from fx.parts import Front, coping, roof, railing, rnd, dark, CHROME
-from fx import street as st
+from fx import street as st, neon as nn
 
 SHOPS = ["SUNDRIES", "BEACH MARKET", "OPTICA", "SWIMWEAR", "CIGARS", "GELATO", "PHARMACY", "BIKES", "SURF SHOP", "LIQUOR", "SOUVENIRS", "TAQUERIA", "LAUNDRY", "BARBER", "BAKERY", "SHOES"]
 SHOPCOL = ["#1f3f7a", "#a52a2a", "#1f6b4a", "#222222", "#c98a1a", "#5a2d6e", "#0f7f8f", "#b84a1a"]
@@ -37,7 +37,7 @@ def _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r):
 def mimo_slab(S, P):
     m, plan, W = S.m, S.plan, S.W; r = rnd(S.key, "mimo"); flat = S.flat
     n = P["storeys"]; g = P.get("ground", 4.4); fh = P.get("floor", 2.95); top = g + fh * (n - 1); par = top + 0.6
-    body, trim, acc, acc2 = (lin(P[k]) for k in ("body", "trim", "accent", "accent2")); neon = lin(P["neon"]); sid = 0.03 + 0.9 * rnd(S.key, "sign").random(); face = P.get("face", "ribbon")
+    body, trim, acc, acc2 = (lin(P[k]) for k in ("body", "trim", "accent", "accent2")); T = P.get("lights") or nn.lights(rnd(S.key, "lights")); neon = lin(T["sign"]); gas = T["storeys"] and lin(T["storeys"]); gas2 = T["crown"] and lin(T["crown"]); sid = 0.03 + 0.9 * rnd(S.key, "sign").random(); face = P.get("face", "ribbon")
     F = Front(m, plan, S.key, trim=trim, frame=ALU); pw = min(P.get("pylon", 3.4), W * 0.22); left = P.get("pylon_left", r.random() < 0.5)
     px0, px1 = (0.0, pw) if left else (W - pw, W); bx0, bx1 = (pw + 0.15, W - 0.4) if left else (0.4, W - pw - 0.15)
     nb = max(2, round((bx1 - bx0) / P.get("bay", 3.6))); bw = (bx1 - bx0) / nb
@@ -52,12 +52,15 @@ def mimo_slab(S, P):
             for j in range(nb):
                 c = bx0 + (j + 0.5) * bw; pc = acc if (i + j) % 2 else acc2
                 m.lod = (0, 2); m.slab(plan, "metal", c - bw / 2 + 0.06, c + bw / 2 - 0.06, h + 0.1, h + 0.92, 1.32, 1.36, pc, "fk")
+            if gas: st.tube(m, [plan.P(bx0, h - 0.08, 1.43), plan.P(bx1, h - 0.08, 1.43)], gas, sid + 0.04 + 0.001 * i, edge=True)
             railing(m, plan, bx0, bx1, h + 0.05, 1.34, ALU, 1.0, 1); m.lod = (0, 2)
             for j in range(0, nb + 1, 2): x = bx0 + j * bw; m.slab(plan, "stucco", x - 0.05, x + 0.05, h, h + fh - 0.16, 0.0, 1.4, trim, "fe")
         elif face == "grid":        # egg-crate of fins and ledges, half a metre deep
             F.eyebrow(bx0, bx1, h + 2.45, 0.55, 0.12, ends="e")
             for j in range(nb + 1): x = bx0 + j * bw; m.lod = (0, 3); m.slab(plan, "stucco", x - 0.06, x + 0.06, h, h + fh, 0.0, 0.55, trim, "fe")
         else: F.eyebrow(bx0, bx1, h + 2.42, 0.6, 0.1, ends="e")
+        if gas and face != "balcony": st.tube(m, [plan.P(bx0, h + 2.48, 0.64), plan.P(bx1, h + 2.48, 0.64)], gas, sid + 0.04 + 0.001 * i, edge=True)
+    if gas: S.edges = [*gas[:3], n - 1, *((g - 0.08, fh, 1.43) if face == "balcony" else (g + 2.48, fh, 0.64)), 0.0]
     side = None
     if P.get("side_front"):      # corner building: the wall on the side street is a front as well (ribbon windows under ledges, glass shops below)
         ea_, eb_ = plan.edges[1]; sa, sb_ = ea_ + 0.7, eb_ - 0.7; ns = max(2, round((sb_ - sa) / P.get("bay", 3.6))); sw_ = (sb_ - sa) / ns; side = (sa, sb_)
@@ -73,6 +76,9 @@ def mimo_slab(S, P):
     m.slab(plan, "stucco", px0, px1, g, ptop, 0.0, 0.25, acc, "fte", drip=ptop); F.drips.append((px0, px1, ptop))
     nm = P["name"]; lh = min(0.8, (top - g - 2.0) / len(nm)); m.lod = (0, 2)
     st.lettering(m, S.signs, nm, plan.P((px0 + px1) / 2, (top + g) / 2 + 0.5, 0.27), plan.V(W / 2, (1, 0, 0)), np.array([0, 1.0, 0]), lh * len(nm) * 1.02 + 0.3, neon, vertical=True, font=P.get("font", "BebasNeue-Regular"), px=48, seed=sid + 0.02)
+    if gas2:      # the pylon drawn in light, and the edge of the roof
+        st.tube(m, [plan.P(px0 + 0.08, g + 0.3, 0.29), plan.P(px0 + 0.08, ptop - 0.1, 0.29), plan.P(px1 - 0.08, ptop - 0.1, 0.29), plan.P(px1 - 0.08, g + 0.3, 0.29)], gas2, sid + 0.05)
+        if T["ribs"]: st.tube(m, [plan.P(bx0, par + 0.02, 0.1), plan.P(bx1, par + 0.02, 0.1)], gas2, sid + 0.06)
     m.lod = (0, 1)
     for q in range(3): F.rib(px0 + (px1 - px0) * (q + 1) / 4, par + 0.3, ptop - 0.2, 0.1, 0.3, trim)
     # ground floor: glass shops, sign band, the hotel door under an angular canopy on thin legs
@@ -120,7 +126,7 @@ def mimo_slab(S, P):
         if abs(x - cx) < 4.5: x = cx + 5.0 * (1 if x > cx else -1)
         if 0.8 < x < W - 0.8: S.obj("palm_coconut_tall" if r.random() < 0.5 else "palm_date", flat.P(x, 0.0, kerb - 0.7), r.uniform(0, 6.28), r.uniform(0.6, 0.95))
     for sg in (-1, 1): st.planter(m, flat.P(cx + sg * 2.0 - 0.2, 0.0, 0.5), 1.2, 0.45, 0.55, lin("#d9d4c6"), 0.6, flat.yaw(cx), (S.key, sg))
-    fl = lin(P.get("flood", "#fff0d8")); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 0.35)]; S.flood_geo = [g + 0.2, bw, 5.0, 0.0]; S.cover = [ch, co, cx - 3.2, cx + 3.6]
+    fl = lin(T["flood"] if T["mode"] in ("both", "wash") else "#fff0d8"); S.flood = [fl[0], fl[1], fl[2], max(T["power"] * 0.8, 0.12)]; S.flood_geo = [g + 0.2, bw, 5.0, 0.0]; S.cover = [ch, co, cx - 3.2, cx + 3.6]
     S.panels = [[0.6, W - 0.6, 0.4, g - 1.0, 0.0, *[v * 4.0 for v in lin("#ffdcae")[:3]]]]      # nits: the glass ground floor as the pavement sees it
 
 

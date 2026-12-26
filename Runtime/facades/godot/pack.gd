@@ -32,13 +32,19 @@ func _lit(mi: MeshInstance3D, info: Dictionary) -> void:
 	for i in 7: if q.size() >= 28: mi.set_instance_shader_parameter("sign_%d" % i, Vector4(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]))
 	for i in 2: if e.size() >= 8: mi.set_instance_shader_parameter("edge_%d" % i, Vector4(e[i * 4], e[i * 4 + 1], e[i * 4 + 2], e[i * 4 + 3]))
 
+## A shader with its includes written into it: the packed city lies outside res://.
+func _text(f: String) -> String:
+	var t := FileAccess.get_file_as_string(here.path_join(f))
+	for i: String in ["neon_on", "sign_light"]: t = t.replace("#include \"%s.gdshaderinc\"" % i, FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshaderinc" % i)))
+	return t.replace("#include \"neon_light.gdshaderinc\"", FileAccess.get_file_as_string(here.path_join("neon/neon_light.gdshaderinc")))
+
 func _keep(r: Resource, n: String) -> void:
 	var p := out.path_join("facades/%s.res" % n); ResourceSaver.save(r, p, ResourceSaver.FLAG_COMPRESS); r.take_over_path(p)
 
 func _materials() -> void:
 	var sh := {}
 	for n in ["stucco", "window", "solid", "terrazzo", "cloth", "leaf", "neon", "tube", "glow", "lamp", "shade", "bulb", "tower_face", "tower_rail", "tower_solid", "coast", "vitrine", "rail"]:
-		var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % n)).replace("#include \"neon_on.gdshaderinc\"", FileAccess.get_file_as_string(here.path_join("shaders/neon_on.gdshaderinc"))); _keep(s, "s_" + n); sh[n] = s
+		var s := Shader.new(); s.code = _text("shaders/%s.gdshader" % n); _keep(s, "s_" + n); sh[n] = s
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
 	var im := Image.load_from_file(src.path_join("signs.png")); im.convert(Image.FORMAT_RG8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")

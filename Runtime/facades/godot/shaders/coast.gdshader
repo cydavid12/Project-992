@@ -8,6 +8,7 @@ uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_en
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);                      // colour of the light washing the front at night, alpha = strength
 instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);   // height of the first floor, spacing of the lamps, reach, seed of the house
+#include "sign_light.gdshaderinc"
 varying vec3 lp; varying vec3 ln;
 void vertex() { lp = VERTEX; ln = NORMAL; }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -49,4 +50,5 @@ void fragment() {
 	e += mix(flood.rgb, vec3(dot(flood.rgb, vec3(0.33)) + 0.2), 0.3) * flood.a * pool * clamp(face, 0.0, 1.0);
 	e += vec3(1.0, 0.76, 0.5) * 0.10 * smoothstep(0.2, -1.2, dh) * clamp(face, 0.0, 1.0);
 	EMISSION = c * e * p992_night * 10.0;
+	if (p992_night > 0.15) EMISSION += c * sign_light(lp, normalize(ln)) * smoothstep(0.15, 0.65, p992_night);
 }

@@ -7,7 +7,7 @@ import numpy as np
 from .mesh import Plan, lin, mixc
 from .parts import Front, coping, roof, rnd, dark
 from .parts import wall as sheet
-from .neon import lettering, TUBE, ACRYLIC
+from .neon import lettering, tube, TUBE, ACRYLIC
 from . import street as st
 
 MAT = "coast"; ALU = lin("#b9bdbf"); BRONZE = lin("#3b322b"); WHITE = lin("#eeece5"); LOW = -0.6      # walls go this deep, the pavement falls along a front
@@ -375,6 +375,8 @@ def pylon(H, e, s0, s1, top, name, neon):
     """Blank coloured slab that rises over the roof with the name down it."""
     m, p, P = H.m, H.plan, H.P; m.lod = (0, 3); m.slab(p, MAT, s0, s1, LOW, top, -0.4, 0.45, H.acc, "fte", drip=top); m.slab(p, MAT, s0, s1, H.par, top, -0.4, 0.45, H.acc, "k"); m.slab(p, MAT, s0 - 0.05, s1 + 0.05, top, top + 0.08, -0.45, 0.5, H.trim, "ftbek")
     n = len(name); cap = min(0.62, (top - H.first - 1.6) / n / 1.42); H.letters(name, (s0 + s1) / 2, (top + H.first) / 2 + 0.3, 0.47, cap, neon, P.get("font", "JosefinSans"), vertical=True, weight=P.get("weight"), glow=True)
+    T = P.get("lights")
+    if T and T["crown"]: m.lod = (0, 2); tube(m, [p.P(s0 + 0.08, H.first + 0.4, 0.49), p.P(s0 + 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, H.first + 0.4, 0.49)], lin(T["crown"]), 0.03 + 0.9 * (H.S.origin[0] * 0.137 % 1.0))
 
 
 def coast(S, P):
@@ -392,6 +394,11 @@ def coast(S, P):
     if P.get("roof_sign") and lead.L > 14:
         q = len(m.parts); cap = P.get("roof_cap", 1.1); W, hh = H.letters(P["name"], (lead.a + lead.b) / 2, par + 0.75 + cap / 2, -0.8, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=lead.L * 0.6, back=False); H.keep(q, 2); m.lod = (0, 1); c = (lead.a + lead.b) / 2
         for i in range(6): x = c + W * (i / 5 - 0.5) * 0.9; m.tube("metal", [plan.P(x, par, -0.85), plan.P(x, par + 0.8 + cap, -0.85)], 0.03, lin("#6a6a68"), 4); m.tube("metal", [plan.P(x, par, -2.0), plan.P(x, par + 0.6 + cap, -0.86)], 0.025, lin("#6a6a68"), 4)
+    T = P.get("lights"); sid = 0.04 + 0.9 * (S.origin[0] * 0.137 % 1.0)
+    if T and T["storeys"] and lead.L > 8:      # the edge of the roof and of the first floor in light: thin, on hotels only
+        q = len(m.parts); m.lod = (0, 2)
+        for k, (h, gas) in enumerate(((par - 0.06, T["storeys"]), (first - 0.05, T["crown"]))[:2 if T["ribs"] else 1]): tube(m, [plan.P(s, h, 0.14) for s in plan.breaks(lead.a + 0.15, lead.b - 0.15)], lin(gas), sid + 0.002 * k, light=k == 0)
+        H.keep(q, 2)
     for u in P.get("upper", []):      # volumes the laser saw standing on this roof
         up, us = outline(S.local(u["footprint"]), u.get("seen") or [600] * (len(u["footprint"]))); h0 = u["base"] - S.base; hi = u["top"] - S.base; k = max(1, round((hi - h0 - 0.5) / 3.0)) if hi - h0 > 2.6 else 0
         H.volume(up, us, h0, k, (hi - h0 - 0.5) / k if k else 3.0, hi, None, h0 + (0.0 if k else hi - h0 - 0.3))
@@ -406,6 +413,7 @@ def coast(S, P):
         if i in H.kept: hi = H.kept[i]
         elif lo >= 1 or hi == 0: pass
         elif p[0] == "rail" and abs(p[6][0][3] - 0.8) < 0.05: hi = 2      # pierced blocks: two triangles each
+        elif p[0] == "tube": hi = 2
         elif p[0] == "neon" or p[0] == "leaf" and hi >= 2: hi = 1
         elif p[0] == "metal" and hi == 2 and len(p[7]) == 12 and P.get("plant", True) and p[2][:, 1].min() > H.par: hi = 1      # machines on the roof
         else: hi = 0.5

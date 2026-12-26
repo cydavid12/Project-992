@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Hand-finished fronts -> cache/facades/<slug>/<id>_lod<n>.glb + <id>.json + signs.png, and Runtime/facades/replace_<slug>.json (ids worldgen leaves out).
-  python3 Runtime/facades/build.py miami [id-prefix ...]  (--list: only the list of replaced houses, in seconds)       then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
+  python3 Runtime/facades/build.py miami [id-prefix ...]  (--list: only the list of replaced houses, in seconds; --few: only the houses named, for a test bench)       then: godot --headless --path Runtime/app --script Runtime/facades/godot/pack.gd -- miami
 Needs worldgen's cache/worldgen/<slug>/buildings.json and network.json (Runtime/worldgen/build.sh)."""
 import importlib, json, math, os, sys
 import numpy as np
@@ -55,7 +55,7 @@ def dump(out, s, spec):
 
 
 def main():
-    slug = sys.argv[1]; listing = "--list" in sys.argv; only = [a for a in sys.argv[2:] if a != "--list"]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
+    slug = sys.argv[1]; listing = "--list" in sys.argv; few = "--few" in sys.argv; only = [a for a in sys.argv[2:] if not a.startswith("--")]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
@@ -75,7 +75,7 @@ def main():
             if "site" not in spec: paint[bid] = [spec.get("body", "#f5f3ec"), spec.get("trim", "#f7f5ee"), spec.get("accent", "#b9c7cc")]
         if listing: continue
         if only and not any(pre.startswith(o) for o in only):
-            if os.path.exists(os.path.join(out, bid + ".json")): continue
+            if few or os.path.exists(os.path.join(out, bid + ".json")): continue
         s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = dump(out, s, spec)
         print("%s %-10s %.1f x %.1f m, gap %.1f, triangles %s, %d scanned objects" % (bid[:8], spec.get("name", ""), s.W, s.H, s.gap, tr[:4], len(s.objects)))
     if not listing: sh = signs.save(os.path.join(out, "signs.png")); print("%d fronts; sign sheet %d x %d px (limit %d), %d pieces" % (len(specs), signs.W, sh, signs.VH, len(signs.pieces)))

@@ -1,7 +1,7 @@
 """Ocean Drive, South Beach: the front buildings that fill the picture between about 6th and 9th Street (the block from 7th to 8th complete).
 Sizes, heights and positions come from the map; storeys, massing and colour from the reference photographs (cache/refs/miami, for looking only).
 All names and signs are invented."""
-from fx import neon as nn
+from fx.neon import lights
 from .deco import deco_hotel
 from .mimo import mimo_slab, shop_row
 from .downtown import auto as _downtown, rows_load, rows_save
@@ -98,7 +98,7 @@ def _ocean(B, street, taken, random, zlib, np):
     for cy, gap, y0, y1, b in sorted(C, key=lambda c: -c[0]):      # driving order: north to south
         hgt, floors, absorbed = mass(b, parts.get(b["id"], []), lambda f: odx(float(np.mean(f[:, 1]))) - f[:, 0], np)
         own = next((k for k in BUILDINGS if b["id"].startswith(k)), None)      # light plans run down the street through the hand-made fronts too: no two neighbours alike
-        if own and BUILDINGS[own]["make"] is deco_hotel: lit.append(nn.lights(random.Random(zlib.crc32((own + "light").encode())), lit)); BUILDINGS[own]["lights"] = lit[-1]
+        if own and BUILDINGS[own]["make"] is deco_hotel: lit.append(lights(random.Random(zlib.crc32((own + "light").encode())), lit)); BUILDINGS[own]["lights"] = lit[-1]
         if any(b["id"].startswith(t) for t in taken) or floors > 7 or hgt > 25 or b["style"] == "canopy" or y1 - y0 < 11 or hgt < 5.5 or not names: continue
         if any(o[4] is not b and o[1] < gap - 6 and min(y1, o[3]) - max(y0, o[2]) > 0.5 * (y1 - y0) for o in C): continue      # stands behind another front
         r = random.Random(zlib.crc32(b["id"].encode())); n = max(2, min(floors, int((hgt - 0.9 - 3.8) / 2.75) + 1)); W = y1 - y0
@@ -121,7 +121,7 @@ def _ocean(B, street, taken, random, zlib, np):
         if centre == "crown": s["crown"] = r.choice([1.6, 2.2])
         o = OVER.get(b["id"][:8])
         if o: s.update(o); [s.pop(k, None) for k in ("balcony", "neon_lines") if "body" in o]
-        lit.append(nn.lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); s["lights"] = lit[-1]
+        lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); s["lights"] = lit[-1]
         out[b["id"]] = s
     return out
 
@@ -134,7 +134,7 @@ MPAL = [("#f4f2ea", "#2f9fb0", "#f0e2c0"), ("#f6efe0", "#e0703c", "#cfe4e8"), ("
 
 
 def _collins(B, street, taken, random, zlib, np):
-    out = {}; names = list(MIMO); dnames = [n for n in NAMES][::-1]
+    out = {}; lit = []; names = list(MIMO); dnames = [n for n in NAMES][::-1]
     for b in B.values():
         if "#" in b["id"]: continue
         fp = np.array(b["footprint"]); c = fp.mean(0)
@@ -149,5 +149,6 @@ def _collins(B, street, taken, random, zlib, np):
             out[b["id"]] = dict(make=mimo_slab, street="Collins Avenue", name=names.pop(r.randrange(len(names))), storeys=min(n, max(3, int((hgt - 5.0) / 2.95) + 1)), body=body, trim="#f7f5ee", accent=acc, accent2=acc2,
                                 neon=r.choice(["#ff5aa8", "#4fd0ff", "#ffd24a", "#7dffb0", "#ff7a3c"]), face=r.choice(["ribbon", "balcony", "balcony", "grid"]), roof_sign=r.random() < 0.6,
                                 font=r.choice(["BebasNeue-Regular", "Oswald", "Limelight-Regular"]), script=r.choice(["Yellowtail-Regular", "Pacifico-Regular", "Lobster-Regular"]))
+            lit.append(lights(random.Random(zlib.crc32((b["id"] + "light").encode())), lit)); out[b["id"]]["lights"] = lit[-1]
         elif n <= 2: out[b["id"]] = dict(make=shop_row, street="Collins Avenue", name="", storeys=n, body=r.choice(["#efe9dc", "#f4f2ea", "#e6dccb", "#f3e6d0", "#dfe7ea"]), trim="#f7f5ee")
     return out
