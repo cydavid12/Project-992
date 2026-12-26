@@ -8,6 +8,7 @@ const UNDER := 70.                # metres to which the ground below a crown is 
 const NEAR_SHADE := 26.           # closer than this a plant casts its shadow with level 2, farther out with the shadow mesh
 var tiles := {}                   # key -> {corner, cells: 32 m cell -> {species|variant: 7 numbers per plant}, far: impostors}
 var sets := {}                    # species|variant|level or part -> MultiMeshInstance3D
+const SUN_ONLY := 1 << 10          # core/shadow_plan.gd: lamps leave this layer out of their shadows
 const PROBE := 1 << 17; const EYE := 1 << 18          # rt/light: layers for probes only and for cameras only
 var _split := false               # the camera leaves out the probe layer, so probes can get light meshes of their own
 var _pos := Vector3.INF; var _dir := Vector3.ZERO
@@ -105,6 +106,7 @@ func _show(k: String, rows: Array) -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if _split and f[2] == "n": g.layers = PROBE; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON          # near plants on all sides for the light probes too, with level 2 instead of level 0
 		if _split and f[2].begins_with("0"): g.layers = EYE
+		if f[2] in ["a", "c"]: g.layers = SUN_ONLY      # behind the camera or more than 42 m ahead: no lamp whose shadow is drawn stands there, yet each lamp drew them again
 		add_child(g); sets[k] = g
 	var b := PackedFloat32Array(); var lo := Vector3.INF; var hi := -Vector3.INF
 	for r: PackedFloat32Array in rows: b.append_array(r); var q := Vector3(r[3], r[7], r[11]); lo = lo.min(q); hi = hi.max(q)
