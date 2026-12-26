@@ -149,11 +149,12 @@ class House:
         if self.level(c) == 2 or not len(zs): return
         zs = np.asarray(zs, float); K.m.lod = NEAR; f = "ftb" if wrap else "ftbe"; col = kind(white, PAINT); K.block(c, a, b, zs - th, zs, back, D, col, f, wrap, soffit=kind(dark(white, 0.92), SOFFIT), step=step)
         c0, c1 = c.cuts(a, b, step and 3 * step); mean = float(np.mean(D(np.array([a, (a + b) / 2, b]), zs[:1].repeat(3)))) if callable(D) else D
-        if mean > 1.0 and len(c0) * len(zs) < 420: K.m.lod = (1, 1); K.block(c, a, b, zs - th, zs, back, D, col, "fb", wrap, soffit=kind(dark(white, 0.6), SOFFIT), step=step and 3 * step)      # from 170 m: rails and dividers are painted on the wall behind
-        K.m.lod = NEAR
+        if mean > 1.0 and len(c0) * len(zs) < 420: K.m.lod = (1, 1); K.block(c, a, b, zs - th, zs, back, D, col, "fb", wrap, soffit=kind(dark(white, 0.85), SOFFIT), step=step and 3 * step)      # from 170 m: one slab and its rail; dividers and frames are painted
+        far = K.m.lod if K.m.lod == (1, 1) else None; K.m.lod = NEAR
         if not rail: return
         rc = (list(tint[:3]) + [1.0]) if rail == 1 else list(tint[:3]) + [0.67 if rail == 2 else 0.33]; dr = (lambda s, z: D(s, z) - 0.06) if callable(D) else D - 0.06; h = 1.08; mean = float(np.mean(D(np.array([a, (a + b) / 2, b]), zs[:1].repeat(3)))) if callable(D) else D
-        W = lambda p, t: np.stack([np.stack([np.full_like(p, mean), np.full_like(p, self.fh)], -1)] * 4, 2); K.sheet(c, "tower_rail", a, b, zs, zs + h, dr, rc, v=lambda z: np.where(np.isin(np.round(z, 3), np.round(zs, 3)), 0.0, h), U2=W, wrap=wrap, step=step)
+        W = lambda p, t: np.stack([np.stack([np.full_like(p, mean), np.full_like(p, self.fh)], -1)] * 4, 2); rv = lambda z: np.where(np.isin(np.round(z, 3), np.round(zs, 3)), 0.0, h); K.sheet(c, "tower_rail", a, b, zs, zs + h, dr, rc, v=rv, U2=W, wrap=wrap, step=step)
+        if far: K.m.lod = far; K.sheet(c, "tower_rail", a, b, zs, zs + h, dr, rc, v=rv, U2=W, wrap=wrap, step=step and 3 * step); K.m.lod = NEAR
         if not wrap:
             for s, sg in ((a + 0.05, -1), (b - 0.05, 1)): ds = dr(np.full(len(zs), s), zs) if callable(D) else dr; K.cheek(c, "tower_rail", s, zs, zs + h, back, ds, rc, sg, U2=np.broadcast_to(np.array([b - a, self.fh]), (len(zs), 4, 2)))
 

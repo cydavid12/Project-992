@@ -106,8 +106,8 @@ void fragment() {
 	float G = glass * (1.0 - fr), M = glass * fr, W = 1.0 - open;
 	vec3 A = wall * W + side * reveal + r4.rgb * M + dif * G; vec3 Em = glowc * G; vec3 Fs = F * G; float rr = mix(mix(0.86, 0.45, joint * 0.0 + r5.z), 0.42, M); rr = mix(rr, rough, clamp(G / max(1.0 - reveal, 0.05), 0.0, 1.0));
 	if (far && r5.y > 0.0) {      // far level: balcony slabs, rails and the shade behind them as shares of the storey
-		float slab = part(f.y, 1.0 - r5.x / bay.y, 1.0, fw.y), rail = part(f.y, 0.0, 1.05 / bay.y, fw.y); vec3 rc = r5.y < 1.5 ? r3.rgb * 0.5 + 0.05 : COLOR.rgb * 0.9; float k = r5.y < 1.5 ? 0.45 : r5.y < 2.5 ? 1.0 : 0.3;
-		A *= vis; Fs *= vis; A = mix(A, rc, rail * k); Fs *= 1.0 - rail * k * 0.4; A = mix(A, COLOR.rgb * 0.95, slab); Fs *= 1.0 - slab; Em *= (1.0 - slab) * (1.0 - rail * k * 0.5); rr = mix(rr, 0.8, slab);
+		float slab = part(f.y, 1.0 - r5.x / bay.y, 1.0, fw.y), rail = part(f.y, 0.0, 1.05 / bay.y, fw.y); vec3 rc = r5.y < 1.5 ? mix(r3.rgb * 0.5 + 0.05, vec3(0.34, 0.38, 0.38), 0.5) : COLOR.rgb * 0.9; float k = r5.y < 1.5 ? 0.35 : r5.y < 2.5 ? 1.0 : 0.3;
+		A *= mix(1.0, vis, 0.6); Fs *= vis; A = mix(A, rc, rail * k); Fs *= 1.0 - rail * k * 0.4; A = mix(A, mix(COLOR.rgb, vec3(0.80, 0.79, 0.75), 0.6), slab); Fs *= 1.0 - slab; Em *= (1.0 - slab) * (1.0 - rail * k * 0.5); rr = mix(rr, 0.8, slab);
 	}
 	if (far && led > 0.05) {      // far level: a ledge over the windows, a light edge and its shade on the glass and the wall below
 		float y0 = (tall ? 0.0 : r1.w) + 0.05 / bay.y, y1 = y0 + 0.13 / bay.y; float edge = part(f.y, y0, y1, fw.y), sh = part(f.y, y0 - led * 0.95 / bay.y, y0, fw.y) * smoothstep(0.0, 0.3, led) * 0.5;

@@ -446,7 +446,7 @@ def far(H, S, P):
             if not v["ground"]: continue
             base = P.get("base", "flats"); g0 = first; q = None; bw = 4.0      # the ground floor: shop glass, hall, windows or louvres
             if e.seen and L > 4 and g0 > 2.8:
-                if base == "shops" and (e.street or e.share > 900): bw = L / max(1, round(L / 7.0)); q = dict(use=2, rec=0.16, a=0.02, b=0.98, lo=0.42, hi=min(3.0, g0 - 1.1), n=max(2, round(bw / 1.55)), F=[0.05, 0.06, 0.06], frame=ALU, second=dark(H.body, 0.8), mode=0.0)
+                if base == "shops" and (e.street or e.share > 900): bw = L / max(1, round(L / 7.0)); q = dict(use=2, rec=0.16, a=0.02, b=0.98, lo=0.14, hi=min(3.0, g0 - 1.1), n=max(2, round(bw / 1.55)), F=[0.05, 0.06, 0.06], frame=ALU, second=dark(H.body, 0.8), mode=0.0)
                 elif base == "lobby" and e.street: bw = L / max(1, round(L / 6.0)); q = dict(use=2, rec=0.3, a=0.03, b=0.97, lo=0.2, hi=min(g0 - 0.55, 4.2), n=max(2, round(bw / 1.5)), F=[0.05, 0.06, 0.06], frame=ALU)
                 elif base == "garage": bw = L; q = dict(use=4, rec=0.1, a=0.03, b=0.97, lo=0.9, hi=g0 - 0.8, frame=dark(H.trim, 0.72))
                 elif base == "flats": bw = L / max(1, round(L / 4.4)); q = dict(rec=0.14, a=0.28, b=0.72, lo=0.95, hi=min(2.3, g0 - 0.4), n=2, F=F, frame=fr)

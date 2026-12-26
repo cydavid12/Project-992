@@ -12,12 +12,12 @@ READY da8d5e8 (origin/main merged). Needs a city build: `Runtime/facades/replace
 Triangles of all houses of a kit, levels 0 to 3 (0 to 170, 620, 1500 m, beyond); boxes = the same houses as the city's plain ones:
 | | new | boxes |
 |---|---|---|
-| Mid-Beach, 393 volumes | 776,000 / 66,000 / 46,000 / 38,000, small parts to 85 m 550,000 | 931,000 / 171,000 / 87,000 / 47,000 |
-| Downtown and Brickell, 466 houses | 900,000 / 205,000 / 73,000 / 61,000 (before 901,000 / 901,000 / 155,000 / 60,000) | 2,147,000 / 430,000 / 272,000 / 66,000 |
+| Mid-Beach, 393 volumes | 776,000 / 71,000 / 46,000 / 38,000, small parts to 85 m 550,000 | 931,000 / 171,000 / 87,000 / 47,000 |
+| Downtown and Brickell, 466 houses | 900,000 / 233,000 / 73,000 / 61,000 (before 901,000 / 901,000 / 155,000 / 60,000) | 2,147,000 / 430,000 / 272,000 / 66,000 |
 | Hotels of Ocean Drive and lower Collins | 711,000 / 160,000 / 700 / 700, small parts 700,000 (before 711,000 / 659,000 / 280,000 / 124,000) | 281,000 / 16,000 / 9,000 / 9,000 |
-| all three | 2,387,000 / 432,000 / 120,000 / 99,000 | 3,359,000 / 617,000 / 368,000 / 122,000 |
+| all three | 2,387,000 / 464,000 / 120,000 / 99,000 | 3,359,000 / 617,000 / 368,000 / 122,000 |
 - In view (62 degrees wide, house kits only, levels by the tile's distance): km 28.2 160,000 (boxes 196,000), km 11.8 138,000 (boxes 460,000).
-- From 170 m reveals, ledges, rails, dividers and shop windows are worked out by `tower_face` on one flat sheet a side; geometry stays for the outline, set-backs, balconies deeper than 1 m (one slab), canopies, crowns, sign towers and roof machines; from 1500 m the bare volume.
+- From 170 m reveals, ledges, rails, dividers and shop windows are worked out by `tower_face` on one flat sheet a side; geometry stays for the outline, set-backs, balconies deeper than 1 m (one slab with its rail), canopies, crowns, sign towers and roof machines; from 1500 m the bare volume.
 - Draw calls: rows behind and all of downtown are one mesh a tile and material (587 houses in 135 pieces). Beside the drive one mesh a house. Bench view km 28.2 before this step: 807 draws.
 - Texture reads: wall `coast` 2 far, 5 near (stucco 12); shop glass 1; painted walls 1 to 2 and the row in the vertex step. The far ledge adds two short sums, no read.
 ## Tests
