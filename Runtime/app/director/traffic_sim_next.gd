@@ -1238,15 +1238,18 @@ func _related(i: int, j: int) -> bool:
 
 
 func _side_by_side() -> void:
-	var all := tick % 3 == 0
 	var who := PackedInt32Array()
 	var at := PackedVector2Array()
 	var turns := PackedByteArray()
 	for i in CAP:
 		if on[i] == 0:
 			continue
-		if all or far[i] == 0:
-			side.erase(i)
+		if side.has(i):                                          # what holds between two far ones is looked at every third step and stays until then
+			var stay: Array = side[i].filter(func(w): return far[i] == 1 and far[w[2]] == 1 and tick - w[3] < 3)
+			if stay.is_empty():
+				side.erase(i)
+			else:
+				side[i] = stay
 		if park[i] > 0.0 or leave[i] > 0.0:
 			continue
 		var t := 1 if ln[i] >= 7.5 and lane_of(i) < g.nl and g.edge_lanes[g.lane_edge[lane_of(i)]] > 1 else 0      # long ones also in a bend between two lanes of one road
@@ -1273,7 +1276,7 @@ func _side_by_side() -> void:
 			if t == 0 or absf(at[x].x - at[y].x) > r or absf(at[x].y - at[y].y) > r:
 				continue
 			var j := who[y]
-			if (not all and far[i] == 1 and far[j] == 1):
+			if far[i] == 1 and far[j] == 1 and (tick + i + j) % 3 != 0:      # a third of the far pairs each step, not all of them in one
 				continue
 			if t == 2 and absi(lane_of(i) - lane_of(j)) < 6 and lane_of(i) < g.nl and lane_of(j) < g.nl and g.lane_edge[lane_of(i)] == g.lane_edge[lane_of(j)]:
 				continue
@@ -1428,7 +1431,7 @@ func _who_first(i: int, j: int) -> void:
 			mm.free = 0.0
 			if not side.has(u):
 				side[u] = []
-			side[u].append([odo[u], 0.0, b])
+			side[u].append([odo[u], 0.0, b, tick])
 			return
 	if still[u] > 6.0 and still[b] > 3.0:                       # b does not come: the other way round, and if that does not help each looks after itself
 		if mm.swap or (gj if b == j else gi) < 0.0:
@@ -1467,7 +1470,7 @@ func _who_first(i: int, j: int) -> void:
 	var may := sqrt((4.0 if u == 0 else 5.0) * maxf(first - 1.4 - odo[u], 0.0) + (v[b] * v[b] * 0.8 if along > 0.9 else 0.0))
 	if v[u] > may:
 		most = minf(most, (may - v[u]) / 0.5)
-	side[u].append([first - 1.4, most, b])
+	side[u].append([first - 1.4, most, b, tick])
 
 
 func _release_from(i: int, m: int) -> void:
@@ -2146,10 +2149,13 @@ func _populate() -> void:
 		_near = g.edges_near(at.x, at.y, rim - 100.0)
 		_near_w.resize(_near.size())
 		var t := 0.0
+		var mine := {}                                        # the streets the Porsche is on or comes to next: cars belong there first, both ways
+		for m in range(ridx, mini(route.size(), ridx + 14)):
+			mine[g.edge_name[route[m]]] = true
 		for k in _near.size():
 			var e := _near[k]
 			var c := g.edge_class[e]
-			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25)
+			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25) * (1.0 if not g.urban else (3.0 if g.edge_name[e] >= 0 and mine.has(g.edge_name[e]) else 1.0) * remap(clampf(_off(e, at), 150.0, 450.0), 150.0, 450.0, 4.0, 1.0))      # in town rather near than far: round the corner, not a kilometre away
 			_near_w[k] = t
 	if _near.is_empty() or _near_w[_near.size() - 1] <= 0.0:
 		return
@@ -2188,6 +2194,11 @@ func _populate() -> void:
 		count += 1
 		if count >= target:
 			return
+
+
+func _off(e: int, at: Vector2) -> float:
+	var q := g.pos(g.edge_lane0[e], g.edge_len[e] * 0.5)
+	return at.distance_to(Vector2(q.x, q.z))
 
 
 func _draw_kind(e: int) -> String:

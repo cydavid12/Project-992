@@ -13,7 +13,7 @@ const Busy := preload("busy.gd")
 const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
 const Bascule := preload("bascule.gd")
-const DENSITY := {"miami": 62, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
+const DENSITY := {"miami": 92, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
 const HOURS := [0.42, 0.34, 0.3, 0.28, 0.32, 0.45, 0.68, 0.95, 1.0, 0.92, 0.88, 0.9, 0.95, 0.94, 0.94, 0.97, 1.0, 1.0, 0.97, 0.9, 0.82, 0.74, 0.64, 0.52]
 const EARLY := 200.0             # a tunnel reached this much before the hour already leads on
 
@@ -299,13 +299,14 @@ func tick() -> void:
 		_guide()
 	if sim.tick % 10 == 0:
 		weather.step(1.0, local)
-		_conditions()
 		_events()
 		if sim.still[0] > report.max_wait:
 			report.max_wait = sim.still[0]
 		if absf(sim.still[0] - 240.0) < 0.55:
 			report.stuck += 1
 			sim.needs_route = path.is_empty()                  # on a set drive it waits: there is no other way
+	elif sim.tick % 10 == 7:                                   # away from the steps that bring weather, events and new cars
+		_conditions()
 	if local - _saved_at > 60.0:
 		_saved_at = local
 		save()

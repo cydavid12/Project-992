@@ -1687,10 +1687,13 @@ func _populate() -> void:
 		_near = g.edges_near(at.x, at.y, rim - 100.0)
 		_near_w.resize(_near.size())
 		var t := 0.0
+		var mine := {}                                        # the streets the Porsche is on or comes to next: cars belong there first, both ways
+		for m in range(ridx, mini(route.size(), ridx + 14)):
+			mine[g.edge_name[route[m]]] = true
 		for k in _near.size():
 			var e := _near[k]
 			var c := g.edge_class[e]
-			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25)
+			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25) * (1.0 if not g.urban else (3.0 if g.edge_name[e] >= 0 and mine.has(g.edge_name[e]) else 1.0) * remap(clampf(_off(e, at), 150.0, 450.0), 150.0, 450.0, 4.0, 1.0))      # in town rather near than far: round the corner, not a kilometre away
 			_near_w[k] = t
 	if _near.is_empty() or _near_w[_near.size() - 1] <= 0.0:
 		return
@@ -1729,6 +1732,11 @@ func _populate() -> void:
 		count += 1
 		if count >= target:
 			return
+
+
+func _off(e: int, at: Vector2) -> float:
+	var q := g.pos(g.edge_lane0[e], g.edge_len[e] * 0.5)
+	return at.distance_to(Vector2(q.x, q.z))
 
 
 func _draw_kind(e: int) -> String:
