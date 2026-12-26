@@ -1,5 +1,5 @@
 # clouds: hand-in (branch fin/clouds)
-READY @@
+READY 20bd050
 
 **Better.** Broken fields of cumulus with grey-blue undersides and bright rims down to the horizon; thunderheads 13 km and more to the west on some afternoons (young: round heads; full grown: anvil); every day drawn from its date (size, depth, base, high cloud, distance one sees, midday heaps); a "clear" hour grows small heaps on most days. Low sun: gold lit sides, colder shade. Night: bellies lit from the city, dark sides, haze in front of far clouds; the sky is dark blue instead of cobalt. Humid air: one sees 14 to 44 km on a clear December day instead of 70.
 **Second hand-in (undersides, night, rain deck).** Undersides have relief at three scales (lumps of 800 to 200 m hang down, 240 to 60 m tatters, fine ones near), a dark heart where much cloud lies above, light rims, a softer edge near the base. At night the town lights clouds towards the horizon and over downtown; overhead they are close to the sky. Rain deck: air towards the horizon darker (a third of the zenith in nature), 0.4 stops less exposure in rain, relief, three layers of slanting rain curtains 3 to 12 km off.
