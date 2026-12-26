@@ -773,3 +773,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - laps, left open: km 5.8 and 19.94 (lanes 2.27 m apart, 5 to 11 cm overlap of other cars; cure in build_graph.py), 202 s stand at km 10.77, turn 3 of lap.gd 2 of 4 with earlier code; the plan "every lap another way" (old 2007322) not ported.
 - Seen: km 1.2 day (q_ocean_day: haunch cleaner) and night (paint good; hotels without neon, too grey: job **neon**).
 - Full city build with all of this started. New jobs from the unfinished branches of 25 December: **metal**, **neon**, **exotics**, **sound**, **crash** (day_brief). Running besides: rain2, details.
+
+### 26 Dec 2026, 15:30 UTC: the owner's goal
+- "i want the whole world, every building, every part to look photo realistic", "every feature we talked about at high quality and actually work", "not break and run comfortably", "that vice city and miami feeling"; **"its fine if its done by tomorrow and we get it fully right"**: quality before the clock, finished on 27 December (owner's time UTC-5). People seen from close up may stay as they are.
+- Next as slots get free (ten at most): `Runtime/teamb/jobs/buildings.txt`, parts downtown, skyline, collins, beach, midtown. The Mac (round 5 running since 15:20 UTC) also draws one picture a kilometre (sv_km*).
