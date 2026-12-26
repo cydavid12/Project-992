@@ -693,3 +693,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **fin/stutter** (2246da7): no read-back from the graphics chip while driving, compute-list error cured, programs warmed behind the first picture, traffic lights change in the city, cuts one_split, slow_clouds, thin_sun on in balanced. Combined: run 227, steady 100, first start 45, endurance 17, **lap 4 of 4**. Nothing measured on a Mac.
 - `wg_clear.py` measures walls at the drive beside them (false alarm at km 13.90 stopped the build; it would have stopped the Mac's too).
 - `weather` started 08:05. Running: events, clouds, grime, wynwood, collins, pavement, people, shops, cars, weather.
+
+### 26 Dec 2026, 08:16 UTC
+- Merged **fin/pavement** (44d50fc): broomed concrete, chipped yellow, drains, turf edge; tint only on Ocean Drive 5th to 15th. run 227, pave_bench 10, shaders ok. Tiles must be built anew with P992_MATS=1. Its pictures also show tonight's road (asphalt) in the engine for the first time: good. Still fake: causeway shoulders, slab shapes at island tips, flat gutter leaves, turf edge over the kerb slightly see-through.
+- `skyshow` started. Running: events, clouds, grime, wynwood, collins, people, shops, cars, weather, skyshow.
