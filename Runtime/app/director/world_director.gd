@@ -13,6 +13,7 @@ const Busy := preload("busy.gd")
 const LapPlan := preload("lap_plan.gd")
 const Stock := preload("stock.gd")
 const Solids := preload("solids.gd")
+const SolidTiles := preload("solid_tiles.gd")
 const Rail := preload("rail.gd")
 const Bascule := preload("bascule.gd")
 const DENSITY := {"miami": 92, "new-york": 78, "tokyo": 74, "dubai": 70, "amalfi": 24, "norway": 12, "iceland": 9, "swiss-alps": 14, "nocturne": 46, "elysium": 8}
@@ -85,6 +86,8 @@ var _leg := []                   # [start time, free time] of the current stretc
 var report := {"places": 0, "handover": [], "routes": 0, "km": 0.0, "stuck": 0, "max_wait": 0.0, "loops": 0}
 var solid_world := true          # trunks, posts, rails, walls, parked cars. Slot 0 is never handed over; the Porsche brakes or steers.
 var solids: Solids
+var solid_tiles := SolidTiles.new()      # what the built city puts into it, a little per picture
+const SOLID_US := 200
 var rail := Rail.new()           # trains on the level crossings of the drive
 var opening_bridges := true      # bascule bridges open now and then; false: they stay down
 var bascule: Bascule
@@ -96,6 +99,7 @@ func begin(data_dir: String, state := "user://director.json", local_time := 0.0,
 	state_path = state
 	if solid_world and solids == null:
 		solids = Solids.new()
+	Solids.world = solids if solid_world else null       # the cast puts its parked cars in there
 	bias = Time.get_time_zone_from_system().bias * 60.0
 	local = local_time if local_time > 0.0 else Time.get_unix_time_from_system() + bias
 	available = Clock.ORDER.filter(func(p): return files.has(p) or FileAccess.file_exists(data.path_join(p + ".p9g")))
@@ -148,7 +152,8 @@ func _enter(p: String, how: String, d = null) -> void:
 	if graph == null or graph.slug != p:
 		if solid_world and solids != null:
 			solids.clear()                              # the new place's tiles fill the hash again
-			graph = Graph.new()
+			solid_tiles.open(worlds.get(p, "").path_join("solids.p9s"))
+		graph = Graph.new()
 		_at_lamp = {}
 		_waved = {}
 		_noticed = {}
@@ -1038,6 +1043,8 @@ func frame(delta: float, live := true) -> Dictionary:
 	var me := car.frame(u, delta)
 	var out := []
 	var night: bool = sky.sun.elevation < 0.02 or weather.rain > 0.3 or weather.visibility < 2000.0 or weather.snowfall > 0.1
+	if solid_world and solids != null:
+		solid_tiles.step(solids, Vector2(me.pose.origin.x, me.pose.origin.z), SOLID_US)
 	var solids_on := solid_world and solids != null and solids.live()
 	for i in range(1, Sim.CAP):
 		if sim.on[i] != 1:
@@ -1050,6 +1057,8 @@ func frame(delta: float, live := true) -> Dictionary:
 			pose = fix.pose
 			spd = fix.speed
 			dent = fix.crumple
+		elif solids_on:
+			solids.leave(i)
 		out.append({"id": i, "born": sim.born[i], "kind": sim.kind[i], "seed": sim.seed_of[i], "pose": pose, "speed": spd, "crumple": dent, "brake": sim.a[i] < -0.5 or spd < 0.05, "indicator": _npc_blink(i), "lights": night})
 	if solids_on:
 		var crash := false
@@ -1101,7 +1110,7 @@ func _people_now() -> Array:
 			var a: Vector2 = q.to if q.back else q.from
 			var b: Vector2 = q.from if q.back else q.to
 			var p := a.lerp(b, u)
-			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true})
+			out.append({"id": q.seed, "at": Vector3(p.x, q.y, p.y), "dir": (b - a).normalized(), "count": q.n, "seed": q.seed, "walking": true, "far": a.distance_to(b) * (1.0 - u)})
 	for x in sim.xwait:
 		var h: Dictionary = sim.xwait[x]
 		if h.skip or sim.now < h.t0:
@@ -1111,7 +1120,7 @@ func _people_now() -> Array:
 		var n := graph.xing0[x + 1] - graph.xing0[x]
 		var u := clampf((sim.now - h.go) / (h.dur - 1.0), 0.0, 1.0) if h.go > 0.0 else 0.0
 		var c := Vector2(graph.xing_x[x], graph.xing_z[x]) + Vector2(-t.y, t.x) * (n * 1.65 + 1.6) * (1.0 - 2.0 * u)
-		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0})
+		out.append({"id": h.get("seed", x), "at": Vector3(c.x, graph.xing_y[x], c.y), "dir": Vector2(t.y, -t.x), "count": h.get("n", 1), "seed": h.get("seed", x), "walking": h.go > 0.0 and u < 1.0, "far": (n * 3.3 + 3.2) * (1.0 - u)})
 	return out
 
 

@@ -17,7 +17,7 @@ func _run() -> void:
 	for s in a.slice(3):
 		if "," in s: part = Array(s.split(",")).map(func(v: String) -> int: return int(v))
 	var fresh := "--mats" in a or not FileAccess.file_exists(out.path_join("shared/wall_1.res"))
-	_materials(fresh)
+	_materials(fresh); _names()
 	var tp := out.path_join("shared/tile.gd"); DirAccess.copy_absolute(here.path_join("tile.gd"), tp); _tile_script = load(tp)
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join(slug).path_join("tiles.json")))
 	var old := {}
@@ -226,6 +226,15 @@ func _far(sh: Dictionary) -> void:
 		for b: String in LEVELS:
 			if m.shader != sh[b]: continue
 			for l in [1, 2, 3]: var f: ShaderMaterial = m.duplicate(); f.shader = sh[b + str(l)]; _keep("%s_%d" % [n, l], f)
+
+## The picture of the place's own street names (wg_names.py), into the material of the furniture. Without it the plates keep the invented ones.
+func _names() -> void:
+	var m := mats.get("furniture") as ShaderMaterial; var f := src.path_join(slug).path_join("tex/street_names.png")
+	if m == null or not "name_rows" in m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name): return
+	if not FileAccess.file_exists(f): m.set_shader_parameter("name_rows", 0.0); _keep("furniture", m); return
+	var im := Image.load_from_file(f); im.convert(Image.FORMAT_R8); im.generate_mipmaps(); var rows := im.get_height() / 64.0
+	if im.compress_from_channels(Image.COMPRESS_S3TC, Image.USED_CHANNELS_R) != OK: push_warning("street names stay uncompressed")
+	m.set_shader_parameter("names_tex", ImageTexture.create_from_image(im)); m.set_shader_parameter("name_rows", rows); tex_bytes += im.get_data_size(); _keep("furniture", m); print("street names: %d rows, %d KB, format %d" % [int(rows), im.get_data_size() / 1024, im.get_format()])
 
 func _keep(n: String, m: Material) -> void:
 	var p := out.path_join("shared/%s.res" % n); m.resource_name = n

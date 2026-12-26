@@ -51,7 +51,7 @@ def engine_sound(r, n, pos, cyl, amp, gap, load, circular=True, lift=False, cold
         s = np.interp(k, np.arange(-8, N + 40), np.concatenate([s[-8:], s, s[:40]])) if circular else np.interp(k, np.arange(N), s)
         flow = np.clip(F(s, lp(900, 1)) + .6, 0, None) ** 1.5
         jet = noise(r, N, curve((60, -30), (300, -12), (1200, 0), (3500, 0), (9000, -9), (16000, -22)))
-        s = s + (.045 + .10 * load + .04 * cold) * jet * flow
+        s = s + (.045 + .10 * load + .04 * cold + (.05 if lift else 0)) * jet * flow
         banks.append(s)
 
     def outlet(b):
@@ -59,9 +59,9 @@ def engine_sound(r, n, pos, cyl, amp, gap, load, circular=True, lift=False, cold
         def h(f):
             loss = np.exp(-f / 2200)
             pipe = 1 / (1 + .34 * loss * np.exp(-2j * np.pi * f * d2)) / (1 + .30 * loss * np.exp(-2j * np.pi * f * d3))
-            body = .62 + .8 * bp(104 + 5 * b, 1.0)(f) + .50 * bp(250 + 12 * b, 1.0)(f) + (.65 + .35 * load) * bp(490 + 21 * b, 1.4)(f) \
+            body = .62 + .8 * bp(104 + 5 * b, 1.0)(f) + (.12 if lift else .30 if load < .45 else .50) * bp(250 + 12 * b, 1.0)(f) + (.65 + .35 * load) * bp(490 + 21 * b, 1.4)(f) \
                 + (.65 + .85 * load) * bp(960 + 35 * b, 1.4)(f) + (.35 + 1.0 * load) * bp(1800 + 60 * b, 1.5)(f) + .8 * load * bp(3300, 1.4)(f)
-            quiet = 1 / (1 + 1j * f / (1500 + 6000 * load))   # packed silencer
+            quiet = 1 / (1 + 1j * f / (1500 + 6000 * load + (1600 if lift else 0)))   # packed silencer
             rad = (1j * f / 1500) / (1 + 1j * f / 1500)         # small outlet: pressure follows the change of flow
             far = .80 * np.exp(-2j * np.pi * f * .00074) if b else 1.0
             return pipe * body * silencer(f, b) * quiet * rad * far * hp(30, 2)(f)
@@ -106,9 +106,10 @@ def layer(d):
     step, cyl = n / fires, np.tile(np.arange(6), cyc)
     ja, jt = d["jitter_amp"], d["jitter_time"]
     slow = np.repeat(r.normal(0, 1, cyc), 6)                  # neighbouring firings share part of the mixture error
-    amp = 1 + (CYL_AMP[cyl] - 1) * (1.5 if lift else 1) + ja * (.45 * slow + .9 * r.normal(0, 1, fires))
+    amp = 1 + (CYL_AMP[cyl] - 1) * (2.4 if lift else 1)      # with a closed throttle the cylinders fill unevenly: more half orders, less of one tone
+    amp = amp + ja * (.45 * slow + .9 * r.normal(0, 1, fires))
     if lift or rpm < 1200:                                    # weak burns with little charge
-        amp *= np.where(r.random(fires) < (.10 if lift else .05), r.uniform(.25, .6, fires), 1)
+        amp *= np.where(r.random(fires) < (.17 if lift else .05), r.uniform(.2, .6, fires), 1)
     # The crank never turns perfectly evenly: a slow hunt that closes over the loop.
     hunt = drift(r, n, 1.6 if rpm < 1200 else 3.0) * d["hunt"]
     warp = np.cumsum(hunt - hunt.mean())

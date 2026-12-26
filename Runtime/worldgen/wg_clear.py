@@ -10,6 +10,7 @@ Not looked at: finished fronts of rt/facades, moving things of other tracks, par
 import collections
 import functools
 import glob
+import hashlib
 import json
 import math
 import os
@@ -27,6 +28,7 @@ import wg_rail                                                             # noq
 
 T = 256
 FREE, CAR, HEAD, AIR = 1.4, 1.6, 2.6, 4.2                                            # half width kept free, height of the car with air above it, free height under branches; AIR: what a kept street has. A crown lower than AIR is turned or moved, never dropped for it
+HALF = 1.1                                                                 # of a car in a turn, a hand of air on each side
 MAY = ("stud", "hump", "litter", "cover")                                  # belong on the road
 MESH = os.path.join(C.ROOT, "cache", "nature", "mesh")
 
@@ -67,6 +69,25 @@ def shape(xy, yaw, scale, pts):
     return shapely.convex_hull(shapely.multipoints(q))
 
 
+def driven(slug):
+    """Lanes and turns of the road graph as the traffic drives them: points x, y north, z. Nothing without a graph."""
+    f = os.path.join(C.ROOT, "cache", "director", slug + ".p9g")
+    if not os.path.exists(f):
+        return
+    b = open(f, "rb").read()
+    n = int.from_bytes(b[8:12], "little")
+    M = json.loads(b[12:12 + n])
+    if M.get("network", {}).get("md5") != hashlib.md5(open(C.out(slug, "network.json"), "rb").read()).hexdigest():
+        print("note: the road graph is of another city, its lanes are not looked at")
+        return
+    G = {e[0]: np.frombuffer(b, {"f": "<f4", "i": "<i4"}[e[1]], int(e[2]), 12 + n + int(e[3])) for e in M["layout"] if e[0] in ("px", "py", "pz", "lane_p0", "lane_pn")}
+    for l in range(len(G["lane_p0"])):
+        k = slice(G["lane_p0"][l], G["lane_p0"][l] + G["lane_pn"][l])
+        c = np.stack([G["px"][k], -G["pz"][k], G["py"][k]], 1).astype(float)
+        if len(c) > 1 and np.hypot(*np.diff(c[:, :2], axis=0).T).sum() > .5:
+            yield c
+
+
 class Roads:
     """Path and lanes with their heights."""
 
@@ -97,6 +118,15 @@ class Roads:
                     g.append(ln.buffer(w["width"] / 2 - .1, cap_style="flat"))
                     z.append(float(c[:, 2].mean()))
                     self.kind.append(None)
+        self.t0 = len(g)                                                   # from here on: as the traffic drives
+        for c in driven(slug):                                             # turns run between the lanes of the network, and the graph rounds where roads join: palms stood in such a lane at km 5.8
+            t = np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))]
+            for a in np.arange(0, t[-1] - .5, 10):
+                k = np.r_[a, t[(t > a) & (t < a + 10)], min(a + 10, t[-1])]
+                q = np.stack([np.interp(k, t, c[:, i]) for i in range(3)], 1)
+                g.append(LineString(q[:, :2]).buffer(HALF, cap_style="flat"))
+                z.append(float(q[:, 2].mean()))
+                self.kind.append(None)
         self.g, self.z = np.array(g, object), np.array(z)
         shapely.prepare(self.g)
         self.tree = shapely.STRtree(self.g)
@@ -223,17 +253,32 @@ def furniture(R, slug, fix, log):
                 B[k] = bodies(M, k)
                 if not B[k]:
                     unknown.add(k)
-            keep = []
+            keep, moved = [], False
             for r in rows:
-                x, y, h = r[0] + i * T, -(r[2] + j * T), []
-                for a, b, pts in B[k]:
-                    h += R.hits(shape((x, y), r[3], r[4], pts), r[1] + a * r[4], r[1] + b * r[4])
+                x, y = r[0] + i * T, -(r[2] + j * T)
+                touch = lambda p: [q for a, b, pts in B[k] for q in R.hits(shape(p, r[3], r[4], pts), r[1] + a * r[4], r[1] + b * r[4])]      # noqa: B023, E731
+                h = touch((x, y))
+                if h and all(q >= R.t0 for q, _ in h):                     # only a turn or a join cuts the corner it stands on: it steps back, up to 1.6 m; a signal that cannot stays, the junction needs it
+                    near = shapely.get_coordinates(shapely.ops.nearest_points(shapely.union_all(R.g[[q for q, _ in h]]).boundary, Point(x, y))[0])[0]
+                    o = near - [x, y]
+                    if np.hypot(*o) < .05:
+                        o = np.array([x, y]) - shapely.get_coordinates(R.g[h[0][0]].centroid)[0]
+                    o = o / max(np.hypot(*o), 1e-6)
+                    p = next((p for p in (np.array([x, y]) + o * b for b in (.3, .6, .9, 1.2, 1.6)) if not touch(p)), None)
+                    if p is not None or "signal" in k:
+                        if lod == "lod0":
+                            log.append({"what": k, "how": "furniture", "path": False, "km": None, "at": [round(x, 1), round(y, 1)], "did": "left" if p is None or not fix else "moved"})
+                        if p is not None and fix:
+                            r = [round(p[0] - i * T, 3), r[1], round(-p[1] - j * T, 3), *r[3:]]
+                            moved = True
+                        keep.append(r)
+                        continue
                 if h and lod == "lod0":
                     km = [q for _, q in h if q is not None]
                     log.append({"what": k, "how": "furniture", "path": bool(km), "km": round(min(km), 2) if km else None, "at": [round(x, 1), round(y, 1)], "did": "dropped" if fix else "left"})
                 if not h:
                     keep.append(r)
-            if fix and len(keep) < len(rows):
+            if fix and (moved or len(keep) < len(rows)):
                 I[k] = keep
                 changed = True
         if changed:

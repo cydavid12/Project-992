@@ -6,8 +6,8 @@ const Busy = preload("res://director/busy.gd")
 const REACH := 230.0                   # beyond it a car is 20 points wide on the Mac's screen, and hazy
 const SIGHT := 200.0                   # nearer than this and inside the lens nothing appears by itself
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van"]
-const EXTRA := ["exotic_gt", "scooter", "motorcycle", "delivery_van"]
-const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(1.95, 4.7), "delivery_van": Vector2(2.2, 6.6)}
+const EXTRA := ["exotic_gt", "exotic_mid", "exotic_open", "classic", "offroad", "scooter", "motorcycle", "delivery_van"]
+const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(2.0, 4.8), "exotic_mid": Vector2(2.0, 4.6), "exotic_open": Vector2(2.0, 5.45), "classic": Vector2(2.0, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
 const TWO := ["scooter", "motorcycle"]; const LEAN := 0.16          # nobody sits on a parked bike: it leans on its side stand (vehicles.py LEAN is the same angle), the bar turned to the left
 var fill := 0.78                       # bays the director does not know: car parks, courts
 var most := 84                         # bays in use at once, the nearest win; far cars are one coarse mesh each
@@ -150,7 +150,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		var n := _take(kind, made, cut)
 		if n == null: _wait = 0.05; continue
 		keep[i] = true; used += 1; _on[i] = n; _look[i] = [who[0], who[1]]
-		var solid := _body(i, kind)
+		var solid := _body(i, kind, ctx.get("left_hand", false))
 		if solid.get("dropped", false): _drop(i); _skip[i] = true; continue
 		_nudge[i] = Vector3(float(solid.get("x", _p[i].x)) - _p[i].x, 0.0, float(solid.get("z", _p[i].z)) - _p[i].z) if solid.get("moved", false) else Vector3.ZERO
 		if kind == "scooter" and Busy.life:
@@ -180,8 +180,8 @@ func _hash():
 	return load("res://director/solids.gd").get("world")
 
 ## World metres. Length runs along local Z; the box is centred, so which way the nose points does not move the solid.
-func _body(i: int, k: String) -> Dictionary:
+func _body(i: int, k: String, left: bool) -> Dictionary:
 	var sw = _hash()
 	if sw == null or not sw.has_method("later"): return {}
-	var box: Vector2 = BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", Transform3D(Basis(Vector3.UP, _yaw[i]), _p[i]), Vector3(box.x, 1.45, box.y), "park%d" % i)
+	var box: Vector2 = Vector2(1.6, 2.4) if k in TWO else BOX.get(k, Vector2(1.85, 4.8)); var v = sw.later("parked", stand(i, _look[i][1], box.x * 0.5, left), Vector3(box.x, 1.45, box.y), "park%d" % i)      # where it is drawn
 	return v if v is Dictionary else {}
