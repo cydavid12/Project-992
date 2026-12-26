@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path Runtime/app -s tests/lap.gd                 after every merge; exit code 0 good, 1 fault found, 2 could not run
 ##   ... -- turn=1|2|3       the same with the hours moved on by one, two, three quarters: after turn 0 to 3 every quarter was driven at every hour
 ##   ... -- full=1           before a release: the whole lap at each of the four hours (about four times as long)
-##   ... -- [only=day,rain] [jobs=4] [limit=170] [wall=900] [world=miami] [world-root=<dir>] [out=<dir>] [step=0.2] [seed=1]
+##   ... -- [only=day,rain] [jobs=4] [limit=170] [wall=900] [world=miami] [world-root=<dir>] [worlds=<repo>/cache/worlds: through the built city itself, about 1 GB more for each drive: jobs=1] [out=<dir>] [step=0.2] [seed=1]
 ##   ... -- prove=1          does the test notice? One short drive per fault (contact, person, hole, jump, stop, error) that must each come out as a fault.
 ## Every drive is a process of its own (a crash is a result too), with an own user folder: settings and state of a real installation are never touched.
 ## What is checked, from what the app DRAWS and not from the counters of the simulation:
@@ -85,6 +85,7 @@ func _launching() -> void:
 		var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy", "-s", "tests/lap.gd", "--", "--drive=" + n, "--out=" + _dir, "--time=" + String(d.time),
 			"--step=" + A.get("step", "0.2"), "--seed=" + A.get("seed", str(41 + DRIVES.keys().find(n))), "--preset=balanced", "--world=" + A.get("world", "miami"), "--limit=" + A.get("limit", "170"), "--wall=" + str(maxf(wall - 15.0, 10.0))]
 		if A.has("world-root"): args.append("--world-root=" + A["world-root"])
+		if A.has("worlds"): args.append("--worlds=" + A.worlds)
 		if A.has("prove"): args.append("--fault=" + n)
 		elif not A.has("full"): args.append("--part=%d" % posmod(DRIVES.keys().find(n) - int(A.get("turn", "0")), 4))
 		if not FileAccess.file_exists("res://vehicle/assets/traffic/traffic.json"): args.append("--no-cast")      # its visiting cars need the car models: every one would be an error line
@@ -178,6 +179,7 @@ func _fault(kind: String, what: String) -> void:
 
 func _begin() -> void:
 	_t0 = Time.get_ticks_msec(); _step = float(A.step)
+	if A.has("worlds"): DirAccess.open("user://").create_link(A.worlds, "worlds")      # its files name each other as user://worlds/...; only read
 	R = {"faults": [], "count": {}, "not_checked": [], "km": 0.0, "minutes": 0.0, "top_kmh": 0.0, "longest_stand_s": 0.0, "cars": 0, "weathers": [], "lamps": {}, "frames": 0, "time": A.time}
 	Engine.max_fps = 0
 	var s: PackedScene = load("res://main.tscn")

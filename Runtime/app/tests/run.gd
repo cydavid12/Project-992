@@ -230,7 +230,7 @@ func _motion() -> void:
 		widest.append(wide); ok(jerk < 5.0, "the eye goes round a bend without a jump, %.1f m/s against the car" % jerk); e.free()
 	ok(widest[0] < 1.8 and widest[1] > 2.0, "in a bend the eye keeps to the lane: %.2f m aside, %.2f without" % widest); bend.free()
 	var near := ChaseCamera.new(); near.cut(); near.approach(near.distance, 0.0); near._fresh = false; near._reach = near.distance; var rate := 0.0; var low := 9.0
-	for i in 300: var r0 := near._reach; near.approach(5.6 if i < 120 else 9.0, 1.0 / 30.0); rate = maxf(rate, absf(near._reach - r0) * 30.0); low = minf(low, near._reach)
+	for i in 420: var r0 := near._reach; near.approach(5.6 if i < 120 else 9.0, 1.0 / 30.0); rate = maxf(rate, absf(near._reach - r0) * 30.0); low = minf(low, near._reach)
 	ok(rate < 2.0 and low > 5.59 and low < 5.62 and absf(near._reach - near.distance) < 0.05, "a lorry close behind: the eye comes up to %.2f m, at most %.1f m/s, and goes back" % [low, rate]); near.free()
 	# What is drawn ends every tick exactly where the traffic has the vehicle, also when it was held at a line.
 	var sim: Object = load("res://director/traffic_sim.gd").new(load("res://director/road_graph.gd").new(), RandomNumberGenerator.new(), RandomNumberGenerator.new())

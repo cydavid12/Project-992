@@ -566,6 +566,7 @@ func step() -> void:
 		_back_off(blocker, 0)
 	if not jumped:
 		_never_touch()
+		_long_ones()
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
 		if g.urban and tick % 20 == 0 and rng.randf() < 0.35:
@@ -919,6 +920,35 @@ func _never_touch() -> void:
 			me = _box(0, odo[0])
 		stat["held_off"] = stat.get("held_off", 0) + 1
 		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
+
+
+## Buses and lorries near the Porsche swing wide in a turn, and two lanes that turn side by side run together there: a van stood 0.2 m inside a bus. The step that would bring
+## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same, before the street stands still for good.
+func _long_ones() -> void:
+	var at := {}                                              # their boxes, worked out at most once
+	for i in range(1, CAP):
+		if on[i] == 0 or far[i] == 1 or ln[i] < 6.5:
+			continue
+		for j in range(1, CAP):
+			if on[j] == 0 or far[j] == 1 or j == i or (j < i and ln[j] >= 6.5) or v[i] + v[j] < 0.01:
+				continue
+			for k in [i, j]:
+				if not at.has(k):
+					at[k] = _box(k, odo[k])
+			var a: Array = at[i]
+			var b: Array = at[j]
+			if (a[0] - b[0]).length_squared() > pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) or not _meet(a, ln[i], wd[i], b, ln[j], wd[j]):
+				continue
+			if _meet(_box(i, odo0[i]), ln[i], wd[i], _box(j, odo0[j]), ln[j], wd[j]):      # they were together before: only moving on takes them apart
+				continue
+			var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
+			if v[k] < 0.01 and v0[k] < 0.01 or still[k] > 10.0:
+				k = i + j - k
+			if still[k] > 10.0:
+				continue
+			_undo(k)
+			at[k] = _box(k, odo[k])
+			stat["kept_apart"] = stat.get("kept_apart", 0) + 1
 
 
 func _undo(i: int) -> void:
