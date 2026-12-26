@@ -32,7 +32,7 @@ READY 026982c (origin/main merged). Works on the kept state (`P992_KEEP_STATE=1`
 - NOT checked: Metal, a picture with real materials, the tall windows by eye.
 
 # Third part: the rest of the route
-READY3 @@@ (origin/main merged). Houses at km 14 to 21 are classified anew: this part needs a full build, NOT the kept state.
+READY 4e713ec (origin/main merged). Houses at km 14 to 21 are classified anew: this part needs a full build, NOT the kept state.
 Bare metres of long walls within 90 m of the drive (`bare.py`), only worldgen's houses:
 | km | 0-2 | 3 | 4 | 5-6 | 7 | 8-13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21-23 | 24-29 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
