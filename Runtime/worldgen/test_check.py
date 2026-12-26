@@ -31,7 +31,7 @@ def run():
 def fresh():
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(os.path.join(tmp, slug, "tiles"))
-    for f in ("state.pkl", "tiles.json"):
+    for f in ("state.pkl", "tiles.json", "network.json"):
         os.symlink(os.path.join(src, f), os.path.join(tmp, slug, f))
     for lod in range(4):
         for e in ("glb", "json"):
@@ -80,6 +80,11 @@ def drive_fault(kind, M):
         a = np.concatenate([M[k][0][f].reshape(-1, 3)])
         a[:, 1] -= np.repeat((mid(k) - at) @ h > 0, 3) * .1
         M[k] = [a, np.arange(len(a)).reshape(-1, 3), M[k][2][f].reshape(-1, 3), M[k][3][f].reshape(-1, 2)]
+    elif kind == "wall in the road":                             # a parapet one metre beside the middle of the path: the wheel meets it
+        r = np.array([-h[2], 0, h[0]])
+        c = np.array([at + r + h * b * 3 + [0, y, 0] for b, y in ((-1, 0), (1, 0), (1, .8), (-1, .8))], np.float32)
+        a = M[w]
+        M[w] = [np.r_[a[0], c], np.r_[a[1], len(a[0]) + np.array([[0, 1, 2], [0, 2, 3]])], np.r_[a[2], np.tile(np.float32(r), (4, 1))], np.r_[a[3], np.zeros((4, 2), np.float32)]]
     else:                                                        # a wall, or a patch of paving, across the lane
         r = np.array([-h[2], 0, h[0]])
         up, m = (.8, w) if kind.startswith("wall") else (.02, ("bridges", "pavement"))
@@ -92,7 +97,7 @@ def drive_fault(kind, M):
 base = run() if fresh() else {}
 print("clean tile:", base)
 ok = True
-for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck", "hole in the drive", "gap in a parapet", "path off the surface", "step in the drive", "wall across the drive", "drive on no road"):
+for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck", "hole in the drive", "gap in a parapet", "path off the surface", "step in the drive", "wall across the drive", "wall in the road", "drive on no road"):
     p = fresh()
     try:
         if kind.startswith("object"):
@@ -108,14 +113,15 @@ for kind in ("hole or double ground", "inside out", "ground off the surface", "o
             json.dump(I, open(p + ".json", "w"))
         else:
             M = meshes(p)
-            if "drive" in kind or "path" in kind or "parapet" in kind:
+            drive = "drive" in kind or "path" in kind or "parapet" in kind or "wall" in kind
+            if drive:
                 if not drive_fault(kind, M):
                     print("not tested:", kind, "(the set path runs over no bridge in this tile)")
                     continue
             if kind == "low deck" and not (over and ("bridges", "concrete") in M):
                 print("not tested: low deck (no deck over a road in this tile; use one with a flyover)")
                 continue
-            if "drive" in kind or "path" in kind or "parapet" in kind:
+            if drive:
                 pass
             elif kind == "low deck":                                 # the deck sinks two and a half metres
                 M[("bridges", "concrete")][0][:, 1] -= 2.5
