@@ -47,5 +47,6 @@ void main() {
 	vec3 ts = vec3(textureSize(air_t, 0)), t = vec3(atan(V.x, -V.z) / (2.0 * PI), (sign(el) * sqrt(abs(el)) + 1.0) * 0.5, sqrt(min(d / AP_FAR, 1.0)));
 	t.yz = (t.yz * (ts.yz - 1.0) + 0.5) / ts.yz;
 	vec3 L = textureLod(air_t, t, 0.0).rgb;
+	L *= min(1.0, sqrt(d / (AP_FAR / ((ts.z - 1.0) * (ts.z - 1.0)))));   // before the table's second slice (62 m) its straight line in sqrt(d) gave near paint up to 6 times the air it has
 	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
 }
