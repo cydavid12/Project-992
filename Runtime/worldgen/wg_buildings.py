@@ -415,6 +415,12 @@ class City:
                 self.facade(m, h, w, 9)
             else:
                 self.facade(m, h, w, d)
+                if w.hide > 0:                                    # what a neighbour hides is closed all the same: he may cover half of it, be lower than the map says, stand as a hand-finished front, or not be built at this level
+                    lo, foot = min(w.hide - .5, h.roof_z - h.base + (h.par if not h.pitched else 0) - .2), h.foot - h.base
+                    if lo > foot:
+                        mat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
+                        m.quads(mat, w.rect(np.zeros(1), np.full(1, w.L), np.full(1, foot), np.full(1, lo), 0.0), uv=np.array([[[0, foot], [w.L, foot], [w.L, lo], [0, lo]]]), col=np.array([*h.wall, .25 + .7 * h.age]),
+                                c0=(getattr(h, "seed", .5) * 97, h.base, 0, 0), uv2=(h.roof_z - h.base, w.L if mat == "wall" else 0.0))
         if h.pitched and (seen is None or seen):
             self.hip(m, h, lod)
         else:

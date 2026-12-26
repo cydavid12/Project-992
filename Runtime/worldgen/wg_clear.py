@@ -303,6 +303,8 @@ def main():
             if not left or not any(q["did"] == "dropped" or q["how"] != "wall" for q in left):
                 break
             run(slug, True)
+        import wg_settle
+        wg_settle.settle(slug)
     json.dump({"found": log, "left": left}, open(C.out(slug, "clear.json"), "w"))
     bad = [q for q in left if q["path"]]
     print("left in lanes: %d; left on the path: %d" % (len(left) - len(bad), len(bad)))

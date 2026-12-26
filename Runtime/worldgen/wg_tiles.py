@@ -79,6 +79,66 @@ def cull(m, i, j, only, over=None):
     return o
 
 
+BASE = .55                                                                 # metres the bed lies under the lowest ground round it
+
+
+def bed(i, j, lod):
+    """Coarse land under everything, never culled: whatever a level, a trimmed cell or a house that is not built leaves open shows earth there, not the sea or the sky under the houses. 32 m squares, under the lowest ground nearby."""
+    g = 32.0
+    B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
+    land = shapely.intersection(G.shore.buffer(0) if not G.shore.is_valid else G.shore, B)
+    land = land.buffer(-1.0).intersection(B.buffer(-1e-6)) if not land.contains(B) else land      # not to the very edge: sea walls and beaches end the land themselves
+    o = C.Mesh()
+    if land.is_empty:
+        return o
+    X, Y = np.meshgrid(np.arange(9) * g + i * T, np.arange(9) * g - (j + 1) * T)
+    a, b = np.meshgrid(np.arange(-g, g + 1, 8.0), np.arange(-g, g + 1, 8.0))
+    near = np.stack([X[..., None] + a.ravel(), Y[..., None] + b.ravel()], -1)
+    z = G.H(near).min(-1) - BASE
+    if G.deck and G.low.intersects(B.buffer(g)):                           # there the ground was pushed down by 35 cm, or as far as the deck wants
+        k = shapely.dwithin(G.low, shapely.points(np.stack([X, Y], -1)), g * 1.5)
+        z[k] -= 1.2
+    cells = shapely.box(X[:-1, :-1], Y[:-1, :-1], X[1:, 1:], Y[1:, 1:])
+    V, F, n = [], [], 0
+    from wg_ground import ear, polys
+    shapely.prepare(land)
+    full = shapely.contains(land, cells)
+    for r, c in np.argwhere(shapely.intersects(land, cells)):
+        if full[r, c]:
+            q = [(np.array([[X[r, c], Y[r, c]], [X[r, c + 1], Y[r, c]], [X[r + 1, c + 1], Y[r + 1, c + 1]], [X[r, c], Y[r + 1, c]]]), np.array([[0, 1, 2], [0, 2, 3]]))]
+        else:
+            q = [ear(p) for p in polys(shapely.intersection(land, cells[r, c]).simplify(1.0)) if p.area > 1]
+        for v, f in q:
+            if len(f):
+                u, w = (v[:, 0] - X[r, c]) / g, (v[:, 1] - Y[r, c]) / g
+                h = (z[r, c] * (1 - u) + z[r, c + 1] * u) * (1 - w) + (z[r + 1, c] * (1 - u) + z[r + 1, c + 1] * u) * w
+                V.append(np.c_[v, h]); F.append(f + n); n += len(v)
+    if n:
+        V, F = np.concatenate(V), np.concatenate(F)
+        o.add("concrete_lot", V, F, n=np.tile([[0, 0, 1.]], (n, 1)), uv=V[:, :2])
+    return o
+
+
+def families(K, lod_of=None):
+    """Upper volumes belong to the house they stand on: all are seen, and shown at a level, when one is, or a tower would hang in the air over a podium that was left out. A raised volume with nothing under it goes down to the ground."""
+    fam = {}
+    for h in K.houses:
+        fam.setdefault(h.part_of if "#" in h.id else h.id, []).append(h)
+    for l in fam.values():
+        reach, big = max(h.reach for h in l), any(h.H >= 14 or h.area >= 900 for h in l)
+        for h in l:
+            h.reach, h.big, h.home = reach, big, l[0].c if "#" not in l[0].id else h.c
+            h.shade = h.shade or (reach > 0 and h.id not in SEEN[0]) if SEEN is not None else h.shade
+    n = 0
+    for h in K.houses:
+        if not h.z_min or h.style == "canopy":
+            continue
+        under = [o.poly for o in (K.houses[k] for k in K.tree.query(h.poly, predicate="intersects")) if o is not h and o.foot < h.base - .1 and o.roof_z + max(o.par, 0) >= h.base - .2]
+        if shapely.union_all(under).intersection(h.poly).area < .5 * h.poly.area if under else True:
+            h.foot = float(np.min(h.zg)) - .6; n += 1
+    return n
+
+
 CELL = 64                                                                  # metres; a whole house belongs to the cell of its centre
 NO_SHADE = {"sign", "rail_glass", "pool", "steam", "jp_sign", "jp_lantern"}      # lie on a wall that throws the shadow, or are glass
 INSET = .25                                                                # deeper than the panes of level 0 (.17 to .22 m): a flat body never shades the glass in front of it
@@ -120,9 +180,9 @@ def houses(hs, lod, i, j):
     N, far = {}, far_towers(G.D["slug"])
     put = lambda n, m: N.setdefault(n, C.Mesh()).merge(m)
     for h in hs:
-        if lod == 3 and h.H < 14 and h.area < 900:
+        if lod == 3 and not getattr(h, "big", h.H >= 14 or h.area >= 900):
             continue
-        if lod > 1 and any(p.contains(Point(h.c)) for p in far.get((i, j), ())):      # Runtime/skyline draws this tower out there
+        if lod > 1 and any(p.contains(Point(c)) for p in far.get((i, j), ()) for c in (h.c, getattr(h, "home", h.c))):      # Runtime/skyline draws this tower out there
             continue
         seen = [SEEN is None or not l or h.reach >= (0, 165, 600, 1450)[l] or l == 1 and h.shade for l in range(4)]      # False: never seen from where this level is shown
         if lod == 0:
@@ -266,6 +326,9 @@ def tile(ij):
             if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
                 nodes["verge"] = G.verge_mesh
             wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
+        m = bed(i, j, lod)
+        if m.parts:
+            nodes["bed"] = m                                                # a node of its own: no check, wheel or sea measures it as ground
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
         from wg_buildings import own
@@ -352,6 +415,7 @@ def main():
             h.reach = max([v[3] for v in r] + ([2500] if "top" in e else [0]))
             d = line.distance(h.poly) if line is not None and h.near else 1e9
             h.shade = d < 400 and h.roof_z + h.par > .25 * d and not e      # unseen, but its shadow falls on the drive when the sun stands 14 degrees high
+        print(families(K), "raised volumes stood on nothing and go down to the ground now")
         print(sum(h.id in SEEN[0] for h in K.houses), "of", len(K.houses), "houses can be seen;", sum(h.shade for h in K.houses), "more stand as plain blocks for their shadow", flush=True)
     b = D["box"]
     todo = set()
