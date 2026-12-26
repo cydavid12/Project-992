@@ -51,7 +51,9 @@ static func _kind(k: String) -> Dictionary:
 	if _lib.has(k): return _lib[k]
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
-	src.free(); var out := {"info": info, "mesh": mesh, "shade": CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.03)}; _lib[k] = out; return out
+	src.free(); var out := {"info": info, "mesh": mesh, "shade": CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.03)}; _lib[k] = out
+	if info.group == "bike": out.shade_empty = CarShade.hull(mesh.get("body_L3", mesh.get("body_L2")), 0.01, false)          # parked: the rider throws no shadow either
+	return out
 
 func _ready() -> void:
 	_shared()
@@ -68,7 +70,7 @@ func _build(k: String) -> Dictionary:
 	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
 	if lib.shade:                 # the shadow comes from the coarsest mesh: at the distances where it is thrown nobody sees a difference, and it is drawn once per shadow map
-		var sh := MeshInstance3D.new(); sh.mesh = lib.shade; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
+		var sh := MeshInstance3D.new(); sh.mesh = lib.shade; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; sh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh; car.shades = [lib.shade, lib.get("shade_empty")]
 	return car
 
 func _part(mesh: Mesh, l: int, up: Node3D, car: Dictionary) -> MeshInstance3D:
@@ -113,12 +115,15 @@ func _put(n: String, v: Vector4) -> void:          # sent only when it differs f
 	if _sent.get(n) == v: return
 	_sent[n] = v; for m: MeshInstance3D in _now.parts: m.set_instance_shader_parameter(n, v)
 
+## Has it somebody in the saddle or at the wheel right now?
+func manned() -> bool: return (_sent.get("roll", Vector4.ZERO) as Vector4).w > 0.5
 ## A car is empty until it moves, or until its state speaks of a brake, as every car of the director does. `occupied` (bool) decides otherwise.
 func drive(s: Dictionary, delta: float) -> void:
 	var id := int(s.get("id", 0))
 	if id != _who: _choose(id, int(s.get("seed", 0)))
 	_clock += delta; var v := float(s.get("speed", 0.0)); _turn = fposmod(_turn + v * delta, 6283.0); _moved = _moved or absf(v) > 0.3 or s.has("brake"); var full := bool(s.get("occupied", _moved)); var info: Dictionary = _now.info
 	_put("roll", Vector4(snappedf(fposmod(_turn / info.RF, TAU), 0.004), snappedf(fposmod(_turn / info.RR, TAU), 0.004), snappedf(float(s.get("steer", 0.0)), 0.004), (2.0 if _guest else 1.0) if full else 0.0))
+	if _now.group == "bike" and _now.has("shades") and _now.shades[1]: var h: Mesh = _now.shades[0 if full else 1]; if _now.shade.mesh != h: _now.shade.mesh = h
 	var lit := snappedf(maxf(clampf(float(s.get("night", 0.0)) * 2.0, 0.0, 1.0), 1.0 if bool(s.get("lights", false)) else 0.0), 0.01); var ind := int(s.get("indicator", 0)); var blink := 1.0 if fposmod(_clock * 1.5 + _look, 1.0) < 0.5 else 0.0
 	var brake := 1.0 if float(s.get("brake", 0.0)) > 0.05 else 0.0
 	_put("lamps_a", Vector4(lit, 1.0 - 0.6 * lit, lit, brake)); _put("lamps_b", Vector4(blink if ind == -1 or ind == 2 else 0.0, blink if ind == 1 or ind == 2 else 0.0, 1.0 if v < -0.1 else 0.0, lit)); _put("state", Vector4(snappedf(float(s.get("dirt", _film)), 0.005), snappedf(float(s.get("wetness", 0.0)), 0.01), _look, blink if _now.root.name == "snowplough" else 0.0))

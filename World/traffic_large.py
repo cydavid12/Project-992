@@ -338,6 +338,8 @@ def box_truck(lod=0):
             boxes(m, [((s * (W / 2 - .03), y0 - .003, 2.2), (.045, .014, 1.18), "Alu")])
             boxes(m, [((s * (W / 2 + .018), y, 1.07), (.002, .20, .022), "Tape", .001) for y in np.arange(y0 + .4, b.y1 - .2, .62)])
         boxes(m, [((0, y0 - .003, 3.30), (W / 2 - .04, .014, .07), "Alu"), ((0, y0 - .003, 1.08), (W / 2 - .04, .014, .06), "Alu")])
+        boxes(m, [((0, y0 - .001, 2.185), (.009, .006, 1.03), "Rubber", .002), *[((0, y0 - .001, z), (W / 2 - .08, .006, .008), "Rubber", .002) for z in (1.155, 3.215)], *[((s * (W / 2 - .085), y0 - .001, 2.185), (.007, .006, 1.03), "Rubber", .002) for s in (1, -1)]])      # seals round both doors
+        boxes(m, [((x, y0 - .006, 1.235), (.14, .002, .025), "Tape", .001) for x in (-.93, -.435, .435, .93)] + [((s * (W / 2 - .19), y0 - .006, 3.17), (.075, .002, .018), "Tape", .001) for s in (1, -1)])      # reflective strips
         if lod == 0:                                         # rear doors, hinges, locking bars; riveted side panels
             m.groove(front_field(rect(-.004, .004, 1.15, 3.22, .001), ymax=y0 + .1), .004, .012, only=("Cargo",))
             for y in np.arange(y0 + .60, b.y1 - .3, .60):
