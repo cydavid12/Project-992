@@ -36,11 +36,15 @@ def outline(pts, share):
 
 class House:
     def __init__(self, S, P):
-        self.S, self.P, self.m, self.r = S, P, S.m, rnd(S.key, "coast"); self.k = 0
+        self.S, self.P, self.m, self.r = S, P, S.m, rnd(S.key, "coast"); self.k = 0; self.vols = []; self.kept = {}
         self.body, self.trim, self.acc, self.acc2 = (lin(P[k]) for k in ("body", "trim", "accent", "accent2")); self.frame = lin(P.get("frame", "#b9bdbf")); self.railc = lin(P.get("rail_col", "#e6e6e2"))
         self.kerb = max(2.0, S.gap - P.get("half_road", 6.5)); self.near_edge = {}
 
     # ---- helpers
+    def keep(self, since, hi):
+        """What was added since then stays geometry up to level hi (170 to 620 m, 620 to 1500 m); everything else of level 0 ends there and is painted (far)."""
+        for i in range(since, len(self.m.parts)):
+            if self.m.parts[i][1][1] >= 1: self.kept[i] = hi
     def slab(self, F, *a, mat=MAT, lod=(0, 3), drip=False, **k):
         m = self.m; keep = m.lod; m.lod = lod; m.slab(self.plan, mat, *a, **k); m.lod = keep
         if drip: F.drips.append((a[0], a[1], a[2]))
@@ -76,15 +80,17 @@ class House:
         for i, j in zip(sharp, sharp[1:] + [sharp[0] + n]):      # sides that bend a little at a time (a round corner, a curved hotel) are one side
             ids = [k % n for k in range(i, j)]; a, b = plan.edges[i][0], plan.edges[(j - 1) % n][1] + (per if j > n else 0.0); L = [plan.edges[k][1] - plan.edges[k][0] for k in ids]
             if 0 in ids and i > 0: a -= per; b -= per
-            e = Edge(a, b, float(np.dot([D[k][0] for k in ids], L) / sum(L)), min(9000, sum(share[k] for k in ids)), turn[i] > 24, turn[j % n] > 24); e.nzmax = max(D[k][0] for k in ids); E.append(e)
+            e = Edge(a, b, float(np.dot([D[k][0] for k in ids], L) / sum(L)), min(9000, sum(share[k] for k in ids)), turn[i] > 24, turn[j % n] > 24); e.chain = [pts[k] for k in ids] + [pts[j % n]]; e.before, e.after = D[i - 1], D[j % n]; E.append(e)
         E = [e for e in E if e.a <= 1e-6 < e.b] + [e for e in E if not e.a <= 1e-6 < e.b]
         self.E = E; top = first + fh * storeys; self.top, self.par, self.first, self.fh, self.n, self.h0 = top, par, first, fh, storeys, h0
+        self.vols.append(dict(pts=pts, E=E, h0=h0, n=storeys, fh=fh, par=par, first=first, ground=bool(ground)))
         for e in E:
             F0 = Front(m, plan, (self.S.key, h0, round(e.a, 1)), mat=MAT, trim=self.trim, frame=self.frame); self.zone = None; self.paints = []; self.cols = []
             face = "none" if e.L < 1.6 or not e.seen else P.get("face", "punched") if e.L > 5.5 and (e.street or e.share > 400 or ground is None) else "punched"
+            e.face = face
             if ground: ground(F0, e)
             if face != "none" and storeys: getattr(self, face)(F0, e)
-            if ground and e.street and e.L > 6 and P.get("crest"): self.crest(F0, e, P["crest"])
+            if ground and e.street and e.L > 6 and P.get("crest"): q = len(m.parts); self.crest(F0, e, P["crest"]); self.keep(q, 2)
             z = self.zone; H0 = h0 + (LOW if ground else 0.0); m.lod = (0, 3)
             def paint(s, h):
                 for a, b, lo, hi, c in reversed(self.paints):
@@ -117,13 +123,13 @@ class House:
         """The wall at the back of a loggia, darker under each slab: the light there comes from the street side only."""
         sl = 0.2
         def paint(s, h):
-            f = (h - self.first) % self.fh; c = base(s) if callable(base) else base; return dark(c, 0.62 if f > self.fh - 0.75 else 0.76 if f > self.fh - 1.5 else 0.86)
+            f = (h - self.first) % self.fh; c = base(s) if callable(base) else base; return dark(c, 0.76 if f > self.fh - 0.75 else 0.88 if f > self.fh - 1.5 else 0.96)
         ch = [h + v for _, h in self.floors() for v in (0.0, self.fh - 0.75, self.fh - 1.5)]; self.m.lod = (0, 3); self._sheet(B, z0, z1, self.first, self.top, paint, [], ch, lambda s: True)
     def balcony(self, F, e, cells=False):
         P, m, r = self.P, self.m, self.r; dep = 0.85 if cells else P.get("depth", 1.35); z0, z1, nb, bw, B = self._loggia(F, e, dep, min(P.get("pier", 0.9), e.L * 0.12), P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
         for i, h in self.floors():
             for j in range(nb):
-                c = z0 + (j + 0.5) * bw; w = min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + min(2.35, self.fh - 0.45), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, open_=False)
+                c = z0 + (j + 0.5) * bw; w = min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + min(2.35, self.fh - 0.45), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, kind=0.15, open_=False)
             self.slab(F, z0, z1, h - 0.2, h, -dep, out, self.trim, "ft", drip=False); self.slab(F, z0, z1, h - 0.2, h, -dep, out, dark(self.trim, 0.55), "b")
             if out > 0.05: self.slab(F, z0, z1, h - 0.2, h, 0.0, out, self.trim, "e")
             d = out - 0.06
@@ -221,7 +227,7 @@ class House:
             for j in range(nb):
                 a = z0 + j * bw
                 if j == cage: continue
-                fl = (j + i) % 2; da = a + 0.35 if fl else a + bw - 1.27; B.door(da, da + 0.92, h + 2.12, 1, rev=0.08, base=h + 0.02, col=doorc[0], glass=False); wa = a + 1.55 if fl else a + 0.45; B.win(wa, wa + min(bw - 2.1, 1.9), h + 0.95, h + 2.12, cols=2, bars=4, rev=0.1, ac=r.random() < 0.25, open_=False)
+                fl = (j + i) % 2; da = a + 0.35 if fl else a + bw - 1.27; B.door(da, da + 0.92, h + 2.12, 1, rev=0.08, base=h + 0.02, col=doorc[0], glass=False); wa = a + 1.55 if fl else a + 0.45; B.win(wa, wa + min(bw - 2.1, 1.9), h + 0.95, h + 2.12, cols=2, bars=4, rev=0.1, ac=r.random() < 0.25, kind=0.15, open_=False)
                 m.lod = (0, 1); m.box("lamp", self.plan.P(da + (1.1 if fl else -0.18), h + 1.9, -dep + 0.06), (0.1, 0.18, 0.1), lin("#ffd9a0"), self.plan.yaw(da), uv2=(0.3, 0))
             self.slab(F, z0, z1, h - 0.17, h, -dep, 0.04, self.trim, "ft"); self.slab(F, z0, z1, h - 0.17, h, -dep, 0.04, dark(self.trim, 0.55), "b")
             for j in range(nb):
@@ -259,12 +265,12 @@ class House:
             for x in ([da + dw / 2 - 0.09, da + dw / 2 + 0.09] if dw > 1.2 else [da + 0.13 if left else db - 0.13]): m.tube("chrome", [p.P(x, 0.8, -0.47), p.P(x, 1.45, -0.47)], 0.015, ALU, 5)
             m.lod = (0, 2); m.slab(p, "metal", da - 0.03, db + 0.03, 2.2, 2.27, -0.55, -0.45, ALU, "fb"); m.lod = (0, 3)
             if manner == "awnings" and cw > 0.7:
-                self.awning(a - 0.05, b + 0.05, hh + 0.35, cw * 0.75, 0.75, sp, j)
+                m.lod = (0, 3); st.awning(m, p, a - 0.05, b + 0.05, hh + 0.35, cw * 0.75, 0.75, sp["awning"], (self.S.key, j), sp["stripes"], frame=True, bay=1.6, valance=0.2)
             if manner == "tiles": self.paints.append((a - 0.17, b + 0.17, hh, g + 0.02, sp["band"]))
             fascia.append((a, b, sp))
         cy = hh + 0.12
         if manner == "canopy" and cw > 0.6:      # one concrete shelf along the whole front, lamps under it
-            self.slab(F, e.a, e.b, cy, cy + 0.2, 0.0, cw, self.trim, "fte", drip=False); self.slab(F, e.a, e.b, cy, cy + 0.2, 0.0, cw, dark(self.trim, 0.5), "b"); self.slab(F, e.a, e.b, cy + 0.06, cy + 0.12, cw, cw + 0.012, self.acc, "f", mat="metal", lod=(0, 1))
+            q = len(m.parts); self.slab(F, e.a, e.b, cy, cy + 0.2, 0.0, cw, self.trim, "fte", drip=False); self.slab(F, e.a, e.b, cy, cy + 0.2, 0.0, cw, dark(self.trim, 0.5), "b"); self.keep(q, 1); self.slab(F, e.a, e.b, cy + 0.06, cy + 0.12, cw, cw + 0.012, self.acc, "f", mat="metal", lod=(0, 1))
             m.lod = (0, 1)
             for q in range(int(e.L / 2.6)): c = p.P(e.a + (q + 0.5) * e.L / int(e.L / 2.6), cy, cw * 0.55); m.cyl("lamp", c - (0, 0.015, 0), c, 0.09, 0.09, lin("#fff0d2"), 8, (1, 0), uv2=(0.6, 0))
             for x in np.arange(e.a + 1.2, e.b - 0.6, 5.2): m.lod = (0, 1); m.tube("metal", [p.P(x, cy + 0.2, cw - 0.25), p.P(x, min(cy + 1.1, g + 0.4), 0.02)], 0.014, ALU, 4)
@@ -280,12 +286,6 @@ class House:
                 x = a + 0.7; y = cy - 0.36; m.lod = (0, 1); m.slab(p, "metal", x - 0.03, x + 0.03, y - 0.17, y + 0.17, cw * 0.25, cw * 0.25 + 1.0, sp["plate"], "ftbe")
                 for sg in (-1, 1): self.letters(sp["name"], x, y, 0, 0.13, col, sp["font"], neon=False, back=False, wmax=0.86, at=p.P(x + sg * 0.035, y, cw * 0.25 + 0.5) - p.V(x, (sg, 0, 0)) * 0.06, right=p.V(x, (0, 0, -sg)))
         m.lod = (0, 3); self.lit(e.a, e.b, 0.55)
-    def awning(self, a, b, h, out, drop, sp, j):
-        """Sagging canvas near the car; from 170 m on one plain sheet and its edge."""
-        m, p = self.m, self.plan; n = len(m.parts); st.awning(m, p, a, b, h, out, drop, sp["awning"], (self.S.key, j), sp["stripes"], frame=True, bay=1.6, valance=0.2)
-        for i in range(n, len(m.parts)):
-            if m.parts[i][1][1] > 0: m.parts[i] = (m.parts[i][0], (0, 0.5), *m.parts[i][2:])
-        keep = m.lod; m.lod = (1, 2); q = lambda s, hh, d: p.P(s, hh, d); m.grid("cloth", np.array([[q(a, h - 0.04, 0.03), q(b, h - 0.04, 0.03)], [q(a, h - drop - 0.04, out), q(b, h - drop - 0.04, out)], [q(a, h - drop - 0.2, out), q(b, h - drop - 0.2, out)]]), sp["awning"], uv2=(sp["stripes"], 0.8)); m.lod = keep
     def pane(self, F, a, b, lo, hi, col, rev, door=False):
         """One sheet of shop glass over all panes of a window (vitrine draws the bars); the far levels keep it nearly flush."""
         F.holes.append(dict(a=a, b=b, lo=lo, hi=hi, rev=rev, door=door)); m, p = self.m, self.plan; keep = m.lod
@@ -319,7 +319,7 @@ class House:
                 for (sa, ha), (sb, hb) in zip(z[:-1], z[1:]):
                     f = (-(hb - ha) / (sb - sa), 1.0, 0.0); m.strip(p, MAT, (sa, ha + 0.1, 0.0), (sb, hb + 0.1, 0.0), (sa, ha + 0.1, dep), (sb, hb + 0.1, dep), self.trim, f); m.strip(p, MAT, (sa, ha, 0.0), (sb, hb, 0.0), (sa, ha, dep), (sb, hb, dep), dark(self.trim, 0.55), (-f[0], -1.0, 0.0)); m.strip(p, MAT, (sa, ha, dep), (sb, hb, dep), (sa, ha + 0.1, dep), (sb, hb + 0.1, dep), self.trim, (0, 0, 1))
             else:
-                self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, self.trim, "fte"); self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, dark(self.trim, 0.5), "b"); m.lod = (0, 2); m.tube("lamp", [p.P(x0, ch - 0.01, dep - 0.12), p.P(x1, ch - 0.01, dep - 0.12)], 0.02, lin("#ffe2b0"), 4, uv2=(0.35, 0))
+                q = len(m.parts); self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, self.trim, "fte"); self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, dark(self.trim, 0.5), "b"); self.keep(q, 1); m.lod = (0, 2); m.tube("lamp", [p.P(x0, ch - 0.01, dep - 0.12), p.P(x1, ch - 0.01, dep - 0.12)], 0.02, lin("#ffe2b0"), 4, uv2=(0.35, 0))
             m.lod = (0, 2)
             for x in (x0 + 0.5, x1 - 0.5): m.cyl(MAT, p.P(x, GROUND - 0.3, dep - 0.5), p.P(x, ch, dep - 0.5), 0.13, 0.13, self.trim, 10, (0, 0))
             m.lod = (0, 1)
@@ -390,9 +390,9 @@ def coast(S, P):
     seen = P.get("seen") or [1000] * len(S.fp); base = getattr(H, P.get("base", "flats")); pts, sh = outline(S.fp, seen)
     H.volume(pts, sh, 0.0, n - 1, fh, par, base, first); lead = H.E[0]; plan = H.plan
     if P.get("pylon") and lead.L > 12:
-        w = P["pylon"]; s0 = lead.a + 0.5 if P.get("pylon_left") else lead.b - 0.5 - w; pylon(H, lead, s0, s0 + w, par + P.get("pylon_over", 2.2), P["name"], lin(P.get("neon", "#fff2d8")))
+        q = len(m.parts); w = P["pylon"]; s0 = lead.a + 0.5 if P.get("pylon_left") else lead.b - 0.5 - w; pylon(H, lead, s0, s0 + w, par + P.get("pylon_over", 2.2), P["name"], lin(P.get("neon", "#fff2d8"))); H.keep(q, 2)
     if P.get("roof_sign") and lead.L > 14:
-        cap = P.get("roof_cap", 1.1); W, hh = H.letters(P["name"], (lead.a + lead.b) / 2, par + 0.75 + cap / 2, -0.8, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=lead.L * 0.6, back=False); m.lod = (0, 1); c = (lead.a + lead.b) / 2
+        q = len(m.parts); cap = P.get("roof_cap", 1.1); W, hh = H.letters(P["name"], (lead.a + lead.b) / 2, par + 0.75 + cap / 2, -0.8, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=lead.L * 0.6, back=False); H.keep(q, 2); m.lod = (0, 1); c = (lead.a + lead.b) / 2
         for i in range(6): x = c + W * (i / 5 - 0.5) * 0.9; m.tube("metal", [plan.P(x, par, -0.85), plan.P(x, par + 0.8 + cap, -0.85)], 0.03, lin("#6a6a68"), 4); m.tube("metal", [plan.P(x, par, -2.0), plan.P(x, par + 0.6 + cap, -0.86)], 0.025, lin("#6a6a68"), 4)
     for u in P.get("upper", []):      # volumes the laser saw standing on this roof
         up, us = outline(S.local(u["footprint"]), u.get("seen") or [600] * (len(u["footprint"]))); h0 = u["base"] - S.base; hi = u["top"] - S.base; k = max(1, round((hi - h0 - 0.5) / 3.0)) if hi - h0 > 2.6 else 0
@@ -401,4 +401,65 @@ def coast(S, P):
         m.lod = (0, 2); c = np.mean(pts, 0)
         for i in range(min(4, 1 + int(S.W / 12))): m.box("metal", np.array([c[0] + (i - 1.2) * 3.1 + H.r.uniform(-0.6, 0.6), H.top + 0.65 if not P.get("upper") else first + fh * (n - 1) + 0.65, c[1] + H.r.uniform(-1.5, 1.5)]), (1.7, 1.25, 1.2), lin("#a5a39b"), H.r.uniform(0, 0.4))
     fl = lin(P.get("flood", "#ffe9c8")); S.flood = [fl[0], fl[1], fl[2], P.get("flood_power", 0.0)]; S.flood_geo = [first + 0.1, P.get("flood_step", 4.2), 6.0, H.r.random()]; S.cover = [0, 0, 0, 0]
-    m.parts = [(p[0], (0, 0.5), *p[2:]) if p[1] == (0, 1) and p[0] in ("metal", "leaf", "lamp", "chrome", "cloth") else p for p in m.parts]      # level 1 begins 170 m away: rails, lamps, chairs and bushes under a pixel wide end with level 0
+    out = []
+    for i, p in enumerate(m.parts):
+        lo, hi = p[1]
+        if p[0] in ("window", "vitrine") and lo >= 1: continue      # the flush panes of the far levels: painted now
+        if i in H.kept: hi = H.kept[i]
+        elif lo >= 1 or hi == 0: pass
+        elif p[0] == "rail" and abs(p[6][0][3] - 0.8) < 0.05: hi = 2      # pierced blocks: two triangles each
+        elif p[0] == "neon" or p[0] == "leaf" and hi >= 2: hi = 1
+        elif p[0] == "metal" and hi == 2 and len(p[7]) == 12 and P.get("plant", True) and p[2][:, 1].min() > H.par: hi = 1      # machines on the roof
+        else: hi = 0.5
+        out.append((p[0], (lo, hi), *p[2:]))
+    m.parts = out; far(H, S, P); S.own_far = True
+
+
+def far(H, S, P):
+    """Levels 1 to 3 (from 170 m): the bare volumes, one sheet a side, with windows, reveals, ledges, balconies and rails worked out by tower_face from the same bays and heights as the real ones."""
+    from places import tower as T
+    m = S.m; K = T.Kit(m, 1 + H.r.randrange(250)); F = [0.045, 0.06, 0.066]; fr = H.frame; led = {"ring": 0.5, "each": 0.4}.get(P.get("brows"), 0.0); flat = lambda bw, fh: T.row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0.0)
+    def side(c, a, b, z0, z1, r, col, base, fh, bw, s0=0.0, d=0.0):
+        if z1 - z0 > 0.02 and b - a > 0.02: m.lod = (1, 3); K.sheet(c, "tower_face", a, b, z0, z1, d, list(col[:3]) + [K.seed], u=lambda s: (s - s0) / bw, v=lambda z: (z - base) / fh, U2=lambda p, t: np.stack([np.stack([np.full_like(p, r + 0.5), h], -1) for h in (p, p, t, t)], 2))
+    for v in H.vols:
+        n, fh, first, par, h0 = v["n"], v["fh"], v["first"], v["par"], v["h0"]; top = first + n * fh; m.lod = (1, 3); K.lid([tuple(p) for p in v["pts"]], par - 0.15, T.kind(lin("#8a867d"), T.ROOF)); low = h0 + (LOW if v["ground"] else 0.0)
+        for e in v["E"]:
+            nrm = lambda t: np.array([-t[1], t[0]]); c = T.Chain(e.chain, nrm(e.before), nrm(e.after), []); L = c.L; col = H.body; q = None
+            if not e.seen or e.face == "none" or not n: side(c, 0, L, low if not v["ground"] else first, par, flat(3.0, 3.0), col, h0, 3.0, 3.0)
+            else:
+                f = e.face; pier = {"balcony": min(P.get("pier", 0.9), L * 0.12), "cells": min(P.get("pier", 0.9), L * 0.12), "gallery": 0.45, "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
+                w = {"gallery": 4.4, "ribbon": 3.4, "framed": 3.2, "screen": 3.6, "blades": 3.4, "curtain": 3.0}.get(f, 4.2); w = P.get("bay_side", 4.4) if f == "punched" else P.get("bay", w); nb = max(1, round((L - 2 * pier) / w)); bw = (L - 2 * pier) / nb; g = lambda h: min(h, fh - 0.3); com = dict(F=F, frame=fr, rough=0.06)
+                kind = {"bars": 3, "glass": 1, "solid": 2, "half": 2, "panels": 2}.get(P.get("rail", "bars"), 3)
+                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=0.85 if f == "cells" else P.get("depth", 1.35), rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
+                elif f == "gallery": q = dict(D=P.get("depth", 1.45), rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
+                elif f == "ribbon": q = dict(rec=0.2, a=0.06 / bw, b=1 - 0.06 / bw, lo=0.95, hi=g(2.35), n=max(2, round(bw / 1.2)), second=H.acc2, mode=0.5, ledge=P.get("ledge", 0.55))
+                elif f == "framed": q = dict(rec=0.3, a=0.05 / bw, b=1 - 0.05 / bw, lo=1.0, hi=g(2.4), n=max(2, round(bw / 1.3)), second=H.acc2, mode=0.5)
+                elif f == "screen": q = dict(rec=0.14, a=0.25 / bw, b=1 - 0.25 / bw, lo=0.9, hi=min(2.35, fh - 0.35), n=2)
+                elif f == "blades": q = dict(rec=0.3, a=0.0, b=1.0, lo=0.7, hi=g(2.5), n=max(2, round(bw / 0.62)), mull=0.1, ledge=0.3); q["frame"] = H.acc2
+                elif f == "curtain": q = dict(rec=0.12, a=0.0, b=1.0, lo=0.12, hi=fh - 0.28, n=2, ledge=0.3)
+                elif L > 3.0 and min(P.get("win_w", 1.7), bw - 0.7) >= 0.6: ww = min(P.get("win_w", 1.7), bw - 0.7); q = dict(rec=0.15, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.95, hi=g(2.3), n=2, ledge=led, streak=0.8)
+                rr = T.row(bw, fh, **{**com, **q}) if q else flat(bw, fh); fl = flat(3.0, 3.0)
+                if pier > 0.5 and q: side(c, 0, pier, first, par, fl, col, h0, 3.0, 3.0); side(c, L - pier, L, first, par, fl, col, h0, 3.0, 3.0); a, b = pier, L - pier
+                else: a, b = 0.0, L
+                side(c, a, b, first, top, rr, col, first, fh, bw, pier); side(c, a, b, top, par, fl, col, h0, 3.0, 3.0)
+                if not v["ground"] and first > h0 + 0.05: side(c, 0, L, h0, first, fl, col, h0, 3.0, 3.0)
+            if not v["ground"]: continue
+            base = P.get("base", "flats"); g0 = first; q = None; bw = 4.0      # the ground floor: shop glass, hall, windows or louvres
+            if e.seen and L > 4 and g0 > 2.8:
+                if base == "shops" and (e.street or e.share > 900): bw = L / max(1, round(L / 7.0)); q = dict(use=2, rec=0.16, a=0.02, b=0.98, lo=0.14, hi=min(3.0, g0 - 1.1), n=max(2, round(bw / 1.55)), F=[0.05, 0.06, 0.06], frame=ALU, second=dark(H.body, 0.8), mode=0.0)
+                elif base == "lobby" and e.street: bw = L / max(1, round(L / 6.0)); q = dict(use=2, rec=0.3, a=0.03, b=0.97, lo=0.2, hi=min(g0 - 0.55, 4.2), n=max(2, round(bw / 1.5)), F=[0.05, 0.06, 0.06], frame=ALU)
+                elif base == "garage": bw = L; q = dict(use=4, rec=0.1, a=0.03, b=0.97, lo=0.9, hi=g0 - 0.8, frame=dark(H.trim, 0.72))
+                elif base == "flats": bw = L / max(1, round(L / 4.4)); q = dict(rec=0.14, a=0.28, b=0.72, lo=0.95, hi=min(2.3, g0 - 0.4), n=2, F=F, frame=fr)
+            side(c, 0, L, low, g0, T.row(bw, max(g0, 1.0), streak=0.4, **{k: w for k, w in q.items()}) if q else flat(3.0, 3.0), H.body, 0.0 if q else h0, max(g0, 1.0) if q else 3.0, bw if q else 3.0)
+
+
+def bare(S, P):
+    """Levels 2 and 3 (beyond 620 m) of a hotel of the other kits: its box with painted windows."""
+    from .mesh import Mesh
+    from places import tower as T
+    m = Mesh(); K = T.Kit(m, 1 + sum(map(ord, S.key)) % 250); x0, x1, z = 0.0, S.W, -(S.D - S.set_back); m.lod = (0, 3); ring = [(x0, 0.0), (x1, 0.0), (x1, z), (x0, z)]; n = max(1, int(P.get("storeys", round(S.H / 3.1)))); fh = max((S.H - 0.8) / n, 2.0); col = lin(P.get("body", "#f3f0e6"))
+    K.lid(ring, S.H - 0.3, T.kind(lin("#8a867d"), T.ROOF))
+    for c in T.chains(ring):
+        nb = max(1, round(c.L / 3.6)); bw = c.L / nb; r = T.row(bw, fh, rec=0.15, a=0.25, b=0.75, lo=0.9, hi=min(2.3, fh - 0.3), n=2, F=[0.045, 0.06, 0.066], frame=lin("#d9d7d0"), ledge=0.4)
+        K.sheet(c, "tower_face", 0, c.L, -0.6, S.H, 0.0, list(col[:3]) + [K.seed], u=lambda s: s / bw, v=lambda h: h / fh, U2=lambda p, t: np.stack([np.stack([np.full_like(p, r + 0.5), h], -1) for h in (p, p, t, t)], 2))
+    return m

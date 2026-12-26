@@ -13,4 +13,4 @@ static func write(dir: String) -> void:
 	for k: String in all: idx[k] = ["i4" if k == "walk_n" else "f4", data.size(), all[k].size()]; data.append_array(all[k].to_byte_array())
 	var h := JSON.stringify({"meta": {}, "arrays": idx}).to_utf8_buffer(); var f := FileAccess.open(dir.path_join("cast.p9ca"), FileAccess.WRITE); f.store_buffer("P9CA".to_ascii_buffer()); f.store_32(h.size()); f.store_buffer(h); f.store_buffer(data); f.close()
 
-static func ctx(z: float, eye: Vector3, hour: float, cut := false, rain := 0.0) -> Dictionary: return {"x": 0.0, "z": z, "fwd": Vector2(0, -1), "origin": [0.0, 0.0, 0.0], "eye": eye, "hour": hour, "rain": rain, "cut": cut, "crossings": [], "pavement": {"crowd": 1.45, "groups": 0.62, "seats": 0.7, "bags": 0.5}}
+static func ctx(z: float, eye: Vector3, hour: float, cut := false, rain := 0.0) -> Dictionary: return {"x": 0.0, "z": z, "fwd": Vector2(0, -1), "origin": [0.0, 0.0, 0.0], "eye": eye, "hour": hour, "rain": rain, "cut": cut, "crossings": [], "klass": "ocean", "pavement": {"crowd": 1.45, "groups": 0.62, "seats": 0.7, "bags": 0.5}}

@@ -425,12 +425,15 @@ class Decks:
                 q = np.c_[c[e] + n[e] * v[:, :1], z[e] + v[:, 1]]
                 m.add("barrier", q, f if sg < 0 else f[:, ::-1], n=np.tile([*t, 0], (len(q), 1)), uv=v, col=PALE, uv2=(h, 0), c0=(0, float(z[e]), 0, 0))
 
-    def _top(self, m, i, mine, lod):
+    def _grid(self, i, lod):
+        """The top of deck i as it is drawn, tiles apart: stations, cells across, cells (n, 4, 2), which are whole, corner heights, direction, and the triangles of the cut ones [(cell, corners, faces, heights)]. Kept: paint is cut from the same triangles."""
+        lod = min(lod, 1)
+        if not hasattr(self, "_grids"):
+            self._grids = {}
+        if (i, lod) in self._grids:
+            return self._grids[i, lod]
         l = self.L[i]
         st = np.unique(np.r_[l.s[::2 if not lod else 6], l.s[-1]])
-        c = l.at((st[:-1] + st[1:]) / 2)
-        if not mine(c).any() or self.region[i].is_empty:
-            return
         ul, ur = np.interp(st, l.s, l.ul), np.interp(st, l.s, l.ur)
         n = max(1, int(round(float(np.max(ur - ul)) / 4))) if not lod else 1
         U = ul[:, None] + (ur - ul)[:, None] * np.linspace(0, 1, n + 1)
@@ -438,8 +441,6 @@ class Decks:
         for e, sg in ((0, -1), (-1, 1)):                                      # 16 cm into the next piece: where the road bends at a joint a hairline would stay open
             X[e] += sg * .16 * l.t[e]
         Q = np.stack([X[:-1, :-1], X[:-1, 1:], X[1:, 1:], X[1:, :-1]], 2).reshape(-1, 4, 2)
-        own = np.repeat(mine(c), n)
-        Q = Q[own]
         g = shapely.polygons(np.concatenate([Q, Q[:, :1]], 1))
         area = lambda a, b, c: (Q[:, b, 0] - Q[:, a, 0]) * (Q[:, c, 1] - Q[:, a, 1]) - (Q[:, c, 0] - Q[:, a, 0]) * (Q[:, b, 1] - Q[:, a, 1])
         sound = (area(0, 1, 2) > 0) & (area(0, 2, 3) > 0)                    # in the inside of a tight bend a cell can fold over
@@ -449,20 +450,47 @@ class Decks:
             shapely.prepare(r)
             whole &= shapely.contains(r, g)
         d = l.at((st[:-1] + st[1:]) / 2 + .5) - l.at((st[:-1] + st[1:]) / 2 - .5)
-        d = np.repeat(d / np.maximum(np.hypot(*d.T), 1e-9)[:, None], n, 0)[own]
-        d2 = np.c_[d[:, 0], -d[:, 1]]
+        d = np.repeat(d / np.maximum(np.hypot(*d.T), 1e-9)[:, None], n, 0)
         z = self.z(i, Q.reshape(-1, 2)).reshape(-1, 4)
-        if whole.any():
-            uv, k = lane_uv.on_link(self.g, l, Q[whole])
-            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[whole], uv=uv, uv2=d2[whole][:, None] * (1 + k[..., None]))
         from wg_ground import ear
+        cut = []
         for k in np.nonzero(~whole)[0]:
             for q in polygons(shapely.intersection(g[k] if sound[k] else g[k].convex_hull, self.region[i])):
                 v, f = ear(q)
                 if len(f):
-                    uv, w = lane_uv.on_link(self.g, l, v[None])
-                    m.add("road_concrete", np.c_[v, self.z(i, v)], f, uv=uv[0], uv2=d2[k] * (1 + w[0][:, None]))
-        wg_bridge.under(self, m, i, mine, lod)
+                    cut.append((k, v, f, self.z(i, v)))
+        self._grids[i, lod] = st, n, Q, whole, z, np.c_[d[:, 0], -d[:, 1]], cut
+        return self._grids[i, lod]
+
+    def _tris(self, i, lod):
+        """Triangles of the top of deck i, (n, 3, xyz), and a tree of them."""
+        lod = min(lod, 1)
+        if not hasattr(self, "_soup"):
+            self._soup = {}
+        if (i, lod) not in self._soup:
+            _, _, Q, whole, z, _, cut = self._grid(i, lod)
+            q = np.concatenate([Q, z[..., None]], 2)[whole]
+            t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]], *[np.c_[v, h][f] for _, v, f, h in cut]])
+            t = t[(t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0]) > 1e-5]
+            self._soup[i, lod] = t, STRtree(shapely.polygons(t[..., :2]))
+        return self._soup[i, lod]
+
+    def _top(self, m, i, mine, lod):
+        l = self.L[i]
+        if self.region[i].is_empty:
+            return
+        st, n, Q, whole, z, d2, cut = self._grid(i, lod)
+        own = np.repeat(mine(l.at((st[:-1] + st[1:]) / 2)), n)
+        k = whole & own
+        if k.any():
+            uv, w = lane_uv.on_link(self.g, l, Q[k])
+            m.quads("road_concrete", np.concatenate([Q, z[..., None]], 2)[k], uv=uv, uv2=d2[k][:, None] * (1 + w[..., None]))
+        for k, v, f, h in cut:
+            if own[k]:
+                uv, w = lane_uv.on_link(self.g, l, v[None])
+                m.add("road_concrete", np.c_[v, h], f, uv=uv[0], uv2=d2[k] * (1 + w[0][:, None]))
+        if own.any():
+            wg_bridge.under(self, m, i, mine, lod)
 
     def _plate(self, m, k, mine):
         from wg_ground import ear, lattice
@@ -490,8 +518,44 @@ class Decks:
         if not hasattr(self, "_no"):
             self._no = {id(l): i for i, l in enumerate(self.L)}
         i = self._no[id(l)]
+        T, tree = self._tris(i, getattr(self.g, "mark_lod", 0))
         for q in polygons(p.intersection(self.region[i]) if not p.within(self.region[i]) else p, 1e-3):
-            v, f = ear(q)
+            v, f, z = self._laid(q, T, tree)
             if len(f):
                 uv, w = lane_uv.on_link(self.g, l, v[None])
-                m.add("paint", np.c_[v, self.z(i, v) + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=uv[0], uv2=np.c_[1 + w[0], 0 * w[0]], col=(*col, 1))
+                m.add("paint", np.c_[v, z + MARK], f, n=np.tile([0, 0, 1.], (len(v), 1)), uv=uv[0], uv2=np.c_[1 + w[0], 0 * w[0]], col=(*col, 1))
+
+    FLAT = .002                                                              # a line that leaves the deck's triangles by less than this keeps its few triangles
+
+    def _laid(self, q, T, tree):
+        """Polygon q laid on the triangles T that the deck is drawn with: corners, faces, heights. Heights worked out at the corners of the paint alone sank it up to 7 cm into the deck or left it hanging, because the deck is
+        flat between corners of its own."""
+        from wg_ground import ear
+        k = tree.query(q, predicate="intersects")
+        w = shapely.intersection(shapely.polygons(T[k][..., :2]), q) if len(k) else np.zeros(0, object)
+        P = [(e, t) for t, g in zip(k, w) for e in polygons(g, 1e-6)]
+        if not P:
+            return np.zeros((0, 2)), np.zeros((0, 3), int), np.zeros(0)
+        on = lambda t, c: t[0, 2] + ((c - t[0, :2]) @ np.linalg.solve(t[1:, :2] - t[0, :2], t[1:, 2] - t[0, 2]))
+        c = [np.asarray(e.exterior.coords)[:-1, :2] for e, _ in P]
+        h = [on(T[t], x) for x, (_, t) in zip(c, P)]
+        v, f = ear(q)
+        if len(f):
+            C2, H2 = np.concatenate(c), np.concatenate(h)                    # the surface under the outline and at every edge of the deck's triangles that the paint crosses
+            near = cKDTree(C2).query(v)
+            if near[0].max() < 2e-3:
+                z = H2[near[1]]
+                t = v[f]
+                a = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0])
+                e = lambda i, j: ((t[:, i, 0] - C2[:, None, 0]) * (t[:, j, 1] - C2[:, None, 1]) - (t[:, i, 1] - C2[:, None, 1]) * (t[:, j, 0] - C2[:, None, 0])) / a
+                b = np.stack([e(1, 2), e(2, 0), e(0, 1)], 2)
+                j = b.min(2).argmax(1)                                       # the paint's triangle over each of these points
+                if np.abs((b[np.arange(len(C2)), j] * z[f][j]).sum(1) - H2).max() < self.FLAT:
+                    return v, f, z
+        V, F, Z, n = [], [], [], 0
+        for e, t in P:
+            v, f = ear(e)
+            if len(f):
+                V.append(v), F.append(f + n), Z.append(on(T[t], v))
+                n += len(v)
+        return (np.concatenate(V), np.concatenate(F), np.concatenate(Z)) if V else (np.zeros((0, 2)), np.zeros((0, 3), int), np.zeros(0))

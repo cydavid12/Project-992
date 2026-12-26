@@ -8,7 +8,7 @@ const float AP_FAR = 60000.0, EL_LO = 0.4;   // sky table rows start at -90*EL_L
 layout(set = 0, binding = 0, std140) uniform P {
 	vec4 sun;        // direction to the sun, klux above the air
 	vec4 moon;       // direction to the moon, klux above the air
-	vec4 cam;        // camera, world metres (y = height above the sea), w = clock seconds
+	vec4 cam;        // camera, world metres (y = height above the sea), w = direction of the city's middle, azimuth
 	vec4 mie;        // scattering per metre rgb, scale height
 	vec4 mie2;       // extinction per metre, g, ground fog extinction per metre, ground fog scale height
 	vec4 deck;       // light that comes through a closed cloud deck (kcd/m2 rgb), share of direct sun under the deck

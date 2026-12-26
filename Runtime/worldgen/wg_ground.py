@@ -928,9 +928,9 @@ class Ground:
                 a2, b2, dk = a1 + o1 * .34, b1 + o1 * .34, np.tile([20., 1.], (len(a1), 1))
                 for q in ([P(b1, z2 - .01), P(b2, z2 - .01), P(a2, z1 - .01), P(a1, z1 - .01)], [P(b2, z2 - .01), P(b2, z2 + .1), P(a2, z1 + .1), P(a2, z1 - .01)], [P(a1, z1 - .01), P(a2, z1 - .01), P(a2, z1 + .1), P(a1, z1 + .1)], [P(b2, z2 - .01), P(b1, z2 - .01), P(b1, z2 + .1), P(b2, z2 + .1)]):
                     m.quads("kerb", np.stack(q[::-1], 1), uv=np.array([[0, .05]] * 4), uv2=dk)
-            # concrete gutter pan, 45 cm, on the road side
+            # concrete gutter pan, 45 cm, on the road side; its inner edge follows the road's cross fall, or the asphalt comes through where it rises towards the middle
             w = -out * .45
-            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, zb + .004), P(a + w, za + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45), uv2=at[:, [0, 1, 1, 0]])
+            m.quads("gutter", np.stack([P(a, za + .004), P(b, zb + .004), P(b + w, self.H(b + w) + .004), P(a + w, self.H(a + w) + .004)], 1), n=np.tile([0, 0, 1.], (len(a), 1)), uv=uv(0, .45), uv2=at[:, [0, 1, 1, 0]])
 
     def barriers(self, m, cl, B, lod):
         """Chest-high concrete barrier along the outer edges of the causeway (Runtime/recon/FACTS_miami.md), 35 cm outside the carriageway."""
@@ -1189,6 +1189,7 @@ class Ground:
             self.bays = []
             self._marks = self.plan_marks()
             self._mt = STRtree([x[0] for x in self._marks])
+        self.mark_lod = min(lod, 1)                              # paint on a deck is cut from the triangles of the same level
         by = {}
         for i in sorted(self._mt.query(B)):
             g, c, w, l = self._marks[i]

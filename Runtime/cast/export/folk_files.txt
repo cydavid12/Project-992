@@ -346,3 +346,9 @@ Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx
 Animations/all_animations_max_motextr_xy/m_walk_neutral_02.max.fbx
 Animations/all_animations_max_motextr_xy/m_walk_slow_01.max.fbx
 Animations/all_animations_max_motextr_xy/m_walk_slow_02.max.fbx
+Animations/all_animations_max_motextr_static/f_claphands_01.max.fbx
+Animations/all_animations_max_motextr_static/f_claphands_02.max.fbx
+Animations/all_animations_max_motextr_static/m_claphands_01.max.fbx
+Animations/all_animations_max_motextr_static/m_claphands_02.max.fbx
+Animations/all_animations_max_motextr_xy/f_run_neutral_01.max.fbx
+Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx

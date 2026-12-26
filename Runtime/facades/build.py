@@ -35,6 +35,13 @@ class Site:
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
+def levels(s, spec):
+    """Meshes of the four distances (170, 620, 1500 m). Kits that paint their far levels made them themselves; a hotel of the other kits takes from 170 m on what was kept for 620 m, and is a painted box beyond that."""
+    if "site" in spec or getattr(s, "own_far", False): return [s.m.collect(0, False)] + [s.m.collect(k) for k in (1, 2, 3)]
+    from fx.coast import bare
+    b = bare(s, spec); return [s.m.collect(0, False), s.m.collect(2), b.collect(2), b.collect(3)]
+
+
 def main():
     slug = sys.argv[1]; listing = "--list" in sys.argv; only = [a for a in sys.argv[2:] if a != "--list"]; src = os.path.join(ROOT, "cache/worldgen", slug); out = os.path.join(ROOT, "cache/facades", slug); os.makedirs(out, exist_ok=True)
     place = importlib.import_module("places." + slug.replace("-", "_"))
@@ -58,7 +65,7 @@ def main():
         if only and not any(pre.startswith(o) for o in only):
             if os.path.exists(os.path.join(out, bid + ".json")): continue
         s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = []
-        for lod in range(4): g = s.m.collect(lod, False if lod == 0 else None); write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
+        for lod, g in enumerate(levels(s, spec)): write_glb(os.path.join(out, "%s_lod%d.glb" % (bid, lod)), g); tr.append(int(sum(len(v[5]) for v in g.values())))
         g = s.m.collect(0, True); write_glb(os.path.join(out, bid + "_near.glb"), g); near = int(sum(len(v[5]) for v in g.values()))
         json.dump({"id": bid, "name": spec.get("name", ""), "origin": s.origin, "yaw": s.yaw, "tile": s.tile, "flood": s.flood, "flood_geo": s.flood_geo, "cover": getattr(s, "cover", [0, 0, 0, 0]), "objects": s.objects,
                    "triangles": tr, "near": near, "width": s.W, "height": s.H}, open(os.path.join(out, bid + ".json"), "w"))
