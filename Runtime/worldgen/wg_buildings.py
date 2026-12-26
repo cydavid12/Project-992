@@ -375,7 +375,7 @@ class City:
                 if o.z_min > h.z_min + 2:                         # it hangs over this wall, it does not stand against it
                     continue
                 hits = sum(o.poly.contains(Point(p)) for p in probes)
-                if hits >= 3:
+                if hits >= 3 and o.roof_z - h.base > .05:       # an upper volume stands on the roof beside it, to the rounding error: that hides nothing
                     w.hide = max(w.hide, o.roof_z - h.base)
                     w.gapless = True
             m = w.a + w.t * w.L / 2

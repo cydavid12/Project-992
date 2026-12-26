@@ -6,6 +6,7 @@ It follows the code from vertex(), fragment(), light(), sky() and main() with th
   div      division by something that can be zero (float)                            dom     sqrt, log, asin, acos outside their domain
   norm     normalize() of something that can be the zero vector                      init    variable, out parameter, varying or picture output read or left without a value
   deriv    texture() or dFdx, dFdy, fwidth where neighbours of the same four pixels may not go: the mip level is rubbish     equal     == between numbers that were worked out
+  round    floor() of COLOR or UV2 without a small number added: what is the same at all three corners comes out a hair above or below, and pixels fall to both sides
   sinhash  fract(sin(..)): every graphics chip rolls other dice                      samplers  too many textures in one shader
 What is known to be safe stands in shader_check.txt:  file | rule | the code as reported | reason. A uniform with a default above zero counts as above zero (materials keep that)."""
 import re, sys, os, math, glob
@@ -385,7 +386,9 @@ class Run:
 			if c.a == c.b == 1: b = None
 			if c.a == c.b == 0: a = None
 			x = r.ev(e[3], a) if a else None; y = r.ev(e[4], b) if b else None; r.ctl = old
-			return y if x is None else x if y is None else join(x, y, c.d)
+			o = y if x is None else x if y is None else join(x, y, c.d); q = e[2]
+			if q[0] == 'bin' and q[1].s == '<' and q[2][0] == 'call' and q[2][1].s == 'abs' and text(q[2][2][0]) == text(e[4]) and x is not None and x.no0(): o = o.cp(z=True)          # abs(x) < 1e-6 ? 1e-6 : x
+			return o
 		if k == 'set':
 			o = t.s
 			if o == '=': v = r.ev(e[3], env); r.put(e[2], v, env); return v
@@ -430,9 +433,15 @@ class Run:
 			if same: m = max(abs(a.a), abs(a.b)); return V(0 if not a.no0() else min(a.a * a.a, a.b * a.b) or T, m * m if not math.isinf(m) else INF, d, i=i)
 			lo, hi = rmul(a, b); 
 			if a.no0() and b.no0() and lo == 0: lo = T
+			if lo < 0:          # .5 * x * x: factors in pairs
+				f = []; q = e
+				while q[0] == 'bin' and q[1].s == '*': f.append(q[3]); q = q[2]
+				f.append(q); names = [text(x) for x in f]; odd = [x for x, m in zip(f, names) if names.count(m) % 2]; r.quiet += 1
+				if len(odd) < len(f) and all(r.ev(x, dict(env)).a >= 0 for x in odd): lo = 0.
+				r.quiet -= 1
 			return V(lo, hi, d, a.u and abs(b.a) == 1 == abs(b.b), (a.z or a.no0()) and (b.z or b.no0()), i)
 		if o == '/':
-			if not i and not b.no0() and b.d: r.hit('div', e, text(('bin', e[1], e[2], e[3])))
+			if not i and not b.no0() and not b.z and b.d: r.hit('div', e, text(('bin', e[1], e[2], e[3])))
 			if i: return V(-INF if a.a < 0 else 0, a.b, d, i=True)
 			lo, hi = rdiv(a, b); 
 			if a.no0() and lo == 0: lo = T
@@ -490,6 +499,7 @@ class Run:
 		n = e[1].s; A = e[2]
 		if n in r.U['fn']: return r.user(e, env)
 		vs = [r.ev(x, env) for x in A]; vs = [r.known(x, v, env) for x, v in zip(A, vs)]; d = any(v.d for v in vs); a = vs[0] if vs else V(); z = lambda v: v.z or v.no0()
+		if n in ('floor', 'int') and r.stage == 'fragment' and r.names(A[0], set()) & {'COLOR', 'UV2'} and not (A[0][0] == 'bin' and A[0][1].s == '+' and (r.const(A[0][2]) or r.const(A[0][3]))): r.hit('round', e)
 		if n in ('isnan', 'isinf'): r.hit('nan', e); return V(0, 1, d, i=True)
 		if n in DERIV and r.stage not in ('vertex', 'main') and r.ctl and not (n == 'texture' and a.u): r.hit('deriv', e)
 		if n in ('texture', 'textureLod', 'textureGrad', 'texelFetch', 'textureGather', 'imageLoad', 'textureProj'): return V(d=True) if r.signed(A[0]) else V(0, INF if r.stage == 'main' or text(A[0]) in r.hdr else 1, True)

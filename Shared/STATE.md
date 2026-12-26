@@ -767,3 +767,18 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Merged **reflect** (a77e5f3): the Porsche's paint, glass and carbon take the true normals of the finished car (`pack.py`, 15 s, already an order in Runtime/mac/ORDERS.md), lacquer .9, no screen reflections on the car (`--ssr-on-car` brings them back), new probe per face OFF (`P992_PROBE=spread`). Level 1 342 k triangles (budget 345 k). vehicle/check ALL PASS, run 269, all_scripts 179, steady 100, crowd, first start, endurance, soak, assets: 0 failed. Night neon and rain on the new lacquer not seen.
 - Merged **lines** (c89274f): lines whole at km 19.10, 19.26, 20.7, taper at 24.5; needs a new state (NOT P992_KEEP_STATE) and new ground tiles. test_lines good. Left: km 3.43, 3.5, 4.16, 8.02, 10.8, 24.5 dots, 25.72, 26.6, 28.2 (see teamb/lines.md); wg_check and wg_walls to be run on the next full city.
 - Seen in the picture of km 0.9: parked motorcycles carry their riders (job details).
+
+### 26 Dec 2026, 15:02 UTC
+- Merged: **rooms** (40f55c4, one rule who has light, warm homes, offices by floor; glass pixels cost more arithmetic: pane 464 to 766, near facade 895 to 1199), **reflect** last part (e03c520), **wynwood** km 14 to 21 (4e713ec: bare metres 1478 to 206), **laps** (e704f9c: camera stays in the lane, nothing drawn too far forward, one load per actor, no hop of visitors, summer time). Tests: run 278, all_scripts 180, steady 100, crowd, first start, endurance, soak, assets, lamps, wynwood 3340, deco, collins, fronts, lines, events_rate, sky_play 15 shows: 0 failed.
+- laps, left open: km 5.8 and 19.94 (lanes 2.27 m apart, 5 to 11 cm overlap of other cars; cure in build_graph.py), 202 s stand at km 10.77, turn 3 of lap.gd 2 of 4 with earlier code; the plan "every lap another way" (old 2007322) not ported.
+- Seen: km 1.2 day (q_ocean_day: haunch cleaner) and night (paint good; hotels without neon, too grey: job **neon**).
+- Full city build with all of this started. New jobs from the unfinished branches of 25 December: **metal**, **neon**, **exotics**, **sound**, **crash** (day_brief). Running besides: rain2, details.
+
+### 26 Dec 2026, 15:30 UTC: the owner's goal
+- "i want the whole world, every building, every part to look photo realistic", "every feature we talked about at high quality and actually work", "not break and run comfortably", "that vice city and miami feeling"; **"its fine if its done by tomorrow and we get it fully right"**: quality before the clock, finished on 27 December (owner's time UTC-5). People seen from close up may stay as they are.
+- Next as slots get free (ten at most): `Runtime/teamb/jobs/buildings.txt`, parts downtown, skyline, collins, beach, midtown. The Mac (round 5 running since 15:20 UTC) also draws one picture a kilometre (sv_km*).
+
+### 26 Dec 2026, 15:50 UTC: check of every feature
+- Merged **audit** (Runtime/teamb/audit.md, audit.csv): of 236 rows that count for Miami 156 work, 12 built, 61 partly, 7 missing; 37 not wanted any more, 194 other cities. Nothing there says that it looks real. New finds: trains fly without viaduct (job **rails** runs), nothing fills the solid world (job wire next), street signs with chance names, landmarks at km 9.2 to 9.6 are plain houses, birthday never called.
+- Done here: the black car may appear in Miami (`requires` dropped), README describes the live app. run 278, events_rate: 0 failed.
+- Waiting jobs, in this order: buildings downtown (with landmarks), skyline, collins; wire (solids) with street names; small (idle shake, headlamp flash back, battery charge, birthday file, hydrant, exhaust lips); edges (crawl of railings and leaves); plants (steps at 45 and 170 m); life (pelicans, flamingos); buildings beach, midtown.

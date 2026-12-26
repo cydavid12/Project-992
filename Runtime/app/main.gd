@@ -2,6 +2,7 @@ extends Node3D
 ## Project 992 real-time wallpaper. Order of one frame: clock, director, origin, car, camera, tiles, sky, quality.
 ## Far enough to be rare: the cloud maps and global light start again when the origin moves. At 8 km a position is good to half a millimetre.
 const REBASE_M := 8192.0
+const SkyClock := preload("res://director/sky_clock.gd")
 var opt: Options
 var rig := SkyRig.new()
 var cam := ChaseCamera.new()
@@ -115,6 +116,8 @@ func _ready() -> void:
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
 	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
+
+func _exit_tree() -> void: Loads.leave()
 
 ## Pause stops the simulation and the drawing; the last picture stays on the desktop.
 func set_running(on: bool) -> void:
@@ -267,7 +270,13 @@ func whereabouts() -> Dictionary:
 
 func _clock() -> Dictionary:
 	var c := civil_unix()
-	return {"civil_unix": c, "utc": c - float(place.get("utc_offset_hours", 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+	return {"civil_unix": c, "utc": c - (float(place.get("utc_offset_hours", 0.0)) + (1.0 if _summer(c) else 0.0)) * 3600.0, "second_of_day": fposmod(c, 86400.0), "sun_height": rig.sun_dir.y, "night": rig.night}
+
+## Summer time of the place: without it the sky over Miami was an hour ahead of the clock from March to November.
+var _dst := {}
+func _summer(c: float) -> bool:
+	if _dst.get("of") != slug or absf(c - _dst.at) > 600.0: _dst = {"of": slug, "at": c, "on": SkyClock.WHERE.has(slug) and SkyClock.summer_time(SkyClock.WHERE[slug][3], c)}
+	return _dst.on
 
 func _rebase(e: Dictionary, force := false) -> void:
 	if not force and absf(e.x - origin[0]) < REBASE_M and absf(e.z - origin[2]) < REBASE_M: return

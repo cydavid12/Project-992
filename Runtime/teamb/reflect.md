@@ -1,5 +1,5 @@
 # reflect: what paint, glass and carbon of the Porsche mirror (branch fin/reflect)
-READY a77e5f3
+READY e03c520 (a77e5f3 was the first hand-in)
 
 **Causes of the torn reflections, each proven**
 1. The reduced body. Its normals were those of whichever corner survived (up to a degree off) and ran straight across triangles centimetres long; every mirrored line broke at the triangle edges. `Handoff/renders/reflect/zebra_before_after.png` (stripes, at the Mac's pixel size) and `lacquer_before_after.jpg` (what the lacquer mirrors in a street of blocks; worked out in numpy from the real car files, not drawn by the engine).
@@ -12,7 +12,7 @@ Not a cause: the glass (transparent surfaces get no screen reflections in Godot 
 - Screen reflections are off paint, carbon and lamps by default; a shop mirror still sees the whole car.
 - Lacquer at .9 instead of .36, as on any car: sky, horizon and houses now show; read a little soft, so that the points of a probe picture do not show as steps.
 - Stills drawn on the processor take 24 points for the sun's soft edges. The Mac is untouched by this.
-- Probes one face a frame, with a picture of the car's own: built, tested headless, OFF (`P992_PROBE=spread`). Godot draws all six faces in ONE frame today, a possible hitch every 30 m. In the numpy street the lacquer is wrong by .041 of white today and .012 with the car's own picture every 30 m; only then it moves with the passing houses (.20 against .79, 1 = exactly).
+- Probes one face a frame, with a picture of the car's own: OFF (`P992_PROBE=spread`). Godot draws all six faces in ONE frame today, a possible hitch every 30 m. In the numpy street the lacquer is wrong by .041 of white today and .012 with the car's own picture every 30 m; only then it moves with the passing houses (.20 against .79, 1 = exactly). The first engine picture showed two faults, both mended: the stations covered the car's picture (the engine takes the smallest box first), and the face cameras looked through a 38 degree lens instead of 90. After the second mend no picture has been drawn yet: do not switch it on.
 
 **Cost** (counted, no time measured): Porsche 300 k to 342 k triangles, budget 345 k, draw calls equal. Saved: the screen march on the car's pixels. Added: two clears of one texel. With `spread`: at most one face a frame instead of six at once, but at 13 m/s about .17 faces a frame on average instead of .09.
 

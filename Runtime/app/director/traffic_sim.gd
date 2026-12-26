@@ -22,6 +22,7 @@ const EGO_LEN := 4.57
 const PULL := 9.0               # metres driven while moving to or from the kerb
 const KERB := 1.12              # a parked car's middle is half a lane width and this from the middle of the outer lane (rt/streets bays)
 const VIEW := 4.2               # metres more that whoever follows the Porsche leaves: there the camera stands (chase_camera.gd: 7.2 m behind its middle)
+const EYE := 5.8                # and nearer than this to its tail nobody moves up
 
 var g: Graph
 var rng: RandomNumberGenerator
@@ -46,8 +47,10 @@ var start: Array = []                    # odometer at the start of each
 var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
 var latq0 := PackedFloat32Array()
+var drawn_at := -1.0                     # while a picture is drawn: how far between two ticks. Without it every lane change went sideways in ten steps a second of up to 13 cm
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
+var lc_from := PackedFloat64Array()      # odometer where the lane it moves on to begins: what lies behind belongs to the old way. A change that lasted into the next turn hopped sideways there
 var lc_old := PackedInt32Array()         # lane being left
 var lc_dir := PackedInt32Array()         # wanted direction (+1 towards the middle), for the indicator
 var lc_wait := PackedFloat32Array()
@@ -103,7 +106,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_from, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
@@ -138,6 +141,7 @@ func place(i: int, k: String, lane: int, s: float, speed: float) -> void:
 	pi[i] = 0
 	lat0[i] = 0.0
 	latq[i] = 1.0
+	latq0[i] = 1.0
 	latT[i] = 4.0
 	lc_old[i] = -1
 	lc_dir[i] = 0
@@ -475,7 +479,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				for w in range(0, o.size(), 3):
 					var j: int = o[w]
 					if j != i:
-						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0))
+						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0) - (VIEW if j == 0 else 0.0))
 			for w in range(g.lane_len[l] < 60.0 and 1 or 0):
 				for j in range(CAP):                             # room promised to others who are still turning
 					if j != i and on[j] == 1 and not held[j].is_empty() and v[j] < 4.0:
@@ -565,6 +569,7 @@ func step() -> void:
 		_back_off(blocker, 0)
 	if not jumped:
 		_never_touch()
+		_long_ones()
 	pt = _lap(3, pt)
 	if tick % 5 == 0:
 		if g.urban and tick % 20 == 0 and rng.randf() < 0.35:
@@ -676,6 +681,9 @@ func _drive(i: int, dt: float) -> void:
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
 			var close := maxf(vi - gv, 0.0)
 			acc = maxf(acc, -1.6 - 1.5 * close * close / (2.0 * maxf(gap - 2.0, 0.5)))
+		if behind_ego:                                        # the camera stands there: a line, not only a wish (a lorry had crept up to 4.8 m, with the eye in its cab)
+			var eye := gap - EYE
+			acc = minf(acc, _wall(eye, vi, am) if eye > vi * vi / 5.0 else -1.4 if vi > 0.05 else 0.0)
 	# --- lines it may not cross yet
 	var wall := 1e9
 	var decide := vi * vi / (3.6 * mu) + vi * 1.2 + 7.0
@@ -917,6 +925,44 @@ func _never_touch() -> void:
 		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
 
 
+## Buses and lorries near the Porsche swing wide in a turn, and two lanes that turn side by side run together there: a van stood 0.2 m inside a bus. The step that would bring
+## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same when that one waits for it in turn.
+func _long_ones() -> void:
+	var at := {}                                              # their boxes, worked out at most once
+	for i in range(1, CAP):
+		if on[i] == 0 or far[i] == 1 or ln[i] < 6.5:
+			continue
+		for j in range(1, CAP):
+			if on[j] == 0 or far[j] == 1 or j == i or (j < i and ln[j] >= 6.5) or v[i] + v[j] < 0.01:
+				continue
+			for k in [i, j]:
+				if not at.has(k):
+					at[k] = _box(k, odo[k])
+			var a: Array = at[i]
+			var b: Array = at[j]
+			if (a[0] - b[0]).length_squared() > pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) or not _meet(a, ln[i], wd[i], b, ln[j], wd[j]):
+				continue
+			if _meet(_stood(i), ln[i], wd[i], _stood(j), ln[j], wd[j]):      # they were together before: only moving on takes them apart
+				continue
+			var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
+			if v[k] < 0.01 and v0[k] < 0.01:                  # it stands: then it is the other one that drives into it
+				k = i + j - k
+			if still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
+				continue
+			_undo(k)
+			at[k] = _box(k, odo[k])
+			stat["kept_apart"] = stat.get("kept_apart", 0) + 1
+
+
+## Its box one tick ago, also sideways.
+func _stood(i: int) -> Array:
+	var q := latq[i]
+	latq[i] = latq0[i]
+	var b := _box(i, odo0[i])
+	latq[i] = q
+	return b
+
+
 func _undo(i: int) -> void:
 	if odo0[i] > odo[i] + 0.2 or odo[i] - odo0[i] > 6.0:       # not a plain step: a tunnel, or it has only just appeared
 		return
@@ -1123,7 +1169,7 @@ func _advance(i: int) -> void:
 			if m >= 0 and m < pi[i] and odo[i] - ln[i] - 0.5 > st[m] + g.lane_len[c + g.nl]:
 				_drop(i, c)
 	if latq[i] < 1.0:
-		latq[i] = minf(1.0, latq[i] + DT / latT[i] * minf(1.0, v[i] / 2.5))
+		latq[i] = minf(1.0, latq[i] + DT / latT[i] * minf(1.0, v[i] / (6.5 if i == 0 else 2.5)))      # the Porsche needs its 30 m also when it is slow: at 3 m/s it had moved over at 25 degrees
 		if latq[i] > 0.88:
 			lc_old[i] = -1
 	elif (tick + i) % 5 == 0 and p[pi[i]] < g.nl:
@@ -1143,6 +1189,7 @@ func _through_tunnel(i: int, c: int) -> void:
 	start[0] = PackedFloat64Array([odo[0] - EGO_LEN - 1.0])
 	pi[0] = 0
 	latq[0] = 1.0
+	latq0[0] = 1.0
 	lc_old[0] = -1
 	odo0[0] = odo[0]
 	for q in range(ridx, mini(route.size(), ridx + 8)):
@@ -1283,8 +1330,10 @@ func _think_lane(i: int) -> void:
 	path[i] = p
 	start[i] = st
 	lc_old[i] = l
+	lc_from[i] = st[pi[i]]
 	lat0[i] = (g.lane_width[l] + g.lane_width[t]) * 0.5 * dirn * (-1.0 if g.left else 1.0)
 	latq[i] = 0.0
+	latq0[i] = 0.0
 	latT[i] = clampf(rng.randf_range(3.4, 4.6) if i > 0 else 4.6, 3.0, 5.0)
 	stat.lane_changes += 1
 	over.erase(i)
@@ -1765,12 +1814,21 @@ func _draw_kind(e: int) -> String:
 
 
 ## Pose for drawing at `u` (0..1) between the last two ticks: position of the middle of the rear axle on the road, and yaw (Godot, -Z forward).
+## Where its nose is drawn between two ticks. It ends each tick exactly where the vehicle is: one that was held at a line or taken back from a touch
+## (_undo) was drawn up to v / 20 metres past that place, into what it must not touch, and hopped back with the next tick.
+func shown(i: int, u: float) -> float:
+	var by := (v0[i] + v[i]) * 0.5 * DT
+	var rest: float = odo[i] - odo0[i] - by
+	return odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * DT + (rest * u if absf(rest) < 1.0 else 0.0)
+
+
 func pose(i: int, u: float) -> Transform3D:
-	var h := DT
-	var o: float = odo0[i] + (v0[i] * u + (v[i] - v0[i]) * u * u * 0.5) * h
+	drawn_at = u
+	var o := shown(i, u)
 	var wb := ln[i] * 0.58
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.2 - wb)
+	drawn_at = -1.0
 	var d := f - r
 	if d.length() < 0.1:
 		return Transform3D(Basis(), r)
@@ -1785,10 +1843,10 @@ func _at(i: int, o: float) -> Vector3:
 	var l: int = path[i][k]
 	var s: float = o - st[k]
 	var q := g.pos(l, s)
-	if latq[i] < 1.0:
-		var x := latq[i]
-		var y := lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
-		if k == pi[i] or st[k] + 0.01 >= st[pi[i]]:
+	var c := latq[i] if drawn_at < 0.0 else lerpf(latq0[i], latq[i], drawn_at)
+	if c < 1.0:
+		var y := lat0[i] * (1.0 - c * c * c * (10.0 - 15.0 * c + 6.0 * c * c))
+		if st[k] + 0.01 >= lc_from[i]:
 			var t := g.dir(l, s)
 			q += Vector3(-t.y, 0.0, t.x) * y
 	if park[i] > 0.0 or leave[i] > 0.0:
@@ -1802,3 +1860,11 @@ func _at(i: int, o: float) -> Vector3:
 func lateral(i: int) -> float:
 	var x := latq[i]
 	return 0.0 if x >= 1.0 else lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
+
+
+## How fast it moves over compared with how fast it goes on (+ right), while it changes lanes.
+func moves_over(i: int) -> float:
+	var x := latq[i] if drawn_at < 0.0 else lerpf(latq0[i], latq[i], drawn_at)
+	if x >= 1.0 or v[i] < 0.3:
+		return 0.0
+	return -lat0[i] * 30.0 * x * x * (1.0 - x) * (1.0 - x) * minf(1.0, v[i] / 6.5) / latT[i] / v[i]
