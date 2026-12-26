@@ -59,9 +59,13 @@ def main(slug):
     for a, p, yaw, *_ in P.items:
         if a == "bench":
             seats.append([p[0], p[1], p[2], yaw])
-    bays = []
+    bays = []; links = {l.id: l for l in G.links}
     for b in G.bays:
-        x = np.array(b["xy"]); bays.append([x[0], x[1], float(G.H(x[None])[0]), b["yaw"]])
+        x = np.array(b["xy"]); a = b["yaw"]; f = np.array([-math.sin(a), math.cos(a)]); r = np.array([f[1], -f[0]]); h = G.H(np.stack([x, x + f * 1.35, x - f * 1.35, x + r * .8, x - r * .8]))
+        q = np.stack([x, x + f * 1.35, x - f * 1.35, x + r * .8, x - r * .8]); l = links.get(b["link"])
+        if l is not None and l.bridge: line_ = LineString(l.p); h = np.interp([line_.project(Point(v)) for v in q], l.s, l.z)      # on a deck: its height, not the ground below
+        else: h = h - .35 * shapely.contains_xy(G.low, q[:, 0], q[:, 1])                                                          # strips the city lays 0.35 m lower
+        bays.append([x[0], x[1], float(h[1:].mean()), a, math.atan((h[1] - h[2]) / 2.7), math.atan((h[3] - h[4]) / 1.6)])      # height, pitch and roll of the ground under the four tyres
     # water: points of open water within 2.5 km of the built area, at least 45 m from the shore; ledges: roof edges over a street
     x0, y0, x1, y1 = d; land = G.shore.buffer(45); shapely.prepare(land); gx, gy = np.meshgrid(np.arange(x0 - 2500, x1 + 2500, 60.), np.arange(y0 - 2500, y1 + 2500, 60.)); q = np.stack([gx.ravel(), gy.ravel()], 1); ext = shapely.box(*G.shore.bounds); wet = q[~shapely.contains_xy(land, q[:, 0], q[:, 1])] if not G.shore.is_empty else q[:0]
     if len(wet):
@@ -85,9 +89,9 @@ def main(slug):
     if way is not None:
         SP, SA = stages.find(G.classes, way, np.vstack([O.reshape(-1, 3), stages.plants(slug, ROOT)]), np.concatenate(walks)[:, :2] if walks else np.zeros((0, 2)), [h.poly for h in houses], lambda k, q: G.H(q) + G.offset(k, q))
         print(slug, "stages:", {n: int((SA[:, 0] == k).sum()) for n, k in stages.KIND.items()})
-    W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 4)
+    W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 6)
     E_ = np.array(ledges).reshape(-1, 5); out = os.path.join(ROOT, "cache", "worlds", slug, "cast.p9ca")
-    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32)))
+    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), bay_tilt=Y[:, 4:].astype(np.float32).ravel(), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32)))
     print(slug, len(walks), "walks,", round(len(W) * 2 / 1000, 1), "km;", len(S), "spots;", len(A), "seats;", len(Y), "bays;", len(wet), "water points;", len(E_), "ledges;", round(time.time() - t0), "s")
 
 

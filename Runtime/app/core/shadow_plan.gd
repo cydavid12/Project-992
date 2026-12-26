@@ -23,7 +23,10 @@ var faint_light := true
 var contact := true                 # soft shade on the ground under cars and street objects; false hides it. The foot blob stays for when the script is missing.
 var _crowd: Node3D; var _first: Variant = null; var _body := 0
 var _pad: Object = null             # res://light/contact.gd, absent until the light track is copied in
-var _feet: Array = []               # street meshes a shade can sit under
+var _feet: Array = []               # per tile: {root, cells: 32 m square of the world -> [mesh, number of the instance, ...]}: street meshes a shade can sit under
+var _resumed := -1                  # after a start or a jump everything is read at once
+var _unread: Array = []             # [mesh, entry of _feet, next instance]: read a few hundred a frame
+var _foot_rows := PackedFloat32Array(); var _foot_origin := Vector3.INF      # the shades of street objects, worked out every fourth frame: they stand still
 var _cover := 0.0                   # 0..1, how much a real sun or moon shadow already covers the ground
 var _sun_mm: Array[MultiMeshInstance3D] = []; var _lamp_mm: Array[MultiMeshInstance3D] = []; var _blob: MultiMeshInstance3D
 var _parts := []                     # [node, its own layers, group] of the tiles
@@ -44,7 +47,12 @@ func _process(_d: float) -> void:
 	if _pad: _pad.set("visible", use_pad)
 	if use_pad: _cover = float(_pad.call("sun_cover_of", main.rig)); _pad.call("open")
 	_people(p)
-	if use_pad: _feet_now(); _cars_feet(); _pad.call("close")
+	if use_pad:
+		_read_feet(FEET_A_FRAME if _resumed == main.resumes else 1 << 30); _resumed = main.resumes; var o := Vector3(main.origin[0], main.origin[1], main.origin[2])
+		if _frame % 4 == 0 or o != _foot_origin:
+			var before: int = _pad._rows.size(); _feet_now(); _foot_rows = _pad._rows.slice(before); _foot_origin = o
+		else: _pad._rows.append_array(_foot_rows)
+		_cars_feet(); _pad.call("close")
 	_wait -= 1
 	if _wait <= 0: _wait = 6; _cars()
 
@@ -68,7 +76,7 @@ func _lights(p: Dictionary) -> void:
 	var a := "%d" % p.atlas if few_lamps else "old"
 	var fit := a != _atlas
 	if fit:
-		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096
+		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096; vp.positional_shadow_atlas_16_bits = false      # 16 bits step 5 cm under a street lamp: stripes on paint, or no shadows at all with the bias that hides them. Costs 8 MB at 2048
 		for q in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1 if few_lamps else [Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64][q])
 	# Bias depends on the slot and on the filter. High and balanced share an atlas size, so this is not only inside the atlas change above.
 	if lamps.get("soft_quality") != null and Presets.TABLE.has(main.preset_name):
@@ -145,25 +153,26 @@ static func _put(into: PackedFloat32Array, q: PackedFloat32Array, at: int, s: fl
 func _send(n: MultiMeshInstance3D, q: PackedFloat32Array) -> void:
 	var count := q.size() / STRIDE; var mm := n.multimesh; n.visible = count > 0
 	if count == 0: return
-	if mm.instance_count < count or mm.instance_count > count * 3 + 16: mm.instance_count = count + 4
+	if mm.instance_count < count or mm.instance_count > count * 3 + 64: mm.instance_count = count + count / 4 + 16      # with room: every new count is a new buffer on the graphics chip
 	q.resize(mm.instance_count * STRIDE); mm.buffer = q; mm.visible_instance_count = count
 
 # ------------------------------------------------------------------ city and cars
 static func group(n: GeometryInstance3D, small: float) -> int:
 	var s := String(n.name)
 	if s == "ground": return SUN_ONLY
-	if s == "houses" or s == "b": return CITY
+	if s.begins_with("houses") or s == "b": return CITY
 	if "lamp_" in s or s.begins_with("bridge"): return 0
 	if String(n.get_parent().name).begins_with("fx_"): return SUN_ONLY
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0
 
 func _tile(t: Node3D) -> void:
-	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0]))
+	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0])); _unread = _unread.filter(func(u: Array) -> bool: return is_instance_valid(u[0]))      # nobody reads them while the shades are off
+	_feet = _feet.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.root)); var feet := {"root": t, "cells": {}}; _feet.append(feet)
 	for n: GeometryInstance3D in t.find_children("*", "GeometryInstance3D", true, false):
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue
 		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null
 		if mesh == null: continue
-		if _foot_ok(n, mesh) and not _feet.has(n): _feet.append(n)
+		if _foot_ok(n, mesh): _unread.append([n, feet, 0])
 		var g := group(n, mesh.get_aabb().get_longest_axis_size())
 		if g == 0: continue
 		_parts.append([n, 1, g])
@@ -204,25 +213,50 @@ func _shades(n: Node3D) -> void:
 # ------------------------------------------------------------------ contact shade
 func _foot_ok(n: GeometryInstance3D, mesh: Mesh) -> bool:
 	var s := String(n.name)
-	if s == "ground" or s == "houses" or s == "b" or "lamp_" in s or s.begins_with("bridge"): return false
+	if s == "ground" or s.begins_with("houses") or s == "b" or "lamp_" in s or s.begins_with("bridge"): return false
 	if n.get_parent() and String(n.get_parent().name).begins_with("fx_"): return false
 	if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: return false
 	var a := mesh.get_aabb().size
 	var h := maxf(a.x, a.z)
 	return h >= 0.12 and h <= 8.0 and a.y <= 12.0
 
+## Sorts the instances of new tiles into squares, at most `most` a frame: a street has thousands, and only those within REACH of the camera ever matter.
+const CELL_M := 32.0; const REACH := 55.0; const FEET_A_FRAME := 400
+func _read_feet(most: int) -> void:
+	var o := Vector3(main.origin[0], main.origin[1], main.origin[2])
+	while most > 0 and not _unread.is_empty():
+		var u: Array = _unread[0]
+		if not is_instance_valid(u[0]): _unread.pop_front(); continue
+		var n: GeometryInstance3D = u[0]; var mm: MultiMesh = n.multimesh if n is MultiMeshInstance3D else null; var at: Transform3D = n.global_transform; var cells: Dictionary = u[1].cells
+		var count := (mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count) if mm else 1; var mid: Vector3 = (mm.mesh if mm else n.mesh).get_aabb().get_center()
+		var end := mini(count, int(u[2]) + most)
+		for i in range(u[2], end):
+			var p: Vector3 = (at * mm.get_instance_transform(i) if mm else at) * mid + o; var c := Vector2i(floori(p.x / CELL_M), floori(p.z / CELL_M))
+			if not cells.has(c): cells[c] = []
+			(cells[c] as Array).append_array([n, i])
+		most -= maxi(end - int(u[2]), 1); u[2] = end
+		if end >= count: _unread.pop_front()
+
 func _feet_now() -> void:
-	_feet = _feet.filter(func(n): return is_instance_valid(n))
-	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps; var nput: int = _pad.call("count")
-	for n in _feet:
-		if nput >= 900: return
-		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
-			var mm: MultiMesh = n.multimesh; var ab: AABB = mm.mesh.get_aabb()
-			for i in mm.visible_instance_count:
+	var eye: Vector3 = main.cam.global_position; var lamps: Node = main.rig.lamps; var nput: int = _pad.call("count"); var at := Vector2(eye.x + main.origin[0], eye.z + main.origin[2]) / CELL_M
+	for c: Vector2i in near_cells(at, REACH / CELL_M):      # nearest first: if there are too many, those far off go without
+		for f: Dictionary in _feet:
+			if not f.cells.has(c) or not is_instance_valid(f.root): continue
+			var l: Array = f.cells[c]
+			for k in range(0, l.size(), 2):
 				if nput >= 900: return
-				if _put_foot(n.global_transform * mm.get_instance_transform(i), ab, eye, lamps, n): nput += 1
-		elif n is MeshInstance3D and n.mesh:
-			if _put_foot(n.global_transform, n.mesh.get_aabb(), eye, lamps, n): nput += 1
+				if not is_instance_valid(l[k]): continue
+				var n: GeometryInstance3D = l[k]; var mm: MultiMesh = n.multimesh if n is MultiMeshInstance3D else null
+				if mm and l[k + 1] >= mm.instance_count: continue
+				if _put_foot(n.global_transform * mm.get_instance_transform(l[k + 1]) if mm else n.global_transform, (mm.mesh if mm else n.mesh).get_aabb(), eye, lamps, n): nput += 1
+
+## The squares of a grid that a circle touches, nearest first. In units of a square.
+static func near_cells(at: Vector2, r: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []; var far := {}
+	for j in range(floori(at.y - r), floori(at.y + r) + 1): for i in range(floori(at.x - r), floori(at.x + r) + 1):
+		var c := Vector2i(i, j); var d := Vector2(maxf(maxf(i - at.x, at.x - i - 1.0), 0.0), maxf(maxf(j - at.y, at.y - j - 1.0), 0.0)).length()
+		if d <= r: far[c] = d; out.append(c)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far[a] < far[b]); return out
 
 func _put_foot(it: Transform3D, ab: AABB, eye: Vector3, lamps: Node, n: GeometryInstance3D) -> bool:
 	var center: Vector3 = it * ab.get_center()

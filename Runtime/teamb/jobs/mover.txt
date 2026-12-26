@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `mover`, worktree /home/user/wt/mover, branch fin/mover. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+The elevated people mover downtown and Brickell: guideway, columns, stations, moving cars, crossing the route where it truly does; and the metrorail bridge. True positions from map data.

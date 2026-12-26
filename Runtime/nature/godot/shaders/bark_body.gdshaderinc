@@ -2,17 +2,17 @@
 uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;       // colour, roughness
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.); uniform bool plain = false; uniform float tile = 1.; uniform float height = 10.; uniform vec2 lod_range = vec2(0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false; uniform float moss = 0.; uniform int bake = 0; uniform float ring = 0.;
-varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_loc;
+instance uniform float shade_far = 0.; instance uniform float field_q = 0.; varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_loc;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; v_loc = VERTEX; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 #ifdef N_SOLID
-	float f = 1.;
+	float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);
 #else
-	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, v_inst.w) : n_fade(root, eye, lod_range, v_inst.w, lod_least);
+	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, field_q) : n_fade(root, eye, lod_range, field_q, lod_least);
 	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
 #endif
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
-	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; } if (f == 0.) VERTEX = vec3(0.);
+	if (bake == 0) { VERTEX += n_local(n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, 0.), MODEL_MATRIX); } if (f == 0.) VERTEX = vec3(0.);
 	vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT);
 }
 void fragment() {

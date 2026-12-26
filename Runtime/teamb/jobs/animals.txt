@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `animals`, worktree /home/user/wt/animals, branch fin/animals. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Dogs on leads, cats, iguanas, squirrels, pigeons on the ground, a peacock in the Grove style streets: shape, gait, true rarity, cheap. New files in Runtime/cast.

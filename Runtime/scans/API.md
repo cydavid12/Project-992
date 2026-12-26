@@ -30,4 +30,4 @@ Colour KTX2 files hold sRGB pixels but are flagged linear on purpose: Godot 4.8 
 - `"scale": "estimated"`: a photo scan has no scale; we set the usual size of such an object.
 - Scans without a roughness map get one stated value per kind, varied a little by brightness. Some daylight remains in the colours.
 - `"made"` says scan or modelled. Amazon Berkeley Objects are modelled products with true sizes.
-- CC BY 4.0 entries must be credited in the app: use the `attribution` text (also in `Runtime/ASSETS.csv`).
+- CC BY 4.0 entries are credited in `Runtime/app/CREDITS.txt`, made from `Runtime/ASSETS.csv` (`python3 Runtime/tech/check_assets.py --write` after `build.py catalog`).

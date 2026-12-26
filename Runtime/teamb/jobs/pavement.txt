@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `pavement`, worktree /home/user/wt/pavement, branch fin/pavement. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Pavements, kerbs, gutters, crossings, cycle track, grass verges, medians: joints and kerb edge as real shape, edge wear, chewing gum, stains, dirt in corners, grass that meets the kerb, drain covers. Owns pavement and kerb shaders and street mesh for them in Runtime/streets.
