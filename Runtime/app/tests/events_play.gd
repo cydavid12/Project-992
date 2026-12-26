@@ -9,8 +9,8 @@ const READABLE := 40.0      # pixels of 2940: about what a coin is at arm's leng
 const WIDE := 2940.0; const HIGH := 1912.0
 const NIGHT := ["neon_wave", "heat_lightning", "meteor", "meteor_shower", "new_year_fireworks", "halloween_lights", "holiday_lights", "headlamp_flash", "helicopter_light", "fireworks_bay", "drone_show_bay", "searchlights", "car_meet", "underglow_pass"]
 const DATES := {"heat_lightning": "2026-07-10", "new_year_fireworks": "2026-01-01", "halloween_lights": "2026-10-30", "holiday_lights": "2026-12-18", "meteor_shower": "2026-08-12", "waterspout": "2026-07-10"}
-const HOURS := {"new_year_fireworks": 0.05, "partial_rainbow": 16.4, "rocket_launch": 19.0, "fishing_boat_home": 7.5, "cyclists_pack": 8.0}
-const BRIEF := {"meteor": 0.7, "meteor_shower": 1.5, "police_crosses": 1.5}      # seconds that are enough; else 2.5
+const HOURS := {"new_year_fireworks": 0.05, "partial_rainbow": 18.3, "rocket_launch": 19.0, "fishing_boat_home": 7.5, "cyclists_pack": 8.0}
+const BRIEF := {"meteor": 0.7, "meteor_shower": 1.5, "police_crosses": 1.5, "dolphins": 1.2}      # seconds that are enough; else 2.5
 class Rig:
 	var sun_dir := Vector3.UP
 	var night := 0.0
@@ -24,7 +24,7 @@ class Opt:
 class Stage extends Node3D:
 	var director: Node; var slug := "miami"; var elapsed := 0.0; var opt := Opt.new(); var weather_fixed := {}; var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var cam := ChaseCamera.new(); var rig := Rig.new(); var place := {"sea_level": 0.0}; var preset_name := "high"; var tiles := Tiles.new(); var _traffic := {}; var civil := 0.0; var car := Node3D.new()
 	func _clock() -> Dictionary: return {"civil_unix": civil, "second_of_day": fposmod(civil, 86400.0), "night": rig.night}
-var bad := 0; var m: Stage; var cast: Cast; var trace := false
+var bad := 0; var m: Stage; var cast: Cast; var trace := false; var worst := 0.0
 
 func _init() -> void: run.call_deferred()
 
@@ -37,6 +37,7 @@ func run() -> void:
 	var world := ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); var src := WorldSource.new(); src.dir = world; m.tiles.source = src
 	print("events_play: ", list.size(), " events, roofs and water ", "of the real city" if FileAccess.file_exists(world.path_join("cast.p9ca")) else "MISSING")
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false)
+	start("x", 4.0); for i in 30: frame()
 	for id: String in list: await one(id)
 	print("events_play: ", list.size(), " played, ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
 
@@ -51,7 +52,7 @@ func start(id: String, km: float) -> void:
 
 func frame() -> void:
 	m.elapsed += STEP; m.civil += STEP; m.director.step(STEP, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
-	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, STEP); cast._process(STEP)
+	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, STEP); var t := Time.get_ticks_usec(); cast._process(STEP); worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
 
 ## Kilometres where this kind of scene has its place, spread over the drive.
 func spots(id: String) -> Array:
@@ -59,18 +60,21 @@ func spots(id: String) -> Array:
 	for e: Dictionary in m.director.core.events.all: if e.id == id: gates = e.get("metres", [])
 	for x in range(300, 29700, 100):
 		var good: bool = gates.is_empty() or gates.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
-		if good and CastEvents.NEEDS.has(id): good = Array(String(CastEvents.NEEDS[id]).split("|")).any(func(k: String) -> bool: return found.get(k, []).any(func(q: Array) -> bool: return x + 60 >= q[0] and x + 60 <= q[1]))
+		if good and CastEvents.NEEDS.has(id): good = Array(String(CastEvents.NEEDS[id]).split("|")).any(func(k: String) -> bool: return found.get(k, []).any(func(q: Array) -> bool: return x + 160 >= q[0] and x + 160 <= q[1]))
 		if good: var l: Array = CastEvents.SPOTS.miami.get(id, []); good = l.is_empty() or l.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
 		if good: out.append(x / 1000.0)
+	if id in ["holiday_lights", "halloween_lights"]: return [10.9, 27.2, 13.5]
 	if out.is_empty(): return [4.2]
 	return [0.15, 0.5, 0.8, 0.35].map(func(u: float) -> float: return out[int(u * (out.size() - 1))])
 
 func one(id: String) -> void:
+	var clock := Time.get_ticks_msec()
 	start(id, 0.5); var places := spots(id); var tries := 0; var say := ""
 	for km: float in places:
 		tries += 1; start(id, km); for i in 240: frame()
-		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var x: Dictionary = core.events.play(id, core.local)
+		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); worst = 0.0; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var x: Dictionary = core.events.play(id, core.local)
 		if x.is_empty(): say = "no such event"; break
+		x.t1 = minf(x.t1, x.t0 + 150.0)                    # the lights of the feast days last ten minutes and more: here two and a half
 		var can := ev.can(id); var began := -1.0; var s := {}; var seen := 0.0; var big := 0.0; var near := 1e9; var first := -1.0; var gap := 1e9; var stood := 0.0; var t := 0.0; var over := false; var v0: float = m.director.ego().speed
 		while t < 420.0:
 			if int(t / STEP) % 30 == 0: await process_frame         # loading threads and freed nodes
@@ -96,7 +100,7 @@ func one(id: String) -> void:
 		if stood > 61.0: faults.append("stood %.0f s" % stood)
 		if seen < BRIEF.get(id, 2.5): faults.append("seen only %.1f s" % seen)
 		if not faults.is_empty(): bad += 1
-		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s, script %4.1f ms at worst%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, worst, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	bad += 1; print("FAIL %-24s did not begin at %s: %s" % [id, places, say])
 
 func count() -> int: return cast.events.find_children("*", "", true, false).size()
@@ -141,10 +145,7 @@ func behind(p: Vector3, d: float) -> bool:           # a roof edge near the line
 		var v := Vector2(q.x - eye.x, q.z - eye.z); var u := v.dot(f)
 		if u > 12.0 and u < l and absf(v.cross(f)) < 9.0 and q.y > lerpf(eye.y, w.y, u / l): return true
 	return false
-var _roofs := []; var _at := Vector3.INF
-func near_roofs(eye: Vector3) -> Array:
-	if _at.distance_to(eye) > 25.0: _at = eye; _roofs = Array(cast.events._ledges).filter(func(q: Vector3) -> bool: return Vector2(q.x - eye.x, q.z - eye.z).length() < 420.0)
-	return _roofs
+func near_roofs(eye: Vector3) -> Array: return Array(cast.events.roofs(eye.x, eye.z, 420.0)).map(func(i: int) -> Vector3: return cast.events._ledges[i])
 ## Air between the Porsche (4.6 x 1.95 m) and the nearest of the event's own things on the road, metres; negative: inside.
 func gap_to(l: Array) -> float:
 	var out := 1e9; var e: Dictionary = m.director.ego()

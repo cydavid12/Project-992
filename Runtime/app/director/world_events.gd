@@ -20,6 +20,8 @@ var empty := 0
 var can := Callable()          # can(id) -> bool, set by whoever plays them (cast/events.gd): false when the place in the street or the model is missing
 var share := 1.0               # fewer on battery or in heat (core/reactions.gd): 0.3 = a third as many
 var _tier := -1                # the kind drawn for this opportunity, kept until something of it fits
+var _hungry := false           # nothing fitted for two minutes (rain at noon ..): longer rests count only as the hour that always holds
+var _since := -1.0
 var _group := ""
 var _before := {}              # id -> what `seen` said before the running one, for failed()
 var _avoid := {}               # id -> not again before (it found no place just now)
@@ -45,7 +47,7 @@ func _open(e: Dictionary, c: Dictionary) -> bool:
 		return false
 	if seen.has(e.id):
 		var ago: float = c.now - float(seen[e.id][1])
-		if ago >= 0.0 and ago < (SECRET if e.get("secret", false) else float(e.get("rest", REST[e.rarity]))):     # below zero: the Mac's clock was set back
+		if ago >= 0.0 and ago < (SECRET if e.get("secret", false) else REST.common if _hungry and not _is_big(e) else float(e.get("rest", REST[e.rarity]))):     # below zero: the Mac's clock was set back
 			return false
 	if e.has("hours"):
 		var h: float = c.hour
@@ -63,7 +65,7 @@ func _open(e: Dictionary, c: Dictionary) -> bool:
 		return false
 	if e.has("sun") and (c.sun < e.sun[0] or c.sun > e.sun[1]):
 		return false
-	if e.has("after_rain") and (c.wet < 0.15 or c.rain > 0.4 or c.cloud > 0.85):
+	if e.has("after_rain") and (c.wet < 0.15 or c.rain > 0.7 or c.cloud > 0.80):
 		return false
 	if e.has("lanes") and c.lanes < e.lanes:
 		return false
@@ -100,7 +102,9 @@ func step(c: Dictionary):
 		while _tier < 3 and u > ODDS[_tier]:
 			u -= ODDS[_tier]
 			_tier += 1
+	_hungry = _since >= 0.0 and c.now - _since > 120.0
 	var e := _pick(c)
+	_since = -1.0 if not e.is_empty() else c.now if _since < 0.0 else _since
 	if e.is_empty():                                         # nothing fits here: look again a few hundred metres on, the turn is not lost
 		empty += 1
 		next_t = c.now + rng.randf_range(8.0, 16.0)
@@ -115,6 +119,9 @@ func _pick(c: Dictionary) -> Dictionary:
 	var order := range(_tier, -1, -1)
 	if _tier == 0:
 		order = [0, 1]
+	for e in all:                                             # what the sky offers for a few minutes only (rainbow, New Year) goes before everything
+		if e.get("first", false) and _open(e, c):
+			return e
 	var big := _big_on()                                      # one rare, legendary or crash at a time; the rest can still run
 	for k: int in order:
 		var fit := all.filter(func(e): return e.rarity == TIERS[k] and not (big and _is_big(e)) and _open(e, c))

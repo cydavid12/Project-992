@@ -38,6 +38,7 @@ const SCENES := {
 	"helicopter_bay": {"do": "fly", "a": "helicopter", "v": 34.0, "h": 95.0}, "helicopter_light": {"do": "fly", "a": "helicopter", "v": 13.0, "h": 85.0, "light": true}, "airship_bay": {"do": "fly", "a": "airship", "v": 11.0, "h": 170.0},
 	"fireworks_bay": {"do": "sky", "f": "fireworks"}, "drone_show_bay": {"do": "sky", "f": "drones"}, "searchlights": {"do": "sky", "f": "beam"}, "blossom_drift": {"do": "petals"},
 	"supercars_oncoming": {"do": "car", "cars": ["wedge", "gt"], "way": "oncoming"}, "supercar_pair": {"do": "car", "cars": ["hyper", "roadster"], "way": "pass"}, "underglow_pass": {"do": "car", "cars": ["classic", "gt"], "way": "pass", "looks": [{"paint": [0.012, 0.006, 0.03, 0.6], "glow": [0.55, 0.08, 1.0]}, {"paint": [0.01, 0.01, 0.012, 0.5], "glow": [0.05, 0.65, 1.0]}]},
+	"bike_flies_by": {"do": "car", "cars": ["motorcycle"], "way": "pass", "rush": 7.0}, "night_race": {"do": "car", "cars": ["wedge", "hyper"], "way": "pass", "rush": 8.0, "gap": 11.0}, "police_chase": {"do": "car", "cars": ["gt", "suv"], "way": "pass", "rush": 7.0, "gap": 34.0, "looks": [{}, POLICE]}, "pigeons_up": {"do": "pass", "a": "pigeon_flock", "at": "walk", "h": 0.2},
 	"cyclists_pack": {"do": "ride", "n": 6}, "banner_plane": {"do": "fly", "a": "seaplane", "v": 24.0, "h": 75.0, "banner": true}, "jet_low": {"do": "fly", "a": "airliner", "v": 82.0, "h": 300.0},
 }
 const POLICE := {"paint": [0.010, 0.011, 0.013, 0.1], "siren": true, "livery": true}
@@ -48,7 +49,7 @@ var also: Array = []                   # small ones of life.gd, for the next fra
 var guests: Array = []                 # for the director: our vehicles and wrecks
 var _on := {}                          # event key -> scene
 var _done := {}
-var _water := {}; var _ledges := PackedVector3Array(); var _ledge_a := PackedFloat32Array(); var _walk := PackedVector3Array()
+var _water := {}; var _ledges := PackedVector3Array(); var _roofs := {}; var _walks := {}; var _ledge_a := PackedFloat32Array(); var _walk := PackedVector3Array()
 var _trail := PackedVector3Array()     # where the Porsche has been, newest last, 2 m apart
 var _ahead := PackedVector3Array()
 var ctx := {}
@@ -72,7 +73,7 @@ func showing() -> Array:
 	var cam := get_viewport().get_camera_3d(); var out := []
 	if cam == null: return out
 	for s: Dictionary in _on.values():
-		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.lines.is_empty()): continue
+		if s.do == "mover" or s.do == "strings" and (ctx.night < 0.05 or s.homes.is_empty()): continue
 		if s.do in ["sky", "petals", "strings"]: out.append({"id": s.id, "t0": s.e.first}); continue
 		var at: Array = s.nodes.filter(func(n: Node) -> bool: return n is Node3D and n.is_visible_in_tree() and cam.is_position_in_frustum((n as Node3D).global_position))
 		if not at.is_empty() or s.do in ["pass", "crash"] and along(s.p) > 0.0: out.append({"id": s.id, "t0": s.e.first})
@@ -85,7 +86,8 @@ func open(dir: String) -> void:
 	var w: PackedFloat32Array = d.get("water_xz", PackedFloat32Array())
 	for i in w.size() / 2: _water[Vector2i(floori(w[i * 2] / 60.0), floori(w[i * 2 + 1] / 60.0))] = Vector2(w[i * 2], w[i * 2 + 1])
 	if d.has("ledge_p"): _ledges = CastStore.vec3(d.ledge_p); _ledge_a = d.ledge_a
-	_walk = CastStore.vec3(d.spot_p)
+	_roofs = {}; for i in _ledges.size(): _roofs.get_or_add(Vector2i(floori(_ledges[i].x / 128.0), floori(_ledges[i].z / 128.0)), PackedInt32Array()).append(i)
+	_walk = CastStore.vec3(d.spot_p); _walks = {}; for i in range(0, _walk.size(), 3): _walks.get_or_add(Vector2i(floori(_walk[i].x / 128.0), floori(_walk[i].z / 128.0)), PackedInt32Array()).append(i)
 
 var _plan: Object = null                # the director's world_events.gd: asks `can`, hears `failed`
 
@@ -103,6 +105,18 @@ func can(id: String) -> bool:
 
 ## A visitor in our direction, a wreck and people on the road never share the street.
 func _busy(s: Dictionary) -> bool: return _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "car" and (q.way != "oncoming" and s.way != "oncoming" or q.way == s.way))
+## Numbers of the roof edges round a point: the city has 5,700 of them, and looking at all took milliseconds.
+func roofs(x: float, z: float, r: float, cells := _roofs) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in range(floori((x - r) / 128.0), floori((x + r) / 128.0) + 1):
+		for j in range(floori((z - r) / 128.0), floori((z + r) / 128.0) + 1): if cells.has(Vector2i(i, j)): out.append_array(cells[Vector2i(i, j)])
+	return out
+## Open water round us, a point every 60 m.
+func _waters(from: float, to: float) -> Array:
+	var out := []; var n := ceili(to / 60.0); var c := Vector2i(floori(ctx.x / 60.0), floori(ctx.z / 60.0)); var here := Vector2(ctx.x, ctx.z)
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1): var w: Variant = _water.get(c + Vector2i(i, j)); if w != null: var r: float = (w - here).length(); if r >= from and r <= to: out.append(w)
+	return out
 func _failed(id: String) -> void: if _plan and _plan.has_method("failed"): _plan.failed(id, ctx.now)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
@@ -114,13 +128,13 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	if _trail.size() > 90: _trail = _trail.slice(-80)
 	var way: PackedFloat64Array = director.route_ahead(400.0, 4.0); _ahead = [here]
 	for i in way.size() / 3: _ahead.append(Vector3(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]))
-	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e)
+	for e: Dictionary in (director.events_() if director is Cast else director.events() if director.has_method("events") else []): _offer(e, true)
 	_where_on_path()
 	for k: String in _pending.keys():
 		if ctx.now > _pending[k][1]:
 			if not missed.has(_pending[k][0].id): missed[_pending[k][0].id] = "no fitting place in time"
 			_done[k] = true; _failed(_pending[k][0].id); _pending.erase(k)
-		else: _offer(_pending[k][0])
+		elif c.now >= _pending[k][2] or c.now < _pending[k][2] - 2.0: _pending[k][2] = c.now + 0.3; _offer(_pending[k][0])      # looking for a place costs up to some milliseconds: not in every picture
 	for k: String in _on.keys():
 		var s: Dictionary = _on[k]; s.t += delta
 		var span := maxf(float(s.e.t1) - float(s.e.t0), 4.0) + (12.0 if s.do != "car" else 280.0) ## a run() that never returns false still ends
@@ -145,7 +159,7 @@ func _where_on_path() -> void:
 const NEEDS := {"junction_bump": "two", "load_shed": "lane", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "recovery_truck": "lane", "supercar_spin": "spin", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
-	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "hypercar_oncoming": "lane", "supercars_oncoming": "lane", "cyclists_pack": "lane", "supercar_pair": "road", "underglow_pass": "road", "scooters_beach": "lane", "classic_cruise": "lane", "police_oncoming": "lane", "motorcade": "lane", "riders_pass": "road", "roadster_pair": "road", "ambulance_passes": "road", "police_crosses": "cross", "car_meet": "cross", "yacht_passes": "water", "powerboats": "water", "fishing_boat_home": "water", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
+	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "hypercar_oncoming": "lane", "supercars_oncoming": "lane", "cyclists_pack": "lane", "supercar_pair": "road", "underglow_pass": "road", "scooters_beach": "lane", "classic_cruise": "lane", "police_oncoming": "lane", "motorcade": "lane", "riders_pass": "road", "bike_flies_by": "road", "night_race": "road", "police_chase": "road", "roadster_pair": "road", "ambulance_passes": "road", "police_crosses": "cross", "car_meet": "cross", "yacht_passes": "water", "powerboats": "water", "fishing_boat_home": "water", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
 var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
@@ -180,14 +194,14 @@ func _spot_at(id: String, m: float) -> bool:
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
 	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return m >= q[0] and m <= q[1])
 
-func _offer(e: Dictionary) -> void:
+func _offer(e: Dictionary, first := false) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
-	if _done.has(k): return
+	if _done.has(k) or first and _pending.has(k): return
 	if _done.size() > 400: for q: String in _done.keys().slice(0, 200): _done.erase(q)      # long past
 	if SCENES.has(e.id) and SCENES[e.id].has("off"): _done[k] = true; missed[e.id] = SCENES[e.id].off; return
 	if not SCENES.has(e.id) or SCENES[e.id].do == "none": _done[k] = true; missed[e.id] = "no scene yet"; _failed(e.id); return
 	var s: Dictionary = SCENES[e.id].duplicate(); s.id = e.id; s.e = e.duplicate(); s.t = 0.0; s.nodes = []; 
-	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + PATIENCE.get(s.do, 40.0)]
+	if not _pending.has(k): _pending[k] = [e.duplicate(), ctx.now + PATIENCE.get(s.do, 40.0), ctx.now + 0.3]
 	if not _on_spot(e.id): missed[e.id] = "waits for its stretch"; return
 	if s.do == "car" and _busy(s): return
 	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk", "car", "ride", "cross"]): return      # one at a time on the road
@@ -266,7 +280,7 @@ func two_towards(s: float) -> bool:
 
 func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
-	for w: Vector2 in _water.values():
+	for w: Vector2 in (_waters(60.0, most) if most < 1500.0 else _water.values()):
 		var v := w - Vector2(ctx.x, ctx.z); var r: float = v.length()
 		if r > most or r < 60.0 or r > 6000.0: continue
 		var a = absf(v.angle_to(ctx.fwd))
@@ -279,7 +293,7 @@ func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 func _sees(p: Vector3) -> bool:
 	if p == Vector3.INF: return false
 	var a := Vector2(ctx.x, ctx.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
-	for q: Vector3 in _ledges: var v := Vector2(q.x, q.z) - a; var u := v.dot(d); if u > 12.0 and u < l and absf(v.cross(d)) < 13.0: return false
+	for i in roofs((a.x + p.x) * 0.5, (a.y + p.z) * 0.5, minf(l * 0.5, 450.0) + 14.0): var q := _ledges[i]; var v := Vector2(q.x, q.z) - a; var u := v.dot(d); if u > 12.0 and u < l and absf(v.cross(d)) < 13.0: return false
 	return true
 
 func wet(p: Vector3) -> bool: return _water.has(Vector2i(floori(p.x / 60.0), floori(p.z / 60.0)))
@@ -343,7 +357,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 	for c: Dictionary in s.cars:
 		var want: float
 		match s.way:
-			"pass": want = me + (7.5 if c.s < 30.0 else 5.0 if s.t < 60.0 else 9.0)
+			"pass": want = me + (7.5 if c.s < 30.0 else 5.0 if s.t < 60.0 else 9.0) + float(s.get("rush", 0.0))
 			"behind": want = maxf(me - (14.0 if c.s > 90.0 else 5.5), 4.0)
 			"pace": want = me + clampf((1.5 + sin(s.t * 0.35) * 2.5 - c.s) * 0.6, -4.0, 6.0) if s.t < float(s.e.t1) - float(s.e.t0) else me + 6.0
 			_: want = c.v
@@ -376,8 +390,13 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
 		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": float(n._now.info.L), "width": float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9, "y": p.y, "hazard": false, "ahead_m": c.s})
-		if (c.s > -45.0 if s.way != "pass" else c.s < 318.0) and not (s.way == "pace" and c.s > 318.0) and s.t < 300.0: alive = true      # never taken away in the picture
+		if (c.s > -45.0 if s.way != "pass" else c.s < 318.0) and not (s.way == "pace" and c.s > 318.0) and s.t < 300.0 and not (s.way != "oncoming" and _tired(s, c, delta)): alive = true      # never taken away in the picture
 	return alive
+
+## Half a minute behind us without a way past (a queue, a red lamp, one lane): it has turned off somewhere. Never while it can be seen.
+func _tired(s: Dictionary, c: Dictionary, delta: float) -> bool:
+	c.back = float(c.get("back", 0.0)) + delta if c.s < -9.0 else 0.0
+	return c.back > 30.0 and s.cars.all(func(q: Dictionary) -> bool: return q.s < -9.0)
 
 ## Paint, livery and light bar of one car. c.look: {paint, siren, livery}; c also keeps the light bar's nodes.
 func _dress(c: Dictionary, n: TrafficCar, t: float) -> void:
@@ -501,32 +520,51 @@ func _hydrant(a: CastActor) -> Vector3:
 	return Vector3(3.4, 0.2, -8.0) if i < 0 else a.where(i, a.seconds) + Vector3(0, 0.15, 0)
 
 # ---------------------------------------------------------------- sea
+## They swim across or along our view and come up three times over; each recording begins and ends under water.
 func _open_sea(s: Dictionary) -> String:
-	var p := water_near(clampf(float(s.e.distance), 70.0, float(s.most)) + ctx.speed * 4.0, float(s.most) + ctx.speed * 4.0, 0.42)
-	if not _sees(p): return "no water in view"
-	var out := Vector2(p.x - ctx.x, p.z - ctx.z).normalized(); var turn := out.orthogonal() * float(s.e.side); s.actor = _actor(s, p, yaw_of(Vector3(turn.x, 0, turn.y))); s.spray = {}; return ""
+	var c := _course(3.0, 24.0, 90.0 + ctx.speed * 3.0, float(s.most) + ctx.speed * 6.0, 120.0)
+	if c.is_empty(): return "no water in view"
+	var by := 1e9; var to := Vector3.ZERO; for m in range(20, 380, 20): var q: Vector3 = way(m)[0]; var u := Vector3(q.x - c[0].x, 0, q.z - c[0].z); if u.length() < by: by = u.length(); to = u
+	c[0] += to.normalized() * clampf(by - 34.0, 0.0, 24.0)           # the points lie 45 m and more from the shore; they come nearer
+	s.d = c[1]; s.actor = _actor(s, c[0], yaw_of(c[1])); s.spray = {}; s.round = 0; return ""
 
 func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
-	var a: CastActor = s.actor; a.at(s.t); var lift := 0.0
-	if s.id == "dolphins":
-		lift = pow(sin(s.t * 1.4), 2.0) * 4.6 ## wall is higher than the camera; the leap is the part that shows
-	a.position = rel(s.p) + Vector3(0, lift, 0); var i := 0
+	var a: CastActor = s.actor; var n := int(s.t / a.seconds)
+	if n > s.round: s.round = n; s.p += s.d * 34.0; s.spray = {}
+	var t := fmod(s.t, a.seconds); a.at(t)
+	a.position = rel(s.p); var i := 0
 	for c: Array in a.info.cues:
-		if s.t > float(c[1]) and not s.spray.has(i) and not "ring" in String(c[0]):
+		if t > float(c[1]) and not s.spray.has(i) and not "ring" in String(c[0]):
 			s.spray[i] = true; var blow := "blow" in String(c[0]); var f := CastFx.cloud({"color": Color(0.85, 0.89, 0.92), "size": 2.6 if blow else 1.3, "grow": 3.0, "life": 2.6 if blow else 1.1, "n": 26, "speed": Vector3(0, 5.5 if blow else 3.2, 0), "spread": 9.0 if blow else 42.0, "gravity": Vector3(0, -1.2 if blow else -6.0, 0), "drag": 1.4, "alpha": 0.5, "once": true}); a.add_child(f); f.position = Vector3(c[2][0], c[2][2] + 0.1, -c[2][1]); f.emitting = true
 		i += 1
-	return s.t < a.seconds
+	return n < 3 and along(s.p) > -120.0
+
+## A place and a course on open water that bring the boat from afar into our view and keep it there: we follow our street at our speed (beyond 390 m straight on). [place, direction] or [].
+## close: metres at which it is well seen. Counted in plain numbers and only the best few are looked at for houses: about 4 ms.
+func _course(v: float, seconds: float, near := 330.0, far_ := 800.0, close := 220.0) -> Array:
+	var here := Vector2(ctx.x, ctx.z); var from := _waters(near, far_).filter(func(w: Vector2) -> bool: return absf((w - here).angle_to(ctx.fwd)) < 0.60); var steps := mini(int(seconds / 3.0), 8); var list := []; var we := PackedVector2Array(); var look := PackedVector2Array()
+	if from.is_empty(): return []
+	for i in steps + 1:                                            # where we are and where we look, every 3 s
+		var m: float = maxf(ctx.speed, 8.0) * 3.0 * i; var q := way(minf(m, 380.0)); var f := Vector2(q[1].x, q[1].z).normalized(); we.append(Vector2(q[0].x, q[0].z) + f * maxf(m - 380.0, 0.0)); look.append(f)
+	for n in mini(from.size(), 14):
+		var w: Vector2 = from[(n * 7919 + int(ctx.x)) % from.size()]
+		for k in 10:
+			var d := Vector2.from_angle(TAU * k / 10.0); var sum := 0.0
+			for i in range(1, steps + 1):
+				var q := w + d * (v * 3.0 * i)
+				if not _water.has(Vector2i(floori(q.x / 60.0), floori(q.y / 60.0))): sum -= 0.3 * (steps - i); break
+				var u := q - we[i]; var f := look[i]; var a := u.dot(f)
+				if a > 20.0 and absf(u.cross(f)) < a * 0.46: var c := close / a; sum += minf(c * c, 2.5)
+			if sum > 0.4: list.append([sum, w, d])
+			if v == 0.0: break
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for q: Array in list.slice(0, 5): var p := Vector3(q[1].x, ctx.sea, q[1].y); if _sees(p): return [p, Vector3(q[2].x, 0, q[2].y)]
+	return []
 
 func _open_boat(s: Dictionary) -> String:
-	var n := int(s.get("n", 1)); var p := water_near(maxf(float(s.e.distance), 75.0), 1e9, 0.42)
-	if p == Vector3.INF or far(p) > maxf(float(s.e.distance) * 2.5, 1100.0) or not _sees(p): return "no water in view"
-	var best := Vector3.ZERO; var score := -1.0; var length := maxf(float(s.v) * (float(s.e.t1) - float(s.e.t0)), 60.0)
-	for k in 16:                                                   # the longest open course, rather across our view
-		var h := TAU * k / 16.0; var d := Vector3(sin(h), 0, cos(h)); var m := 0.0
-		while m < length and wet(p + d * m): m += 40.0
-		var q = m * (0.6 + 0.4 * absf(Vector2(d.x, d.z).dot(ctx.fwd.orthogonal())))
-		if q > score: score = q; best = d
-	if score < minf(length * 0.5, 120.0) and float(s.v) > 0.0: return "no open water"
+	var n := int(s.get("n", 1)); var c := _course(float(s.v), float(s.e.t1) - float(s.e.t0))
+	if c.is_empty(): return "no water in view"
+	var p: Vector3 = c[0]; var best: Vector3 = c[1]
 	s.d = best; s.boats = []; s.p0 = p
 	for k in n:
 		var q := p - best * 38.0 * k + Vector3(-best.z, 0, best.x) * 14.0 * (k % 2); var a := _actor(s, q, yaw_of(best)); s.boats.append([a, q])
@@ -596,7 +634,7 @@ func _rim(s: Dictionary) -> void:
 
 func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
-	for i in range(0, _walk.size(), 3):
+	for i in roofs(ctx.x, ctx.z, 100.0, _walks):
 		var p := _walk[i]; var f := along(p)
 		if f < 15.0 or f > 90.0: continue
 		var q = absf(far(p) - r) + absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) * 0.7
@@ -605,7 +643,7 @@ func _near_walk(r: float) -> Vector3:
 
 func _walled(p: Vector3, h: float) -> bool:
 	var l := false; var r := false; var d := Vector3(ctx.fwd.x, 0, ctx.fwd.y)
-	for i in _ledges.size():
+	for i in roofs(p.x, p.z, 42.0):
 		var v := _ledges[i] - p
 		if Vector2(v.x, v.z).length() < 42.0 and _ledges[i].y - p.y > h: if v.x * -d.z + v.z * d.x > 0.0: r = true
 		else: l = true
@@ -613,7 +651,7 @@ func _walled(p: Vector3, h: float) -> bool:
 
 func _open_ledge(s: Dictionary) -> String:
 	var best := -1; var score := 1e9
-	for i in _ledges.size():
+	for i in roofs(ctx.x, ctx.z, 135.0):
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - ctx.y
 		if f < 32.0 or f > 130.0 or h < 6.0 or h > 24.0: continue
 		var side = Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())
@@ -653,29 +691,26 @@ func _open_petals(s: Dictionary) -> String:
 func _run_petals(s: Dictionary, _d: float, _t: Array) -> bool: var q := way(24.0); s.f.position = rel(q[0]) + Vector3(0, 6.5, 0); return ctx.now < float(s.e.t1)
 
 ## Lights on lines across the street, between the houses, along the way ahead.
+## Lights of the season on the fronts along the way ahead: a hanging string under the edge of each roof (or at the second floor), warm on most houses, coloured on some. All of them one draw.
+const HOMES := 34; const BULBS := 18
 func _open_strings(s: Dictionary) -> String:
-	s.lines = {}; s.next = 0.0; s.gone = 0.0; return ""
+	s.homes = {}; s.next = 0.0; s.free = range(HOMES); s.pts = CastFx.Points.new(HOMES * BULBS); add_child(s.pts); s.nodes.append(s.pts); s.at = 1e12; for i in HOMES * BULBS: s.pts.put(i, Vector3(0, -999, 0), 0.001, Color.BLACK)
+	return ""
 func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
-	s.next -= delta
-	if s.next <= 0.0:
-		s.next = 1.0
-		for m in range(30, 240, 6):
-			var q := way(m); var p: Vector3 = q[0]; var key := Vector2i(floori(p.x / 34.0), floori(p.z / 34.0))
-			if s.lines.has(key): continue
-			var d: Vector3 = q[1]; var right := Vector3(-d.z, 0, d.x); var a := -1.0; var b := -1.0; var ha := 0.0; var hb := 0.0
-			for i in _ledges.size():
-				var v := _ledges[i] - p
-				if absf(v.x * d.x + v.z * d.z) > 13.0: continue
-				var u := v.x * right.x + v.z * right.z
-				if absf(u) > 30.0 or absf(u) < 6.0 or v.y < 6.0: continue
-				if u > 0.0 and (b < 0.0 or u < b): b = u; hb = minf(v.y - 0.6, 8.5)
-				if u < 0.0 and (a < 0.0 or -u < a): a = -u; ha = minf(v.y - 0.6, 8.5)
-			if a < 0.0 or b < 0.0: continue
-			var n := int((a + b) / 0.55); var l := CastFx.Points.new(n); add_child(l); s.nodes.append(l); s.lines[key] = [l, p]
-			for i in n: var u := (i + 0.5) / n; var c := Color(1.0, 0.62, 0.28) if not s.get("warm", false) else Color(1.0, 0.32, 0.05); l.put(i, right * lerpf(-a, b, u) + Vector3(0, lerpf(ha, hb, u) - 1.5 * 4.0 * u * (1.0 - u), 0), 0.10, c * 7.0)
-	for k: Vector2i in s.lines.keys():
-		var l: Array = s.lines[k]; l[0].position = rel(l[1]); l[0].visible = ctx.night > 0.05
-		if along(l[1]) < -60.0: s.nodes.erase(l[0]); l[0].queue_free(); s.lines.erase(k)
+	if s.at != ctx.origin[0] + ctx.origin[2] * 3.0: s.at = ctx.origin[0] + ctx.origin[2] * 3.0; s.homes.clear(); s.free = range(HOMES); s.next = 0.0
+	s.pts.visible = ctx.night > 0.05; s.next -= delta
+	if s.next > 0.0: return ctx.now < float(s.e.t1)
+	s.next = 0.5
+	for i: int in s.homes.keys(): if along(_ledges[i]) < -25.0 or far(_ledges[i]) > 230.0:
+		for b in BULBS: s.pts.put(int(s.homes[i]) * BULBS + b, Vector3(0, -999, 0), 0.001, Color.BLACK)
+		s.free.append(s.homes[i]); s.homes.erase(i)
+	var warm := [Color(1.0, 0.56, 0.22), Color(1.0, 0.56, 0.22), Color(1.0, 0.70, 0.42)]; var gay := [Color(1.0, 0.10, 0.05), Color(0.10, 0.85, 0.16), Color(1.0, 0.55, 0.12), Color(0.12, 0.30, 1.0)]; var spook := [Color(1.0, 0.30, 0.03), Color(0.45, 0.08, 0.95)]; var put := 0
+	for i in roofs(ctx.x, ctx.z, 210.0):
+		if put >= 6 or s.free.is_empty(): break                       # a few at a time
+		var p := _ledges[i]; var h := hash([i, 31]) & 0x7fffffff
+		if s.homes.has(i) or h % 5 == 0 or along(p) < 12.0 or far(p) > 210.0: continue
+		var yaw := _ledge_a[i * 2]; var out := Vector3(-sin(yaw), 0, -cos(yaw)); var right := Vector3(-out.z, 0, out.x); var y := minf(p.y - 0.5, _ledge_a[i * 2 + 1] + 6.6 + (h >> 4) % 3 * 0.5); var tone: Array = spook if s.get("warm", false) else gay if (h >> 7) % 4 == 0 else warm; var slot: int = s.free.pop_back(); s.homes[i] = slot; put += 1
+		for b in BULBS: var u := (b + 0.5) / BULBS; var sag := absf(sin(u * PI * 3.0)) * 0.34; s.pts.put(slot * BULBS + b, rel(Vector3(p.x, y - sag, p.z) + out * 0.32 + right * (u - 0.5) * 6.4), 0.13, (tone[b % tone.size()] as Color) * 7.0)
 	return ctx.now < float(s.e.t1)
 
 func _open_sky(s: Dictionary) -> String:
@@ -833,7 +868,7 @@ func _run_sparks(s: Dictionary, _d: float, _t: Array) -> bool:
 func _open_neon(s: Dictionary) -> String:
 	if ctx.night < 0.4: return "too light"
 	s.tubes = []; var tone := [Color(1.0, 0.10, 0.45), Color(0.05, 0.75, 1.0), Color(1.0, 0.32, 0.06), Color(0.25, 1.0, 0.45), Color(0.62, 0.22, 1.0)]
-	for i in _ledges.size():
+	for i in roofs(ctx.x, ctx.z, 180.0):
 		var p := _ledges[i]; var f := along(p); var h: float = p.y - _ledge_a[i * 2 + 1]
 		if f < 14.0 or f > 170.0 or h > 26.0 or absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) > 44.0 or s.get("flicker", false) and not s.tubes.is_empty() and s.tubes.size() > 1: continue
 		var yaw := _ledge_a[i * 2]; var out := Vector3(-sin(yaw), 0, -cos(yaw)); var right := Vector3(-out.z, 0, out.x)
