@@ -62,17 +62,24 @@ func follow(origin: PackedFloat64Array, loaded: Dictionary, delta := 0.0) -> voi
 	if origin.size() >= 3: position = Vector3(-origin[0], -origin[1], -origin[2])
 	if not enabled or _mat == null: return
 	if _main != null and _main.get("rig") != null and _main.rig.get("sun_dir") != null: _mat.set_shader_parameter("sun_dir", _main.rig.sun_dir)
-	var same := loaded.size() == _loaded.size()
-	if same:
-		for t: Vector2i in loaded: same = same and _loaded.has(t)
+	var near := {}
+	for t: Vector2i in loaded:
+		if not _left_out(t, loaded[t]): near[t] = true
+	var same := near.size() == _loaded.size() and _loaded.has_all(near.keys())
 	if same and not _moving: return
-	if not same: _loaded = {}; for t: Vector2i in loaded: _loaded[t] = true
+	_loaded = near
 	var step := 1.0 if delta <= 0.0 or delta >= FADE_S else delta / FADE_S; _moving = false
 	for i in _fade.size():
 		var goal := 1.0 if _loaded.has(Vector2i(_x0 + i % _nx, _y0 + i / _nx)) else 0.0
 		if _fade[i] == goal: continue
 		_fade[i] = move_toward(_fade[i], goal, step); _hide.set_pixel(i % _nx, i / _nx, Color(_fade[i], 0, 0)); _moving = _moving or _fade[i] != goal
 	_hide_tex.update(_hide)
+
+## A tile shown at a far level that worldgen built without these towers (`far_towers` in world.json) leaves them to us until its near level comes.
+func _left_out(t: Vector2i, held: Variant) -> bool:
+	if _main == null or not held is Dictionary or _main.get("tiles") == null or _main.tiles.source == null: return false
+	var lods: Array = _main.tiles.source.lods(t); var n := int(held.get("lod", 0))
+	return n < lods.size() and bool((lods[n] as Dictionary).get("far_towers", false))
 
 ## Empty string means the pack, the budget and the handover all hold. Headless: no picture.
 func prove() -> String:

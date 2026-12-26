@@ -22,9 +22,16 @@ func _skyline() -> void:
 	var s: Node = load("res://skyline/skyline.gd").new(); root.add_child(s)
 	ok(s.setup(null), "skyline pack loads from res://")
 	var why: String = s.prove() if s.buildings.size() else "empty"
-	ok(why == "", "skyline " + why); s.free()
+	ok(why == "", "skyline " + why)
+	var t := Vector2i(int(s.buildings[0].tx), int(s.buildings[0].ty)); var w := FarWorld.new(); s._main = w      # level 1 of this tile was built without towers
+	s.follow(PackedFloat64Array(), {t: {"lod": 1}}, 1.0); ok(s._hidden(t) < .01, "far level without towers: the skyline stays")
+	s.follow(PackedFloat64Array(), {t: {"lod": 0}}, 1.0); ok(s._hidden(t) > .99, "near level: the skyline gives way"); w.free(); s.free()
 	var filter := FileAccess.get_file_as_string("res://export_presets.cfg")
 	ok("*.bin" in filter and "*.json" in filter and not "skyline" in filter.get_slice("exclude_filter", 1).get_slice("\n", 0), "skyline pack goes into the package")
+
+class FarWorld extends Node:
+	class Src: func lods(_t: Vector2i) -> Array: return [{}, {"far_towers": true}]
+	var tiles := {"source": Src.new()}
 
 func _scripts() -> void:
 	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
