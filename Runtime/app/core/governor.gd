@@ -74,13 +74,17 @@ func _less(load_: float, mid: float, scale: float, lo: float) -> Dictionary:
 	if _stuck >= 4: _stuck = 0; pace_ms = even(mid, refresh_hz, target_ms); return _changed({"pace": pace_ms}, 10.0) if pace_ms > target_ms * 1.1 else _changed({}, 10.0)
 	return {}
 
-## On the slower pace: back to the full one after 10 s in which the work would fit it; slower still when it does not fit this one.
+## On the slower pace: quicker again after 10 s in which the work would fit a shorter time (the full pace when it fits that, else the even one in between: a stretch
+## that needs 45 ms after one that needed 95 must not stay at 10 pictures a second); slower still when it does not fit this one.
 func _paced(mid: float, _scale: float, _lo: float) -> Dictionary:
-	_calm = _calm + WINDOW * pace_ms / 1000.0 if mid < target_ms * 0.93 else 0.0
+	var fit := 0.0 if mid < target_ms * 0.93 else even(mid * 1.05, refresh_hz, target_ms)
+	_calm = _calm + WINDOW * pace_ms / 1000.0 if fit < pace_ms - 1.0 else 0.0; _fit = maxf(_fit, fit) if _calm > 0.0 else 0.0
 	if _hold > 0.0: return {}
-	if _calm > 10.0: _calm = 0.0; pace_ms = 0.0; return _changed({"pace": target_ms}, 10.0)
-	if mid > pace_ms * 1.1: pace_ms = even(mid, refresh_hz, target_ms); return _changed({"pace": pace_ms}, 10.0)
+	if _calm > 10.0:
+		_calm = 0.0; pace_ms = _fit if _fit > target_ms * 1.1 else 0.0; _fit = 0.0; return _changed({"pace": pace()}, 10.0)
+	if mid > pace_ms * 1.1 and pace_ms < 99.0: pace_ms = even(mid, refresh_hz, target_ms); return _changed({"pace": pace_ms}, 10.0)
 	return {}
+var _fit := 0.0                      # the slowest time those seconds asked for
 
 ## The shortest time per picture that the work fits in, the display can show evenly (whole refreshes) and is no shorter than the target. Never under 10 pictures a second.
 static func even(work_ms: float, hz: float, least_ms: float) -> float:

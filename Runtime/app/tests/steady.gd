@@ -68,6 +68,9 @@ func _even() -> void:
 		var one := 1000.0 / hz; var ms := one * k; var shown := ceilf(1000.0 / Pace.limit(ms) / one - 1e-6) * one; ok(absf(shown - ms) < 0.01, "shown for exactly %s ms at %s Hz (%s)" % [ms, hz, shown])
 	var r := _drive(func(_t: float) -> float: return 80.0, 600.0); ok(r.rung == 0 and is_equal_approx(r.scale, Presets.FLOOR) and r.paces.size() >= 1 and r.late < 0.1, "far too slow: everything given, then an even slower pace, never fewer pixels %s" % r)
 	r = _drive(func(t: float) -> float: return 80.0 if t < 300.0 else 20.0, 900.0); ok(absf(r.paces[-1] - 33.3) < 0.1 and r.late < 0.1, "and back to 30 when it fits again %s" % r)
+	r = _drive(func(t: float) -> float: return 190.0 if t < 300.0 else 80.0, 900.0); ok(r.paces.max() > 80.0 and r.paces[-1] > 40.0 and r.paces[-1] < 70.0, "a lighter stretch that still misses 30 gets the even pace in between %s" % r)
+	ok(r.paces.size() <= 5, "and does not swing between two paces %s" % r)
+	r = _drive(func(t: float) -> float: return 80.0 + 3.0 * sin(t * 0.7), 900.0); ok(r.paces.size() <= 2, "a load that wavers a little keeps its pace %s" % r)
 	r = _drive(func(_t: float) -> float: return 58.0, 600.0); ok(r.paces.is_empty(), "slightly too slow: no lower pace %s" % r)
 	r = _drive(func(_t: float) -> float: return 58.0, 600.0, 1, 0.0, 0, 2, 0.0, 0.67, 120.0); ok(r.paces.size() == 1 and absf(r.paces[0] - 41.7) < 0.1, "at 120 Hz there is an even 24 in between %s" % r)
 
