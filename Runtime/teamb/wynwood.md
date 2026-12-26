@@ -1,5 +1,5 @@
 # wynwood: km 14 to 21, Wynwood and Midtown (branch fin/wynwood)
-READY 42baaf8 (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
+READY 7ae0724 (code, origin/main merged; this file comes after it). Needs a full city build: `state.pkl` is made again, because the houses change.
 
 **Better** (real outlines and heights, km 15.4 to 15.9, 16.1 to 16.6 and 17.4 to 19.4 looked at)
 - `Runtime/places/miami/wynwood.py`: 340 houses get a kit: warehouse, gallery, workshop, shops with awnings and invented names, metal shed; 11 to 46 m high: new flats with loggias, shop floor, garage and louvres on the sides. Real openings, roller doors, stepped parapets, pipes, meters, lamps, coolers, tags, bills.
