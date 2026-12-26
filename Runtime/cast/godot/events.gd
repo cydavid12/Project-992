@@ -555,6 +555,7 @@ func _run_petals(s: Dictionary, _d: float, _t: Array) -> bool: var q := way(24.0
 
 ## Lights on lines across the street, between the houses, along the way ahead.
 func _open_strings(s: Dictionary) -> String:
+	if ctx.slug == "miami": return "core/holiday.gd hangs the lights there"
 	s.lines = {}; s.next = 0.0; s.gone = 0.0; return ""
 func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
 	s.next -= delta
