@@ -1,5 +1,5 @@
-READY 5a87222
-# Job crash (branch fin/crash, origin/main of 26 December 19:15 merged in)
+READY f776029
+# Job crash (branch fin/crash, origin/main with lanes and ground merged in)
 Other cars have accidents that are worked out live, out of the traffic that is driving there. They replace the four recorded, straight clips `merge_touch`, `spill_boxes`, `spin_wet`, `aftermath` (those files are no longer needed for Miami). Nothing else of the events was touched.
 
 **What was wrong with the old branch**: both car shaders did not compile in Godot 4.8 (so no picture of it could ever have been right), the test road did not load, no accident could begin beside a junction without cars running a red lamp, cars that only drove by vanished afterwards, everything was built in one picture.
