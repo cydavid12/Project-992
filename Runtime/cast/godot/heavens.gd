@@ -4,7 +4,7 @@ class_name CastHeavens extends Node3D
 const Plan := preload("res://cast/sky_plan.gd")
 const BRIGHT := 13.0                                         # brightest picture value of a single light; more only feeds the glow
 var main: Node
-var storm := Storm.new(); var works := Fireworks.new(); var bow := Bow.new(); var planes := Aircraft.new(); var fans := Fans.new(); var far := FarStorm.new()
+var storm := Storm.new(); var works := Fireworks.new(); var bow := Bow.new(); var planes := Aircraft.new(); var fans := Fans.new(); var far := FarStorm.new(); var trails := Trails.new()
 var bow_for := 0.0                                           # an event asks for a rainbow for so many more seconds
 var far_for := 0.0; var far_to := Vector3.FORWARD            # the same for a storm far away, in this direction
 var flash := DirectionalLight3D.new()                        # one light for everything that flashes; it exists only while something does
@@ -12,7 +12,7 @@ var _t := 0.0; var _heard: Array = []; var _dir := Vector3.ZERO; var _lux := Vec
 
 func _init() -> void:
 	name = "Heavens"; add_to_group("heavens"); flash.shadow_enabled = false; flash.visible = false; flash.light_volumetric_fog_energy = 0.0; flash.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; flash.light_angular_distance = 4.0
-	for n: Node3D in [flash, storm, works, bow, planes, fans, far]: add_child(n)
+	for n: Node3D in [flash, storm, works, bow, planes, fans, far, trails]: add_child(n)
 
 ## Sounds that arrive now: [[id, gain]]. Light is seen at once, thunder and bangs travel at 343 m/s.
 func due() -> Array:
@@ -24,10 +24,10 @@ func lit(to: Vector3, lux: Vector3) -> void: _dir += to * lux.length(); _lux += 
 func clear() -> void: storm.clear(); works.clear(); far.stop(); _heard = []; _rained = 1e9; bow.power = 0.0; _planet_day = -1
 
 func step(delta: float, c: Dictionary) -> void:
-	_t += delta; _dir = Vector3.ZERO; _lux = Vector3.ZERO; var rig: Object = main.rig if main else null; if rig == null: return
+	_t += delta; _dir = Vector3.ZERO; _lux = Vector3.ZERO; var rig: Object = main.rig if main else null; if rig == null or not rig.has_method("kcd_to_picture"): return      # tests with a paper rig
 	var s := {"k": rig.kcd_to_picture() / 1000.0, "haze": 3.912 / maxf(rig.vis, 200.0), "open": 1.0 - float(rig.enclosed), "origin": Vector3(c.origin[0], c.origin[1], c.origin[2]), "miami": c.slug == "miami", "rig": rig}; c = c.merged(s, true)      # k: picture value of one nit
 	if _last >= 0.0 and absf(float(c.now) - _last - delta) > 20.0: clear()       # the clock jumped: sleep, or a test
-	_last = c.now; storm.step(delta, c, self); works.step(delta, c, self); planes.step(c); fans.step(c)
+	_last = c.now; storm.step(delta, c, self); works.step(delta, c, self); planes.step(c); fans.step(c); trails.step(c)
 	_rained = 0.0 if c.rain > 0.12 else _rained + delta; bow_for = maxf(0.0, bow_for - delta)
 	var shower: bool = _rained < 720.0 and c.rain < 0.45 and Plan.dice(int(float(c.now) / 3600.0) % 1000003, 31) < 0.6
 	bow.step(delta, c, shower or bow_for > 0.0)
@@ -251,6 +251,33 @@ class Aircraft extends Node3D:
 		for m: float in [-1.0, 1.0]:
 			fin.call([Vector3(1.6 * m, -1.1, -4.8), Vector3(17.0 * m, 0.5, 4.6), Vector3(17.0 * m, 0.5, 6.1), Vector3(1.6 * m, -1.1, 2.6)], grey); fin.call([Vector3(17.0 * m, 0.5, 4.6), Vector3(17.5 * m, 2.6, 6.2), Vector3(17.5 * m, 2.6, 6.9), Vector3(17.0 * m, 0.5, 6.1)], tail); fin.call([Vector3(0.7 * m, 1.1, 13.6), Vector3(6.2 * m, 1.7, 17.2), Vector3(6.2 * m, 1.7, 18.5), Vector3(0.7 * m, 1.1, 16.8)], white)
 		fin.call([Vector3(0, 1.7, 11.0), Vector3(0, 7.6, 16.6), Vector3(0, 7.6, 18.9), Vector3(0, 1.2, 17.0)], tail); return s.commit()
+
+# ---------------------------------------------------------------- trails of high aircraft
+## They stand in the sun while it is already below the horizon of the street: white by day, gold and rose for a quarter of an hour after sunset. One draw call when one is ahead, else none.
+class Trails extends MeshInstance3D:
+	const MOST := 3
+	var _mat: ShaderMaterial
+	func _init() -> void: visible = false; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3.ONE * -12000.0, Vector3.ONE * 24000.0)
+	func step(c: Dictionary) -> void:
+		visible = false; var high := rad_to_deg(asin(clampf((c.sun as Vector3).y, -1.0, 1.0))) + 3.3; if not c.miami or high < 0.0 or c.rain > 0.05: return      # up there the sun sets later
+		var clear := smoothstep(0.55, 0.30, float(c.rig.weather.get("cover", 0.0))); if clear <= 0.0: return
+		var eye: Vector3 = c.eye + c.origin; var f := Vector3(c.fwd.x, 0, c.fwd.y); var a := PackedVector3Array(); var b := PackedVector3Array(); var l := PackedVector3Array()
+		var way := 1.0 / maxf(sin(deg_to_rad(high)), 0.035); var sun := Vector3(exp(-0.035 * way), exp(-0.075 * way), exp(-0.125 * way)) * 110.0 * smoothstep(0.0, 1.2, high); var glow := sun * 0.13 / PI * 1000.0 * float(c.k) * clear      # klux up there, a thin sheet of ice that scatters an eighth of it
+		for q: Dictionary in CastHeavens.Plan.trails(c.now):
+			var h: Vector3 = q.head - eye; var t: Vector3 = q.tail - eye; if a.size() == MOST: break
+			if h.normalized().dot(f) < 0.5 and t.normalized().dot(f) < 0.5: continue
+			a.append(h); b.append(t); l.append(glow)
+		if a.is_empty(): return
+		if _mat == null: _make()
+		while a.size() < MOST: a.append(Vector3.ZERO); b.append(Vector3.ZERO); l.append(Vector3.ZERO)
+		visible = true; _mat.set_shader_parameter("head", a); _mat.set_shader_parameter("tail", b); _mat.set_shader_parameter("light", l)
+	func _make() -> void:
+		var v := PackedVector3Array(); var x := PackedInt32Array()
+		for k in MOST:
+			for i in 13:
+				var n := v.size(); v.append(Vector3(i / 12.0, -1, k)); v.append(Vector3(i / 12.0, 1, k))
+				if i > 0: for q: int in [-2, -1, 0, -1, 1, 0]: x.append(n + q)
+		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = v; r[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r); mesh = m; _mat = CastHeavens.shaded("contrail"); material_override = _mat
 
 # ---------------------------------------------------------------- fans of light at dawn and dusk
 class Fans extends Node3D:

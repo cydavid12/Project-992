@@ -129,7 +129,7 @@ func _bascule() -> void:
 	b.chance = 1.0; q.at = 0.0; q.hour = 8.0; b.list[0].roll = false; b.step(0.1, q); ok(not b.list[0].due, "bridge: not in the rush hour of a working day")
 
 func _scripts() -> void:
-	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"]:
+	for d: String in ["res://", "res://core", "res://standin", "res://director", "res://vehicle", "res://ocean"] + (["res://cast"] if ResourceLoader.exists("res://vehicle/traffic.gd") else []):      # the cast uses the traffic's cars
 		if DirAccess.dir_exists_absolute(d):
 			for f in DirAccess.get_files_at(d):
 				if f.ends_with(".gd"): ok((load(d.path_join(f)) as GDScript).can_instantiate(), "script parses: " + f)

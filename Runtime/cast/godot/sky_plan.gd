@@ -143,6 +143,17 @@ static func aircraft(local: float, east_wind: bool) -> Array:
 				out.append({"p": Vector3(base.x + s, s * tan(deg_to_rad(3.0)) + 15.0, base.y - s * 0.052), "d": Vector3(-1.0, -0.052, 0.052).normalized(), "id": key * 3 + r, "arriving": true})
 	return out
 
+## High traffic with trails, up and down the coast: [{head, tail (world, metres), id}]. 10 to 11 km up, 240 m/s, one airway over the sea and one over the Everglades. Some days have long trails, many none.
+static func trails(local: float) -> Array:
+	var out := []; var day := int(floorf(local / 86400.0)) % 1000003; var damp := smoothstep(0.35, 0.95, dice(day, 88)); if damp <= 0.0: return out
+	for r in 2:
+		for i in range(int(floorf((local - 1000.0) / 260.0)), int(floorf(local / 260.0)) + 1):
+			var key := i % 1000003; if dice(key, r, 91) > 0.55: continue
+			var t := local - (i + 0.6 * dice(key, r, 92)) * 260.0; if t < 0.0 or t > 1000.0: continue
+			var way := -1.0 if (key + r) % 2 == 0 else 1.0; var x: float = [46000.0, -38000.0][r] + 16000.0 * (dice(key, r, 93) - 0.5); var y := 10000.0 + 1200.0 * dice(key, r, 94); var lean := 0.22 * (dice(key, r, 95) - 0.35)
+			var d := Vector3(lean, 0.0, way).normalized(); var head := Vector3(x, y, 0.0) + d * (t - 500.0) * 240.0; out.append({"head": head, "tail": head - d * minf(lerpf(3000.0, 34000.0, damp * (0.6 + 0.4 * dice(key, r, 96))), t * 240.0), "id": key * 2 + r})
+	return out
+
 # ---------------------------------------------------------------- dawn and dusk
 ## How strong the fans of light are at this rising or setting, 0 (most days) to 1. The same all through one evening.
 static func fan_day(local: float) -> float: var half := int(floorf(local / 43200.0)); return smoothstep(0.52, 0.95, dice(half % 1000003, 77, 1))

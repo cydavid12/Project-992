@@ -1,6 +1,8 @@
 extends SceneTree
 ## Every show of the sky (Runtime/cast/godot/heavens.gd, sky_plan.gd, skyshow.gd) played at 30 pictures a second without a picture: it starts, stands where it should, ends, leaves nothing behind. One line each, with its cost.
 ##   godot --headless --path Runtime/app -s tests/sky_play.gd      (needs the parts light and cast; about 20 seconds)
+## In the running app itself, on the real drive (needs the road graph and the parts vehicle, cast, light), any day and weather:
+##   godot --headless --path Runtime/app -s tests/sky_play.gd -- --endurance --world=miami --step=0.0333 --time=2027-07-04T21:02 --weather=clear      (or --weather=storm)
 const DT := 1.0 / 30.0
 class Seen extends CastFx.Points:              # remembers where points were put: without a picture the MultiMesh does not
 	var at := PackedVector3Array()
@@ -50,15 +52,23 @@ func play(start: float, seconds: float, state: String, each := Callable(), dt :=
 		if each.is_valid(): each.call(t, c)
 		if k % 5 == 0: var d := drawn(); peak = [maxi(peak[0], d[0]), maxi(peak[1], d[1])]
 		t += dt; k += 1
-func quiet() -> bool: return drawn()[0] == (1 if sky.planes.lamps.multimesh.visible_instance_count > 0 else 0) + (1 if sky.planes.bodies.multimesh.visible_instance_count > 0 else 0) and not sky.flash.visible and (m.rig.sky_mat.get_shader_parameter("flash") == null or (m.rig.sky_mat.get_shader_parameter("flash") as Vector3).length() < 1e-9)
+func quiet() -> bool: return drawn()[0] - int(sky.trails.visible) == (1 if sky.planes.lamps.multimesh.visible_instance_count > 0 else 0) + (1 if sky.planes.bodies.multimesh.visible_instance_count > 0 else 0) and not sky.flash.visible and (m.rig.sky_mat.get_shader_parameter("flash") == null or (m.rig.sky_mat.get_shader_parameter("flash") as Vector3).length() < 1e-9)
 static func bearing(v: Vector3) -> float: return fposmod(rad_to_deg(atan2(v.x, -v.z)), 360.0)
 func cost() -> String: return "at most %d draw calls, %d triangles" % peak
 
 func _initialize() -> void:
 	await process_frame
+	if OS.get_cmdline_user_args().has("--world=miami"): await _app(); return
 	P = load("res://cast/sky_plan.gd"); m = Fake.new(); m.rig = SkyRig.new(); root.add_child(m); m.add_child(m.rig); sky = load("res://cast/heavens.gd").new(); sky.main = m; m.add_child(sky); await process_frame
-	_idle(); _storm(); _heat(); _public("07-04"); _public("01-01"); _town(); _private(); _bow(); _moon(); _planets(); _planes(); _drones(); _fans()
+	_idle(); _storm(); _heat(); _public("07-04"); _public("01-01"); _town(); _private(); _bow(); _moon(); _planets(); _planes(); _drones(); _fans(); _trails()
 	print("P992 sky: %d shows, %d failed" % [n, bad]); m.queue_free(); await process_frame; quit(1 if bad else 0)
+
+func _app() -> void:
+	var app: Node = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app); var most := {"shells": 0, "aircraft": 0, "lux": 0.0}
+	for i in 1200:
+		await process_frame; if sky == null: sky = get_first_node_in_group("heavens"); if sky == null: continue
+		most.shells = maxi(most.shells, sky.works.live.size()); most.aircraft = maxi(most.aircraft, sky.planes.bodies.multimesh.visible_instance_count); most.lux = maxf(most.lux, sky._lux.length())
+	ok(sky != null and sky.is_visible_in_tree() and sky._t > 30.0, "the sky is part of the app and its time runs"); line("in the app", "%.0f s of driving: %d lightning flashes, up to %d fireworks, %d aircraft, %.1f lux on the street, far storm %s, rainbow %.2f" % [sky._t if sky else 0.0, sky.storm.flashes if sky else 0, most.shells, most.aircraft, most.lux, sky.far.on if sky else false, sky.bow.power if sky else 0.0]); quit(1 if bad else 0)
 
 func _idle() -> void:
 	var t0 := 0; var k := 0
@@ -163,3 +173,13 @@ func _fans() -> void:
 	sky.clear(); var day := when("2027-01-05T00:00:00"); while P.fan_day(day + 64000.0) < 0.9: day += 86400.0
 	var s := {"k": 0, "off": 0.0}; play(day + 17.3 * 3600.0, 5400.0, "broken-cloud", func(_t: float, c: Dictionary) -> void: if sky.fans.visible: s.k += 1; s.off = maxf(s.off, (sky.fans.cards[0].position - c.eye).normalized().angle_to(m.rig.sun_dir)), 5.0)
 	ok(s.k > 60 and s.off < 0.02, "round the setting sun (%d pictures, %.3f)" % [s.k, s.off]); ok(quiet(), "gone at night"); line("fans at dusk", "on %s for %d minutes round the sun and opposite it; %s" % [Time.get_date_string_from_unix_time(int(day)), s.k * 5 / 60, cost()])
+
+func _trails() -> void:
+	sky.clear(); var day := when("2027-01-10T00:00:00"); while P.dice(int(floorf(day / 86400.0)) % 1000003, 88) < 0.85: day += 86400.0
+	var keep := fwd; fwd = Vector2(0.95, -0.3).normalized(); var s := {"k": 0, "low": 90.0, "high": 0.0, "jump": 0.0, "last": {}}
+	play(day + 17.0 * 3600.0, 2400.0, "clear", func(_t: float, c: Dictionary) -> void:
+		if sky.trails.visible: s.k += 1
+		for q: Dictionary in P.trails(c.now): if s.last.has(q.id): s.jump = maxf(s.jump, absf((q.head as Vector3).distance_to(s.last[q.id]) - 480.0))
+		for q: Dictionary in P.trails(c.now): s.last[q.id] = q.head; if absf(q.head.z) < 20000.0: var e := rad_to_deg(asin((q.head - c.eye).normalized().y)); s.low = minf(s.low, e); s.high = maxf(s.high, e), 2.0)
+	ok(s.k > 100 and s.k < 1200, "seen over the sea before and after sunset (%d of 1200 pictures)" % s.k); ok(s.low > 5.0 and s.high < 25.0 and s.jump < 1.0, "10 km up, steady (%.0f to %.0f degrees, %.2f m)" % [s.low, s.high, s.jump]); var what := cost()
+	play(day + 21.0 * 3600.0, 3.0, "clear"); ok(quiet() and not sky.trails.visible, "gone in the dark"); fwd = keep; line("high trails", "looking over the sea %d%% of the time from 17:00 to 17:40, %.0f to %.0f degrees high; %s" % [s.k / 12, s.low, s.high, what])

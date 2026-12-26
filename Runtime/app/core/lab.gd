@@ -2,7 +2,7 @@ extends Node
 ## Hooks for the visual quality lab (Runtime/lab/API.md), in group "lab". The same cfg gives the same world.
 var main: Node3D
 var _line := PackedFloat64Array()
-const SKY := {"clear": {"cloud": 0.15}, "overcast": {"cloud": 0.95}, "fog": {"cloud": 0.7, "fog": 0.6}, "rain": {"cloud": 0.95, "rain": 0.7, "wetness": 1.0, "fog": 0.1}, "snow": {"cloud": 0.95, "snowfall": 0.7, "snow": 0.6}}
+const SKY := {"clear": {"cloud": 0.15}, "overcast": {"cloud": 0.95}, "fog": {"cloud": 0.7, "fog": 0.6}, "rain": {"cloud": 0.95, "rain": 0.7, "wetness": 1.0, "fog": 0.1}, "storm": {"cloud": 1.0, "rain": 0.8, "wetness": 1.0, "fog": 0.1, "state": "storm"}, "snow": {"cloud": 0.95, "snowfall": 0.7, "snow": 0.6}}
 
 func _init() -> void: add_to_group("lab"); process_mode = Node.PROCESS_MODE_ALWAYS
 
