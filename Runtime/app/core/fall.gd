@@ -19,7 +19,7 @@ const SHOWERS := [[9500.0, -1800.0, 1300.0], [8200.0, 6200.0, 900.0], [1200.0, 8
 func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Dictionary, light: Color, delta: float) -> void:
 	var rain := clampf(w.get("rain", 0.0), 0.0, 1.0); var snow := clampf(w.get("snowfall", 0.0), 0.0, 1.0); var wet := clampf(w.get("wetness", 0.0), 0.0, 1.0); var amount := maxf(rain, snow)
 	if main_car() and main_car().has_meta("spray_elsewhere") and not on: main_car().remove_meta("spray_elsewhere")
-	light += _flash(); umbrellas = move_toward(umbrellas, smoothstep(0.08, 0.35, rain), delta / (25.0 if rain > 0.08 else 70.0)) if delta > 0.0 else smoothstep(0.08, 0.35, rain)
+	light = air_light(light, get_parent().rig) + _flash(); umbrellas = move_toward(umbrellas, smoothstep(0.08, 0.35, rain), delta / (25.0 if rain > 0.08 else 70.0)) if delta > 0.0 else smoothstep(0.08, 0.35, rain)
 	_clock = fposmod(_clock + delta, 600.0); var main := get_parent(); var air := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)); var gust := gust_at(_clock, float(w.get("gust", air.length() * 1.6)) / maxf(air.length(), 0.5)); air *= gust
 	_drift += air * delta; _drift = Vector2(fposmod(_drift.x, WRAP), fposmod(_drift.y, WRAP)); _waft = fposmod(_waft + delta * 0.12, 4096.0)
 	var cars := _cars(main, cam, w, delta) if wet > 0.12 or rain > 0.05 else []; _mist(w, delta)
@@ -53,6 +53,11 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	for i in 12: d.append_array(cars[i] if i < cars.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	d.append_array(showers); d.append_array(rims); effect.data = d; effect.draws = plan; numbers = {"draws": plan, "lamps": lamps.size(), "cars": cars.size(), "throwing": throwing, "gust": gust}
 
+## What a drop shows of its surroundings. By day the open sky. At night the sky over a city is far darker than the lit street the exposure is made for, and what little there is has the colour of
+## the lamps: with the camera's white balance on top the rain came out blue. The lamps light it one by one (shader).
+static func air_light(c: Color, rig: Object) -> Color:
+	var night: float = clampf(float(rig.get("night")), 0.0, 1.0) if rig and rig.get("night") != null else 0.0; if night <= 0.0: return c
+	var bal: Vector3 = rig.lens.balance if rig.get("lens") else Vector3.ONE; var g := c.get_luminance(); var warm := Vector3(g / maxf(bal.x, 0.1), g / maxf(bal.y, 0.1), g / maxf(bal.z, 0.1)); return c.lerp(Color(warm.x, warm.y, warm.z) * 0.30, night)
 func main_car() -> Node: var m := get_parent(); return m.car if m and m.get("car") is Node else null
 ## A stroke of lightning lights every drop for its moment. The sky's own show (cast/heavens.gd, group "heavens") says how bright it is now; without it nothing flashes. Thunder is its hook too.
 func _flash() -> Color:
