@@ -1,42 +1,23 @@
 # Far skyline
+Miami only: 599 towers over 35 m within 9 km of the drive, the low houses and the trees before them. Loaded once, kept for the whole drive. Off: `--no-skyline`; profile switch `skyline`.
 
-Miami only. Towers past the streamed tiles, drawn once for the whole drive. The near city is unchanged: when a tile loads, the far mesh of that tile fades out over 0.35 s (a dither, then gone). `--no-skyline` never attaches it. The profile switch `skyline` hides the node.
+`tools/plug_in.sh` copies `skyline.gd`, `facade.gdshader`, `pack.bin`, `meta.json` to `res://skyline`; `main.gd` loads it from there and calls `skyline.follow(origin, tiles.loaded, delta)` each frame. `tools/package_mac.sh` stops when it is missing.
 
-Outlines are © OpenStreetMap contributors, ODbL 1.0 (an extract, or Overpass with `python3 Runtime/skyline/build.py --fetch`). Heights are USGS 3DEP and NOAA where a scanned point falls inside the footprint, otherwise the map's own figure. No names and no marks from the map are stored.
-
-## App
-
-`main.gd` compiles `Runtime/skyline/skyline.gd` when the place is Miami. The node is `Skyline`. Each frame, after the tiles update:
-
-```
-skyline.follow(origin, tiles.loaded, delta)
-```
-
-`origin` is the floating origin. The node moves to `-origin`; vertex metres stay absolute. A key of `tiles.loaded` is `Vector2i(floor(x/256), floor(z/256))`. That tile's towers discard. The mesh is not a streamed tile, casts nothing, and has no collision.
-
-## Files
+**Who draws a tower.** worldgen's two far levels (beyond 600 m) leave out every house whose middle lies in one of our outlines and mark the level `far_towers` in `world.json`. While a tile shows such a level, our tower stays; at the near level it draws back inside the real house within 0.35 s and is gone. An older world has no mark: there every loaded tile hides our towers, as before.
 
 | file | what |
 | --- | --- |
-| `build.py` | footprints + scan → `pack.bin`, `tex/0.png`–`7.png`, `meta.json` |
-| `pack.bin` | `SKY1`, version 1, then sectors and one record per tower |
-| `facade.gdshader` | one material. Reads the array and the hide map. No fog |
-| `skyline.gd` | `setup(main)`, `follow(origin, loaded, delta)`, `prove()` |
-| `check.gd` | `godot --headless --path Runtime/skyline -s res://check.gd` |
-| `shot.gd` | the stills, with `Runtime/light` linked as `light/` |
+| `build.py` | map outlines + laser roofs -> `towers.json.gz` (`--fetch` needs the map server) |
+| `towers.json.gz` | outlines, heights, parts, plant on the roofs: what was measured |
+| `model.py` | shapes, facade pictures, lit rooms, shade -> `pack.bin`, `meta.json`; 10 s, no network |
+| `facade.gdshader`, `skyline.gd` | the material; loading, handover, `prove()` |
+| `check.gd`, `shot.gd` | headless check; stills and the shimmer count |
 
-`prove()` returns `""` when the count is 200–600, every tower is at least 35 m, triangles are under 250,000, the GPU estimate is under 60 MB, there are at most four draws, six hand shapes are placed, and hiding one tile leaves the others.
+**Real:** place, outline, height (216 roofs scanned, the rest from the map). **Ours:** facade type and paint by lot, garage under a tower where the outline is a whole lot, crowns, plant, masts, the hand shapes, all 935 low houses and the trees between them.
 
-## Pack
+**Pack** (`SKY2`, little endian, body deflated): per mesh positions, normals, UV in metres, CUSTOM0 (picture + 16 x light wash, seed, tile, height of the top or candela), CUSTOM1/2 (eight horizon angles from north clockwise: houses shade each other and the sky without a shadow map); two picture arrays with levels made from linear light; one record per tower.
+Pictures: 0 curtain wall, 1 fins, 2 slabs, 3 balcony stacks, 4 render, 5 waving slabs, 6 bands, 7 stone grid, 8 garage, 9 plant, 10 white, 11 leaves; 14 light and 15 mast are cards at least a pixel wide.
 
-Little endian. `SKY1`, `u32` version, sector count, building count, triangle count, `i32` tile origin x, y, width, height. Each sector: `u32` vertex count, index count, then 12 floats per vertex (`px py pz nx ny nz u v style seed tx ty`) and `u32` indices. Each building: `i32` id, `i16` tile x, y, `f32` height, godot x, godot z, `u8` style, sector, landmark, scanned.
+**Cost:** 5 draws, about 82,000 triangles, one texture read by day and two after dark (before: 1, plus the hide map, plus a `discard`), no pass, no shadow map, about 15 MB. No haze here: the air of the light rig lies over it.
 
-Styles: 0 glass, 1 balcony, 2 stone, 3 frame, 4 podium, 5 louvre, 6 roof, 7 white, 8 red lamp, 9 crown. UV is metres along the wall and up. The hide map is R8, one texel per tile, origin in `hide_origin`.
-
-## Cost
-
-One texture array (eight 512×256 layers) and one hide map: **2 reads**. **0** extra passes; haze is the light rig's air. This pack: **37790** triangles, **4** draws, **9.69 MB**. Cameras in `meta.json`: causeway km 4.35, Ocean Drive km 1.8, Julia Tuttle km 24.5. Regenerate with `python3 Runtime/skyline/build.py` (uses `cache/ways.json.gz` when it is there). Night windows are grouped (office strips, flat squares, about 30% lit), not a uniform glow. Dusk is a blue-grey silhouette. Pale grids, and any wall looked at toward the sun, fade to the air colour with their windows.
-
-## Stills
-
-`Handoff/renders/skyline/<place>-<day|dusk|night>-<before|after>.jpg`. Places are the chase camera on the MacArthur Causeway (looking west), Ocean Drive and Julia Tuttle. Before is the same frame with the node hidden.
+Outlines © OpenStreetMap contributors, ODbL 1.0; heights USGS 3DEP and NOAA. No names, no logos.

@@ -76,7 +76,7 @@ func _lights(p: Dictionary) -> void:
 	var a := "%d" % p.atlas if few_lamps else "old"
 	var fit := a != _atlas
 	if fit:
-		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096
+		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096; vp.positional_shadow_atlas_16_bits = false      # 16 bits step 5 cm under a street lamp: stripes on paint, or no shadows at all with the bias that hides them. Costs 8 MB at 2048
 		for q in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1 if few_lamps else [Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64][q])
 	# Bias depends on the slot and on the filter. High and balanced share an atlas size, so this is not only inside the atlas change above.
 	if lamps.get("soft_quality") != null and Presets.TABLE.has(main.preset_name):

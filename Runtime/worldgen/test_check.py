@@ -129,7 +129,7 @@ for kind in ("hole or double ground", "inside out", "ground off the surface", "o
                 k = ("ground", "asphalt")
                 M[k][1] = M[k][1][:-60]
             elif kind == "inside out":
-                k = ("houses", "wall")
+                k = max((q for q in M if q[0].startswith("houses") and q[1] == "wall" and not q[0].endswith(C.EXTRA)), key=lambda q: len(M[q][1]))
                 M[k][1][:900] = M[k][1][:900, ::-1]
             else:
                 k = ("ground", "asphalt")

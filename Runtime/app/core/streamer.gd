@@ -6,8 +6,16 @@ signal entered(node: Node3D, tile: Vector2i, lod: int)
 var source: Object
 var tile_size := 256.0
 var radius := 1400.0
-var budget_mb := 2500.0
+var budget_mb := 2500.0      # most the tiles alone may take
+var engine_mb := 0.0         # most the engine may hold in textures and buffers, everything counted; 0: only budget_mb counts
+var measure := engine_uses   # MB in use now, 0 when nobody knows (headless); tests put their own here
+const LEAST_MB := 48.0       # the tiles keep this much however full the memory is: the street as far as the next bends
+var _room := INF; var _rest := PackedFloat64Array()
 var max_jobs := 3
+const AT_ONCE_MB := 48.0     # a jump takes in this much, or AT_ONCE_N tiles, before the engine's frame is ended (`breathe`)
+const AT_ONCE_N := 12
+var breathe := Callable()    # ends the engine's frame; main.gd sets it
+var breaths := 0
 var origin := PackedFloat64Array([0.0, 0.0, 0.0])
 var loaded := {}      # Vector2i -> {lod, node, bytes}
 var jobs := {}        # Vector2i -> lod
@@ -22,13 +30,14 @@ var _entry := {}      # the tile entering now: {t, lod, node, stage}
 var _gone: Array[Node3D] = []      # hidden already, freed one a frame
 var _widest := 0.0    # a smaller radius lets go of what lies ahead only when it is behind: nothing vanishes in view
 var _at_once := false
+var _out := {}        # Vector2i -> tick: thrown out because memory was full. It comes back after half a minute at the earliest, else the same tile would go and come every second
 var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
 	if source and source.has_method("forget"):
 		for t: Vector2i in jobs: if _entry.get("t") != t: source.forget(t, jobs[t])
-	_forget_entry(); loaded.clear(); jobs.clear(); _failed.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
+	_forget_entry(); loaded.clear(); jobs.clear(); _failed.clear(); _out.clear(); used_mb = 0.0; pending_mb = 0.0; _room = INF; _rest.clear(); source = src; tile_size = src.tile_size
 
 func rebase(o: PackedFloat64Array) -> void:
 	origin = o
@@ -60,17 +69,24 @@ func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> vo
 
 ## Ends when every tile that belongs here and fits the budget is there, however long that takes on a slow machine; it gives up only when loading stands still.
 func _load_at_once(x: float, z: float, ahead: PackedFloat64Array) -> void:
-	var moved := Time.get_ticks_msec(); var had := added; _at_once = true
+	var moved := Time.get_ticks_msec(); var had := added; _at_once = true; var first := added; var sent := added; var began := breaths; var mb := 0.0; var most := 0.0; var old := loaded.size()
 	for n: Node3D in _gone: n.free()
 	_gone.clear(); _widest = 0.0
 	while true:
-		_plan(x, z, ahead); _collect(8)
+		_plan(x, z, ahead)
+		if old > 0 and loaded.size() < old: for i in 3: _breathe()      # the engine frees two frames late: without this the old place stays in memory beside the new one
+		old = 0; mb -= used_mb; _collect(4); mb += used_mb; most = maxf(most, mb)
+		if mb >= AT_ONCE_MB or added - sent >= AT_ONCE_N: _breathe(); mb = 0.0; sent = added
 		if jobs.is_empty() and _missing(x, z, ahead) == 0: break
 		if added != had: had = added; moved = Time.get_ticks_msec()
 		elif Time.get_ticks_msec() - moved > patience_s * 1000.0:
-			push_warning("streamer: loading stands still for %d s: %d tiles missing, waiting for %s, %d of %d MB used" % [int(patience_s), _missing(x, z, ahead), jobs, int(used_mb), int(budget_mb)]); break
+			push_warning("streamer: loading stands still for %d s: %d tiles missing, waiting for %s, %d of %d MB used" % [int(patience_s), _missing(x, z, ahead), jobs, int(used_mb), int(room())]); break
 		OS.delay_msec(5)
 	_at_once = false
+	if breaths > began: print("P992 streamer: %d tiles at once, spread over %d frames, at most %d MB in one" % [added - first, breaths - began, roundi(most)])
+
+func _breathe() -> void:
+	if breathe.is_valid(): breathe.call(); breaths += 1
 
 func _need(x: float, z: float, ahead: PackedFloat64Array) -> Dictionary:
 	var need := {}   # tile -> [priority, distance]
@@ -85,8 +101,27 @@ func _need(x: float, z: float, ahead: PackedFloat64Array) -> Dictionary:
 			else: need[t][0] = minf(need[t][0], d * 0.5)
 	return need
 
+## Textures and buffers, not the driver's own total: on Metal that total is counted in heaps of 128 MB which stay when they are empty, so it never falls when tiles go.
+static func engine_uses() -> float:
+	return (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) + RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)) / 1048576.0
+
+## What the tiles may take now: their own budget, or what everything else leaves of the engine's limit.
+func room() -> float: return minf(budget_mb, _room)
+
+## Freed tiles leave the engine's figure some frames late, and a loading tile is in it before it is counted here. So the smallest rest of the last two seconds
+## counts, and room that comes back is given only in steps, or tiles at the edge would come and go.
+func _look() -> void:
+	var now: float = measure.call() if engine_mb > 0.0 else 0.0
+	if now <= 0.0: _room = INF; _rest.clear(); return
+	_rest.append(maxf(now - used_mb, 0.0)); if _rest.size() > 10: _rest.remove_at(0)
+	var least := INF; for r in _rest: least = minf(least, r)
+	var free := maxf(engine_mb - least, LEAST_MB)
+	if free < _room or free > _room + 16.0:
+		if free < used_mb and _room >= used_mb: push_warning("streamer: the engine holds %d MB of %d, tiles may keep %d of their %d MB" % [int(now), int(engine_mb), int(free), int(used_mb)])
+		_room = free
+
 ## Does this tile fit the budget? What the car can reach is always loaded.
-func _fits(t: Vector2i, lod: int, d: float) -> bool: return d <= 200.0 or loaded.has(t) or used_mb + pending_mb + _mb(t, lod) <= budget_mb
+func _fits(t: Vector2i, lod: int, d: float) -> bool: return d <= 200.0 or loaded.has(t) or used_mb + pending_mb + _mb(t, lod) <= room()
 func _mb(t: Vector2i, lod: int) -> float: return float(source.lods(t)[lod].bytes) / 1048576.0
 
 ## Tiles that belong here, fit the budget and are not there yet.
@@ -99,18 +134,18 @@ func _missing(x: float, z: float, ahead: PackedFloat64Array) -> int:
 	return n
 
 func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
-	_widest = maxf(radius, _widest); var need := _need(x, z, ahead); var order := need.keys()
+	_look(); _widest = maxf(radius, _widest); var need := _need(x, z, ahead); var order := need.keys()
 	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return need[a][0] < need[b][0])
 	for t: Vector2i in loaded.keys():
 		if need.has(t): continue
 		var d := _distance(t, x, z)
 		if d > _widest * 1.1 or d > radius * 1.1 and not _in_front(t, x, z, ahead): _drop(t)
 	# Over budget: the farthest tiles go first, never those the car can reach.
-	if used_mb > budget_mb:
+	if used_mb > room():
 		for i in range(order.size() - 1, -1, -1):
 			var t: Vector2i = order[i]
-			if used_mb <= budget_mb * 0.95 or need[t][1] < 200.0: break
-			if loaded.has(t): _drop(t)
+			if used_mb <= room() * 0.95 or need[t][1] < 200.0: break
+			if loaded.has(t): _drop(t); _out[t] = _tick
 	late = 0
 	for t: Vector2i in order:
 		if need[t][1] < 150.0 and not loaded.has(t): late += 1
@@ -119,6 +154,9 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 		var lod := _lod(t, need[t][1])
 		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
 		if not _fits(t, lod, need[t][1]): continue
+		if _out.has(t) and need[t][1] > 200.0 and not _at_once:
+			if _tick - _out[t] < 900: continue
+			_out.erase(t)
 		if source.begin(t, lod): jobs[t] = lod; pending_mb += _mb(t, lod)
 		else: _fail(t, lod)
 
