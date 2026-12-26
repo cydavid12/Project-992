@@ -58,14 +58,13 @@ def main(slug):
     for a, p, yaw, *_ in P.items:
         if a == "bench":
             seats.append([p[0], p[1], p[2], yaw])
-    bays = []
-    links = {l.id: l for l in G.links}
-    for b in G.bays:                                             # on the surface that is drawn: heights under the four wheels, so a car leans with the street and neither end floats
-        x = np.array(b["xy"]); f = np.array([-math.sin(b["yaw"]), math.cos(b["yaw"])]); r = np.array([f[1], -f[0]]); q = x + np.array([[1.4, .8], [1.4, -.8], [-1.4, .8], [-1.4, -.8]]) @ np.stack([f, r]); l = links.get(b["link"])
-        if l is not None and l.bridge:                               # on a deck: its own height, not the ground below
-            e = f * 1.4; line_ = LineString(l.p); z = np.interp([line_.project(Point(p)) for p in (x + e, x + e, x - e, x - e)], l.s, l.z)
-        else: z = G.H(q) - .35 * shapely.contains_xy(G.low, q[:, 0], q[:, 1])
-        bays.append([*x, float(z.mean()), b["yaw"], math.atan((z[0] + z[1] - z[2] - z[3]) / 5.6), math.atan((z[0] - z[1] + z[2] - z[3]) / 3.2)])      # height, pitch and roll of the ground under the four tyres (bay_tilt, read by parked.gd of fin/street)
+    bays = []; links = {l.id: l for l in G.links}
+    for b in G.bays:
+        x = np.array(b["xy"]); a = b["yaw"]; f = np.array([-math.sin(a), math.cos(a)]); r = np.array([f[1], -f[0]]); h = G.H(np.stack([x, x + f * 1.35, x - f * 1.35, x + r * .8, x - r * .8]))
+        q = np.stack([x, x + f * 1.35, x - f * 1.35, x + r * .8, x - r * .8]); l = links.get(b["link"])
+        if l is not None and l.bridge: line_ = LineString(l.p); h = np.interp([line_.project(Point(v)) for v in q], l.s, l.z)      # on a deck: its height, not the ground below
+        else: h = h - .35 * shapely.contains_xy(G.low, q[:, 0], q[:, 1])                                                          # strips the city lays 0.35 m lower
+        bays.append([x[0], x[1], float(h[1:].mean()), a, math.atan((h[1] - h[2]) / 2.7), math.atan((h[3] - h[4]) / 1.6)])      # height, pitch and roll of the ground under the four tyres
     # water: points of open water within 2.5 km of the built area, at least 45 m from the shore; ledges: roof edges over a street
     x0, y0, x1, y1 = d; land = G.shore.buffer(45); shapely.prepare(land); gx, gy = np.meshgrid(np.arange(x0 - 2500, x1 + 2500, 60.), np.arange(y0 - 2500, y1 + 2500, 60.)); q = np.stack([gx.ravel(), gy.ravel()], 1); ext = shapely.box(*G.shore.bounds); wet = q[~shapely.contains_xy(land, q[:, 0], q[:, 1])] if not G.shore.is_empty else q[:0]
     if len(wet):

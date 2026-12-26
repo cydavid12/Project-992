@@ -612,3 +612,16 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 04:15 UTC
 - The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.
+
+### 26 Dec 2026, 04:50 UTC
+- Merged **fin/soak** (2721479 + repairs at the merge: stand-in city clears half-made tiles, indentation in sound.gd). Combined: run.gd 178, steady 100, first start 45, soak (1 h of drive, stand-in director) 13, 0 failed. `solids.gd` fails only its time limit (0.3 ms) on this overloaded machine, old code the same; repeat on a quiet machine or the Mac.
+- `check_eye.gd` drawn on the combined code: 13 ok. `sharp.gd` on the combined code still waits for a drawing slot.
+- For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
+- City build: all 23 plants baked, now their far pictures (impostors).
+- Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.
+
+### 26 Dec 2026, 04:55 UTC
+- Merged **fin/street** (7f4707d) while the city build here was still at the textures, so its tiles get the new lines. Lines across a lane 86 -> 0, under the car 49 -> 0, spray marks 1273 -> 34 (paint plan, not yet the built tiles). Combined: run.gd 185, street_life 658, 0 failed.
+- **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
+- Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
+- `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.

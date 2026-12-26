@@ -1,6 +1,7 @@
 // Shared by every nature shader. Uses the app's globals (Runtime/app/API.md). nature_lod is created by Nature.globals().
 global uniform vec2 p992_wind;        // m/s, the way the air moves
 global uniform float p992_time;       // seconds
+global uniform vec2 p992_drift;       // how far the gusts have blown, metres. Not wind * time: every small change of the wind was multiplied by hours, and the gusts raced over the crowns
 global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
@@ -10,7 +11,7 @@ const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
-float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_wind * p992_time * .9; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
+float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_drift; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
 
 // World-space offset for a vertex. sway: metres at a 6 m/s wind, phase 0..1 per branch, flutter: metres at the leaf tip
 vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float flutter) {
