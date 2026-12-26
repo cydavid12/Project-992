@@ -638,3 +638,10 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - City build changed: `/tmp/x/build3.sh` (with `/tmp/x/build_side.sh`, a copy of build.sh) makes streets and houses while the shop rooms (Blender, 7 minutes each, 5 of 12 done at 05:14) go on beside it; it waits for the rooms before packing. If both are lost: plain `P992_MATS=1 Runtime/worldgen/build.sh miami all` does everything.
 - `fin/collins` (km 25 to 30) is unreviewed work for later.
 - Running: plants, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:40 UTC
+- Merged **fin/night** (76ae284; 195 checks, stucco shader compiles) and **fin/skyline** (93e3d72; 196 checks, 599 towers, pack_check 20), both before the tiles were built. Merge note: speed's `houses()` in wg_tiles.py now leaves out towers that Runtime/skyline draws at the far levels.
+- Repaired in fronts: styles held a function, the real city could not be cached; test added to test_deco.py.
+- City build runs as `/tmp/x/build4.sh` (no plants step: speed's shader change made all 23 bakes count as old although only wind in motion changed; the bake sets wind to 0). **On the Mac the plants will be baked again once** (about 8 s each there).
+- Mac must check: night, dusk, rain profiles, brake pool, neon jumps, stripes on paint; far towers handing over to near tiles; midday haze at km 6 too thin.
+- Running: plants, porsche, traffic, memory, lap, cars. Free places are kept empty until the city is built.
