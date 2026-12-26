@@ -71,6 +71,7 @@ func _reveal() -> void:
 	var calm := 0; var seen := -1; var began := Time.get_ticks_msec()
 	while calm < 5 and Time.get_ticks_msec() - began < 30000:
 		await RenderingServer.frame_post_draw
+		if main.ending: continue
 		var c := 0
 		for k: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
 			c += RenderingServer.get_rendering_info(k)

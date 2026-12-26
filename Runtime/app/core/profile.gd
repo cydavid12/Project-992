@@ -90,7 +90,7 @@ func _process(_d: float) -> void:
 
 func _run() -> void:
 	limit = main.opt.num("limit", limit); var mac := OS.get_name() == "macOS"
-	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position()
+	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position(); get_window().always_on_top = true      # macOS draws no covered window
 	Mac.ask(Mac.ACTIVITY_BEGIN); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; main.automatic = false
 	dir = main.opt.text("out", OS.get_user_data_dir().path_join("benchmarks/profile-" + Time.get_datetime_string_from_system().replace(":", "").replace("T", "-"))); DirAccess.make_dir_recursive_absolute(dir)
 	var comp: Compositor = main.rig.world_env.compositor
