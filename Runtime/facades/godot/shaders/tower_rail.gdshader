@@ -14,7 +14,7 @@ void fragment() {
 	float fr = lines(b.x, 1.35, 0.035, w.x); vec3 wall = mix(vec3(0.045, 0.06, 0.065), vec3(0.42), fr); wall += vec3(0.10, 0.10, 0.09) * step(0.6, h1(floor(vec2(b.x / 1.35, 3.0)))) * (1.0 - smoothstep(0.3, 1.0, w.x));
 	vec3 back = wall; back = mix(back, vec3(0.44, 0.42, 0.39) * mix(1.0, 0.55, clamp(zf / D, 0.0, 1.0)), smoothstep(0.03, -0.03, zf - D)); back = mix(back, vec3(0.26, 0.255, 0.25), smoothstep(0.03, -0.03, zc - D));
 	// things people keep on a balcony: a dark shape here and there, half way back
-	vec2 q = p + s * D * 0.55; float cell = floor(q.x / 1.7); float k = h1(vec2(cell, H * 7.0)); float wd = 0.18 + 0.4 * h1(vec2(cell, 4.0)); float thing = step(0.62, k) * cut(fract(q.x / 1.7) * 1.7, 0.5, 0.5 + wd, w.x) * cut(q.y, 0.0, 0.45 + 0.5 * h1(vec2(cell, 9.0)), w.y) * step(D * 0.55, min(zf, zc));
+	vec2 q = p + s * D * 0.55; float cell = floor(q.x / 1.7); float k = h1(vec2(cell, floor(H * 1000.0 + 0.5) * 0.007)); float wd = 0.18 + 0.4 * h1(vec2(cell, 4.0)); float thing = step(0.62, k) * cut(fract(q.x / 1.7) * 1.7, 0.5, 0.5 + wd, w.x) * cut(q.y, 0.0, 0.45 + 0.5 * h1(vec2(cell, 9.0)), w.y) * step(D * 0.55, min(zf, zc));
 	back = mix(back, mix(vec3(0.05, 0.09, 0.035), vec3(0.16, 0.14, 0.12), step(0.8, k)), thing * 0.85);
 	float top = cut(p.y, 1.02, 1.2, w.y), foot = cut(p.y, -1.0, 0.07, w.y), post = lines(p.x, 1.5, 0.012, w.x); float metal = clamp(top + foot + post, 0.0, 1.0); vec3 A; vec3 F = vec3(0.0); float r = 0.6;
 	if (COLOR.a > 0.9) { F = vec3(0.075, 0.085, 0.085) * (1.0 - metal); A = mix(back * COLOR.rgb, vec3(0.5), metal); r = mix(0.05, 0.4, metal); }

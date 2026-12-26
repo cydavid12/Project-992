@@ -6,7 +6,7 @@ It follows the code from vertex(), fragment(), light(), sky() and main() with th
   div      division by something that can be zero (float)                            dom     sqrt, log, asin, acos outside their domain
   norm     normalize() of something that can be the zero vector                      init    variable, out parameter, varying or picture output read or left without a value
   deriv    texture() or dFdx, dFdy, fwidth where neighbours of the same four pixels may not go: the mip level is rubbish     equal     == between numbers that were worked out
-  round    floor() of COLOR or UV2 without a small number added: what is the same at all three corners comes out a hair above or below, and pixels fall to both sides
+  round    floor() or a hash of COLOR or UV2 as they come: what is the same at all three corners is a hair more or less in every pixel, and the pane is covered with dots
   sinhash  fract(sin(..)): every graphics chip rolls other dice                      samplers  too many textures in one shader
 What is known to be safe stands in shader_check.txt:  file | rule | the code as reported | reason. A uniform with a default above zero counts as above zero (materials keep that)."""
 import re, sys, os, math, glob
@@ -268,12 +268,12 @@ class P:
 
 # ---- values: smallest, largest, d = differs between the four pixels of a quad, u = length one, z = surely not the zero vector, c = worked out, not a stored constant; s = fields of a struct
 class V:
-	__slots__ = ('a', 'b', 'd', 'u', 'z', 'i', 's', 'un')
-	def __init__(v, a=-INF, b=INF, d=False, u=False, z=False, i=False, s=None, un=False): v.a, v.b, v.d, v.u, v.z, v.i, v.s, v.un = a, b, d, u, z, i, s, un
-	def key(v): return (v.a, v.b, v.d, v.u, v.z, v.i, v.un, tuple(sorted((k, x.key()) for k, x in v.s.items())) if v.s else None)
+	__slots__ = ('a', 'b', 'd', 'u', 'z', 'i', 's', 'un', 'raw')
+	def __init__(v, a=-INF, b=INF, d=False, u=False, z=False, i=False, s=None, un=False): v.a, v.b, v.d, v.u, v.z, v.i, v.s, v.un, v.raw = a, b, d, u, z, i, s, un, False
+	def key(v): return (v.a, v.b, v.d, v.u, v.z, v.i, v.un, v.raw, tuple(sorted((k, x.key()) for k, x in v.s.items())) if v.s else None)
 	def no0(v): return v.a > 0 or v.b < 0
 	def cp(v, **k):
-		n = V(v.a, v.b, v.d, v.u, v.z, v.i, v.s, v.un)
+		n = V(v.a, v.b, v.d, v.u, v.z, v.i, v.s, v.un); n.raw = v.raw
 		for x in k: setattr(n, x, k[x])
 		return n
 def join(a, b, d=False):
@@ -357,7 +357,15 @@ class Run:
 	def ev(r, e, env):
 		v = r.ev1(e, env)
 		if e[0] in ('dot', 'call', 'idx') and '#' + text(e) in env: q = env['#' + text(e)]; v = v.cp(a=max(v.a, q.a), b=min(v.b, q.b)) if max(v.a, q.a) <= min(v.b, q.b) else v
+		if v.raw != (r.stage == 'fragment' and r.raw(e, env)): v = v.cp(raw=not v.raw)
 		return v
+	def raw(r, e, env):          # made of COLOR or UV2 without being brought to a whole step
+		k = e[0]
+		if k == 'var': return e[1].s in ('COLOR', 'UV2') or e[1].s in env and env[e[1].s].raw
+		if k == 'dot': return r.raw(e[2], env)
+		if k == 'tern': return r.raw(e[3], env) or r.raw(e[4], env)
+		if k == 'bin': return e[1].s in '+-*/' and (r.raw(e[2], env) or r.raw(e[3], env))
+		return k == 'call' and e[1].s in ('vec2', 'vec3', 'vec4') and any(r.raw(x, env) for x in e[2])
 	def ev1(r, e, env):
 		k = e[0]; t = e[1]
 		if k == 'num': x = float(int(t.s, 0)) if t.k == 'i' else float(t.s); return V(x, x, i=t.k == 'i')
@@ -576,7 +584,9 @@ class Run:
 	def signed(r, e):          # float textures of the compute shaders may hold anything; hint_default textures of materials are 0..1
 		return r.stage == 'main'
 	def user(r, e, env):
-		n = e[1].s; cand = [f for f in r.U['fn'][n] if len(f[2]) == len(e[2])] or r.U['fn'][n]; f = cand[0]; ty, tok, ps, body = f
+		n = e[1].s
+		if r.stage == 'fragment' and re.fullmatch(r'(n_)?(h|hash|rnd)_?\d*', n) and any(r.raw(x, env) for x in e[2]): r.hit('round', e)
+		cand = [f for f in r.U['fn'][n] if len(f[2]) == len(e[2])] or r.U['fn'][n]; f = cand[0]; ty, tok, ps, body = f
 		loc = {}; outs = []
 		glob = {k: v for k, v in env.items() if k in r.U['var'] or k in BUILT}
 		d = False

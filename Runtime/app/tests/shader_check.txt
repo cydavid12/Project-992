@@ -204,7 +204,7 @@ vehicle/godot/shaders/surface.gdshaderinc | div | length(o) / rad | radius of a 
 vehicle/godot/shaders/surface.gdshaderinc | norm | normalize(body_up * n) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
 vehicle/godot/shaders/traffic.gdshader | deriv | texture(lines, vec3(uv / 1024.0, float(l))) | OPEN: the sheet changes side at an edge of the body; one pixel there takes the mean of the sheet (also on Vulkan)
 vehicle/godot/shaders/traffic.gdshader | norm | normalize(NORMAL - VIEW_MATRIX * (MODEL_MATRIX * vec4(lean, 0.0)).xyz) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
-vehicle/godot/shaders/traffic.gdshaderinc | deriv | texture(marks, (at + uv * size) / 1024.0) | OPEN: the sheet changes side at an edge of the body; one pixel there takes the mean of the sheet (also on Vulkan)
+vehicle/godot/shaders/traffic.gdshaderinc | deriv | texture(marks, (at + uv * size) / 1024.0) | OPEN: number plates and emblems within a few metres: the outermost pixel may take a wrong mip level
 vehicle/godot/shaders/traffic.gdshaderinc | sinhash | * | only looks: no two machines need the same dice, and the input is held to whole numbers or to one per object
 vehicle/godot/shaders/traffic_glass.gdshader | div | 0.25 / length(to) | radius of a drop at least .14, a direction of the body that is never zero, or a point away from the light
 vehicle/godot/shaders/traffic_glass.gdshader | pow | pow(t, vec3(1.0 / max(f, 0.55))) | tint of glass, 0 to 1 from the table
@@ -237,3 +237,4 @@ worldgen/godot/shaders/roomfn.inc | div | 0.30 * h.y / R.y | size of a room, abo
 worldgen/godot/shaders/roomfn.inc | div | S.x / wide | length of a shop front, above zero
 worldgen/godot/shaders/roomfn.inc | div | h.z / R.z | size of a room, above two metres for every pane
 worldgen/godot/shaders/wallfn.inc | equal | base != 0.0 | 0 stands for "not said" and is stored as 0; the facade adds 1 mm so that rounding never lands on it
+streets/godot/streets/pave.gdshaderinc | round | h11(floor(id.x / panel_every) + UV2.y * 13. + floor(id.y / 3.) * 3.1 + 0. * 5.) | only the bench streets of rt/streets carry a seed there; the city's pavement (pave_wg) has a whole number
