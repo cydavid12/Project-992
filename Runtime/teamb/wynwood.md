@@ -23,7 +23,7 @@ READY 7ae0724 (code, origin/main merged; this file comes after it). Needs a full
 Pictures, `Handoff/renders/wynwood/`: km18_2_before_after (above the owner's Mac, below this, software renderer, no plants, people or cars); km18_2_left_after; km17_6_after; one shape preview without materials.
 
 # Second job: no bare walls, km 0 to 3.5 (beach)
-READY2 @@@ (origin/main merged). Works on the kept state (`P992_KEEP_STATE=1`): no house moves. Only `places/miami/beach.py` changes houses.
+READY 026982c (origin/main merged). Works on the kept state (`P992_KEEP_STATE=1`): no house moves. Only `places/miami/beach.py` changes houses.
 - `beach.py` compared a list by identity; after `state.pkl` that was never true, so every ledge, portal, coping, balcony and stone foot was missing in real builds (d3a27d5, already in main).
 - New: strip windows and ribs on low set-back floors; pavilions of one high storey (the curved house at km 2.22) get tall windows.
 - Measure: `Runtime/facades/bench/bare.py [km0 km1] [--kept] [--list 20] [--max 60]`. A bent front counts as one wall. Bare = 6 m or more of a storey without opening or paint, or a storey with less than a quarter of openings; under 1 m wide does not count on walls over 8 m. Beach: 120 m of 7,203 m before the strip windows, 0 after. Houses replaced by Runtime/facades are NOT measured.
