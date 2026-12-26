@@ -1,4 +1,4 @@
-READY 9934feb
+READY 139d3c4
 # Rare cars (branch fin/exotics, origin/main of 26 December evening merged in)
 **Better**: six clearly different rare types, all own designs without a marque: wedge (mid-engined), GT with a long bonnet, big open four-seater with company on board, open American cruiser of the fifties in pastel, lifted off-roader, stretched limousine. The free `concept` car stays as every second wedge. Our old designs were never bad: the coarse reducer had torn them. Now rims pay for the levels; panels, tyres and people keep their shape. Lamps stay lit at levels 2 and 3.
 **Rarity**: one place, `director/rare.gd`. Drawn on the real road graph at 1 pm: moving 1 in 31 to 41 inland, 1 in 23 on Collins; parked 1 in 14 on Collins (163 bays), 1 in 7 on Ocean Drive (only 73 bays, wanted 1 in 12), Wynwood 1 in 319. The limousine never parks in a bay.
