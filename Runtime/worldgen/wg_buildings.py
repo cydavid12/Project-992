@@ -390,6 +390,8 @@ class City:
                         c = self.ctree.query(ray, predicate="intersects")
                         w.shop = len(c) > 0
                         w.sname = self.com[c[0]][0] if len(c) else None
+            if h.st.get("faces"):                                     # a place may know better which sides face its streets
+                own(self.D["slug"]).faces(self, h, w)
             out.append(w)
         return out
 
@@ -541,7 +543,7 @@ class City:
         else:
             wallq(e[:-1], e[1:], v, top)
         if lod < 9:
-            self.dress(m, h, w, rows, lod, rk, wc, top)
+            self.dress(m, h, w, rows, lod, C.rng(self.D["seed"], h.id, "dress", round(float(w.a[0]), 1), round(float(w.a[1]), 1)), wc, top)      # its own numbers: the windows of each level use up a different many, and signs would change with distance
 
     def tenants(self, h, w, n):
         """Shops behind a shopfront of n bays: (first bay, bays, room, colour, awning, sign). One to three bays each."""
@@ -559,7 +561,7 @@ class City:
     # ---------------------------------------------------------------- openings
     def openings(self, m, h, w, c, hw, a, b, kind, f, v0, fh, rk, wc, wmat):
         n = len(c)
-        d = {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
+        d = h.st.get("reveal") or {"glass": .04, "condo": .12, "garage": .35, "shed": .15}.get(h.style, .17)
         if kind in ("shopfront", "lobby"):
             d = .22
         u0, u1 = c - hw, c + hw

@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `drive`, worktree /home/user/wt/drive, branch fin/drive. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+How the Porsche drives: gears, revs, throttle, braking points, smooth steering with small corrections, strong pulls on the causeways, idling at lights, wing with drag reduction, brake lamps; feels like a good human driver. Ego part of the director; tests stay green.

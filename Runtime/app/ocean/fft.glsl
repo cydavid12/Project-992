@@ -2,7 +2,7 @@
 #version 450
 // Wave spectrum and inverse FFT for four patches. pc.mode 0: build the spectrum; 1: advance to time t; 2: transform rows; 3: columns; 4: write textures.
 layout(local_size_x = 64) in;
-const int N = 256; const float G = 9.81, TAU = 6.2831853;
+const int N = 256; const float G = 9.81, TAU = 6.2831853, LOOP = 1152.0;
 layout(set = 0, binding = 0, std430) restrict buffer H0 { vec4 h0[]; };                 // re, im, omega, |k|
 layout(set = 0, binding = 1, std430) restrict buffer F { vec4 f[]; };                   // two vec4 = four complex fields
 layout(set = 0, binding = 2, rgba16f) uniform restrict writeonly image2DArray disp;     // x, height, z, fold
@@ -58,6 +58,7 @@ void main() {
 		if (pc.mode == 0) {
 			vec2 k = kvec(p, c); float K = length(k); if (K < 1e-6 || p.x == N / 2 || p.y == N / 2) { h0[n] = vec4(0, 0, 0, 1); continue; }
 			float kd = min(K * pc.depth, 40.0), w = sqrt(G * K * tanh(kd) * (1.0 + K * K / 136900.0)), cg = .5 * (1.0 + 2.0 * kd / sinh(2.0 * kd)) * w / K, dk = TAU / L[c];
+			w = max(round(w * LOOP / TAU), 1.0) * TAU / LOOP;                                   // every wave turns a whole number of times in LOOP: the clock can start again unseen (ocean.gd)
 			float band = 1.0 / (1.0 + pow(K * LO[c] / TAU, 24.0)) * (1.0 - 1.0 / (1.0 + pow(min(K * HI[c] / TAU, 1e2), 24.0))), P = density(w, atan(k.y, k.x)) * cg / K * dk * dk * band;
 			uint h = hash(uint(n) + uint(pc.seed) * 7919u); float a = sqrt(-2.0 * log(rnd(h))), b = TAU * rnd(h + 77u); h0[n] = vec4(sqrt(P / 2.0) * a * vec2(cos(b), sin(b)), w, K);
 		} else if (pc.mode == 1) {

@@ -87,6 +87,7 @@ var pace := 1.0
 var target := 40
 var visible_range := 700.0
 var ped_rate := 1.0
+var bascule = null                       # bascule.gd: bridges that open, or null
 var hidden_fill := false                 # inside the dark part of a tunnel everything outside may be set up
 var _near := PackedInt32Array()
 var _near_w := PackedFloat32Array()
@@ -285,7 +286,7 @@ func _extend(i: int, horizon: float) -> void:
 		var c := -1
 		if i == 0 and strict and n >= 0:                      # first onto the planned lane, then on
 			var t: int = plan.get(Vector2i(e, n), -1)
-			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and (end - odo[0] > 12.0 or still[0] < 230.0)) or (m != pi[0] and g.lane_len[l] > 34.0)):
+			if t >= 0 and g.conn_from[t] != l and not free_lane(l, s_of(0) if m == pi[0] else 0.0) and ((m == pi[0] and still[0] < 230.0) or (m != pi[0] and g.lane_len[l] > 34.0)):
 				return
 		if n >= 0:
 			c = _choose_turn(i, l, n)
@@ -293,7 +294,7 @@ func _extend(i: int, horizon: float) -> void:
 				if m != pi[i] and g.lane_len[l] > 30.0 and _shift(l, n) != 99:
 					return                                   # change lane once on that road
 				var room := end - odo[i]
-				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and (room > 12.0 or still[0] < 230.0):
+				if i == 0 and strict and (m == pi[i] or g.lane_len[l] > 30.0) and _shift(l, n) != 99 and still[0] < 230.0:      # it waits for its lane 24 m before the line: nearly four minutes, then it goes on from the lane it is in
 					return
 				if m == pi[i] and room > 16.0 + v[i] * 3.4 + v[i] * v[i] * 0.1 and lc_wait[i] < 25.0 and _shift(l, n) != 99:
 					return
@@ -704,6 +705,10 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
+			if has and lamp and off > 0.0:                         # too late to stop: then it does not slow down of its own accord either before it is over the line
+				var left := g.until_red(c, now) - 0.6
+				if left < 12.0:
+					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
 			var stub: bool = m + 2 < p.size() and g.lane_len[p[m + 1]] < ln[i] + 2.0 and (g.conn_foe0[p[m + 2] - g.nl + 1] > g.conn_foe0[p[m + 2] - g.nl] or g.conn_tls[p[m + 2] - g.nl] >= 0)      # nowhere to wait behind this turn
 			if not has and (lamp or stub or g.conn_foe0[c + 1] > g.conn_foe0[c]):
 				if lamp and g.signal_of(c, now) == Graph.RED:
@@ -756,6 +761,8 @@ func _drive(i: int, dt: float) -> void:
 			pause.erase(i)
 		else:
 			wall = 0.0
+	if bascule != null:
+		wall = minf(wall, bascule.wall(p, st, k, f, vi, mu))
 	if ego:
 		wall0 = wall
 		lead0 = Vector2(foe_gap, gv)
@@ -963,15 +970,28 @@ func _sweeps(i: int, vi: float) -> float:
 		if v[0] > 0.5:                                       # and where the Porsche will be
 			for t in [0.7, 1.4]:
 				ways.append(_box(0, odo[0] + minf(v[0] * t, maxf(seen_as[0].z, 0.0))))
+		var touch := (ln[i] + wd[i] + ln[0] + wd[0]) * 0.5 + 1.0
+		var skip := -1.0                                     # up to here it cannot get there, however the road runs: nothing to work out
+		for w in ways:
+			var d: float = (w[0].distance_to(now_b[0]) - touch) / 1.25 - 0.5
+			skip = d if skip < 0.0 else minf(skip, d)
 		var x := 0.35
 		while x < reach:
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var b := _box(i, odo[i] + x)
+			var clear := 1e9
 			for w in ways:
+				clear = minf(clear, w[0].distance_to(b[0]))
+			skip = x + (clear - touch) / 1.25 - 0.5
+			for w in ways if clear < touch else []:
 				if _meet(b, ln[i], wd[i] + 0.3 * spare, w, ln[0] + 0.5 * spare, wd[0] + 0.3 * spare):
 					return x - 0.35 - 0.4 * spare
 			x += 0.6 if x < 4.0 else 1.2
 		return 1e9
 	var best := 1e9
+	var ahead := {}                                             # its own boxes further on, the same for every other vehicle
 	blocker = -1
 	for j in range(1, CAP):
 		if on[j] == 0:
@@ -984,13 +1004,30 @@ func _sweeps(i: int, vi: float) -> float:
 		var m := 0.0 if (still[0] > 4.0 and v[j] < 0.1) or _meet(me, ln[0], wd[0] + 0.15, b, ln[j], wd[j] + 0.15) else 0.15
 		var in_front: bool = (b[0] - me[0]).dot(me[1]) > (ln[0] + ln[j]) * 0.48
 		var same: bool = v[j] > 1.0 and b[1].dot(me[1]) > 0.7
+		if same and in_front and v[j] > vi - 0.5:                  # ordinary following distance: nothing below would count
+			continue
+		var touch := (ln[0] + wd[0] + ln[j] + wd[j]) * 0.5 + 1.0
+		var near_by := 1.25 * (1.0 + maxf(v[j], -3.0 * a[j]) / maxf(vi, 1.0))      # metres by which the two can come nearer for each metre of its own
+		var skip := 0.0                                      # up to here they cannot meet
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, maxf(seen_as[j].z, 0.0)) if v[j] > 0.5 else 0.0
-			var mine := _box(0, odo[0] + x)
+			var mine = ahead.get(x)
+			if mine == null:
+				mine = _box(0, odo[0] + x)
+				ahead[x] = mine
+			var there := _box(j, odo[j] + go) if go > 0.3 else b
+			var clear: float = mine[0].distance_to(there[0]) if same else minf(mine[0].distance_to(there[0]), mine[0].distance_to(b[0]))
+			if clear > touch + 1.0:
+				skip = x + (clear - touch - 0.5) / near_by
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
-			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
+			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, there, ln[j], wd[j] + m)):
 				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
 					var free := x - 0.75
 					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic
@@ -1639,6 +1676,11 @@ func _populate() -> void:
 		var xy := Vector2(q.x, q.z)
 		var r := xy.distance_to(at)
 		far[i] = 1 if r > 140.0 else 0
+		if still[0] > 180.0 and still[i] > 150.0 and lane_of(i) >= g.nl:      # last resort against a knot nobody gets out of: longer than any red light, and it stands in the junction. Better one car gone in sight than a street shut for good
+			stat["cleared"] = stat.get("cleared", 0) + 1
+			remove(i)
+			count -= 1
+			continue
 		if r < 60.0:
 			continue
 		var seen := visible_from(xy, at, h, town) or visible_from(xy, at, h2, town)
@@ -1654,10 +1696,13 @@ func _populate() -> void:
 		_near = g.edges_near(at.x, at.y, rim - 100.0)
 		_near_w.resize(_near.size())
 		var t := 0.0
+		var mine := {}                                        # the streets the Porsche is on or comes to next: cars belong there first, both ways
+		for m in range(ridx, mini(route.size(), ridx + 14)):
+			mine[g.edge_name[route[m]]] = true
 		for k in _near.size():
 			var e := _near[k]
 			var c := g.edge_class[e]
-			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25)
+			t += 0.0 if g.edge_flags[e] & (Graph.PORTAL_IN | Graph.PORTAL_OUT) else g.edge_len[e] * g.edge_lanes[e] * (1.6 if c < 4 else 1.0 if c < 10 else 0.25) * (1.0 if not g.urban else (3.0 if g.edge_name[e] >= 0 and mine.has(g.edge_name[e]) else 1.0) * remap(clampf(_off(e, at), 150.0, 450.0), 150.0, 450.0, 4.0, 1.0))      # in town rather near than far: round the corner, not a kilometre away
 			_near_w[k] = t
 	if _near.is_empty() or _near_w[_near.size() - 1] <= 0.0:
 		return
@@ -1696,6 +1741,11 @@ func _populate() -> void:
 		count += 1
 		if count >= target:
 			return
+
+
+func _off(e: int, at: Vector2) -> float:
+	var q := g.pos(g.edge_lane0[e], g.edge_len[e] * 0.5)
+	return at.distance_to(Vector2(q.x, q.z))
 
 
 func _draw_kind(e: int) -> String:

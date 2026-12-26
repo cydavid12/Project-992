@@ -7,24 +7,27 @@ uniform vec3 col_mid : source_color = vec3(.30, .38, .18);
 uniform vec3 col_new : source_color = vec3(.42, .52, .25);
 uniform vec3 col_dry : source_color = vec3(.50, .40, .26);
 uniform float dry = .12; uniform float through = .55; uniform float rough = .6; uniform float height = 10.; uniform vec2 lod_range = vec2(0., 0.); uniform vec2 lod_least = vec2(0.); uniform bool ends = false;
+instance uniform float shade_far = 0.; instance uniform float field_q = 0.;       // the detail factor of the plant's own field (0: nature_lod)
 uniform int bake = 0;                     // for impostors: 1 colour, 2 normal, 3 occlusion, 4 and 5 light through the crown (CUSTOM1)
-varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open; varying flat vec2 v_mean;      // v_mean: thinness and shade of the whole atlas, for leaves beyond p992_plain
+varying flat vec4 v_inst; varying flat float v_fade; varying vec3 v_soft; varying float v_up; varying vec4 v_open; varying flat vec2 v_mean;
+      // v_mean: thinness and shade of the whole atlas, for leaves beyond p992_plain
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz; v_inst = INSTANCE_CUSTOM; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 #ifdef N_SOLID
-	float f = 1.;
+	float f = 1.; if (shade_far > 0.) VERTEX *= 1. - smoothstep(.86, 1., distance(root, eye) / shade_far);          // a shadow grows out of the foot instead of being switched on at the edge of its reach
 #else
-	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, v_inst.w) : n_fade(root, eye, lod_range, v_inst.w, lod_least);
+	float f = bake > 0 ? 1. : ends ? n_sink(root, eye, lod_range.y, field_q) : n_fade(root, eye, lod_range, field_q, lod_least);
 	if (ends && bake == 0) { VERTEX *= f; f = step(.001, f); }
 #endif
 	v_open = vec4(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * CUSTOM1.xyz / length(MODEL_MATRIX[1].xyz), CUSTOM1.w);
 	v_fade = f; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; float sc = length(MODEL_MATRIX[1].xyz);
-	v_up = VERTEX.y / height; v_soft = NORMAL;
-	if (bake == 0) { w += n_wind(root, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
-	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { w += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
+	vec3 moved = vec3(0.); float far_ = distance(root, eye); v_up = VERTEX.y / height; v_soft = NORMAL;
+	if (bake == 0) { moved = n_wind(v_inst.z, w, VERTEX.y * sc, UV2.x * sc, UV2.y, COLOR.b * .2 * sc * (1. - smoothstep(45., 60., far_))); w += moved; }      // a trembling tip is under a third of a pixel out there
+	if (!card && bake == 0 && PROJECTION_MATRIX[3][3] == 0.) { moved += n_widen(CUSTOM0, UV.x, w, mat3(MODEL_MATRIX) * NORMAL, MODEL_MATRIX, eye, abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * .5); }
+	if (bake == 0) VERTEX += n_local(moved, MODEL_MATRIX);
 	if (f == 0.) VERTEX = vec3(0.);
-	if (card) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
+	if (card && far_ > p992_plain - 20.) v_mean = textureLod(tex_n, vec2(.5), 20.).ba;
 	if (card) { vec3 u = abs(NORMAL.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.); TANGENT = normalize(cross(u, NORMAL)); BINORMAL = cross(NORMAL, TANGENT); }
 }
 void fragment() {
@@ -51,7 +54,7 @@ void fragment() {
 	c *= 1.35;          // the ramps and atlases hold colours as photographs show whole crowns, shade included; a single leaf in the sun reflects more
 	c *= mix(vec3(.88, .95, .90), vec3(1.13, 1.05, .98), v_inst.x);
 	float sn = p992_snow * smoothstep(.15, .7, (INV_VIEW_MATRIX * vec4(n, 0.)).y + ao * .35) * smoothstep(.25, .7, ao); c = mix(c, vec3(.82, .86, .92), sn);
-	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = n; ROUGHNESS = mix(rough, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(ao, 2.4); AO_LIGHT_AFFECT = 0.;
+	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = n; ROUGHNESS = mix(rough, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(ao, 1.6); AO_LIGHT_AFFECT = 0.;
 	BACKLIGHT = vec3(1.0, .98, .62) * through * thin * (1. - sn);
 	if (bake > 0) { vec3 o = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(n, 0.)).xyz; ALBEDO = vec3(0.); BACKLIGHT = vec3(0.); SPECULAR = 0.; AO = 0.; ROUGHNESS = 1.; vec3 op = (inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(v_open.xyz, 0.)).xyz * length(MODEL_MATRIX[1].xyz); EMISSION = bake == 1 ? c : bake == 2 ? normalize(o) * .5 + .5 : bake == 3 ? vec3(ao) : bake == 4 ? op * .5 + .5 : vec3(v_open.w * .5 + .5); }
 }

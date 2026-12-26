@@ -85,7 +85,7 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	float ndv = clamp(dot(-V, N), 0.02, 1.0);
-	float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);   // Schlick, glass F0 = 4% (the same as SPECULAR 0.5)
+	float fc = (1.0 - ndv) * (1.0 - ndv); float fres = 0.04 + 0.96 * fc * fc * (1.0 - ndv);   // Schlick, glass F0 = 4% (the same as SPECULAR 0.5)
 	vec2 edge_m = vec2(min(UV.x, 1.0 - UV.x) * size.x, min(UV.y, 1.0 - UV.y) * size.y);
 	float rim = smoothstep(0.14, 0.0, min(edge_m.x, edge_m.y));
 	float dirt = rim * 0.45;

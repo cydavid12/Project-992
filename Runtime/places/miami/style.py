@@ -1,17 +1,59 @@
-"""Building rules that only Miami has. One module per part of the city; the hooks are described at wg_buildings.own()."""
+"""Miami's own houses for Runtime/worldgen/wg_buildings.py: South Beach, km 0 to 3.5 (beach.py), and Midtown and Wynwood, km 14 to 21 (wynwood.py).
+
+This file only shares out the hooks. Both parts are loaded once, when somebody first asks for a rule; the city is pickled, so a style must stay plain numbers and words.
+"""
 import importlib.util
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+STYLES, _part = {}, {}
 
 
 def part(name):
-    s = importlib.util.spec_from_file_location("place_miami_" + name, os.path.join(HERE, name + ".py"))
-    m = importlib.util.module_from_spec(s)
-    s.loader.exec_module(m)
-    return m
+    if name not in _part:
+        s = importlib.util.spec_from_file_location("p992_" + name, os.path.join(HERE, name + ".py"))
+        _part[name] = m = importlib.util.module_from_spec(s)
+        s.loader.exec_module(m)
+        STYLES.update(m.STYLES)
+    return _part[name]
 
 
-W = part("wynwood")                                                # km 14 to 21: painted warehouses, galleries, new flats, yards, wires
-STYLES = dict(W.STYLES)
-classify, finish, facade, tile, props = W.classify, W.finish, W.facade, W.tile, W.props
+def beach():
+    return part("beach")
+
+
+def wynwood():
+    return part("wynwood")
+
+
+def classify(city, h):
+    return beach().classify(city, h) or wynwood().classify(city, h)
+
+
+def faces(city, h, w):
+    beach().faces(city, h, w)
+
+
+def finish(city, h):
+    beach().finish(city, h)
+    wynwood().finish(city, h)
+
+
+def facade(city, m, h, w, lod, top, foot, seed):
+    return wynwood().facade(city, m, h, w, lod, top, foot, seed)
+
+
+def dress(city, m, h, w, rows, lod, rk, wc, top):
+    beach().dress(city, m, h, w, rows, lod, rk, wc, top)
+
+
+def roof(city, m, h, deck, lod):
+    beach().roof(city, m, h, deck, lod)
+
+
+def tile(city, m, i, j, lod):
+    wynwood().tile(city, m, i, j, lod)
+
+
+def props(G, K, PR):
+    wynwood().props(G, K, PR)

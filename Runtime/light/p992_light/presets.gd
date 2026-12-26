@@ -1,13 +1,15 @@
 class_name P992Presets
 extends RefCounted
 ## Quality presets. Cost notes are expectations, NOT measurements: nothing here has run on the Mac.
+## haze: hot air bends the far road, in the lens's blur pass (0 off).
+## battery = low, balanced = medium, ultra = photo. Counts: Runtime/light/AIR.md.
 
 const TABLE := {
-	"test": {"cloud_map": Vector2i(576, 448), "cloud_phases": 16, "cloud_steps": 28, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 64, "splits": 2, "shadow_far": 120.0},   # software rasteriser only
-	"low": {"cloud_map": Vector2i(1152, 896), "cloud_phases": 64, "cloud_steps": 32, "sky_every": 8, "shadow_every": 16, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0},
-	"medium": {"cloud_map": Vector2i(1728, 1344), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0},
-	"high": {"cloud_map": Vector2i(2304, 1792), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0},
-	"photo": {"cloud_map": Vector2i(3456, 2688), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0},
+	"test": {"cloud_map": Vector2i(576, 448), "cloud_phases": 16, "cloud_steps": 28, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 64, "splits": 2, "shadow_far": 120.0, "haze": 0},   # software rasteriser only
+	"low": {"cloud_map": Vector2i(1152, 896), "cloud_phases": 64, "cloud_steps": 32, "sky_every": 8, "shadow_every": 16, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 0, "splits": 2, "shadow_far": 120.0, "haze": 0},
+	"medium": {"cloud_map": Vector2i(1728, 1344), "cloud_phases": 64, "cloud_steps": 40, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": false, "ssr": 48, "splits": 4, "shadow_far": 220.0, "haze": 0},
+	"high": {"cloud_map": Vector2i(2304, 1792), "cloud_phases": 64, "cloud_steps": 48, "sky_every": 4, "shadow_every": 8, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 64, "splits": 4, "shadow_far": 320.0, "haze": 1},
+	"photo": {"cloud_map": Vector2i(3456, 2688), "cloud_phases": 64, "cloud_steps": 72, "sky_every": 1, "shadow_every": 2, "cloud_shade": true, "sdfgi": false, "ssil": true, "ssr": 128, "splits": 4, "shadow_far": 400.0, "haze": 1},
 }
 
 static func apply(rig, c: Dictionary) -> void:
@@ -51,6 +53,9 @@ static func shadows(rig, far: float) -> void:
 		s.shadow_blur = 0.42
 		s.shadow_normal_bias = 0.8
 		s.shadow_bias = 0.05
+	# Moonlight is a tenth to a hundredth of the lamps' light: two maps over 110 m instead of four over the whole distance.
+	rig.moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	rig.moon.directional_shadow_max_distance = minf(far, 110.0); rig.moon.directional_shadow_split_1 = 0.22
 
 ## A foot and a tyre, not a facade. light_affect stays 0 so this does not darken a real shadow a second time.
 ## Does not touch ssao_enabled: apply() turns it on, and a profile run must be able to turn it off for one measurement.

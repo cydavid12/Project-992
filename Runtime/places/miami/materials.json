@@ -5,6 +5,8 @@
     "wyn_glass": {"shader": "wyn_glass", "maps": {"mural_t": "murals_a", "shops_t": "shops_a"}},
     "wyn_bits": {"shader": "wyn_bits"},
     "wyn_mesh": {"shader": "wyn_mesh"},
-    "wyn_wire": {"shader": "wyn_wire"}
-  }
+    "wyn_wire": {"shader": "wyn_wire"},
+    "keystone": {"shader": "keystone", "tex": "keystone", "params": {"size": 2.0}}
+  },
+  "textures": {"keystone": ["coral_stone_wall", 1024, 0.6]}
 }

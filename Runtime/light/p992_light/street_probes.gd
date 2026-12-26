@@ -15,11 +15,13 @@ extends Node3D
 
 const BLEND := 9.0
 const COOK_FRAMES := 10              # six faces, then the blurred copies. Do not start a second probe before this: the engine draws one face a frame.
+const MOST := 12                     # probes ever made. Each keeps about 10 MB of the engine's atlas; project.godot (reflection_count) has room for these and one of the passages. More than fit would not be drawn at all.
 const MIRROR_LAYER := 1 << 19        # chosen front, hidden from its own mirror camera only (visual layer 20)
 
 var _live := {}                      # station -> {p, age, fade}
 var _old: Array = []                 # fading out: {p, fade}
 var _free: Array[ReflectionProbe] = []
+var _made := 0
 var _cook := {}                      # {p, station, wait}
 var _path := PackedVector3Array()    # one point per station, station index = _first + i
 var _first := 0
@@ -51,7 +53,7 @@ func _make() -> ReflectionProbe:
 	r.cull_mask = 0xFFFFF & ~hide_layers & ~P992Light.LAYER_EYE & ~MIRROR_LAYER
 	r.update_mode = ReflectionProbe.UPDATE_ONCE
 	r.intensity = 0.001
-	add_child(r)
+	add_child(r); _made += 1
 	return r
 
 func cut() -> void:
@@ -78,7 +80,7 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 	for s in _live.keys():
 		if s < here - behind:
 			_old.append({"p": _live[s].p, "fade": 1.0}); _live.erase(s)
-	if _cook.is_empty():
+	if _cook.is_empty() and (_made < MOST or not _free.is_empty()):
 		var want := -999999
 		for s in range(here, here + ahead + 1):
 			if not _live.has(s): want = s; break
@@ -95,7 +97,7 @@ func update(car: Vector3, route: PackedVector3Array, dt: float) -> void:
 				p.position = at[0] + Vector3.UP * height
 				if absf(at[1].x) + absf(at[1].z) > 0.01: p.basis = Basis.looking_at(Vector3(at[1].x, 0, at[1].z).normalized())
 				_cook = {"p": p, "station": want, "wait": COOK_FRAMES}
-	else:
+	elif not _cook.is_empty():
 		_cook.wait -= 1
 		if _cook.wait <= 0:
 			if _live.has(_cook.station): _old.append({"p": _live[_cook.station].p, "fade": 1.0, "hold": 0.6})
@@ -236,6 +238,7 @@ func _candidates() -> Array:
 	_scan -= 1
 	if _scan <= 0:
 		_scan = 8; _wins.clear(); _walk(get_tree().root)
+	_wins = _wins.filter(func(w: Variant) -> bool: return is_instance_valid(w))   # their tile may have gone since the last walk
 	return _wins
 
 func _choose(eye: Vector3) -> void:

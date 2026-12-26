@@ -11,8 +11,10 @@ var _w := {}
 var _last_utc := -1.0
 var probes := P992StreetProbes.new()
 var lamps := P992StreetLamps.new()
+var neon := P992Neon.new()
 var _origin := Vector3.INF
 var _seen := {}
+var _new_posts: Array = []           # found, not lit yet: a tile stands at the new origin already while the other lamps still wait for shift()
 var _posts := {}                     # lamp posts found in the tiles, by instance id
 var _tiles_seen: Node
 var _poll := 0
@@ -24,6 +26,7 @@ const GLOBALS := ["p992_lit_home", "p992_lit_office", "p992_lit_shop"]   # share
 func _init() -> void:
 	super()
 	manual = true
+	use_meter = true
 	for g in GLOBALS:
 		if not ProjectSettings.has_setting("shader_globals/" + g): RenderingServer.global_shader_parameter_add(g, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	if OS.has_environment("P992_LIGHT"): quality = OS.get_environment("P992_LIGHT")   # test runs without a GPU: P992_LIGHT=test
@@ -35,6 +38,7 @@ func shadow_distance(m: float) -> void:
 static func from_director(d: Dictionary) -> Dictionary:
 	var cloud: float = d.get("cloud", 0.3)
 	var wet := maxf(d.get("rain", 0.0), 0.8 * float(d.get("snowfall", d.get("snowing", 0.0))))
+	var wetness := float(d.get("wetness", d.get("wet", 0.0)))
 	var fog: float = d.get("fog", 0.0)
 	var dust: float = d.get("dust", 0.0)
 	var lay := maxf(smoothstep(0.62, 0.95, cloud), smoothstep(0.1, 0.5, wet) * cloud)
@@ -42,7 +46,8 @@ static func from_director(d: Dictionary) -> Dictionary:
 	if d.get("visibility_m", 0.0) > 0.0: vis = maxf(d.visibility_m / 1000.0 * lerpf(1.0, 1.0 if fog > 0.05 or wet > 0.05 else 2.0, 1.0 - lay), 0.05)   # the director knows; a dry clear day sees farther than its table
 	return {"base": lerpf(1300.0, 700.0, maxf(wet, 0.5 * lay)), "top": lerpf(lerpf(2500.0, 1900.0, lay), 4200.0, wet * lay), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(1600.0, 2500.0, lay),
 		"layered": lay, "ci_cover": 0.12 + 0.3 * cloud, "ci_od": 0.28, "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
-		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet))}
+		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
+		"wet": maxf(wet, wetness), "temp_c": float(d.temperature) if d.has("temperature") else -100.0}
 
 func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float) -> void:
 	if Vector2(lat, lon) != _at:
@@ -123,6 +128,7 @@ static func by_hour(t: Dictionary, h: float) -> float:   # {"hour": value}, clos
 
 ## A tile has arrived. Its lamp globes are for the eye only: inside a reflection probe they would light the street a second time.
 func _tile_in(tile: Node) -> void:
+	neon.adopt(tile)
 	var announced := false
 	for c in tile.get_children(): announced = announced or c.is_in_group("p992_lamps")
 	for n: MultiMeshInstance3D in tile.find_children("*lamp_*", "MultiMeshInstance3D", true, false):
@@ -133,7 +139,7 @@ func _tile_in(tile: Node) -> void:
 			n.material_override.set_shader_parameter("lamp_color", Color(glass.r, glass.g * 0.86, glass.b * 0.62).linear_to_srgb())
 			n.material_override.set_shader_parameter("lamp_nits", P992StreetLamps.glass_nits(String(n.name), kind))
 		if announced or String(n.name).ends_with("_1") or String(n.name).ends_with("_2"): continue   # the app lit it, or the same posts again, coarser
-		if lamps.adopt(n, city): _posts[n.get_instance_id()] = true
+		_new_posts.append(n)
 
 ## Once a frame. route: the director's points ahead (x, y, z triplets, world), origin: the app's moving origin.
 ## From the first call on the rig no longer calls it by itself: twice a frame halved the time a probe has to be drawn (six faces in five frames) and,
@@ -145,11 +151,14 @@ func travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array,
 func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array, dt: float) -> void:
 	if probes.get_parent() == null:
 		if quality in ["test", "low"]: probes.ahead = 2; lamps.real_lights = 14
-		add_child(probes); add_child(lamps)
+		add_child(probes); add_child(lamps); add_child(neon)
 	var o := Vector3(origin[0], origin[1], origin[2])
 	if _origin != Vector3.INF and o != _origin:
 		probes.shift(_origin - o); lamps.shift(_origin - o)
 	_origin = o
+	for n: Variant in _new_posts:
+		if is_instance_valid(n) and n.is_inside_tree() and lamps.adopt(n, city): _posts[n.get_instance_id()] = true
+	_new_posts.clear()
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
 	probes.update(car, way, dt)
@@ -168,9 +177,9 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 			if is_instance_id_valid(k): now[k] = true
 		for k in _seen: if not now.has(k): lamps.remove_group(k)
 		_seen = now
-		for k in _posts.keys(): if not now.has(k): _posts.erase(k)
+		for k in _posts.keys(): if not now.has(k): lamps.remove_group(k); _posts.erase(k)      # also a tile that came and went between two looks
 	var cam := get_viewport().get_camera_3d()
-	if cam: lamps.update(cam, lamp_level, self)
+	if cam: lamps.update(cam, lamp_level, self); neon.update(car, lamp_level, self)
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:

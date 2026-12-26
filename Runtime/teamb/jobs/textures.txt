@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `textures`, worktree /home/user/wt/textures, branch fin/textures. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Texture detail near the camera: mipmaps, anisotropy, at least 512 px per metre within 10 m, repeats, compression errors, normal strength, mip bias for the upscaler. Audit all materials, fix import and pack settings.

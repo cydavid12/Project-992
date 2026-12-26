@@ -45,7 +45,7 @@ void fragment() {
 	float px = length(fwidth(UV)), nits = room_nits;
 	if (shop) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), px); c = q * 0.20; glow = q * vec3(1.0, 0.78, 0.54) * mix(0.05, 1.0, lit); nits = shop_nits; }
 	else if (art) { c = gallery(UV, d, UV2, seed, px, glow) * 0.75; glow *= mix(0.05, 1.0, lit); nits = shop_nits; }
-	else c = behind(UV, d, vec3(UV2, kind > 3.5 ? 7.0 : 4.2), 0.4, UV2.x - 0.4, seed, kind, COLOR.rgb, lit, glow) * 0.6;
+	else c = behind(UV, d, vec3(UV2, kind > 3.5 ? 7.0 : 4.2), 0.4, UV2.x - 0.4, seed, kind, COLOR.rgb, lit, px < 0.10, glow) * 0.6;
 	c *= vec3(0.78, 0.86, 0.84);                                      // two panes of slightly green glass
 	float bar = 0.0;
 	if (cu.z > 0.01) {
