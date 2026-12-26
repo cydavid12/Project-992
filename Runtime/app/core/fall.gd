@@ -2,7 +2,7 @@ class_name Fall extends Node3D
 ## Rain, snow, their splashes, the spray of every moving car and mist low over the road: gathers once a frame what core/fall_effect.gd draws.
 ## `quality` 0..1 scales the numbers. `on = false` (or --no-fall) switches all of it off.
 const WRAP := 3072.0                  # a multiple of every box in the shader
-const NEAR := 2600; const FAR := 5200; const SPLASH := 5200; const PER_CAR := 80; const CARS := 8; const LAMPS := 16
+const NEAR := 2600; const FAR := 5200; const SPLASH := 5200; const SWATHE := 420; const PER_CAR := 80; const CARS := 8; const LAMPS := 16
 var quality := 1.0
 var on := true
 var umbrellas := 0.0                  # share of the people with an umbrella who have it open now: hook for the cast (see umbrella_up)
@@ -11,14 +11,18 @@ var effect: FallEffect
 var _drift := Vector2.ZERO; var _clock := 0.0; var _waft := 0.0
 var _was := {}                        # car -> [place, speed], to see how fast it moves
 var _veil := Vector4(0.0, 0.3, 0.0, 1.0)
+var _far := 0.0                       # how much the showers kilometres away show now
+## Where showers stand when the sky is broken: over the ocean, the bay and the Everglades; metres east and south of Miami's origin, half width. Outside every street of the drive.
+const SHOWERS := [[9500.0, -1800.0, 1300.0], [8200.0, 6200.0, 900.0], [1200.0, 8800.0, 1500.0], [-11000.0, 2500.0, 1700.0]]
 
 func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Dictionary, light: Color, delta: float) -> void:
 	var rain := clampf(w.get("rain", 0.0), 0.0, 1.0); var snow := clampf(w.get("snowfall", 0.0), 0.0, 1.0); var wet := clampf(w.get("wetness", 0.0), 0.0, 1.0); var amount := maxf(rain, snow)
-	umbrellas = move_toward(umbrellas, smoothstep(0.08, 0.35, rain), delta / (25.0 if rain > 0.08 else 70.0)) if delta > 0.0 else smoothstep(0.08, 0.35, rain)
+	if main_car() and main_car().has_meta("spray_elsewhere") and not on: main_car().remove_meta("spray_elsewhere")
+	light += _flash(); umbrellas = move_toward(umbrellas, smoothstep(0.08, 0.35, rain), delta / (25.0 if rain > 0.08 else 70.0)) if delta > 0.0 else smoothstep(0.08, 0.35, rain)
 	_clock = fposmod(_clock + delta, 600.0); var main := get_parent(); var air := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)); var gust := gust_at(_clock, float(w.get("gust", air.length() * 1.6)) / maxf(air.length(), 0.5)); air *= gust
 	_drift += air * delta; _drift = Vector2(fposmod(_drift.x, WRAP), fposmod(_drift.y, WRAP)); _waft = fposmod(_waft + delta * 0.12, 4096.0)
 	var cars := _cars(main, cam, w, delta) if wet > 0.12 or rain > 0.05 else []; _mist(w, delta)
-	var some := on and (amount > 0.02 or _veil.x > 0.0008 or cars.any(func(c: Array) -> bool: return c[11] > 0.02))
+	var some := on and (amount > 0.02 or _veil.x > 0.0008 or _far > 0.004 or _far_aim(w) > 0.004 or cars.any(func(c: Array) -> bool: return c[11] > 0.02))
 	if effect == null:
 		if not some or not is_instance_valid(main) or main.get("rig") == null: return
 		effect = FallEffect.new()
@@ -27,12 +31,14 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 		var list := comp.compositor_effects; var at := list.find(main.rig.get("lens")); list.insert(at + 1 if at >= 0 else list.size(), effect); comp.compositor_effects = list
 	effect.enabled = some
 	if not some: effect.draws = []; numbers = {}; return
-	var k := clampf(quality, 0.0, 1.0); var plan := []
+	var k := clampf(quality, 0.0, 1.0); var plan := []; var begin := smoothstep(0.02, 0.16, amount)      # the first drops come one by one
+	var showers := _showers(main, cam_world, w, delta); if _far > 0.004: plan.append([6, SHOWERS.size()])
 	if _veil.x > 0.0008: plan.append([4, 1])
 	var throwing := cars.filter(func(c: Array) -> bool: return c[11] > 0.02).size()
 	if throwing > 0: plan.append([3, int(PER_CAR * maxf(k, 0.5)) * cars.size()])
 	if rain > 0.02 and snow < 0.02: plan.append([2, int(SPLASH * k * rain)])
-	if amount > 0.02: plan.append([1, int(FAR * k * amount)]); plan.append([0, int(NEAR * k * pow(amount, 0.8))])
+	if rain > 0.12 and snow < 0.02: plan.append([5, int(SWATHE * k * smoothstep(0.1, 0.8, rain))])
+	if amount > 0.02: plan.append([1, int(FAR * k * begin * pow(amount, 0.8))]); plan.append([0, int(NEAR * k * begin * pow(amount, 0.6))])
 	plan = plan.filter(func(q: Array) -> bool: return q[1] > 0)
 	var rig: Node = main.rig; var lens: Object = rig.get("lens"); var car: Node3D = main.car; var n := car.global_basis.y.normalized(); var e := cam.global_position; var f := -cam.global_basis.z; f.y = 0.0; f = f.normalized()
 	var bal: Vector3 = lens.balance if lens else Vector3.ONE; var lamps := _lamps(main, e, f)
@@ -41,7 +47,26 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 		n.x, n.y, n.z, -n.dot(car.global_position - e), light.r, light.g, light.b, float(lens.film) if lens else 0.0, bal.x, bal.y, bal.z, float(lens.film_stops) if lens else 0.0, _veil.x, _veil.y, _waft, _veil.w, lamps.size(), cars.size(), float(lens.colour) if lens else 1.0, 0.0])
 	for i in LAMPS: d.append_array(lamps[i] if i < lamps.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	for i in 12: d.append_array(cars[i] if i < cars.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-	effect.data = d; effect.draws = plan; numbers = {"draws": plan, "lamps": lamps.size(), "cars": cars.size(), "gust": gust}
+	d.append_array(showers); effect.data = d; effect.draws = plan; numbers = {"draws": plan, "lamps": lamps.size(), "cars": cars.size(), "throwing": throwing, "gust": gust}
+
+func main_car() -> Node: var m := get_parent(); return m.car if m and m.get("car") is Node else null
+## A stroke of lightning lights every drop for its moment. The sky's own show (cast/heavens.gd, group "heavens") says how bright it is now; without it nothing flashes. Thunder is its hook too.
+func _flash() -> Color:
+	var sky := get_tree().get_first_node_in_group("heavens") if is_inside_tree() else null; if sky == null: return Color(0, 0, 0)
+	var storm: Variant = sky.get("storm"); var lit: Variant = storm.get("now_lit") if storm is Object else sky.get("now_lit"); var e := clampf(float(lit), 0.0, 3.0) if lit != null else 0.0
+	return Color(0.16, 0.18, 0.21) * e
+
+## Showers far off: under a broken sky of the warm months and before and after rain here. Thick air hides them, and so does the rain in front of the eye.
+static func _far_aim(w: Dictionary) -> float:
+	var cloud: float = w.get("cloud", 0.0); var rain: float = w.get("rain", 0.0); var fog: float = w.get("fog", 0.0); var warm := smoothstep(17.0, 26.0, float(w.get("temperature", 24.0)))
+	return 0.62 * smoothstep(0.32, 0.6, cloud) * lerpf(0.35, 1.0, warm) * (1.0 - smoothstep(0.25, 0.7, rain)) * (1.0 - smoothstep(0.30, 0.42, fog))
+func _showers(main: Node, at: Vector3, w: Dictionary, delta: float) -> PackedFloat32Array:
+	var aim := _far_aim(w) if main.get("slug") in ["miami", null] else 0.0; _far = aim if delta <= 0.0 else move_toward(_far, aim, delta * 0.004); var out := PackedFloat32Array(); var t: float = main.civil_unix() if main.has_method("civil_unix") else 0.0; var blow := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0))
+	for i in SHOWERS.size():
+		var q: Array = SHOWERS[i]; var u := fposmod(t / (2100.0 + 260.0 * i) + 0.31 * i, 1.0); var live := smoothstep(0.0, 0.22, u) * smoothstep(1.0, 0.70, u)      # grows, wanders with the wind for half an hour, rains out
+		var p := Vector2(q[0], q[1]) + blow * (u - 0.5) * 420.0
+		out.append_array([p.x - at.x, -at.y, p.y - at.z, float(q[2]) * lerpf(0.6, 1.1, u), blow.length() * 38.0 * signf(blow.x + 0.01), 950.0, _far * live, 13.7 * i + floorf(t / (2100.0 + 260.0 * i) + 0.31 * i) * 3.1])
+	return out
 
 ## Gusts: share of the mean wind that blows now. Swells of 7 to 40 seconds, never below a third.
 static func gust_at(t: float, ratio: float) -> float:
@@ -55,11 +80,14 @@ func _mist(w: Dictionary, delta: float) -> void:
 	var rain: float = w.get("rain", 0.0); var fog: float = w.get("fog", 0.0); var wet: float = w.get("wetness", 0.0); var blow := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length(); var up: Variant = get_parent().rig.get("sun_dir") if get_parent() and get_parent().get("rig") else null; var sun: float = clampf(up.y * 3.0, 0.0, 1.0) * (1.0 - float(w.get("cloud", 0.5))) if up is Vector3 else 0.0
 	var aim := Vector4(0.0, _veil.y, 0.0, _veil.w)
 	if rain > 0.5: aim = Vector4(0.16 * (rain - 0.5), 0.35, 0.0, 0.9)
+	elif rain < 0.05 and fog <= 0.35 and up is Vector3 and up.y > -0.12 and up.y < 0.34 and _morning(): aim = Vector4(0.010 * smoothstep(-0.12, 0.0, up.y) * smoothstep(0.34, 0.16, up.y) * smoothstep(5.0, 1.5, blow) * smoothstep(0.3, 0.6, float(w.get("humidity", 0.5))), 1.7, 0.0, 14.0)      # the night's damp over lawns and water till the sun is up
 	elif rain < 0.05 and fog > 0.35: aim = Vector4(0.030 * smoothstep(0.35, 0.7, fog) * smoothstep(7.0, 2.0, blow), 2.4, 0.0, 9.0)
 	elif rain < 0.05 and wet > 0.08: aim = Vector4(0.045 * smoothstep(0.25, 0.7, sun) * smoothstep(0.08, 0.4, wet) * smoothstep(8.0, 3.0, blow), 0.8, 0.0, 1.3)
 	if _veil.x < 0.0009 or delta <= 0.0: _veil.y = aim.y; _veil.w = aim.w             # its shape changes only while nothing is seen
 	elif aim.y != _veil.y: aim.x = 0.0
 	_veil.x = aim.x if delta <= 0.0 else move_toward(_veil.x, aim.x, delta * 0.004)
+
+func _morning() -> bool: var m := get_parent(); return m.has_method("civil_unix") and fposmod(m.civil_unix(), 86400.0) < 43200.0
 
 ## The nearest cars that move: [x y z height, forward speed, velocity power, half width, rear axle, length, tail lamps]. The Porsche is always first.
 func _cars(main: Node, cam: Camera3D, w: Dictionary, delta: float) -> Array:

@@ -1,7 +1,8 @@
 #[vertex]
 #version 450
 // Everything that falls or is thrown up by falling water, drawn after the shutter blur (core/fall_effect.gd says why). No vertex buffers: an instance finds its
-// place from its number and the time. kind 0 streaks, 1 streaks far off (one stands for a bundle), 2 splashes, 3 spray and mist torn up by tyres, 4 low veil.
+// place from its number and the time. kind 0 streaks, 1 streaks far off (one stands for a bundle), 2 splashes, 3 spray and mist torn up by tyres, 4 low veil,
+// 5 swathes 16 to 75 m off (a card of many streaks: what shows under a lamp down the street), 6 showers kilometres away over bay and sea.
 layout(push_constant, std430) uniform K { int kind; int first; int count; int pad; } k;
 struct Lamp { vec4 at; vec4 col; vec4 dir; };          // at: xyz from the camera, cosine of the half cone (-2: all round).  col: candela as picture units.  dir: axis, w flatness (<0: narrow beam)
 struct Car { vec4 at; vec4 fwd; vec4 vel; vec4 size; };  // at: from the camera, w height.  fwd: w speed.  vel: w how much it throws up.  size: half width, rear axle, length, tail lamps (cd)
@@ -18,7 +19,7 @@ layout(set = 0, binding = 0, std140) uniform U {
 	vec4 look;      // white balance, w film stops
 	vec4 veil;      // strength of ground mist per metre, its height m, how far it has wafted, metres per lump
 	vec4 light_n;   // lamps used, cars used, colour strength, -
-	Lamp lamp[16]; Car car[12];
+	Lamp lamp[16]; Car car[12]; vec4 shower[8];      // showers: from the camera x, height of their foot, z, half width; then lean of the top in m, height, strength, seed
 } u;
 layout(set = 0, binding = 1) uniform sampler2D depth_t;
 layout(location = 0) out vec2 uv;
@@ -116,9 +117,24 @@ void spray(uint id) {
 	float wide_ = max(abs(dot(back_, side)) - c.size.x * 0.8, 0.0), r2 = behind * behind + wide_ * wide_ + back_.y * back_.y + 0.10; if (behind > -0.05) lit += vec3(1.0, 0.035, 0.015) * c.size.w / r2 * (0.4 + 0.6 * clamp(behind / sqrt(r2), 0.0, 1.0)) / 3.14159;
 	tone = vec4(film(lit), alpha);
 }
+// A card of rain farther off. It falls and drifts like the drops, so it has the depth of its place, and it is lit where it hangs: bright under a lamp, dark between two.
+void swathe(uint id) {
+	vec4 a = rnd(id, 7u), b = rnd(id, 8u); vec3 box = vec3(104.0, 24.0, 104.0); float fall_ = 7.6 + 1.6 * b.x;
+	vec3 from = vec3(u.drift.x, -mod(fall_ * u.eye.w, box.y), u.drift.y) + a.xyz * box; vec3 off = vec3(u.ahead.x * box.x * 0.40, 6.0, u.ahead.z * box.x * 0.40);
+	vec3 p = mod(from - u.eye.xyz - off + box * 0.5, box) - box * 0.5 + off; float d = length(p); vec3 v = vec3(u.wind.x, -fall_, u.wind.z) - u.cam_v.xyz * 0.35;      // the lean of far rain is mostly its own; ours only opens it a little
+	vec4 V = u.view * vec4(p, 1.0); if (-V.z < 12.0) { hide(); return; } vec3 way = mat3(u.view) * v; vec2 ax = normalize(way.xy + vec2(0.0, -1e-3)); float f = abs(u.proj[1][1]) * u.size.y * 0.5, wide = 1.1 + 0.9 * b.y, tall = 2.2 + 1.8 * b.z;
+	vec2 q = CORNER[gl_VertexIndex] * 2.0 - 1.0; V.xy += ax * q.y * tall + vec2(-ax.y, ax.x) * q.x * wide; put(u.proj * V); uv = q; more = vec4(b.w * 311.0, clamp(wide * 2.0 * f / -V.z / 5.0, 3.0, 26.0), -V.z, tall);
+	vec3 lit = u.amb.rgb * 0.95 + lamps(p, 1.0) * 1.5; tone = vec4(film(lit), 0.13 * smoothstep(0.12, 0.8, u.wind.w) * (0.55 + 0.45 * u.ahead.w) * smoothstep(13.0, 24.0, d) * smoothstep(78.0, 45.0, d));
+}
+// A shower far off: a slanting grey shaft from the cloud down to the water, soft at the sides, denser at its foot.
+void shower(uint id) {
+	vec4 a = u.shower[id * 2u], b = u.shower[id * 2u + 1u]; if (b.z < 0.004) { hide(); return; } vec2 c = CORNER[gl_VertexIndex]; vec2 side = normalize(vec2(-a.z, a.x)); vec3 p = vec3(a.x, a.y + b.y * c.y, a.z); p.xz += side * ((c.x * 2.0 - 1.0) * a.w + b.x * c.y);
+	put(u.proj * (u.view * vec4(p, 1.0))); uv = vec2(c.x * 2.0 - 1.0, c.y); more = vec4(b.w, 0.0, length(a.xz) * 0.92, 0.0); float d = length(a.xz);
+	tone = vec4(film(u.amb.rgb * mix(vec3(0.36, 0.40, 0.46), vec3(0.60, 0.64, 0.68), smoothstep(3000.0, 11000.0, d))), b.z);
+}
 void main() {
 	uint id = uint(gl_InstanceIndex + k.first);
-	if (k.kind < 2) streak(id + (k.kind == 1 ? 50000u : 0u), k.kind == 1); else if (k.kind == 2) splash(id); else if (k.kind == 3) spray(id);
+	if (k.kind < 2) streak(id + (k.kind == 1 ? 50000u : 0u), k.kind == 1); else if (k.kind == 2) splash(id); else if (k.kind == 3) spray(id); else if (k.kind == 5) swathe(id); else if (k.kind == 6) shower(id);
 	else { vec2 c = vec2(gl_VertexIndex == 1 ? 3.0 : -1.0, gl_VertexIndex == 2 ? 3.0 : -1.0); gl_Position = vec4(gl_VertexIndex > 2 ? vec2(2.0) : c, 0.5, 1.0); uv = c * 0.5 + 0.5; more = vec4(0.0);
 		vec3 lit = u.amb.rgb * 0.9; tone = vec4(lit, 1.0); }
 }
@@ -129,7 +145,7 @@ layout(push_constant, std430) uniform K { int kind; int first; int count; int pa
 struct Lamp { vec4 at; vec4 col; vec4 dir; };
 struct Car { vec4 at; vec4 fwd; vec4 vel; vec4 size; };
 layout(set = 0, binding = 0, std140) uniform U {
-	mat4 view; mat4 proj; mat4 back; vec4 size; vec4 eye; vec4 drift; vec4 wind; vec4 cam_v; vec4 ahead; vec4 road; vec4 amb; vec4 look; vec4 veil; vec4 light_n; Lamp lamp[16]; Car car[12];
+	mat4 view; mat4 proj; mat4 back; vec4 size; vec4 eye; vec4 drift; vec4 wind; vec4 cam_v; vec4 ahead; vec4 road; vec4 amb; vec4 look; vec4 veil; vec4 light_n; Lamp lamp[16]; Car car[12]; vec4 shower[8];
 } u;
 layout(set = 0, binding = 1) uniform sampler2D depth_t;
 layout(location = 0) in vec2 uv;
@@ -139,17 +155,19 @@ layout(location = 0) out vec4 frag;
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void main() {
-	frag = vec4(0.0); float z = max(texelFetch(depth_t, ivec2(gl_FragCoord.xy), 0).r, 1e-7); vec4 w = u.back * vec4(gl_FragCoord.xy / u.size.xy * 2.0 - 1.0, z, 1.0); vec3 rel = w.xyz / w.w;
-	if (k.kind == 4) {      // a layer of mist between the road and veil.y above it, thicker in lumps that waft along; the ray is cut to the layer and read at three places
+	frag = vec4(0.0); if (k.kind != 4 && tone.a < 0.003) discard; float z = max(texelFetch(depth_t, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
+	if (k.kind == 4) { vec4 w = u.back * vec4(gl_FragCoord.xy / u.size.xy * 2.0 - 1.0, z, 1.0); vec3 rel = w.xyz / w.w;      // a layer of mist between the road and veil.y above it, thicker in lumps that waft along; the ray is cut to the layer and read at three places
 		float len = length(rel); vec3 V = rel / len; float h0 = u.road.w, hv = dot(u.road.xyz, V), top = u.veil.y; float t0 = 0.0, t1 = min(len, 160.0);
 		if (h0 > top) { if (hv >= -1e-4) return; t0 = (top - h0) / hv; } else if (hv > 1e-4) t1 = min(t1, (top - h0) / hv); if (t1 <= t0) return;
 		float sum = 0.0; for (int i = 0; i < 3; i++) { float t = mix(t0, t1, (float(i) + 0.5) / 3.0); vec3 p = V * t; float h = clamp((h0 + dot(u.road.xyz, p)) / top, 0.0, 1.0); vec2 q = (p.xz + u.eye.xz - u.drift.xy * 0.6) / u.veil.w;
 			float n = noise(q + vec2(h * 0.8 - u.veil.z, 0.0)) * 0.65 + noise(q * 2.7 + vec2(0.0, h * 2.0 - u.veil.z * 2.0)) * 0.35; sum += (1.0 - h) * (1.0 - h) * smoothstep(0.30, 0.80, n); }
 		float a = 1.0 - exp(-sum / 3.0 * (t1 - t0) * u.veil.x); a = min(a, 0.75) * smoothstep(1.0, 6.0, t1); frag = vec4(tone.rgb * a, a * 0.5); return;
 	}
-	float gap = -(mat3(u.view) * rel).z - more.z; if (gap < 0.0) discard;
+	float gap = u.proj[3][2] / (z + u.proj[2][2]) - more.z; if (gap < 0.0) discard;      // depth of the picture along the view, without a matrix
 	float a;
 	if (k.kind < 2) { if (more.x > 0.5) a = smoothstep(1.0, 0.35, length(uv)); else { float across = 1.0 - uv.y * uv.y, end = clamp((more.y - abs(uv.x)) / max(more.y * 0.35, 2.0), 0.0, 1.0); a = across * end * end * (3.0 - 2.0 * end); } }
+	else if (k.kind == 5) { float across = 1.0 - uv.x * uv.x, up = 1.0 - uv.y * uv.y; float n = noise(vec2(uv.x * more.y + more.x, uv.y * more.w * 0.55 + more.x)), m = noise(vec2(uv.x * 1.7 - more.x, uv.y * 1.1)); a = smoothstep(0.50, 0.92, n) * (0.4 + 0.9 * m) * across * up * smoothstep(0.0, 2.0, gap); }
+	else if (k.kind == 6) { float n = noise(vec2(uv.x * 3.1 + more.x, uv.y * 0.5)) * 0.65 + noise(vec2(uv.x * 11.0 + more.x * 3.0 + uv.y * 0.8, uv.y * 1.2)) * 0.35, x = abs(uv.x) + (n - 0.5) * 0.55; a = smoothstep(1.0, 0.25, x) * (0.65 + 0.6 * n) * smoothstep(1.0, 0.72, uv.y) * mix(1.0, 0.72, uv.y); }
 	else if (k.kind == 2) {      // a small crown: a ring of drops thrown up and out, over a thin foot of water
 		float t = more.y, s = more.x; if (more.w < 2.2) a = smoothstep(1.0, 0.2, length(vec2(uv.x, (uv.y - 0.25) * 1.6))) * (1.0 - t) * 0.8; else {
 			a = 0.0; float soft = 0.9 / more.w; for (int i = 0; i < 7; i++) { float q = float(i) * 0.898 + s * 6.28, sp = 0.65 + 0.35 * fract(s * 91.0 + float(i) * 0.618); vec2 c = vec2(cos(q) * (0.16 + 0.80 * t * sp), max((3.4 * t - 3.3 * t * t) * sp * 0.9 + sin(q) * 0.05, 0.0)); vec2 e = uv - c; float r = 0.10 * (1.1 - 0.7 * t) + soft * 0.4; a += smoothstep(r + soft, r - soft * 0.5, length(e * vec2(1.0, 0.72))) * 0.85; }

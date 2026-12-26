@@ -275,6 +275,7 @@ func _rebase(e: Dictionary, force := false) -> void:
 ## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
 static func weather_on(e: Dictionary, w: Dictionary) -> void:
 	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.wipers = maxf(float(e.get("wipers", 0.0)), clampf(float(e.rain), 0.25, 1.0) if float(e.rain) > 0.1 else 0.0)      # the lab's weather has no driver to switch them on
 	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
 
 func pose(p: Dictionary) -> Transform3D:

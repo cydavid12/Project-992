@@ -51,13 +51,14 @@ func step(delta: float, ctx: Dictionary) -> void:
 	if ctx.get("cut", false) or car.distance_to(_last) > 60.0: _fresh = true; walkers = []; still = []
 	_last = car
 	if _ask <= 0.0 or _fresh: _ask = 0.5; _fill(car, ctx.fwd, ctx, _fresh); _fresh = false
-	var eye: Vector3 = ctx.eye; var wet: float = ctx.get("umbrellas", 1.0 if ctx.rain > 0.12 else 0.0)      # share of umbrellas open now (core/fall.gd)
+	var eye: Vector3 = ctx.eye; var open: float = ctx.get("umbrellas", 1.0 if ctx.rain > 0.12 else 0.0); var wet: bool = open > 0.5      # share of the umbrellas that are up (core/fall.gd): one after another, not all in one picture
 	if not _out.is_empty():
 		if Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
 		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
-	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
+	for w: Dictionary in walkers: _walk(w, delta, o, eye, open > 0.0 and float(absi(hash(int(float(w.v) * 9973.0))) % 97) / 97.0 < open)      # who walks together opens together
+	if ctx.rain > 0.3: still = still.filter(func(s: Dictionary) -> bool: return not s.sit or (s.p - o - eye).length() < 45.0)      # terraces empty before we come, not while we look
 	for s: Dictionary in still:
-		var p: Vector3 = s.p - o; var clip: String = "umbrella" if s.umb and not s.sit and _up(wet, s.key * 31 + s.col) else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella")
+		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella")
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	crowd.flush()
 
@@ -119,15 +120,12 @@ func _where(w: Dictionary) -> Vector3:
 	var f: float = w.s * 0.5; var last: int = _len[w.walk] - 1; var i := clampi(int(f), 0, last - 1); var a := _p[_from[w.walk] + i]; var b := _p[_from[w.walk] + i + 1]; var d: Vector3 = (b - a) * float(w.dir); var h := Vector3(d.x, 0.0, d.z).normalized()
 	w.p = a.lerp(b, clampf(f - i, 0.0, 1.0)) + Vector3(-h.z, 0.0, h.x) * w.side; return h
 
-## Nobody opens or shuts the umbrella in the same moment as the others: everybody has a number, and the share of open ones passes it.
-static func _up(share: float, key: int) -> bool: return share > 0.0 and float(absi(hash(key)) % 97) / 97.0 < share
-
-func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: float) -> void:
+func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> void:
 	w.s += w.dir * w.v * delta; var end: float = (_len[w.walk] - 1) * 2.0
 	if w.s < 0.0 or w.s > end: _turn(w, end)
 	var h := _where(w); var yaw := atan2(-h.x, -h.z); w.yaw = yaw if w.new else lerp_angle(w.yaw, yaw, 1.0 - exp(-delta * 4.0)); w.dist += w.v * delta
 	if w.new: w.new = false; w.gap = Vector3.ZERO
-	w.gap *= exp(-delta * 1.6); var p: Vector3 = w.p + w.gap - o; var umb: bool = w.umb and _up(wet, int(w.side * 997.0) * 1024 + int(w.body) * 16 + int(w.col)) and crowd.has_clip(w.body, "walk_umbrella")
+	w.gap *= exp(-delta * 1.6); var p: Vector3 = w.p + w.gap - o; var umb: bool = wet and w.umb and crowd.has_clip(w.body, "walk_umbrella")
 	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist), 0.0, 0.0, p.distance_to(eye), umb)
 
 ## At the end of a line: go on along the nearest other line, or turn round.
@@ -152,9 +150,9 @@ func _group(i: int, p: Vector3, yaw: float, u: float) -> void:
 	for k in n: var a := a0 + TAU * k / n + _r.randf_range(-0.25, 0.25); var b := _body(); still.append({"key": i, "p": mid + Vector3(sin(a), 0.0, cos(a)) * rad, "yaw": a, "body": b.x, "col": b.y, "clip": "chat", "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6})
 
 ## The director's groups on the crossings. Nobody trails more than 0.9 m behind the group: it clears the road only a second before the cars go.
-func _crossings(list: Array, o: Vector3, eye: Vector3, wet: float) -> void:
+func _crossings(list: Array, o: Vector3, eye: Vector3, wet: bool) -> void:
 	for g: Dictionary in list:
 		var at := Vector3(g.at.x, g.get("y", g.at.y) if g.at is Vector3 else g.get("y", 0.0), g.at.z if g.at is Vector3 else g.at.y); var d := Vector3(g.dir.x, 0.0, g.dir.z if g.dir is Vector3 else g.dir.y).normalized(); var yaw := atan2(-d.x, -d.z); var side := Vector3(-d.z, 0.0, d.x)
 		for k in int(g.count):
-			var h := hash([g.seed, k]); var b: int = crowd.walkers[h % crowd.walkers.size()]; var p := at + side * (((h >> 8) % 100) * 0.028 - 1.4) - d * (((h >> 16) % 100) * 0.009) - o; var umb := (h >> 5) % 10 < 6 and _up(wet, h); var clip := ("walk_umbrella" if umb and crowd.has_clip(b, "walk_umbrella") else "walk_walk") if g.walking else ("umbrella" if umb and crowd.has_clip(b, "umbrella") else "wait")
+			var h := hash([g.seed, k]); var b: int = crowd.walkers[h % crowd.walkers.size()]; var p := at + side * (((h >> 8) % 100) * 0.028 - 1.4) - d * (((h >> 16) % 100) * 0.009) - o; var umb := wet and (h >> 5) % 10 < 6; var clip := ("walk_umbrella" if umb and crowd.has_clip(b, "walk_umbrella") else "walk_walk") if g.walking else ("umbrella" if umb and crowd.has_clip(b, "umbrella") else "wait")
 			crowd.add(b, (h >> 11) % int(crowd.info.colours), p, yaw, crowd.row(b, clip, (at.dot(d) if g.walking else _t) + (h >> 20) % 7), 0.0, 0.0, p.distance_to(eye), umb and "umbrella" in clip)
