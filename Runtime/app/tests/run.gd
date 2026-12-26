@@ -277,6 +277,7 @@ func _covered() -> void:
 	g.look(1, 0); ok(not paused and g.held == 0, "a drawn picture: the drive goes on")
 	for i in 500: g.look(1, 7 * i)
 	ok(paused and g.held == 500 and g._said, "nothing drawn: held, and said once")
+	g.look(2, 3600, false); ok(paused, "the engine drew unseen, only to free something: still held")
 	g.look(2, 4000); ok(not paused and not g._said, "drawn again: the drive goes on"); g.free()
 	var q := SlowSource.new(); q.mb = 20.0; var s := Streamer.new(); root.add_child(s); s.radius = 700.0; s.start(q); var at := [0, 0.0, 0]
 	s.breathe = func() -> void: at[1] = maxf(at[1], s.used_mb - at[0]); at[0] = s.used_mb; at[2] += 1
