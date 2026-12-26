@@ -228,7 +228,7 @@ class Builder:
             self.m.region(lambda V, N: np.abs(V[:, 0]) - turn_x, "TurnLens", only=("TailLens",))
 
     def plate(self, z, w=.31, h=.155):
-        y = self.ysurf(0., z, False)[0][1] - .008
+        y = (self.on([(0., z)], "rear") if hasattr(self, "on") else self.ysurf(0., z, False))[0][1] - .008      # `on` starts behind the wheel, not in an open cockpit
         self.x.add(G.grid(np.array([[(-w / 2, y, z - h / 2), (w / 2, y, z - h / 2)], [(-w / 2, y, z + h / 2), (w / 2, y, z + h / 2)]]),
                           "Plate", N=np.tile([0., -1., 0.], (2, 2, 1)), orient=False))
         self.x.add(G.blob((0, y + .007, z), (w / 2 + .01, .006, h / 2 + .01), "TrimBlack", e=6., n=(8, 16)))
