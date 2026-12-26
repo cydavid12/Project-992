@@ -1,5 +1,5 @@
 # memory: crash at the causeway (one suspected cause removed), graphics memory
-READY @@@ (branch fin/memory, origin/main with soak and plants merged in)
+READY 7e8de3b (branch fin/memory, origin/main with soak and plants merged in)
 
 **Suspected, from reading; not proven and NOT reproduced here.** macOS draws no covered window, but Godot goes on calling `_process`. If a step frees nothing, the graphics device ends no frame: sea, sky, people and plants of every step join ONE frame until 128 MB of uploads are full, then all goes out as one command buffer (rendering_device.cpp, `_flush_and_stall_for_all_frames`).
 - For it: `timeout waiting for fence` first from `crowd.gd _send` (the upload that finds the 128 MB full), 6.8 GB held, `Failed to allocate IOGPUDeviceShmem`, and a silent stop after `P992 at km 5.51`, a line printed only after 40 or more pictures of the causeway: the jump had worked, next the profile waits for a drawn picture.
