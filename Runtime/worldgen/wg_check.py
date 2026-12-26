@@ -199,6 +199,9 @@ def main():
     # ---- the set path: surface under the car, steps, parapets
     import wg_drive
     drive = wg_drive.check(a.slug, [(r["x"], r["y"]) for r in R if r["lods"][0]["level"] == 0], read, fault)
+    # ---- walls, parapets, piers where the car or the traffic drives
+    import wg_walls
+    ways = wg_walls.check(a.slug, [(r["x"], r["y"]) for r in R if r["lods"][0]["level"] == 0], read, fault)
     # ---- furniture and plants
     try:
         lim = {(r["x"], r["y"]) for r in R}
@@ -229,7 +232,7 @@ def main():
                         fault("object in a house", x.round().tolist(), P[m][0])
     except FileNotFoundError:
         pass
-    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
+    rep = {"slug": a.slug, "tiles": len(R), "houses": len(H), "objects": n, "border points compared": pts, "decks over roads": len(low), "walls": ways, "least free height": round(min([v[0] for v in low.values()] or [0]), 2),
            "triangles": {k: {"median": int(np.median(v)), "max": max(v)} for k, v in sorted(tris.items())}, "MB": {k: {"median": round(float(np.median(v)) / 1e6, 1), "max": round(max(v) / 1e6, 1)} for k, v in sorted(size.items())},
            "set path": drive, "counts": {k: len(v) for k, v in F.items()}, "faults": F}
     json.dump(rep, open(C.out(a.slug, "validation.json"), "w"), indent=1, default=str)

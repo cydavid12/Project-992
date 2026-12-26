@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `people`, worktree /home/user/wt/people, branch fin/people. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Job 6 of Runtime/TEAM_B.md: faces, hair, cloth, hands, skin, gait without sliding feet, sitting, variety, shade underneath, cheap far levels. Owns people models, animation and shaders in Runtime/cast.
