@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --path Runtime/app --script <abs>/pack.gd -- <slug> <cache/worldgen> <out> [x0,y0,x1,y1] [--mats]
 const FAR := [170.0, 620.0, 1500.0, 9000.0]
 var slug := ""; var src := ""; var out := ""; var here := ""
-var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GDScript
+var mats := {}; var broken: Array[String] = []; var keep_tex := OS.get_environment("P992_KEEP_TEX") != "";      # P992_KEEP_TEX=1 with --mats: new shaders, the compressed textures of the last pack (test benches)
+var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GDScript
 
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
@@ -41,7 +42,7 @@ func _run() -> void:
 	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "network_md5": net, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
 	print("packed ", tiles.size(), " tiles, this run ", total / 1048576, " MB in memory, shared textures ", tex_bytes / 1048576, " MB")
-	quit()
+	quit(0 if broken.is_empty() else 1)
 
 ## File of the place's own folder, Runtime/places/<slug>/.
 func _place(f: String) -> String: return here.get_base_dir().get_base_dir().path_join("places").path_join(slug).path_join(f)
@@ -56,11 +57,13 @@ func _shader(n: String, lod := 0, kind := -1) -> Shader:
 	var first := s.find("shader_type spatial;") + 20      # shader_type stays first: Godot rejects it anywhere else
 	s = s.substr(0, first) + "\n#define P992_LOD %d\n#define P992_KIND %d\n" % [lod, kind] + s.substr(first)
 	var sh := Shader.new(); sh.code = s
+	if sh.get_shader_uniform_list().is_empty(): broken.append(n); printerr("SHADER ERROR: %s does not compile, all its surfaces would be white" % n)
 	var p := out.path_join("shared/%s%s%s_shader.res" % [n, "_l%d" % lod if lod else "", "_k%d" % kind if kind >= 0 else ""])
 	ResourceSaver.save(sh, p); sh.take_over_path(p); return sh
 
 func _texture(n: String) -> Texture2D:
 	var p := out.path_join("shared/%s.res" % n)
+	if keep_tex and FileAccess.file_exists(p): return load(p)
 	var own := src.path_join(slug).path_join("tex").path_join(n + ".png")
 	var im := Image.load_from_file(own if FileAccess.file_exists(own) else src.path_join("shared/tex").path_join(n + ".png"))
 	var normal := n.ends_with("_n")
@@ -76,6 +79,7 @@ func _image(n: String) -> Image:
 	var own := src.path_join(slug).path_join("tex").path_join(n + ".png"); var im := Image.load_from_file(own if FileAccess.file_exists(own) else src.path_join("shared/tex").path_join(n + ".png"))
 	im.convert(Image.FORMAT_RGBA8); return im
 func _save_tex(im: Image, n: String, srgb := false) -> Texture2D:
+	if keep_tex and FileAccess.file_exists(out.path_join("shared/%s.res" % n)): return load(out.path_join("shared/%s.res" % n))
 	im.generate_mipmaps(); im.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB if srgb else Image.COMPRESS_SOURCE_GENERIC); tex_bytes += im.get_data_size()
 	var p := out.path_join("shared/%s.res" % n); var t := ImageTexture.create_from_image(im); ResourceSaver.save(t, p, ResourceSaver.FLAG_COMPRESS); t.take_over_path(p); return t
 ## Colour and relief of a plaster in one texture, one reading instead of two: rg slope, b brightness, a roughness. The hue is the wall's paint; what the scan itself has is thrown away (see CHEAP.md).
