@@ -2,7 +2,7 @@ class_name Fall extends Node3D
 ## Rain, snow, their splashes, the spray of every moving car and mist low over the road: gathers once a frame what core/fall_effect.gd draws.
 ## `quality` 0..1 scales the numbers. `on = false` (or --no-fall) switches all of it off.
 const WRAP := 3072.0                  # a multiple of every box in the shader
-const NEAR := 2600; const FAR := 5200; const SPLASH := 5200; const SWATHE := 420; const PER_CAR := 80; const CARS := 8; const LAMPS := 16
+const NEAR := 4200; const FAR := 9000; const SPLASH := 5200; const SWATHE := 420; const PER_CAR := 64; const CARS := 8; const LAMPS := 16
 var quality := 1.0
 var on := true
 var umbrellas := 0.0                  # share of the people with an umbrella who have it open now: hook for the cast (see umbrella_up)

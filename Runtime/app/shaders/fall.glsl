@@ -72,6 +72,7 @@ void streak(uint id, bool far) {
 	v.xz += eddy; vec3 rel = v - u.cam_v.xyz; float shut = u.size.z * mix(1.0, 0.6, snow); vec3 q = p - rel * shut;
 	vec4 A = u.view * vec4(p, 1.0), B = u.view * vec4(q, 1.0); float near = 0.35; if (-A.z < near || -B.z < near) { hide(); return; }
 	float d = length(p); vec4 ca = u.proj * A, cb = u.proj * B; vec2 sa = ca.xy / ca.w * u.size.xy * 0.5, sb = cb.xy / cb.w * u.size.xy * 0.5, line = sb - sa; float len = max(length(line), 1e-3); vec2 along = line / len, across = vec2(-along.y, along.x);
+	if (min(ca.x / ca.w, cb.x / cb.w) > 1.02 || max(ca.x / ca.w, cb.x / cb.w) < -1.02 || min(ca.y / ca.w, cb.y / cb.w) > 1.02 || max(ca.y / ca.w, cb.y / cb.w) < -1.02) { hide(); return; }      // most of the box lies beside the picture: no lamp is asked for it
 	float f = abs(u.proj[1][1]) * u.size.y * 0.5; float px = mix(mm, 5.0 + 6.0 * b.x, snow) * 0.001 * f / -A.z; float wide = max(px, 1.7);      // never thinner than the picture can hold: thinner lines break into dots, so they get fainter instead
 	float bundle = far ? 7.0 : 1.0; float cover_ = snow > 0.5 ? 0.85 : clamp(6.0 * mm * 0.001 / max(length(rel) * shut, 0.02), 0.03, 0.34); float alpha = cover_ * min(px / wide, 1.0) * bundle;
 	alpha *= far ? smoothstep(24.0, 15.0, d) * smoothstep(5.0, 9.0, d) : smoothstep(7.5, 4.5, d) * smoothstep(0.5, 1.4, d); alpha = min(alpha, far ? 0.16 : 0.9);
@@ -91,7 +92,7 @@ void splash(uint id) {
 		float B = 16.0; vec2 w = r.xy * B, off = u.ahead.xz * B * 0.40, q = mod(w - u.eye.xz - off + B * 0.5, B) - B * 0.5 + off; p = vec3(q.x, 0.0, q.y); p.y = -(dot(u.road.xz, p.xz) + u.road.w) / max(u.road.y, 0.3);
 	}
 	vec4 V = u.view * vec4(p, 1.0); if (-V.z < 0.6) { hide(); return; } vec4 c4 = u.proj * V; vec2 st = c4.xy / c4.w * 0.5 + 0.5; if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0) { hide(); return; }
-	vec3 h = solid(st); if (distance(h, p) > reach * (1.0 + 0.02 * length(p)) + 0.02 * length(p)) { hide(); return; }
+	vec3 h = solid(st); float over = h.y - p.y; if (reach > 0.5 ? distance(h, p) > reach * (1.0 + 0.02 * length(p)) + 0.02 * length(p) : over < -0.4 || over > 2.4 || length(h) > 17.0) { hide(); return; }      // whatever lies level there gets its drops: road, kerb, the roof of a parked car, a table
 	vec2 e = 2.0 / u.size.xy; vec3 hx = solid(st + vec2(e.x, 0.0)) - h, hy = solid(st + vec2(0.0, e.y)) - h; vec3 nrm = cross(hx, hy); nrm *= sign(-dot(nrm, h)); if (nrm.y < 0.45 * length(nrm)) { hide(); return; }      // only on what lies level enough
 	p = h; float d = length(p), big = (0.016 + 0.030 * r.z * r.z) * (0.7 + 0.6 * u.wind.w), f = abs(u.proj[1][1]) * u.size.y * 0.5, hpx = big * f / d, show = max(hpx, 1.1);
 	vec2 c = CORNER[gl_VertexIndex]; V = u.view * vec4(p, 1.0); c4 = u.proj * V; vec2 at = c4.xy / c4.w; float up = sign(u.proj[1][1]); at += vec2((c.x * 2.0 - 1.0) * show * 1.25, up * (c.y * 2.6 - 0.25) * show) / (u.size.xy * 0.5);
@@ -162,8 +163,8 @@ layout(location = 0) in vec2 uv;
 layout(location = 1) in vec4 tone;
 layout(location = 2) in vec4 more;
 layout(location = 0) out vec4 frag;
-float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+layout(set = 0, binding = 2) uniform sampler2D noise_t;      // 64 x 64 random points: one read instead of four hashes
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); return textureLod(noise_t, (i + f * f * (3. - 2. * f) + .5) / 64., 0.).r; }
 void main() {
 	frag = vec4(0.0); if (k.kind != 4 && tone.a < 0.003) discard; float z = max(texelFetch(depth_t, ivec2(gl_FragCoord.xy), 0).r, 1e-7);
 	if (k.kind == 4) { vec4 w = u.back * vec4(gl_FragCoord.xy / u.size.xy * 2.0 - 1.0, z, 1.0); vec3 rel = w.xyz / w.w;      // a layer of mist between the road and veil.y above it, thicker in lumps that waft along; the ray is cut to the layer and read at three places
