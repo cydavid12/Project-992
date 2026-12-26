@@ -48,6 +48,9 @@ def bare(city, h, sees=lambda k: True):
         for v, f, n, uv, uv2, col, c0 in l:
             if k in OPEN:
                 q.append(v[f])
+            elif k == "wyn_bits":                                          # steel doors
+                t = v[f]
+                q.append(t[(np.ptp(t[:, :, 2], axis=1) > 1.9) & (np.ptp(t[:, :, :2], axis=1).max(1) > .55)])
             elif k == "mural":
                 q.append(v[f[c0[f[:, 0], 3] > -7]])
     T = np.concatenate(q) if q else np.zeros((0, 3, 3))
@@ -81,17 +84,48 @@ def bare(city, h, sees=lambda k: True):
     return out
 
 
+class Flat:
+    """What the houses ask of the ground, without the ground: heights only move tables and posts here."""
+
+    def __init__(self, g):
+        self.D, self.urban, self.paved, self.car, self.seed = g.D, g.urban, g.paved, g.car, g.seed
+
+    def H(self, p):
+        return np.full(np.shape(p)[:-1], 2.0)
+
+    def kerb_h(self, p):
+        return np.full(np.shape(p)[:-1], .15)
+
+
+def houses_of(src, way, name):
+    """The city's houses within 260 m of the way, kept beside the measure: the whole prepared district takes 1.2 GB, this a tenth."""
+    from scipy.spatial import cKDTree
+    from shapely.strtree import STRtree
+    f = os.path.join(SL.ROOT, "cache", "bare_%s.pkl" % name)
+    if os.path.exists(f) and os.path.getmtime(f) > os.path.getmtime(src):
+        return pickle.load(open(f, "rb"))
+    _, G, K = pickle.load(open(src, "rb"))
+    P = [np.asarray(h.poly.exterior.coords)[:, :2] for h in K.houses]
+    d = np.minimum.reduceat(cKDTree(way).query(np.concatenate(P))[0], np.cumsum([0] + [len(p) for p in P[:-1]]))
+    K.houses = [h for h, x in zip(K.houses, d) if x < 260]
+    K.tree = STRtree([h.poly for h in K.houses])
+    K.g, K.roofs = Flat(G), {}
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    pickle.dump(K, open(f + ".part", "wb"))
+    os.replace(f + ".part", f)
+    return pickle.load(open(f, "rb"))
+
+
 def main():
     a = sys.argv[1:]
     opt = {k: float(a[a.index(k) + 1]) for k in ("--list", "--max") if k in a}
     num = [float(x) for i, x in enumerate(a) if x[0].isdigit() and (not i or not a[i - 1].startswith("--"))]
     k0, k1 = num[:2] if len(num) > 1 else (0, 30)
     src = os.environ.get("P992_STATE", os.path.realpath(os.path.join(SL.ROOT, "..", "..", "Project-992", "cache", "worldgen", "miami", "state.pkl")))
-    _, G, K = pickle.load(open(src, "rb"))
-    G.houses = K
     L = np.array([(q[0], -q[2]) for q in json.load(open(os.path.join(SL.ROOT, "Runtime", "director", "paths", "miami.json")))["line"]])
     way = L[int(k0 * 200):int(k1 * 200) + 1]
     from scipy.spatial import cKDTree
+    K = houses_of(src, way, "%g_%g" % (k0, k1))
     tree = cKDTree(way)
     skip = json.load(open(os.path.join(SL.ROOT, "Runtime", "facades", "replace_miami.json")))
     skip, keep = set(skip["skip"]), set(skip.get("keep", []))
@@ -133,4 +167,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules["bare"] = sys.modules["__main__"]; Flat.__module__ = "bare"      # so that others can read the kept houses
     main()

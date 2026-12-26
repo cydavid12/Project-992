@@ -28,7 +28,7 @@ const HALF := 27.0                   # half the length of a station's box
 
 var _live := {}                      # station -> {p, age, fade, light}
 var _old: Array = []                 # fading out: {p, fade}
-var _car: Array = []                 # pictures for the car, newest first: {p, fade, at, age, light}. The newest lies on top: the engine takes the larger box first
+var _car: Array = []                 # pictures for the car, newest first: {p, fade, s, age, light}
 var _free: Array[ReflectionProbe] = []
 var _job := {}                       # being photographed: {station or car, s, at, ready}
 var _cook := {}                      # being blurred: {p, station or car, s, wait, light}
@@ -166,7 +166,7 @@ func _next(car: Vector3, route: PackedVector3Array, here: int) -> void:
 	var want := -999999
 	for s in range(here, here + ahead + 1):
 		if not _live.has(s) and not (_cook.get("station", want) == s): want = s; break
-	if want == -999999 or want > here + 1:
+	if want == -999999 or want > here + 1 or _car.is_empty() and not _cook.has("car"):      # the car first: until it has a picture it mirrors only the sky
 		var step := _step_m(); var had: Dictionary = _car[0] if not _car.is_empty() else {}
 		if _cook.has("car"): had = {"s": _cook.s, "light": _cook.light, "age": 0.0}
 		if step > 0.0:
@@ -197,8 +197,9 @@ static func _near(v: float, more: float, lo: float, hi: float) -> float: return 
 static func box_of(w: PackedFloat32Array, for_car: bool, serial: int) -> Array:
 	if not for_car: return [Vector3(_near(w[0], 8.0, 20.0, 32.0), 24.0, HALF), Vector3(_near(w[1], 8.0, 20.0, 32.0), 60.0, HALF)]
 	var a := Vector3(_near(w[0], 0.0, 5.0, 45.0), CAR_HEIGHT + 0.4, 0); var b := Vector3(_near(w[1], 0.0, 5.0, 45.0), _near(w[4], 0.0, 4.0, 45.0), 0)
-	# The engine takes the larger box first. Every new picture of the car is a hair larger than the one before and all are larger than a station's, so the new one always fades in on top.
-	var half := 130.0 + (serial % 2000) * 0.005; var x := (a.x + b.x) * 0.5; var y := (a.y + b.y) * 0.5; var z := 2.0 * sqrt(half * half - x * x - y * y)
+	# The engine sorts probes by size and its shader starts with the SMALLEST box; what that leaves over goes to the next. So every new picture of the car is a hair smaller than the one before and fades in on top.
+	# (A station's box is smaller still, so stations are hidden from cars, see _place. Not switched while they stand: the engine draws a probe again when its mask changes.)
+	var half := 130.0 - (serial % 2000) * 0.005; var x := (a.x + b.x) * 0.5; var y := (a.y + b.y) * 0.5; var z := 2.0 * sqrt(half * half - x * x - y * y)
 	a.z = _near(w[2], 0.0, 75.0, 130.0); b.z = z - a.z
 	return [a, b]
 
@@ -214,7 +215,7 @@ func _place() -> void:
 		p.size = Vector3(width, 110.0, HALF * 2.0); p.origin_offset = Vector3.ZERO; p.transform = at
 		p.cull_mask = _seen(); p.enable_shadows = true          # without sun shadows the bounce is too strong in canyons
 	p.blend_distance = 0.0 if own else BLEND
-	p.reflection_mask = hide_layers if own else 0xFFFFF
+	p.reflection_mask = hide_layers if own else (0xFFFFF & ~hide_layers if _step_m() > 0.0 else 0xFFFFF)
 	p.intensity = 0.001
 	p.visible = true
 	_cook = _job; _cook.p = p; _cook.wait = COOK_FRAMES; _job = {}
