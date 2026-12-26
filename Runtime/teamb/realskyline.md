@@ -1,5 +1,5 @@
 # realskyline: the towers that really stand in Miami
-READY @COMMIT@ (far skyline proven from the causeway eye points; street versions built and seen in the tower bench only)
+READY 435c7ce (far skyline proven from the causeway eye points; street versions built and seen in the tower bench only)
 
 **Better.** 81 known towers have their own paint, glass and night light; 21 of them a hand-shaped form, 10 the steps of the laser scan, 50 the map's volumes with a drawn-in top. 16 that the old picture did not have are there (the tallest one, topped out on 16 December 2026, among them). One tower the map has but nobody has built was removed. Which is which: `Handoff/renders/realskyline/which_which.jpg` (Brickell to downtown) and `which_whichn.jpg` (north of it), seen from km 6.5.
 The other 530: white condominium with balconies round every floor, sheer glass, bands, stone or render, by use and age from the map; no two of the nearest four alike.
