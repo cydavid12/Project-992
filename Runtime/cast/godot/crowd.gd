@@ -8,7 +8,7 @@ const PROPS := {"phone": 1, "walk_phone": 1, "sit_phone": 1, "call": 1, "photo":
 static var _shared := {}                 # asset path -> meshes, materials: a second crowd costs no memory
 var info: Dictionary
 var bodies: Array = []
-var walkers := PackedInt32Array()        # bodies for the street; adults several times, children seldom
+var walkers := PackedInt32Array()        # bodies for the street; grown up only; children come with their family (people.gd)
 var hikers := PackedInt32Array()         # none in this cast; events then take walkers
 var roles := {}                          # "jog" "beach" "police" "guard" "work" "evening" "office" "child" -> bodies
 var count := 0
@@ -59,7 +59,6 @@ func load_season(season: String) -> bool:
 	for i in bodies.size():
 		var t: String = bodies[i].tags
 		if ("s" if warm else "a") in t: walkers.append_array([i, i, i])
-		if "c" in t and warm: walkers.append(i)
 		if "o" in t: walkers.append(i)
 		for q: Array in [["j", "jog"], ["b", "beach"], ["p", "police"], ["g", "guard"], ["w", "work"], ["e", "evening"], ["o", "office"], ["c", "child"], ["k", "dog"]]: if q[0] in t: roles[q[1]].append(i)
 	if walkers.is_empty(): for i in bodies.size(): walkers.append(i)

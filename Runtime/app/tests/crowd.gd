@@ -48,6 +48,17 @@ func _run() -> void:
 		p.walkers = []; p._dogs = 0.1; p._spawn(0, 100.0)
 		if p.walkers.size() == 1 and c.bodies[p.walkers[0].body].kind == "child": clash += 1
 	ok(clash == 0, "no child walks alone"); ok(most > 60, "a busy street has people (%d)" % most)
+	var little := 0; var all := 0; var lone := 0; var ran := 0; var pace := [99.0, 0.0]; var beat := [99.0, 0.0]; p._out = []
+	for day in 2:                                                        # 400 parties by day on Ocean Drive, 400 in the early morning
+		p.walkers = []; p._ways("ocean", 13.0 if day == 0 else 7.5, false)
+		for i in 400:
+			p.walkers = []; p._spawn(0, 100.0); var grown: Array = p.walkers.filter(func(w: Dictionary) -> bool: return c.bodies[w.body].kind == "adult"); if day == 0: all += p.walkers.size(); little += p.walkers.size() - grown.size()
+			for w: Dictionary in p.walkers:
+				if c.bodies[w.body].kind == "child" and grown.all(func(q: Dictionary) -> bool: return (q.p as Vector3).distance_to(w.p) > 1.5 or q.dir != w.dir or q.v != w.v): lone += 1
+				if w.clip == "jog": ran += day; pace = [minf(pace[0], w.v), maxf(pace[1], w.v)]; var f: float = w.v * c.track(w.body, "jog", w.col).z * 120.0; beat = [minf(beat[0], f), maxf(beat[1], f)]
+	ok(little > all * 0.05 and little < all * 0.08 and lone == 0, "children on Ocean Drive by day: %.1f %% of %d, %d without a grown-up" % [100.0 * little / all, all, lone])
+	ok(ran > 20 and ran < 90 and pace[0] >= 2.69 and pace[1] <= 3.31 and beat[0] > 145.0 and beat[1] < 200.0, "joggers of 400 parties in the morning: %d, %.1f to %.1f m/s, %.0f to %.0f steps a minute" % [ran, pace[0], pace[1], beat[0], beat[1]])
+	print("children %.1f %%, joggers %d of 400 at %.2f to %.2f m/s, %.0f to %.0f steps a minute" % [100.0 * little / all, ran, pace[0], pace[1], beat[0], beat[1]])
 	var looks := {}; for i in 400: var b: Vector2i = p._body(); looks[b] = 1
 	ok(looks.size() > 170, "of 400 people more than 170 look different (%d)" % looks.size())
 	for i in c.bodies.size():                                          # the step fits the way: a paw or sole on the ground moves back as fast as the person moves on

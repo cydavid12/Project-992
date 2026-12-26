@@ -6,6 +6,7 @@ import os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE]
+import folk_acts  # noqa: E402
 import folk_dog as K9  # noqa: E402
 import folk_move as M  # noqa: E402
 import store  # noqa: E402
@@ -95,15 +96,15 @@ def paint(n, m, H):
 def level(m, lod, n):
     import ctypes, meshoptimizer as mo, meshoptimizer.simplifier as ms; _f, _u, _z = ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint), ctypes.c_size_t
     ms.lib.meshopt_simplifyWithAttributes.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ctypes.POINTER(ctypes.c_ubyte), _z, ctypes.c_float, ctypes.c_uint, _f]      # the wheel forgets to say so
-    I = m["i"]; parts = []
+    I = m["i"]; parts = []; z = m["p"][:, 2] / m["p"][:, 2].max(); big = 1 + (1.6 if lod > 1 else .5) * np.clip((z - .84) / .05, 0, 1); mid = np.array([0, 0, .93 * m["p"][:, 2].max()]); Q = ((m["p"] - mid) * big[:, None] + mid).astype(np.float32) if n in CAST else m["p"].astype(np.float32)      # a head counts as larger than it is: the face keeps its corners
     for h in (False, True):
         J = I[m["hair"] == h]
         if not len(J) or h and lod > 1: continue
         share = min(1., TRIS[lod] / len(I))
         if share < 1:
-            a = np.concatenate([m["n"], m["uv"] * 3], 1).astype(np.float32); d = np.zeros(J.size, np.uint32); k = mo.simplify_with_attributes(d, J.ravel().astype(np.uint32), m["p"].astype(np.float32), a, np.array([.012, .012, .012, .05, .05], np.float32), target_index_count=int(len(J) * share) * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=np.zeros(1, np.float32)); q = d[:k].reshape(-1, 3)
+            a = np.concatenate([m["n"], m["uv"] * 3], 1).astype(np.float32); d = np.zeros(J.size, np.uint32); k = mo.simplify_with_attributes(d, J.ravel().astype(np.uint32), Q, a, np.array([.012, .012, .012, .05, .05], np.float32), target_index_count=int(len(J) * share) * 3, target_error=1., options=mo.SIMPLIFY_ERROR_ABSOLUTE, result_error=np.zeros(1, np.float32)); q = d[:k].reshape(-1, 3)
             if len(q) > TRIS[lod] * 1.15:                                # many small islands of the sheet: seams may then be bridged
-                d = np.zeros(J.size, np.uint32); k = mo.simplify_sloppy(d, J.ravel().astype(np.uint32), m["p"].astype(np.float32), target_index_count=int(TRIS[lod] * 1.) * 3, target_error=1.); q = d[:k].reshape(-1, 3)
+                d = np.zeros(J.size, np.uint32); k = mo.simplify_sloppy(d, J.ravel().astype(np.uint32), Q, target_index_count=int(TRIS[lod] * 1.) * 3, target_error=1.); q = d[:k].reshape(-1, 3)
             J = q.astype(int)
         parts.append(J)
     return parts
@@ -112,7 +113,7 @@ def level(m, lod, n):
 # ---------------------------------------------------------------- motion
 WALK = dict(m=["m_walk_neutral", "m_walk_neutral_01", "m_walk_neutral_02", "m_walk_cool_02", "m_walk_cool_01"], f=["f_walk_neutral", "f_walk_neutral_01", "f_walk_neutral_02", "f_walk_self-assured", "f_walk_neutral_03"])
 SLOW = dict(m=["m_walk_neutral_01", "m_walk_slow_01", "m_walk_slow_02", "m_walk_cool_01"], f=["f_walk_slow_01", "f_walk_slow_02", "f_walk_stroll_01", "f_walk_cool_01"])
-JOG = dict(m=["m_run_slow_01", "m_run_slow_02"], f=["f_run_slow_01", "f_run_slow_02"])
+JOG = dict(m=["m_run_neutral_01"], f=["f_run_neutral_01"])
 IDLE = ["idle_neutral_01", "idle_neutral_02", "idle_neutral_03", "idle_neutral_05", "idle_neutral_07", "idle_neutral_09"]
 
 
@@ -177,6 +178,13 @@ class Person:
         if "c" not in tags:
             s.gait("walk_phone", w, "cell_phone_textmessage", "phone", head=.75); s.gait("walk_coffee", w, "drink_idle", "cup"); s.gait("walk_umbrella", w, "umbrella_idle_01", "umbrella"); s.still("umbrella", "umbrella_idle_01", "umbrella"); s.still("coffee", s.pick(["drink_idle", "drink_drinking"]), "cup"); s.still("call", "cell_phone_talk_01", "ear"); s.still("photo", "take_picture", "phone", long=5.)
             s.still("sit_sit", s.pick(["sit_chair_idle_neutral_01", "sit_chair_idle_neutral_02", "sit_chair_idle_relaxed_01"]), seat=True); s.still("sit_phone", "sit_chair_breathe_01", "phone", seat=True, arms="cell_phone_textmessage", head=.6); s.still("sit_chat", s.pick(["sit_table_gestic_shrug_01", "sit_table_gestic_thoughtful", "sit_chair_idle_relaxed_01"]), seat=True)
+        if "s" in tags or "b" in tags or "e" in tags: s.still("act_clap", s.pick(["claphands_01", "claphands_02"]), long=3.)
+        rest = {b: v[0] for b, v in s.rec("idle_neutral_01")["R"].items()}
+        for a in folk_acts.KNOWS.get(s.n, ()):
+            R, P, fps, grip, low = folk_acts.act(s.B, s.H, a, sum(map(ord, s.n)) + len(s.n), rest, s.sole); s.slip.append(["act_" + a, abs(low)])
+            for D in (R, P):
+                for b in D: D[b] = np.concatenate([D[b], D[b][:1]])
+            s.put("act_" + a, R, P, fps=fps, grip=grip)
         if "e" in tags: s.still("dance", s.pick(["dancing_cool", "dancing_neutral"]), long=7.)
 
 
