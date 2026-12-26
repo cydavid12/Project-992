@@ -56,12 +56,14 @@ var fade := false                # true for one frame after a cut that was not h
 var news: Array = []             # what happened since the last frame: events, new place, new destination
 var _acc := 0.0
 var _edge := -1
-const PACE := {"cruise": 0.72, "city": 0.95, "flow": 1.08, "pull": 1.28}      # share of the usual speed of the road
+const PACE := {"cruise": 0.92, "city": 1.08, "flow": 1.36, "pull": 1.4}      # share of the usual speed of the road
+const TOP := {"cruise": 13.5, "city": 21.0, "flow": 31.0, "pull": 42.0}      # m/s, the most a burst may reach there
 var _stretch := PackedStringArray()   # road -> how it is driven
 var sim_show := PackedFloat32Array()
+var sim_top := PackedFloat32Array()
 var sim_room := {}
 var sim_brisk := {}
-var _act := "ease"              # what the Porsche is doing on an open stretch, and until when
+var _act := "ease"                   # what the Porsche is doing on an open stretch, and until when
 var _act_t := 0.0
 var speed_choice := 1.0         # 0.6 calm .. 1.0 as made .. 1.2 lively
 var refused := ""                # why the files on disk do not belong together; nothing drives then
@@ -178,6 +180,7 @@ func _enter(p: String, how: String, d = null) -> void:
 	sim.plan = plan
 	sim.bays = ambient.bays
 	sim.show = sim_show
+	sim.dash_top = sim_top
 	sim.room = sim_room
 	sim.brisk = sim_brisk
 	bascule = Bascule.new(graph, seeds.of("bascule"), p) if opening_bridges else null
@@ -301,6 +304,9 @@ func tick() -> void:
 		_tunnel()
 	var e := graph.edge_of(sim.lane_of(0))
 	if e != _edge:
+		var c: int = plan.get(Vector2i(_edge, e), -1)
+		_new_road = true
+		_turned = c >= 0 and graph.conn_dir[c] in [1, 2]
 		if _edge >= 0:
 			planner.drove(_edge, local)
 			report.km += graph.edge_len[_edge] / 1000.0
@@ -438,6 +444,7 @@ func _load_path(p: String) -> PackedInt32Array:
 	_stretch = PackedStringArray()
 	_stretch_no = PackedInt32Array()
 	sim_show = PackedFloat32Array()
+	sim_top = PackedFloat32Array()
 	sim_room = {}
 	sim_brisk = {}
 	if j.has("stretches"):
@@ -445,13 +452,16 @@ func _load_path(p: String) -> PackedInt32Array:
 		_stretch_no.resize(graph.ne)
 		sim_show.resize(graph.ne)
 		sim_show.fill(1.0)
+		sim_top.resize(graph.ne)
+		sim_top.fill(15.0)
 		var S: Array = j.stretches
 		for k in S.size():
 			for i in range(int(S[k].first), int(S[k + 1].first) if k + 1 < S.size() else j.edges.size()):
 				_stretch[int(j.edges[i])] = S[k].style
 				_stretch_no[int(j.edges[i])] = k
 				var usual: float = graph.edge_speed[int(j.edges[i])]
-				sim_show[int(j.edges[i])] = PACE.get(S[k].style, 1.0) if S[k].style != "pull" else clampf(30.5 / usual, 1.0, 1.75)
+				sim_show[int(j.edges[i])] = PACE.get(S[k].style, 1.0) if S[k].style != "pull" else clampf(27.0 / usual, 1.0, 1.5)
+				sim_top[int(j.edges[i])] = TOP.get(S[k].style, 0.0)
 				if S[k].style == "pull" and usual < 21.0:
 					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
 		for i in j.edges.size():
@@ -513,38 +523,77 @@ func stretch_style() -> String:
 	return _stretch[_edge] if _edge >= 0 and _edge < _stretch.size() and _stretch[_edge] != "" else "city"
 
 
-## Speed as part of the show: easy going, then a pull through the gears; from a green light on the wide streets with some spirit; Ocean Drive slowly.
+## Speed as part of the show. Four tempers, by street, hour, traffic, weather and chance, another mix on every lap:
+##   gaze  slower than the street allows, looking at the hotels        ease  with the street's own speed (PACE), swelling a little
+##   go    out of a green light or a corner, as hard as this lap likes  dash  a burst to 100 .. 150 km/h on the causeways, 75 to 95 on the avenues, 90 to 112 there when the night is empty
+## Everything stays under traffic_sim.gd: whoever drives ahead, lamps, bends and grip are its business; a burst only says what the Porsche would like.
+const LAUNCH := {"pull": 1.0, "flow": 0.75, "city": 0.45, "cruise": 0.12}      # how often a green light or a corner is left with spirit
+var _was_red := false
+
 func _pace(dt: float) -> void:
 	if _stretch.is_empty():
 		return
-	var style: String = _stretch[_edge] if _edge >= 0 and _edge < _stretch.size() else "city"
+	var style := stretch_style()
 	var v: float = sim.v[0]
 	var gap: float = sim.lead0.x
 	var dry: bool = weather.wet < 0.25 and weather.snow_road < 0.05 and weather.visibility > 800.0
 	var r := seeds.of("route")
+	var pulls := _own("pulls") * clampf(speed_choice, 0.4, 1.25)
+	var night: bool = sky.hour < 5.0 or sky.hour > 22.5
+	var usual: float = graph.edge_speed[maxi(_edge, 0)]
 	_act_t -= dt
-	if style in ["pull", "flow"] and v < 1.0:                  # the next green light
-		_act = "pull"
-		_act_t = 9.0 if style == "flow" else 25.0
-	elif _act_t <= 0.0 or (_act == "pull" and style not in ["pull", "flow"]):
-		if style == "pull" and _act != "pull" and gap > 60.0 and dry and r.randf() < 0.55 + 0.4 * _own("pulls"):
-			_act = "pull"
-			_act_t = r.randf_range(16.0, 38.0) * _own("pulls")
+	if v < 0.5:
+		_was_red = true
+	var corner: bool = _new_road and _turned
+	_new_road = false
+	if (_was_red and v > 0.5 or corner and v < 12.0) and _act != "dash":        # green, or the wheel straightens
+		_was_red = false
+		if gap > 14.0 and r.randf() < LAUNCH.get(style, 0.4) * lerpf(0.6, 1.2, clampf(pulls, 0.0, 1.0)):
+			_act = "go"
+			_act_t = r.randf_range(4.0, 7.5)
+			_hard = clampf(r.randf_range(0.45, 1.1) * lerpf(0.7, 1.1, clampf(pulls, 0.0, 1.0)), 0.3, 1.0) * (1.0 if dry else 0.35)
+			_dash = usual * PACE.get(style, 1.0) * r.randf_range(1.08, 1.3)
+	elif _act_t <= 0.0:
+		var clear := gap > (45.0 if style == "pull" else 70.0) and dry
+		var x := r.randf()
+		if style == "pull" and _act != "dash" and clear and x < 0.6 + 0.4 * pulls:
+			_act = "dash"
+			_act_t = r.randf_range(14.0, 34.0) * clampf(pulls, 0.6, 1.3)
+			_hard = r.randf_range(0.7, 1.0)
+			_dash = lerpf(29.0, 41.5, pow(r.randf(), 0.7)) * lerpf(0.88, 1.0, clampf(pulls, 0.0, 1.0))
+		elif style == "flow" and _act != "dash" and clear and x < (0.75 if night else 0.45) * pulls + 0.1:
+			_act = "dash"
+			_act_t = r.randf_range(8.0, 16.0)
+			_hard = r.randf_range(0.5, 1.0)
+			_dash = r.randf_range(25.0, 31.0) if night and gap > 150.0 else r.randf_range(20.5, 26.5)
+		elif style == "city" and _act != "dash" and clear and x < 0.3 * pulls:
+			_act = "dash"
+			_act_t = r.randf_range(5.0, 9.0)
+			_hard = r.randf_range(0.4, 0.8)
+			_dash = r.randf_range(17.5, 21.0)
+		elif style == "cruise" and _act != "gaze" and x < 0.45:
+			_act = "gaze"
+			_act_t = r.randf_range(8.0, 20.0)
 		else:
 			_act = "ease"
-			_act_t = r.randf_range(9.0, 24.0)
+			_act_t = r.randf_range(5.0, 14.0)
+	elif _act in ["dash", "go"] and style == "cruise" and v > usual * 1.15:
+		_act = "ease"
+	var on: bool = _act in ["dash", "go"]
 	var aim := 1.0
-	var hard := 0.0
-	if _act == "pull" and style in ["pull", "flow"]:
-		hard = (1.0 if style == "pull" else 0.5) * (1.0 if dry else 0.25) * speed_choice
-	elif style == "pull":
-		aim = 0.74
-	elif style == "cruise":
-		aim = 0.92 + 0.16 * sin(local * 0.021) * sin(local * 0.0083)
-	var own := story.stretch(_stretch_no[_edge]) if story_on and _edge >= 0 else 1.0
-	aim *= lerpf(1.0, speed_choice, 0.5) * (minf(own, 1.02) if _act == "pull" else own)      # the pulls end at the same top speed
-	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / (0.8 if _act == "pull" else 4.0)))
-	sim.push = move_toward(sim.push, clampf(hard, 0.0, 1.0), dt * 2.0)
+	if _act == "gaze":
+		aim = 0.72
+	elif not on:
+		aim = 1.0 + 0.13 * sin(local * 0.071) * sin(local * 0.0213 + 1.0) + (0.05 if style in ["pull", "flow"] else 0.0)
+	aim *= lerpf(1.0, speed_choice, 0.5) * (story.stretch(_stretch_no[_edge]) if story_on and _edge >= 0 else 1.0)
+	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / 3.0))
+	sim.dash = _dash * lerpf(1.0, minf(speed_choice, 1.0), 0.6) if on else 0.0
+	sim.push = move_toward(sim.push, _hard * clampf(speed_choice, 0.0, 1.0) if on else 0.0, dt * (4.0 if on else 1.2))
+	sim.verve = move_toward(sim.verve, clampf((0.85 if on else {"pull": 0.45, "flow": 0.5, "city": 0.4}.get(style, 0.05)) * speed_choice, 0.0, 1.0) * (1.0 if dry else 0.4), dt * 0.5)
+var _hard := 0.0
+var _dash := 0.0
+var _new_road := false
+var _turned := false
 
 
 func _own(k: String) -> float: return story.now(k) if story_on else 1.0

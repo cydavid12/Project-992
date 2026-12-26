@@ -140,12 +140,14 @@ func _lamps(dt: float) -> void:
 func _gears(dt: float) -> void:
 	gear_t += dt
 	var base := maxf(speed, 0.0) / R_R * 60.0 / TAU * FINAL
-	if gear_t > (0.6 if accel > 2.5 else 1.6):
-		var hi := 3400.0 + 900.0 * clampf(accel, 0.0, 5.3)
+	var fire: float = clampf(maxf(sim.push * float(accel > 0.6), (accel - 1.0) / 4.0), 0.0, 1.0)      # full throttle revs out; firm braking goes down through the gears
+	var slow := clampf((-accel - 1.2) / 2.5, 0.0, 1.0) * float(speed > 6.0)
+	if gear_t > lerpf(1.6, 0.35, maxf(fire, slow)):
+		var hi := lerpf(3300.0, 8600.0, fire)
 		if base * RATIOS[gear - 1] > hi and gear < 7:
 			gear += 1
 			gear_t = 0.0
-		elif base * RATIOS[gear - 1] < 1500.0 and gear > 1:
+		elif gear > 1 and base * RATIOS[gear - 1] < maxf(lerpf(1500.0, 3900.0, maxf(fire, slow)), 0.0) and base * RATIOS[gear - 2] < hi * 0.97 + 900.0 * slow:
 			gear -= 1
 			gear_t = 0.0
 	var aim := maxf(base * RATIOS[gear - 1], 900.0 if speed < 0.3 else 1100.0)

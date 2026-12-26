@@ -12,6 +12,26 @@ from fx.street import Signs
 def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
 
 
+ROADS = []        # carriageways with 1.5 m beside them, filled by main()
+
+
+def off_the_road(fp, c, t, n, u0, u1, v0, v1):
+    """A front is drawn on the rectangle about its house. A house with slanting sides does not fill it: at Ocean Drive and 6th Street the corner stood in the middle of the road and the car drove through it.
+    The sides move in until no part of the rectangle that is not the house lies on a road."""
+    if not ROADS: return u0, u1, v0, v1
+    import shapely
+    house = shapely.Polygon(fp).buffer(.3); box = lambda q: shapely.Polygon([c + t * a + n * b for a, b in ((q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3]))]); q = [u0, u1, v0, v1]
+    road = shapely.union_all([ROADS[0][i] for i in ROADS[1].query(box(q))]).difference(house); w, d = u1 - u0, v1 - v0
+    left = box(q).intersection(road).area
+    while left > .05:                                         # whichever side frees most road for each metre
+        tries = [(left - box([x + (g if i in (0, 2) else -g) * (i == k) for k, x in enumerate(q)]).intersection(road).area) / g for i in range(4) for g in (.1, .5, 2.0, 5.0)]; k = int(np.argmax(tries)); i, g = k // 4, (.1, .5, 2.0, 5.0)[k % 4]
+        if tries[k] <= 1e-4: break
+        q[i] += g if i in (0, 2) else -g; left = box(q).intersection(road).area if q[1] > q[0] and q[3] > q[2] else 0
+        if q[1] - q[0] < .5 * w or q[3] - q[2] < .5 * d: return u0, u1, v0, v1
+    if q != [u0, u1, v0, v1]: print("   off the road:", [round(float(abs(a - b)), 1) for a, b in zip(q, (u0, u1, v0, v1))], "m taken from left, right, back, front")
+    return tuple(q)
+
+
 class Site:
     """One building's place: local frame on its front wall (x along the front, z out to the street), sizes from the map."""
     def __init__(self, b, street, spec, signs):
@@ -22,10 +42,12 @@ class Site:
         if n @ (street[k] - c) < 0: n = -n
         t = np.array([-n[1], n[0]])                       # along the front, to the right as seen from the street
         u = (fp - c) @ t; v = (fp - c) @ n
-        self.W = float(u.max() - u.min()); self.D = float(v.max() - v.min()); self.set_back = float(spec.get("set_back", 0.0))
-        o = c + t * u.min() + n * (v.max() - self.set_back)
-        self.gap = float((street[k] - c) @ n - v.max()) + self.set_back     # wall to the middle of the road
-        self.base = float(b["base"]); self.local = lambda q: [(float((p - c) @ t - u.min()), float(v.max() - (p - c) @ n) * -1.0 + self.set_back) for p in _ring(q)]; self.fp = self.local(fp)      # true outline in the front's frame, used by fx/coast.py
+        u0, u1, v0, v1 = u.min(), u.max(), v.min(), v.max()
+        if getattr(spec.get("make"), "__module__", "") != "fx.coast": u0, u1, v0, v1 = off_the_road(fp, c, t, n, u0, u1, v0, v1)      # that kit follows the true outline
+        self.W = float(u1 - u0); self.D = float(v1 - v0); self.set_back = float(spec.get("set_back", 0.0))
+        o = c + t * u0 + n * (v1 - self.set_back)
+        self.gap = float((street[k] - c) @ n - v1) + self.set_back     # wall to the middle of the road
+        self.base = float(b["base"]); self.local = lambda q: [(float((p - c) @ t - u0), float(v1 - (p - c) @ n) * -1.0 + self.set_back) for p in _ring(q)]; self.fp = self.local(fp)      # true outline in the front's frame, used by fx/coast.py
         self.origin = [float(o[0]), float(b["base"]) + spec.get("lift", 0.0), float(-o[1])]; self.yaw = math.atan2(t[1], t[0])
         self.H = float(spec.get("height") or b["top"] - b["base"]); self.id = b["id"]; self.key = b["id"][:8]; self.tile = b["tile"]; self.spec = spec; self.signs = signs
         self.objects = []; self.flood = [0, 0, 0, 0]; self.flood_geo = [3.6, 3.2, 5.0, 0]; self.m = Mesh()
@@ -47,6 +69,9 @@ def main():
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
+    import shapely
+    def wide(l): lanes = l.get("lanes") or [{"u": 0.0, "width": 3.0}]; return max(abs(q["u"]) + q["width"] / 2 for q in lanes) + 1.5
+    P = [shapely.LineString(np.array(l["xyz"])[:, :2]).buffer(wide(l), cap_style="flat") for l in links if l["kind"] != "service" and not l["bridge"] and len(l["xyz"]) > 1]; ROADS[:] = [P, shapely.STRtree(P)]
     def street_of(name):       # points of a street's centre line, x east, y north
         if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
         return _st[name]

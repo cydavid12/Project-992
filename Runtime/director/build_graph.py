@@ -195,6 +195,17 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     seen = {}
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
+    # ---- as many lanes go straight on as there are to take them, but two share one and another has two: each gets its own (cars stood up to 154 s on the MacArthur Causeway, km 5.8, for a needless merge)
+    straight_ = collections.defaultdict(list); own = 0; keep_ = {(wa, wb) for wa, wb, _ in PT.get("extra_turns", [])}
+    for c in C:
+        if c["dir"] == 0 and not c["jump"]: straight_[c["a"], c["b"]].append(c)
+    for (a, b), L in straight_.items():
+        A_, B_ = sorted({c["la"] for c in L}), sorted({c["lb"] for c in L})
+        if len(A_) != len(B_) or len(A_) < 2 or len(L) == len(A_) and len({c["lb"] for c in L}) == len(L) or (E[a]["way"], E[b]["way"]) in keep_ or len({c["lb"] for c in L if sum(o["la"] == c["la"] for o in L) == 1}) == sum(sum(o["la"] == c["la"] for o in L) == 1 for c in L): continue
+        for x, y in zip(A_, B_):
+            best = min((c for c in L if c["la"] == x), key=lambda c: abs(c["lb"] - y)); best["lb"] = y; best["mine"] = True
+        C = [c for c in C if not (c["a"] == a and c["b"] == b and c["dir"] == 0 and not c.get("mine"))]; own += 1
+    stats["lanes_go_on_each_in_its_own"] = own
     bl = Built(P.get("base", slug)); share = {}
     onpath = set()
     for f in (f"{HERE}/paths/{P.get('base', slug)}.json", f"{HERE}/paths/{slug}.json"):
