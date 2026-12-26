@@ -82,7 +82,8 @@ vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
 	vec3 e = vec3(r.x > 0.0 ? S.x : 0.0, r.y > 0.0 ? 3.1 : 0.0, S.y);
 	vec3 t = (e - o) / (abs(r) + 1e-4) * sign(r + 1e-6);
 	vec3 h = o + r * min(max(t.x, 0.0), min(max(t.y, 0.0), t.z));
-	vec2 c = vec2(S.x * 0.5, 1.6), q = c + (h.xy - c) * 4.0 / (4.0 + h.z);
+	vec2 c = vec2(S.x * 0.5, 1.6), q = c + (h.xy - c) * 4.0 / (4.0 + max(h.z, 0.8));      // nearer than that the picture shows the cut wall of the shopfront, not the room
+	
 	vec2 uv = clamp(vec2(q.x / S.x, 1.0 - q.y / 3.0), vec2(0.004), vec2(0.996));
 	float l = clamp(log2(max(px * sx * 1024.0 / S.x, 1.0)), 0.0, 6.0);
 	return textureLod(shops_t, (uv + vec2(float(k % 4), float(k / 4))) / vec2(4.0, 3.0), l).rgb;

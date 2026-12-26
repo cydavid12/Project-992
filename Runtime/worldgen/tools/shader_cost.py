@@ -20,6 +20,7 @@ def cases(root, tag, lods, kinds):
     q.update({"f_" + n: (FA, n, 0, -1) for n in ("window", "solid", "stucco", "terrazzo", "leaf", "cloth")})
     q.update({"st_furniture": (ST, "furniture", 0, -1)})
     q.update({"n_" + n: (os.path.join(os.path.abspath(root), "Runtime/nature/godot/shaders/"), n, 0, -1) for n in ("leaf", "leaf_solid", "bark_solid", "cover_solid", "cover", "impostor")})
+    q.update({"p_" + n: (os.path.join(os.path.abspath(root), "Runtime/places/miami/shaders/"), n, 0, -1) for n in ("shopglass", "shopart", "shopcut") if os.path.exists(os.path.join(root, "Runtime/places/miami/shaders", n + ".gdshader"))})
     CASES.update({k + tag: v for k, v in q.items() if not A.names or any(x in k for x in A.names)})
 
 
@@ -33,7 +34,7 @@ def source(c):
     s = open(d + n + ".gdshader").read()
     def inc(m):
         f = m.group(1).strip().strip('"')
-        for p in (d + f, d + f + ".inc"):
+        for p in (d + f, d + f + ".inc", os.path.join(TOP, "Runtime/worldgen/godot/shaders", f + ".inc")):
             if os.path.exists(p): return open(p).read()
         sys.exit("include not found: " + f + " of " + n)
     for _ in range(3): s = re.sub(r'^\s*#include\s+(.+)$', inc, s, flags=re.M)

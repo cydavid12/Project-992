@@ -20,7 +20,7 @@ uniform float star_gain = 1.0;    // 1 = real brightness
 uniform float has_clouds = 1.0;
 uniform vec4 glow[4];             // azimuth, half width, strength kcd/m2, unused
 uniform vec3 glow_color[4];
-uniform vec4 night_blue = vec4(0.24, 0.40, 1.0, 0.30);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
+uniform vec4 night_blue = vec4(0.36, 0.50, 0.92, 0.17);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
 uniform vec3 flash = vec3(0.0);   // lightning inside the cloud, kcd/m2
 uniform vec4 flash_dir;           // direction, width
 
@@ -109,7 +109,7 @@ void sky() {
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);
 		c = mix(vec4(0.0, 0.0, 0.0, 1.0), c, smoothstep(-0.003, 0.006, d.y));
-		L = L * c.a + c.rgb + under * (night_blue.w > 0.0 ? 0.55 : 0.35) * (1.0 - c.a) + flash * (1.0 - c.a) * exp(-pow(acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01), 2.0));   // the lit air between the street and the clouds stays in front of them
+		L = L * c.a + c.rgb + (night_blue.w > 0.0 ? under * 0.12 + city * (0.10 + 0.80 * exp(-max(el, 0.0) * 6.0)) : under * 0.35) * (1.0 - c.a) + flash * (1.0 - c.a) * exp(-pow(acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01), 2.0));   // the lit haze between the street and the clouds stays in front of them: nearly all of the glow at the horizon, little of it high up
 	}
 	COLOR = min(L * exposure, vec3(30000.0));
 }

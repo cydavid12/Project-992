@@ -43,7 +43,7 @@ OWN = {}
 
 def own(slug):
     """Building rules of a place, Runtime/places/<slug>/style.py, or None. Hooks, all optional: STYLES, classify(city, h) -> (family, style key) or None, finish(city, h),
-    dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
+    facade(city, m, h, w, lod, top, foot, seed) -> True when the place drew the wall itself, dress(city, m, h, w, rows, lod, rk, wc, top), shop_dress(city, m, h, w, row, lod, rk), roof(city, m, h, deck, lod), built(city, m, h, lod) when a house is finished, tile(city, m, i, j, lod). The family is one of the styles above or "masonry" (plain punched windows)."""
     if slug not in OWN:
         OWN[slug] = C.place_module(slug, "style")
     return OWN[slug]
@@ -115,6 +115,7 @@ def clean(ring, tol=.12):
 
 class City:
     """All houses of a district, classified, with neighbours known."""
+    wall_class = Wall
 
     def __init__(self, ground):
         self.g, self.D = ground, ground.D
@@ -392,6 +393,8 @@ class City:
                         w.sname = self.com[c[0]][0] if len(c) else None
             if h.st.get("faces"):                                     # a place may know better which sides face its streets
                 own(self.D["slug"]).faces(self, h, w)
+            elif w.front and not w.shop and hasattr(own(self.D["slug"]), "shop_side"):      # a street the map does not call a shopping street can still have shops
+                own(self.D["slug"]).shop_side(self, h, w)
             out.append(w)
         return out
 
@@ -416,6 +419,9 @@ class City:
             self.hip(m, h, lod)
         else:
             self.flat_roof(m, h, lod if seen is None or "roof" in seen or "top" in seen else 2)
+        o = own(self.D["slug"])
+        if o and hasattr(o, "built"):
+            o.built(self, m, h, lod)
         return m
 
     @staticmethod
@@ -484,6 +490,9 @@ class City:
         wc = np.array([*h.wall, .25 + .7 * h.age])
         seed = float(h.r.random()) if not hasattr(h, "seed") else h.seed
         h.seed = seed
+        o = own(self.D["slug"])
+        if lod < 9 and o and hasattr(o, "facade") and o.facade(self, m, h, w, lod, top, foot, seed):
+            return
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
         rows = self.grid(h, w) if lod < 9 else []
@@ -580,6 +589,9 @@ class City:
             return
         if kind == "roller":
             m.quads("roller", w.rect(u0, u1, A, Bv, -d), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1]]) * [2 * hw, b - a], col=S(["b8bcbc", "8a9aa3", "d6d4cc"][int(rk.integers(3))]))
+            return
+        o = own(self.D["slug"])
+        if kind == "shopfront" and o and hasattr(o, "shop_open") and o.shop_open(self, m, h, w, c, hw, a, b, v0, fh):      # the place fills its shop fronts itself (Runtime/venue/fronts.py)
             return
         fr = np.array([*h.frame, .3])
         fw = {"glass": .05, "condo": .055}.get(h.style, .06)
@@ -761,6 +773,9 @@ class City:
         o = own(self.D["slug"])
         if o and hasattr(o, "shop_dress"):                        # the place dresses its own shops: awnings, signs, shutters
             return o.shop_dress(self, m, h, w, row, lod, rk)
+        self.shop_dress_plain(m, h, w, row, lod, rk)
+
+    def shop_dress_plain(self, m, h, w, row, lod, rk):
         f, a, b, n, cw, hw, kind, v0, fh = row
         c = w.off + cw * (np.arange(n) + .5)
         for i, k, room, col, awn, sig, name, D, stripe in self.tenants(h, w, n):
@@ -788,36 +803,38 @@ class City:
         if getattr(w, "sname", None) == "Ocean Drive" or h.seed < .18:
             self.terrace(m, h, w, lod)
 
-    def terrace(self, m, h, w, lod):
-        """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free."""
+    def terrace(self, m, h, w, lod, spans=None):
+        """Tables, chairs and umbrellas on the pavement in front of a restaurant. A walking line and the furniture of rt/streets stay free.
+        spans: [(from, to, umbrella colour or None = an awning hangs there, tables stand under it)] along the wall; without it the whole front."""
         r = C.rng(self.D["seed"], h.id, "terrace", round(float(w.a[0]), 1))
         if not hasattr(self, "near_road"):
             self.near_road = C.Local(self.g.car)
         car, fur = self.near_road, getattr(self, "furniture", None)
         col = S(CANVAS[int(r.integers(len(CANVAS)))]) if r.random() < .5 else S("f2efe6") * .9
-        x = 1.6
-        while x < w.L - 1.4:
-            step = r.uniform(2.6, 3.1)
-            if r.random() < .1:
+        for x, end, own_col in spans or [(1.6, w.L - 1.4, col)]:
+            while x < end:
+                step = r.uniform(2.6, 3.1) if own_col is not None else r.uniform(1.75, 2.1)
+                if r.random() < .1:
+                    x += step
+                    continue
+                o = w.a + w.t * x + w.n * ((2.25 if own_col is not None else 1.05) + r.uniform(-.1, .1))
+                z = float(self.g.H(o)) + float(self.g.kerb_h(o[None])[0])
+                if car.distance(Point(o)) > 3.0 and not (fur is not None and len(fur.query_ball_point(o, 1.7))) and all(self.houses[i].poly.distance(Point(o)) > (1.2 if own_col is not None else .8) for i in self.tree.query(Point(o).buffer(1.3))):
+                    self.table(m, o, z, r, col if own_col is None else own_col, lod, own_col is not None)
                 x += step
-                continue
-            o = w.a + w.t * x + w.n * (2.25 + r.uniform(-.1, .1))
-            z = float(self.g.H(o)) + float(self.g.kerb_h(o[None])[0])
-            if car.distance(Point(o)) > 3.0 and not (fur is not None and len(fur.query_ball_point(o, 1.7))) and all(self.houses[i].poly.distance(Point(o)) > 1.2 for i in self.tree.query(Point(o).buffer(1.3))):
-                self.table(m, o, z, r, col, lod)
-            x += step
 
-    def table(self, m, o, z, r, col, lod):
+    def table(self, m, o, z, r, col, lod, umbrella=True):
         a = r.uniform(0, math.tau)
         R, zt = r.uniform(1.25, 1.45), z + 2.55
         k = 8
         t = a + np.arange(k) * math.tau / k
         rim = np.c_[o[0] + R * np.cos(t), o[1] + R * np.sin(t), np.full(k, zt - .42)]
         cc = np.array([*np.clip(col, 0, .85), 0.0])
-        for i in range(k):
+        for i in range(k if umbrella else 0):
             j = (i + 1) % k
             m.add("awning", [[*o, zt], rim[i], rim[j]], [[0, 1, 2]], uv=[[0, 1], [0, 0], [1, 0]], col=cc)
-        m.quads("awning", np.stack([rim - [0, 0, .16], np.roll(rim, -1, 0) - [0, 0, .16], np.roll(rim, -1, 0), rim], 1), col=cc)
+        if umbrella:
+            m.quads("awning", np.stack([rim - [0, 0, .16], np.roll(rim, -1, 0) - [0, 0, .16], np.roll(rim, -1, 0), rim], 1), col=cc)
         if lod:
             return
 
@@ -826,8 +843,8 @@ class City:
             q = c + q @ np.array([[math.cos(ang), math.sin(ang)], [-math.sin(ang), math.cos(ang)]])
             f = [[[*u, z0], [*v, z0], [*v, z1], [*u, z1]] for u, v in zip(q, np.roll(q, -1, 0))] + [[[*u, z1] for u in q], [[*u, z0] for u in q[::-1]]]
             m.quads(mat, np.array(f), uv=np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]), col=cl)
-        steel, wood = np.array([*S("8d8f8e"), .4]), np.array([*S(["d9d4c8", "5a4636", "2c2c2c"][int(col[0] * 97) % 3]), .5])
-        bx(o, (.05, .05), z, zt - .05, "trim", steel)
+        steel, wood = np.array([*S("8d8f8e"), .4]), np.array([*S(["d9d4c8", "5a4636", "2c2c2c", "8a3b2c", "3f5a52", "b08a54"][int(float(np.sum(col)) * 997) % 6]), .5])
+        bx(o, (.05, .05), z, zt - .05 if umbrella else z + .7, "trim", steel)
         bx(o, (.45, .45), z, z + .06, "trim", steel)
         bx(o, (.75, .75), z + .70, z + .74, "trim", np.array([*S("efece4"), .3]), a)
         for i in range(4):
@@ -837,10 +854,10 @@ class City:
             u = np.array([math.cos(g), math.sin(g)])
             c = o + u * r.uniform(.68, .85)
             bx(c, (.42, .42), z + .42, z + .46, "trim", wood, g)
-            bx(c + u * .2, (.035, .42), z + .46, z + .88, "trim", wood, g)
+            bx(c + u * .19, (.025, .40), z + .64, z + .88, "trim", wood, g)
             n = np.array([-u[1], u[0]])
             for p in ((-.18, -.18), (.18, -.18), (-.18, .18), (.18, .18)):
-                bx(c + u * p[0] + n * p[1], (.03, .03), z, z + .42, "trim", wood, g)
+                bx(c + u * p[0] + n * p[1], (.03, .03), z, z + (.42 if p[0] < 0 else .88), "trim", wood, g)
 
     def sign(self, m, w, u0, u1, v0, v1, d, k):
         """Atlas cell k of 4 x 8 horizontal boards (each 6:1)."""
