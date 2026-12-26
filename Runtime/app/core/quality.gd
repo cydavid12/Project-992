@@ -87,7 +87,7 @@ func leaves() -> float: return now.get("leaves", 1.0) * _share
 func _switch(k: String) -> void:
 	var name: String = main.preset_name; var p: Dictionary = Presets.TABLE[name]; var rs := RenderingServer; _is[k] = name
 	match k:
-		"atlas": rs.directional_shadow_atlas_set_size(p.shadow, false)
+		"atlas": rs.directional_shadow_atlas_set_size(p.shadow, main.speed.thin_sun if main.get("speed") else false)
 		"soft": rs.directional_soft_shadow_filter_set_quality(p.soft); rs.positional_soft_shadow_filter_set_quality(p.soft)
 		"ssao": rs.environment_set_ssao_quality(maxi(p.ssao, 0), p.ssao < 3, 0.5, 2, 50.0, 300.0)
 		"contact": main.speed.set("_for", "")         # the speed plan has the last word there and sets its cuts again

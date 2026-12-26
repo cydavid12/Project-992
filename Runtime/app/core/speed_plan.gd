@@ -11,11 +11,20 @@ extends Node
 ##   far_plain      beyond PLAIN metres simpler road, ground, wall and leaf shaders. Needs patches/streets_plain.patch and nature_plain.patch; without them it does nothing
 ##   once           road, ground and facade read no texture and work out no room whose share is exactly 0: the same picture. Needs patches/streets_plain.patch and worldgen_once.patch
 ##   fewer_leaves   plants change to their coarser models a quarter nearer
-const CUTS := ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "fewer_leaves"]
-## Off everywhere, because the loss can be seen: dry_ssr (paint of the Porsche, bay by day), fewer_leaves (crowns change shape).
+## From reading Godot 4.8 (Runtime/teamb/stutter.md), costs per pixel in the sun before and after, not measured on a Mac yet:
+##   one_split      each pixel asks one of the four sun maps, not two. With a sun of a real size the engine blends over the WHOLE length of a split, not only at its end
+##                  (scene_forward_clustered.glsl, blend_max): 16 to 32 reads become 8 to 16
+##   plain_sun      a sun without size: 4 filtered reads, but shadows of roofs and crowns get as sharp as those of tyres
+##   no_prepass     no ambient occlusion, no screen-space reflections: then nothing needs normals before the picture, and on Apple's chips the engine leaves the whole depth pre-pass out
+##   slow_clouds    the cloud maps are written over 144 frames instead of 64 (light_rig.gd)
+##   less_aniso     2 instead of 4 reads along the road for textures seen at a flat angle
+##   thin_sun       the sun's shadow map in 16 bits: half the memory (32 MB less at 4096) and half the reading and writing
+##   small_sky      the sky's reflection map 128 instead of 256 wide; it is drawn anew all the time, a layer a frame
+const CUTS := ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "fewer_leaves", "one_split", "plain_sun", "no_prepass", "slow_clouds", "less_aniso", "thin_sun", "small_sky"]
+## Off everywhere, because the loss can be seen: dry_ssr (paint of the Porsche, bay by day), fewer_leaves (crowns change shape), plain_sun, no_prepass, less_aniso (lane lines far ahead), small_sky (paint).
 const ON := {
-	"battery": ["no_dof", "light_finish", "plain_glow", "no_contact", "fewer_lamps", "far_plain", "once"],
-	"balanced": ["no_dof", "light_finish", "plain_glow", "no_contact", "fewer_lamps", "far_plain", "once"],
+	"battery": ["no_dof", "light_finish", "plain_glow", "no_contact", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun"],
+	"balanced": ["no_dof", "light_finish", "plain_glow", "no_contact", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun"],
 	"high": ["no_dof", "once"],
 	"ultra": ["no_dof", "once"]}
 const PLAIN := 25.0; const NEVER := 1e6; const LAMPS := 20
@@ -29,6 +38,13 @@ var fewer_lamps := false
 var far_plain := false
 var once := false
 var fewer_leaves := false
+var one_split := false
+var plain_sun := false
+var no_prepass := false
+var slow_clouds := false
+var less_aniso := false
+var thin_sun := false
+var small_sky := false
 var _for := ""; var _is := {}; var _spare: Array[SpotLight3D] = []
 
 func _ready() -> void: process_priority = 61
@@ -58,7 +74,20 @@ func apply() -> void:
 	if _new("glow", plain_glow): rs.environment_glow_set_use_bicubic_upscale(not plain_glow)
 	var contact: bool = main.preset.contact and not no_contact
 	if _new("contact", contact): rig.sun.shadow_contact_shadows_allow = contact; rig.moon.shadow_contact_shadows_allow = contact
-	var ssr: bool = P992Presets.TABLE[rig.quality].ssr > 0 and not (dry_ssr and rig._w.get("rain", 0.0) <= 0.0 and wet() < 0.05)
+	# The project setting turns the whole effect off: without it every other view too (the sea's mirror at night) draws normals for a pass that then has no light to work on.
+	if _new("sscs", contact and not no_prepass): ProjectSettings.set_setting("rendering/lights_and_shadows/contact_shadow/enabled", contact and not no_prepass)
+	for l: DirectionalLight3D in [rig.sun, rig.moon]:      # the rig writes its own whenever the reach of the shadows slides
+		if l.directional_shadow_blend_splits == one_split: l.directional_shadow_blend_splits = not one_split
+	if _new("sunsize", plain_sun): rig.sun.light_angular_distance = 0.0 if plain_sun else 0.53; rig.moon.light_angular_distance = 0.0 if plain_sun else 0.52
+	if _new("normals", no_prepass): rig.air.bare = no_prepass; rig.air.needs_normal_roughness = not no_prepass
+	if rig.env.ssao_enabled == no_prepass and (no_prepass or _is.has("ssao")): rig.env.ssao_enabled = not no_prepass
+	if no_prepass: _is["ssao"] = true
+	else: _is.erase("ssao")
+	if _new("clouds", slow_clouds): rig.slow_clouds = slow_clouds
+	if _new("aniso", less_aniso): main.get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_2X if less_aniso else Viewport.ANISOTROPY_4X
+	if _new("sunmap", thin_sun): rs.directional_shadow_atlas_set_size(main.preset.shadow, thin_sun)
+	if _new("sky", small_sky): rig._sky.radiance_size = Sky.RADIANCE_SIZE_128 if small_sky else Sky.RADIANCE_SIZE_256
+	var ssr: bool = P992Presets.TABLE[rig.quality].ssr > 0 and not no_prepass and not (dry_ssr and rig._w.get("rain", 0.0) <= 0.0 and wet() < 0.05)
 	if _new("ssr", ssr): rig.env.ssr_enabled = ssr
 	var few: bool = fewer_lamps and wet() < 0.05
 	if _new("lamps", few): _lamps(rig.lamps, few)
