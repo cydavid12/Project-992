@@ -566,3 +566,24 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Owner's new texts: `Runtime/ART.md` (look, and why no game files are used), `PROGRESS.md`, `ASSET_MANIFEST.md`. Three named faults first: km 2.2 white houses, km 6.5 box skyline, km 8.0 walls through the car.
 - Ten at work: ship, speed, sharp, look, plants, asphalt, fronts, skyline, bridges, porsche. Paused, saved, unfinished: governor, traffic, soak, lap. Folders of 23 jobs never started were removed for disk space (`git worktree add /home/user/wt/<job> fin/<job>` brings one back).
 - City build here goes on at "nature" (`/tmp/x/build2.sh`, logs in `cache/log`).
+
+### 26 Dec 2026, 03:10 UTC
+- Owner asked again to use leaked and ripped game files: **declined, stays declined** (not licensed; public repository). Everything else goes on until the app is ready for the Mac.
+- `World/geo_fetch.py`: when Overture's index site cannot be reached, the files are listed from its own public bucket (same release, tried on Miami).
+- Mac round 3: rebuild finished (c245b66); speed, drive and pictures start when the charger is in.
+- The 3-hourly task now also restarts work after a usage limit.
+
+### 26 Dec 2026, 03:30 UTC
+- Merged **fin/sharp** (6f3eaf5): the Porsche's smear had one cause, freed nodes while the city streams; cured in `core/steady_motion.gd`; new camera from the left rear quarter; lens cheaper. Tested merged and plugged in: 156 checks, 0 failed. **To check on the Mac:** km 6.5, 15.6 and 24.6 while driving, time of the post pass, camera beside walls and lorries.
+- To judge tests of merged code before the city build is plugged in here, use a worktree with the light parts plugged in (`wt/sharp`); the main folder shows 8 parse failures until `plug_in.sh` has run.
+- City build goes on (`/tmp/x/build2.sh`, bake limit 2700 s, higher priority). Map data ready.
+
+### 26 Dec 2026, 03:40 UTC
+- Merged **fin/asphalt** (2863f72): tyre paths, oil-dark centres, seams, slabs, wetting in steps. **No engine picture exists yet**; the city build here (P992_MATS=1) must show it first. Then judge: puddles streaky along the tyre paths, dark hard rectangles on the causeway. Off switch in `Runtime/teamb/asphalt.md`. Mac: Metal compile, GPU time, km 4.6 and 8.8 by day, low sun, night, rain.
+- `traffic` works again (tenth place).
+
+### 26 Dec 2026, 03:55 UTC
+- Merged **fin/look** (7170dac): exposure follows the light at the car, contrast by hour and weather, neutral dusk, readable night without lamps. Mac must check: km 28.2, 11.8, 4.6 by day, dusk, night, no pumping under trees, time in ms. Off: `rig.use_meter = false`, `rig.grade_on = false`.
+- **Correction:** the merge tests noted at 03:30 (sharp) had merged a stale local `main`, so they did not test the combined code. Repeated on the real combined code (sharp + asphalt + look, light plugged in): 156 checks, 0 failed. Test merges in the worktree `/home/user/wt/merged` (`git checkout --detach <commit>`, `Runtime/app/tools/plug_in.sh`, `tests/run.gd`); merge `origin/main`, never plain `main`.
+- Open: `check_eye.gd` and `sharp.gd` as real drawings on the combined code (queued; the machine is overloaded).
+- `governor` started. Running: ship, speed, sharp, plants, fronts, skyline, bridges, porsche, traffic, governor.
