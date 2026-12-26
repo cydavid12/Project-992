@@ -1,5 +1,5 @@
 # collins: 41st Street, Indian Creek Drive, Collins Avenue (km 24.3 to 29.7)
-READY da8d5e8 (origin/main merged). Needs a city build: `Runtime/facades/replace_miami.json` changed, so all tiles there and downtown change. NOT seen in the finished city.
+READY 0d3e363 (second step: far levels; origin/main with grime and wynwood merged). Needs a city build: `Runtime/facades/replace_miami.json` changed, so all tiles there and downtown change. NOT seen in the finished city.
 ## FIRST: a crash of the city build is fixed here
 `places/tower.py: cheek()` on origin/main stops `build.py miami` with the real map (downtown office with one storey), and `build.sh` stops with it. With this branch the full facade build passes (349 pieces, 5.5 min).
 ## Changes
@@ -24,8 +24,9 @@ Triangles of all houses of a kit, levels 0 to 3 (0 to 170, 620, 1500 m, beyond);
 - `Runtime/facades/bench/test_collins.py`: 0 failed. App `tests/run.gd` (after the merge): 227 checks, 0 failed. Full `build.py miami` on the real map: no error. All 466 downtown houses, 4 levels: 0 bad.
 ## Pictures
 `Handoff/renders/collins/before_after_km28_km26.jpg`: left the Mac (round 3), right real tiles of this stretch on this machine, software, 1152x648. Plants, cars, people and the tiles east of x 3840 are missing there.
+`level0_level1.jpg`: left level 0, right level 1 of the same houses at km 28.2 and 11.8, both at 60 to 600 m, so nearer than the real change at 170 m. Differences left: on Mid-Beach balcony hotels the light slab edges and dividers are fainter, shop fronts lose their coloured foot, garage louvres become a plain wall. Downtown nearly the same.
 ## NOT checked
-Metal, frame time, night, rain, shimmer in motion, the merged downtown mesh in a picture, km 24.3 to 25.3 and 29 to 29.7 (geometry preview only at 25.75, 26.05, 27.0, 27.6, 28.65, 29.05).
+Levels 2 and 3 in a picture at their real distance, hotels of Ocean Drive at levels 1 to 3 (now a painted box from 620 m), the change in motion, Metal, frame time, night, rain, shimmer in motion, the merged downtown mesh in a picture, km 24.3 to 25.3 and 29 to 29.7 (geometry preview only at 25.75, 26.05, 27.0, 27.6, 28.65, 29.05).
 ## Still looks fake
 Long hotels repeat one bay; no real shop interiors.
 ## Lines in others' files
