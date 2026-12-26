@@ -56,7 +56,8 @@ var refused := ""              # why this drive cannot be made (--at, --km, road
 ## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	if slug != "miami" or opt.has("no-skyline"): return
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
 	var code: GDScript = load("res://skyline/skyline.gd")
 	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)

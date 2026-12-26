@@ -3,6 +3,7 @@
     python3 Runtime/worldgen/wg_tiles.py miami [--only x0,y0,x1,y1 (tile numbers)] [--jobs 4]
 Levels: 0 full; 1 flat walls with windows in the shader; 2 shells; 3 large shells over the coarse ground.
 """
+import gzip
 import hashlib
 import json
 import math
@@ -17,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_bridge                                                           # noqa: E402
 import wg_state                                                            # noqa: E402
-from shapely.geometry import LineString, Point, box                        # noqa: E402
+from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
@@ -46,6 +47,16 @@ def load_seen(slug):
 
 
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
+
+
+def far_towers(slug, _keep={}):
+    """Outlines of the towers that Runtime/skyline draws in this place, by tile: the two far levels leave them out, or two different towers would stand in one spot."""
+    if slug not in _keep:
+        f = os.path.join(C.HERE, "..", "skyline", "towers.json.gz"); _keep[slug] = {}
+        if slug == "miami" and os.path.exists(f):
+            for t in json.load(gzip.open(f, "rt"))["towers"]:
+                _keep[slug].setdefault((math.floor(t["c"][0] / T), math.floor(-t["c"][1] / T)), []).extend(Polygon(b["ring"]).buffer(1.0) for b in t["body"])
+    return _keep[slug]
 
 
 def cull(m, i, j, only, over=None):
@@ -105,10 +116,12 @@ def body(m, h, flat):
 def houses(hs, lod, i, j):
     """Nodes of the houses of one tile. Level 0: per cell of 64 m `houses_<c>` near and `houses_<c>_far` (level 1) beyond, so the engine leaves out what is behind or beside the camera and draws
     real openings only where they can be told from drawn ones; `houses_<c>_body` and `houses_<c>_plain` throw the shadow, near and beyond. Farther levels: `houses` and its `houses_plain`."""
-    N = {}
+    N, far = {}, far_towers(G.D["slug"])
     put = lambda n, m: N.setdefault(n, C.Mesh()).merge(m)
     for h in hs:
         if lod == 3 and h.H < 14 and h.area < 900:
+            continue
+        if lod > 1 and any(p.contains(Point(h.c)) for p in far.get((i, j), ())):      # Runtime/skyline draws this tower out there
             continue
         seen = [SEEN is None or not l or h.reach >= (0, 165, 600, 1450)[l] or l == 1 and h.shade for l in range(4)]      # False: never seen from where this level is shown
         if lod == 0:
@@ -229,6 +242,7 @@ def tile(ij):
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
+    far = far_towers(G.D["slug"])
     o = (i * T, -j * T, 0)
     rec = {"x": i, "y": j, "houses": len(hs), "lods": []}
     for lod in range(4):
@@ -266,7 +280,7 @@ def tile(ij):
         C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
         n = sum(m.tris() for k, m in nodes.items() if not k.endswith(C.EXTRA))
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
+        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail and cells.get("ground") is not None:
         w = wear(i, j, 1024 if (i, j) in FINE else 512)
         if w is not None:

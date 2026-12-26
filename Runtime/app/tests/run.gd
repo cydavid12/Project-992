@@ -27,20 +27,23 @@ func _stream_broken() -> void:
 	var n3 := Node3D.new(); var p := PackedScene.new(); p.pack(n3); n3.free(); ResourceSaver.save(p, file); t._failed[Vector2i.ZERO][1] = 0; t.update(128.0, 128.0, PackedFloat64Array(), true)
 	ok(t.loaded.has(Vector2i.ZERO) and t._failed.is_empty(), "the tile comes back when it can be read again"); t.free()
 
-## The far city is a script beside the app. Loading it and hiding one tile must not hide another.
+## The far city: plugged in under res://, its pack and shader load from there, and hiding one tile leaves the others.
 func _skyline() -> void:
-	var path := ProjectSettings.globalize_path("res://").path_join("../skyline/skyline.gd")
-	ok(FileAccess.file_exists(path), "skyline script beside the app")
-	if not FileAccess.file_exists(path): return
-	var code := GDScript.new(); code.source_code = FileAccess.get_file_as_string(path)
-	var compiled := code.reload() == OK
-	ok(compiled, "skyline script compiles")
-	if not compiled: return
-	var s: Node = code.new(); root.add_child(s)
-	ok(s.setup(null), "skyline pack loads")
-	var why: String = s.prove()
-	ok(why == "", "skyline handover " + why)
-	s.free()
+	ok(ResourceLoader.exists("res://skyline/skyline.gd"), "skyline plugged in (tools/plug_in.sh)")
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	var s: Node = load("res://skyline/skyline.gd").new(); root.add_child(s)
+	ok(s.setup(null), "skyline pack loads from res://")
+	var why: String = s.prove() if s.buildings.size() else "empty"
+	ok(why == "", "skyline " + why)
+	var t := Vector2i(int(s.buildings[0].tx), int(s.buildings[0].ty)); var w := FarWorld.new(); s._main = w      # level 1 of this tile was built without towers
+	s.follow(PackedFloat64Array(), {t: {"lod": 1}}, 1.0); ok(s._hidden(t) < .01, "far level without towers: the skyline stays")
+	s.follow(PackedFloat64Array(), {t: {"lod": 0}}, 1.0); ok(s._hidden(t) > .99, "near level: the skyline gives way"); w.free(); s.free()
+	var filter := FileAccess.get_file_as_string("res://export_presets.cfg")
+	ok("*.bin" in filter and "*.json" in filter and ["skyline/pack.bin", "skyline/meta.json", "skyline/facade.gdshader", "skyline/skyline.gd", "skyline/*"].all(func(n: String) -> bool: return not n in filter.get_slice("exclude_filter", 1).get_slice("\n", 0)), "skyline pack goes into the package")
+
+class FarWorld extends Node:
+	class Src: func lods(_t: Vector2i) -> Array: return [{}, {"far_towers": true}]
+	var tiles := {"source": Src.new()}
 
 ## Lamp light: things as low as a kerbstone keep their shadow, few lamps a pixel, one light with a shadow for the beams. tests/night.gd draws and counts it.
 func _night() -> void:
