@@ -261,6 +261,10 @@ def tile(ij):
                 nodes["ground"] = g
             if G.bridge_mesh.parts:
                 nodes["bridges"] = G.bridge_mesh
+            if G.verge_mesh.parts and SEEN is not None:
+                G.verge_mesh = cull(G.verge_mesh, i, j, cells.get("ground"))
+            if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
+                nodes["verge"] = G.verge_mesh
             wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()

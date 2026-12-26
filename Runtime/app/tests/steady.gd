@@ -82,6 +82,7 @@ func _memory() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE); f.store_string("[governor]\nrung=\"x\"\nat=1.0"); f.close(); h = Governor.new(); h.recall(file); ok(h.rung == Presets.rung_of(1), "a damaged file is no file"); DirAccess.remove_absolute(file)
 
 class FakeSpeed extends Node:
+	var thin_sun := false
 	var _for := "balanced"
 class FakeCore extends RefCounted:
 	var density_scale := 1.0

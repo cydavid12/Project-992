@@ -64,8 +64,11 @@ func _run_blind() -> void:
 	get_tree().quit()
 
 ## What the system counts for this process. Godot's own figure is always 0 in the exported app, so a leak would have passed there.
+## Starting ps copies the whole process first (fork): with 4 GB that alone is a stall, every 10 s, in the very drive that looks for stalls. The Mac's helper asks without one.
 func _resident_mb() -> float:
-	var out := []
+	var held := Mac.ask(Mac.FOOTPRINT_MB)
+	if held > 0.0: return held
+	main.hitches.own = 3; var out := []
 	if OS.execute("/bin/ps", ["-o", "rss=", "-p", str(OS.get_process_id())], out) == 0 and not out.is_empty() and str(out[0]).strip_edges().is_valid_int(): return int(str(out[0]).strip_edges()) / 1024.0
 	return OS.get_static_memory_usage() / 1048576.0
 
@@ -113,6 +116,7 @@ func _write_report(finished := true) -> void:
 		"stalls_over_250_ms": stall_250,
 		"nodes_growing": not nodes_ok,
 		"hourly": range(0, samples.size(), 360).map(func(i: int) -> Dictionary: return samples[i]),
+		"hitches": main.hitches.list,
 		"pass": pass_ok,
 	}
 	var dir := OS.get_user_data_dir()
