@@ -753,3 +753,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **The full city from 0fe3724 was built with the Mac command: rc 0, 634 tiles, route clear, nothing on the path** (10:39 to 11:46). wg_check: 41 wall points and 20 lamps on roads off the drive (lines looks).
 - Merged since: lines (1e163c5), night, holiday second hand-in. Resumed: people (heads without holes), rooms, lines, reflect, wynwood (beach 0 of 7,203 m bare). READY 14:30.
 - Pictures of the new city are being drawn (/tmp/x/series.sh). Mac: no push since c5b3227 (04:23 UTC).
+
+### 26 Dec 2026, 13:02 UTC
+- Merged **wynwood** beach part (026982c: no wall of 12 m beside km 0 to 3.5 stays bare; not seen in a picture yet). test_deco, test_wynwood 2896, test_fronts: 0 failed.
+- lap.gd on the finished city (older graph): no crash, no script error, small faults (bus touched by 0.01 m km 10.51, camera in a truck while standing km 5.86, lamp posts km 2.24, 10.48, 12.50, barrier km 26.61, 2 to 4 objects leaked at exit): job **laps** cures them, READY 14:45.
