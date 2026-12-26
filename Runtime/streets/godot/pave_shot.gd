@@ -11,19 +11,19 @@ func _initialize() -> void:
 	for s in OS.get_cmdline_user_args(): var k := s.split("=", true, 1); a[k[0]] = k[1]
 	var z: PackedStringArray = a.get("size", "1280x720").split("x"); var vp := SubViewport.new(); vp.size = Vector2i(int(z[0]), int(z[1])); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.msaa_3d = Viewport.MSAA_4X; root.add_child(vp)
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://streets/regions.json")).miami; var kit: GDScript = load("res://streets/street_kit.gd"); var new_ := FileAccess.file_exists("res://streets/verge_wg.gdshader"); var mats := {}
-	for r: Array in [["asphalt", "road_wg", "road", {}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["plaza", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}], ["gutter", "pave_wg", "pave", {"surface": 6 if new_ else 4}], ["verge", "verge_wg", "verge", {}]]:
+	for r: Array in [["asphalt", "road_wg", "road", {}], ["road_concrete", "road_wg", "concrete", {}], ["paint", "paint_wg", "road", {}], ["pavement", "pave_wg", "pave", {"surface": 1}], ["plaza", "pave_wg", "pave", {"surface": 1}], ["kerb", "pave_wg", "pave", {"surface": 0}], ["gutter", "pave_wg", "pave", {"surface": 6 if new_ else 4}], ["verge", "verge_wg", "verge", {}]]:
 		if r[0] == "verge" and not new_: continue
 		var m := ShaderMaterial.new(); m.shader = load("res://streets/%s.gdshader" % r[1]); var names := m.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
 		for t in ["road_ah", "road_nra", "pave_ah", "pave_nra", "macro_ah", "decal_ah", "decal_nra", "wear"]: if t + ("_tex" if t == "wear" else "") in names: m.set_shader_parameter(t + ("_tex" if t == "wear" else ""), _tex(t, a.pack))
 		var p: Dictionary = cfg.get(r[2], {}).duplicate(); p.merge(r[3], true)
 		if a.has("reach"): p["tint_reach"] = float(a.reach)
 		for k: String in p: if k in names: m.set_shader_parameter(k, kit.conv(k, p[k], m.shader))
-		if r[0] == "asphalt": var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(.35, .1, 1., 0.)); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im))
+		if r[1] == "road_wg": var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(.35, .1, 1., 0.)); m.set_shader_parameter("wear_t", ImageTexture.create_from_image(im))
 		if r[0] == "paint": m.render_priority = 1
 		mats[r[0]] = m
 	var g := Shader.new(); g.code = "shader_type spatial; varying vec3 w; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float v(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; } void fragment() { vec2 p = w.xz; float n = .5 * v(p * 47.) + .5 * v(p * vec2(21., 27.)); ALBEDO = mix(vec3(.085, .125, .028), vec3(.19, .165, .072), smoothstep(.45, .85, .75 * v(p * .45) + .5 * v(p * 3.1) - .1)) * (.45 + .9 * n); ROUGHNESS = .92; SPECULAR = .25; }"
 	mats["grass"] = ShaderMaterial.new(); mats.grass.shader = g
-	if a.has("nature"): mats["grass"] = _lawn(a.nature, a.pack.path_join("../pave_bench/lawn.png"))
+	if a.has("nature"): mats["grass"] = _lawn(a.nature, a.pack.path_join("../pave_bench/lawn.png").simplify_path())
 	var plain := StandardMaterial3D.new(); plain.albedo_color = Color(.72, .69, .63); plain.vertex_color_use_as_albedo = false
 	var scene := _street(a.glb, mats, plain); vp.add_child(scene)
 	for b: Array in [[157., 9., 100., 20., 16., 90.], [98., 6., 30., 14., 9., 90.], [160., 6., 215., 24., 12., 50.]]:      # houses that shade a part of the pavement
@@ -73,7 +73,7 @@ func _lawn(dir: String, mask: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = c
 	for k in ["a", "n"]:
 		var L: Array[Image] = []
-		for n in ["lawn", "lawn_dry", "soil"]: L.append(Image.create_from_data(1024, 1024, true, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("%s/ground_%s_%s.rgba" % [dir, n, k])))
+		for n in ["lawn", "lawn_dry", "soil"]: L.append(Image.create_from_data(1024, 1024, true, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("%s/ground_%s_%s.rgba" % [dir, n, k]).slice(12)))
 		var t := Texture2DArray.new(); t.create_from_images(L); m.set_shader_parameter("ground_" + k, t)
 	for q: Array in [["tiles", Vector3(1.6, 2., 1.8)], ["wear", .6], ["litter", 0.], ["has_mask", true], ["mask", ImageTexture.create_from_image(Image.load_from_file(mask))], ["tile_rect", Vector4(0, 0, 256, 256)]]: m.set_shader_parameter(q[0], q[1])
 	return m
@@ -81,7 +81,7 @@ var _have := {}
 ## Straight from the packed scans: no bake needed for a test picture.
 func _tex(n: String, dir: String) -> Texture:
 	if _have.has(n): return _have[n]
-	var kept := dir.path_join("../pave_bench/%s.res" % n); if FileAccess.file_exists(kept): _have[n] = load(kept); return _have[n]      # decoding the scans takes a minute, once
+	var kept := dir.path_join("../pave_bench/%s.res" % n).simplify_path(); if FileAccess.file_exists(kept): _have[n] = load(kept); return _have[n]      # decoding the scans takes a minute, once
 	var L: Array[Image] = []; var i := 0
 	if n == "wear": _have[n] = _img("%s/wear.png" % dir, 1024); ResourceSaver.save(_have[n], kept); return _have[n]
 	var c := n.split("_")

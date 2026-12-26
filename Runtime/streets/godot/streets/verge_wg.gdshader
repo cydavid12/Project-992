@@ -3,7 +3,7 @@ render_mode diffuse_burley, cull_disabled;
 // Edge of the turf beside kerbs and slabs (wg_ground.py, verges). Strip: UV.x = 0, UV.y 0 at the stone .. 1 where it dips under the lawn. Blades: UV.x = 1, UV.y up the blade, COLOR.rgb = way from the root to this corner (metres / 0.4 + 0.5), COLOR.a = own shade.
 // No texture. A blade too thin to be drawn draws back into its root: nothing flickers far away and the triangle costs nothing.
 #include "surface.gdshaderinc"
-uniform vec3 fresh : source_color = vec3(0.36, 0.405, 0.25);
+uniform vec3 fresh : source_color = vec3(0.375, 0.41, 0.20);
 uniform vec3 dry : source_color = vec3(0.56, 0.50, 0.30);
 uniform vec3 soil : source_color = vec3(0.34, 0.28, 0.21);
 uniform float reach = 26.0;                      // metres to the camera at which the blades are gone

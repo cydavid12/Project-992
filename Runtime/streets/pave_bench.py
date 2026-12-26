@@ -63,6 +63,7 @@ def check(g, m):
     pts = V[np.abs(V[:, 2] - g.H(V[:, :2])) < .001][:, :2]; s = g.along(pts)[0]; i = np.abs(V[:, 2] - g.H(V[:, :2])) < .001; d = (ku[i, 0] - s) % W.STONES; d = np.minimum(d, W.STONES - d); ok("kerb joints are in step with the slabs", np.quantile(d, .99) < .02, round(float(np.quantile(d, .99)), 4))
     Q, _, _, vu, _, col = J["verge"][:6]; up = Q[:, 2] - g.H(Q[:, :2]) - g.kerb_h(Q[:, :2]); ok("turf stays between the stone and a hand's breadth above", up.min() > -.05 and up.max() < .12, (round(float(up.min()), 3), round(float(up.max()), 3)))
     on = shapely.distance(shapely.points(Q[:, :2]), g.car); lane = shapely.contains_xy(g.car, *Q[:, :2].T); ok("no turf on the road beyond the gutter", not (lane & (shapely.distance(shapely.points(Q[:, :2]), g.car.boundary) > .12)).any()); n = J["kerb"][2]; ok("kerb normals are whole", np.abs(np.linalg.norm(n, axis=1) - 1).max() < 1e-3)
+    q = np.concatenate([J[k][0] for k in ("pavement", "grass") if k in J]); ok("nothing sticks out through the nose of a kerb", (shapely.distance(shapely.points(q[:, :2]), g.car) > .09).all(), round(float(shapely.distance(shapely.points(q[:, :2]), g.car).min()), 3))
     ok("no paving faces look down", (cr(P, F) > -1e-6).all()); return bad
 
 if __name__ == "__main__":

@@ -662,7 +662,7 @@ class Ground:
         self.verge_mesh = C.Mesh()
         if not lod:
             self.verges(self.verge_mesh, cl, B)
-            self.tactile(m, B)
+            self.tactile(m, cl, B)
         if "road" in cl or self.bridge_poly.intersects(B):       # decks over open water have lines too
             self.markings(m, B, lod)
         self.water_edge(m, B, lod)
@@ -778,7 +778,7 @@ class Ground:
         uv2 = np.where(band[:, None, None], np.stack([d, np.ones_like(d)], -1), [9., 0.])
         m.add(self.MAT["pave"], np.c_[t.reshape(-1, 2), z.ravel()], np.arange(3 * len(f)).reshape(-1, 3), n=n.reshape(-1, 3), uv=uv.reshape(-1, 2), uv2=uv2.reshape(-1, 2))
 
-    def tactile(self, m, B):
+    def tactile(self, m, cl, B):
         """Warning plate with studs on every kerb ramp: 1.5 by 0.61 m, just behind the kerb stone. In the kerb's material: it lies over the pavement and is no ground of its own."""
         if not len(self.ramps):
             return
@@ -790,7 +790,8 @@ class Ground:
         o = np.stack([d[:, 1], -d[:, 0]], 1)
         q = np.stack([p + d * u + o * v for u, v in ((.75, .17), (-.75, .17), (-.75, .78), (.75, .78))], 1)
         side = shapely.contains_xy(self.car, *(p + o * .3).T)      # a crossing of two carriageways has no kerb here
-        q = q[~side]
+        soft = unary_union([cl[k] for k in ("median", "grass", "lawn") if k in cl] or [EMPTY])
+        q = q[~side & ~shapely.contains_xy(soft, *(p + o * .5).T)]      # nor does one lie in the grass of a median
         if len(q):
             z = (self.H(q) + self.kerb_h(q)).max(1, keepdims=True) * .5 + (self.H(q) + self.kerb_h(q)) * .5 + .008
             m.quads("kerb", np.dstack([q, z]), n=np.tile([0, 0, 1.], (len(q), 1)), uv=np.array([[1.5, 0], [0, 0], [0, .61], [1.5, .61]]), uv2=np.tile([.5, 3.], (len(q), 1)))
@@ -843,7 +844,7 @@ class Ground:
             m.quads("verge", q, n=nn, uv=np.array([[0, k], [0, k], [0, k + 1], [0, k + 1]], float) / 3, col=(.5, .5, .5, 1))
         g = C.rng(self.seed, "verge", *[round(w) for w in B.bounds])
         L = np.hypot(*(b - a).T)
-        N = g.poisson(L * 15)
+        N = g.poisson(L * 10)
         i = np.repeat(np.arange(len(a)), N)
         t = g.random(len(i))
         p = a[i] + (b - a)[i] * t[:, None]

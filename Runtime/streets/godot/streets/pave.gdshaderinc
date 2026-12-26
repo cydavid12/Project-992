@@ -58,7 +58,7 @@ void fragment() {
 		tilt += (r2 - .5) * .035 * detail;                                            // no slab lies quite level: low sun shows it
 		float tool = (1. - smoothstep(.05, .062, min(b.x, b.y))) * smoothstep(.05, .012, max(fw.x, fw.y)); keepn = 1. - .75 * tool; base *= 1. + .055 * tool; rough -= .05 * tool;
 		float edge = min(b.x, b.y); base *= 1. - dirt * (.20 * smoothstep(.16, 0., edge) * (.5 + mid)) * clean; base *= 1. - .30 * dirt * (slot(b.x, .020, fw.x) * (.4 + r1.y) + slot(b.y, .016, fw.y) * (.4 + r2.x)) * clean;      // the dirt that the joint gathers is what shows it from afar
-		base *= 1. - .26 * dirt * smoothstep(.70, .84, mid) * clean;                      // spilt and trodden in
+		float spill = vnoise(p * .83 + vec2(p.y, -p.x) * .55 + 31.) * .72 + .28 * mid; base *= 1. - dirt * clean * (.22 * smoothstep(.62, .74, spill) + .06 * smoothstep(.47, .53, spill));      // spilt and trodden in: dark in the middle, a faint rim where it dried
 		if (near) { vec2 k = smoothstep(vec2(.024, .080), vec2(.005, .016), fw.xx) * (1. - tool), b2 = vec2(vnoise(vec2(s * 88. + r1.y * 9., x * 2.6 + id.x * 3.)), vnoise(vec2(s * 21. + r1.x * 9., x * 1.1 + id.x * 3.))) - .5; base *= 1. + .20 * b2.x * k.x + .13 * b2.y * k.y; tilt.x += b2.x * .24 * k.x; }      // drawn with a broom across the walk
 		moss = wide * j.x * step(.45, vnoise(vec2(x * 3., id.x * 5.)));
 		if (detail > 0. && near) {
