@@ -98,8 +98,9 @@ void fragment() {
 			vec2 g = vec2((t == tt.z ? q.x : q.z) / mix(0.16, 0.5, k.x), q.y / 0.42); vec3 it = h3(floor(g) + seed + k.z * 31.0); vec2 u = fract(g); float gy = q.y / 0.42;
 			float box = step(u.x, 0.55 + 0.4 * it.x) * step(u.y, 0.35 + 0.5 * it.y) * step(0.12, it.z); float shelf = step(0.92, u.y);
 			vec3 goods = mix(vec3(dot(it.zxy, vec3(0.34))), it.zxy, 0.3) * mix(vec3(1.0, 0.9, 0.78), vec3(0.8, 0.95, 1.0), k.z); c = mix(c, mix(mix(c * 0.45, goods, box), vec3(0.55, 0.5, 0.42), shelf), step(0.6, gy) * step(gy, 5.0) * see); }
+		// the lamps hang from the ceiling: walls are washed from above, not evenly
 		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : mix(K3000, K3500, k.x) * 0.9; c = mix(vec3(0.33), c, see); glow *= see;
-		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); c *= t == tt.y ? 1.0 : mix(0.62, 1.15, clamp(q.y / bay.y, 0.0, 1.0)) * (0.88 + 0.12 * cos((t == tt.z ? q.x / 2.4 : q.z / 1.9) * 6.28318) * see); lamp = lc * (c * (1.25 - 0.5 * z) + glow);      // the lamps hang from the ceiling: walls are washed from above, not evenly if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 20.0); bl = 0.0;
+		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); c *= t == tt.y ? 1.0 : mix(0.62, 1.15, clamp(q.y / bay.y, 0.0, 1.0)) * (0.88 + 0.12 * cos((t == tt.z ? q.x / 2.4 : q.z / 1.9) * 6.28318) * see); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 15.0); bl = 0.0;
 	}
 	// what the pane mirrors: open sky, dark under the balcony above, darker where a neighbour stands against the sky
 	vec3 R = vec3(d.x, d.y, -d.z); float shade = 1.0;
