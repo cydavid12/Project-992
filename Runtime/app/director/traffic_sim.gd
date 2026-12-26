@@ -705,6 +705,10 @@ func _drive(i: int, dt: float) -> void:
 							wall = st[q] - f
 							break
 						has = false
+			if has and lamp and off > 0.0:                         # too late to stop: then it does not slow down of its own accord either before it is over the line
+				var left := g.until_red(c, now) - 0.6
+				if left < 12.0:
+					vt = maxf(vt, minf(vi, off / maxf(left, 0.1)))
 			var stub: bool = m + 2 < p.size() and g.lane_len[p[m + 1]] < ln[i] + 2.0 and (g.conn_foe0[p[m + 2] - g.nl + 1] > g.conn_foe0[p[m + 2] - g.nl] or g.conn_tls[p[m + 2] - g.nl] >= 0)      # nowhere to wait behind this turn
 			if not has and (lamp or stub or g.conn_foe0[c + 1] > g.conn_foe0[c]):
 				if lamp and g.signal_of(c, now) == Graph.RED:
