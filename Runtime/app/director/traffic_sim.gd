@@ -1003,19 +1003,27 @@ func _sweeps(i: int, vi: float) -> float:
 		if same and in_front and v[j] > vi - 0.5:                  # ordinary following distance: nothing below would count
 			continue
 		var touch := (ln[0] + wd[0] + ln[j] + wd[j]) * 0.5 + 1.0
+		var near_by := 1.25 * (1.0 + maxf(v[j], -3.0 * a[j]) / maxf(vi, 1.0))      # metres by which the two can come nearer for each metre of its own
+		var skip := 0.0                                      # up to here they cannot meet
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, maxf(seen_as[j].z, 0.0)) if v[j] > 0.5 else 0.0
 			var mine = ahead.get(x)
 			if mine == null:
 				mine = _box(0, odo[0] + x)
 				ahead[x] = mine
-			if mine[0].distance_to(b[0]) > touch + go * 1.25 + 0.5:   # too far apart whatever way they are turned
+			var there := _box(j, odo[j] + go) if go > 0.3 else b
+			var clear: float = mine[0].distance_to(there[0]) if same else minf(mine[0].distance_to(there[0]), mine[0].distance_to(b[0]))
+			if clear > touch + 1.0:
+				skip = x + (clear - touch - 0.5) / near_by
 				x += 0.6 if x < 4.0 else 1.2
 				continue
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
-			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
+			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, there, ln[j], wd[j] + m)):
 				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
 					var free := x - 0.75
 					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic

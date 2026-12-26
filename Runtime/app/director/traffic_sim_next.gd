@@ -1120,19 +1120,27 @@ func _sweeps(i: int, vi: float) -> float:
 		if same and in_front and v[j] > vi - 0.5:                  # ordinary following distance: nothing below would count
 			continue
 		var touch := (ln[0] + wd[0] + ln[j] + wd[j]) * 0.5 + 1.0
+		var near_by := 1.25 * (1.0 + maxf(v[j], -3.0 * a[j]) / maxf(vi, 1.0))      # metres by which the two can come nearer for each metre of its own
+		var skip := 0.0                                      # up to here they cannot meet
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, stops) if v[j] > 0.5 else 0.0
 			var mine = ahead.get(x)
 			if mine == null:
 				mine = _box(0, odo[0] + x)
 				ahead[x] = mine
-			if mine[0].distance_to(b[0]) > touch + go * 1.25 + 0.5:   # too far apart whatever way they are turned
+			var there := _box(j, odo[j] + go) if go > 0.3 else b
+			var clear: float = mine[0].distance_to(there[0]) if same else minf(mine[0].distance_to(there[0]), mine[0].distance_to(b[0]))
+			if clear > touch + 1.0:
+				skip = x + (clear - touch - 0.5) / near_by
 				x += 0.6 if x < 4.0 else 1.2
 				continue
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
-			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
+			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, there, ln[j], wd[j] + m)):
 				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
 					var free := x - 0.75
 					if not here and x > vi * 0.5:                  # both still moving: brake firmly, not in panic
@@ -1276,6 +1284,35 @@ func _side_by_side() -> void:
 				side_mem.erase(k)
 
 
+## Do the two stretches of way lie clear beside each other, as two carriageways do? A look every 4 m, across the first one's heading; what a body may swing out in between is added.
+func _apart(i: int, x0: int, x1: int, j: int, y0: int, y1: int, la: float, wa: float, lb: float, wb: float) -> bool:
+	var o: Array = _body(i, x0)
+	var n := Vector2(-o[1].y, o[1].x)
+	var lo := 0.0
+	var hi := 0.0
+	var turn := 0.0
+	var x := x0
+	while x < x1:
+		x = mini(x + 4, x1)
+		var b := _body(i, x)
+		var d: float = (b[0] - o[0]).dot(n)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+		turn = maxf(turn, absf(b[1].dot(n)))
+	var near := 1e9
+	var far_ := -1e9
+	var turn2 := 0.0
+	x = y0 - 4
+	while x < y1:
+		x = mini(x + 4, y1)
+		var b := _body(j, x)
+		var d: float = (b[0] - o[0]).dot(n)
+		near = minf(near, d)
+		far_ = maxf(far_, d)
+		turn2 = maxf(turn2, absf(b[1].dot(n)))
+	return maxf(near - hi, lo - far_) > (wa + wb) * 0.5 + (la * 0.5 + 5.0) * turn + (lb * 0.5 + 5.0) * turn2 + 0.3
+
+
 func _who_first(i: int, j: int) -> void:
 	var key := i * CAP + j
 	var mm = side_mem.get(key)
@@ -1321,6 +1358,10 @@ func _who_first(i: int, j: int) -> void:
 	var wa := wd[i] + spare
 	var wb := wd[j] + spare
 	var high := 2.2 if mm.rel else 3.1 if storey(lane_of(i)) == storey(lane_of(j)) else 1.1
+	if _apart(i, x0, x1, j, y0, y1, la, wa, lb, wb):
+		mm.lead = -1
+		mm.sleep = tick + 3
+		return
 	var r2 := pow((la + lb) * 0.5 + 1.6, 2.0)
 	var li := 1 << 30
 	var lj := 1 << 30
