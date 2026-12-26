@@ -1,4 +1,4 @@
-READY audit
+READY 2bcfa25
 # Audit of all agreed features, for the Miami app
 Checked on 26 December 2026, 15:20 to 15:55 UTC, on origin/main ce2e02d. All 467 rows of `Runtime/FEATURES.csv` (left unchanged); each row with its evidence is in `Runtime/teamb/audit.csv`.
 How: read from `Runtime/app/main.gd` outwards, so that WORKS means "the running app calls it and a named test or picture shows it". Where a test proves the logic but nobody has seen the picture, the row says so.
