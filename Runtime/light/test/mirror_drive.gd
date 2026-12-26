@@ -72,7 +72,7 @@ func _init() -> void:
 		while not pr.settled() and i < 200: _stand(0.0, 0.0); pr.update(car.position, way.call(car.position.z), 0.1); await process_frame; i += 1
 		print("%s settled after %d frames" % [mode, i])
 		if a.stills == "ssr":
-			for f in [[0.15, 2.0, "engine"], [rig.env.ssr_fade_in, rig.env.ssr_fade_out, "ours"]]:
+			for f in [[0.15, 2.0, "engine"], [0.05, 0.6, "stronger"]]:
 				rig.env.ssr_fade_in = f[0]; rig.env.ssr_fade_out = f[1]
 				for k in 6: await process_frame
 				await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s_ssr_%s.png" % [a.out, f[2]])

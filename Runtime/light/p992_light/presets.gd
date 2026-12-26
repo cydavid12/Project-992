@@ -22,9 +22,6 @@ static func apply(rig, c: Dictionary) -> void:
 	e.ssil_enabled = c.ssil
 	e.ssr_enabled = c.ssr > 0
 	e.ssr_max_steps = maxi(c.ssr, 8)
-	# The engine's own fades (0.15, 2.0) leave half of a true hit at the foot of a house and a third of a shop sign half a picture high: a wet road then shows the soft probe instead of the street. Same cost.
-	e.ssr_fade_in = 0.05
-	e.ssr_fade_out = 0.6
 	e.sdfgi_enabled = c.sdfgi        # lost against the street probes, see Runtime/light/API.md
 	e.sdfgi_use_occlusion = true
 	e.sdfgi_cascades = 5
