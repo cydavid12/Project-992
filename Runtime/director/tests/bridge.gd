@@ -65,7 +65,8 @@ func _init() -> void:
 			if was > 0 and q.state == Bascule.IDLE:
 				out.seconds.append((k - began) / 10)
 			was = q.state
-			if was >= 0 and began > 0 and q.state == Bascule.IDLE and s.ego_xy().distance_to(q.at) > 60.0 and k > began + 600:
+			var on: Array = b.line.get(s.lane_of(0), [])
+			if began > 0 and q.state == Bascule.IDLE and k > began + 600 and (on.is_empty() or s.s_of(0) - on[1] > 40.0):      # over the bridge
 				on_way = true
 				break
 		out.stopped += int(stood)

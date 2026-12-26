@@ -15,6 +15,7 @@ Built tiles are never committed (contract): run the script. It fetches geodata a
 | roads: links, lanes, junctions, arms, control | `wg_net.py` |
 | heights, ground classes, kerbs, paint, bridges, sea walls | `wg_ground.py` |
 | bridge decks: one surface per group of joined decks, parapets only on its real edges | `wg_decks.py` (places with laser measurements) |
+| what hangs on a deck: girders, bearings, pier caps, lamps, bascule leaves and houses | `wg_bridge.py` (called by `wg_decks.py`; bascule bridges in `districts/<slug>.json`) |
 | classes, walls, windows, balconies, roofs | `wg_buildings.py` |
 | plants: rt/nature's placement, completed and cleaned | `wg_nature.py` (`wg_plants.py` only for places with their own tree data) |
 | visibility list | `wg_seen.py` |
@@ -62,6 +63,7 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 ## Checks
 - `wg_check.py miami [--only x0,y0,x1,y1]`: floating houses, houses on roads or in each other, storey heights, roads that stop, holes, steps at tile borders, inside-out faces, budgets, furniture and plants on the road or in houses, less than 4.9 m under a deck. `test_check.py miami 11,-2` plants faults and expects them to be found.
 - `wg_drive.py` (run by `wg_check.py`; alone: `wg_drive.py miami 7.9 8.1` prints a table): the set path every half metre in the built tiles: hole, step over 4 cm, path more than 12 cm off the surface, a surface that is no road, a parapet across the path, an open edge without a parapet beside a deck. `test_check.py miami 6,1` plants each of these on a bridge.
+- `wg_walls.py` (run by `wg_check.py` as "wall in the road"; alone: `wg_walls.py miami`, self-proof without a city: `wg_walls.py --test`): anything upright from 0.25 to 2 m above the road within 1.15 m of the set path or 1.0 m of the middle of any lane.
 - `wg_clear.py miami`: nothing solid within 1.4 m of the Porsche's path, no trunk or furniture in a driving lane, no branch under 2.6 m. It turns, moves (2 m at most) or drops offenders before the pack; `build.sh` stops when something is left on the path. `--check` only looks, `--test` plants faults. Not covered: rt/facades' fronts, parked cars. When the roads change, `build.sh` places the plants again (`plants.for`).
 - `check_lanes.py miami miami-core`: our lanes against the director's (median distance 0.31 m).
 - `godot/pack.gd` must not run with `--headless`: that renderer drops the positions of all instances without a word.

@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import shapely
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Point
 from shapely.ops import linemerge, unary_union
 from shapely.strtree import STRtree
@@ -14,6 +15,7 @@ import wg_bridge
 import wg_common as C
 from wg_bridge import SLAB
 
+LEVEL = .6                                 # a lane this close in height to the foot of a parapet lies on the same surface
 NEAR, SAME = 8.0, .9                       # metres to the side and in height within which two decks influence each other
 SLOT = 1.2                                 # half the width of a slot between two joined decks that is closed
 EDGE = .42                                 # width of a parapet
@@ -98,6 +100,7 @@ class Decks:
             o = [self._beside(k, i) for k in self.with_[i] if rank[k] < rank[i]]
             self.region[i] = L[i].poly.difference(unary_union(o).buffer(-.04)) if o else L[i].poly     # 4 cm on top of each other: both edges are chords of a curve
         self._fills(way)
+        self._ways(way)
         self._parapets()
 
     def _ground(self):
@@ -236,6 +239,30 @@ class Decks:
                     self.fill.append((q, own))
         self.ftree = STRtree([f[0] for f in self.fill])
 
+    def _ways(self, way):
+        """Where cars drive: the set path and the middle of every lane, a point per metre, with the half width that has to stay free."""
+        P = [np.c_[way[:, :3], np.full(len(way), 1.3)]] if way is not None else []
+        for l in self.g.links:
+            if l.kind == "service":
+                continue
+            for a, b, p, rev in l.prof:
+                b = min(b, l.length)
+                if b - a < 1:
+                    continue
+                s = np.linspace(a, b, int(b - a) + 1)
+                z = np.interp(s, l.s, l.z)
+                P += [np.c_[l.at(s, np.full(len(s), -u if rev else u)), z, np.full(len(s), 1.15)] for u, w, d in p["lanes"]]
+        self.ways = np.concatenate(P) if P else np.zeros((0, 4))
+        self.waytree = cKDTree(self.ways[:, :2]) if len(self.ways) else None
+
+    def _free(self, c, z):
+        """True where a parapet may stand: not in a lane that lies at the same height, there the two surfaces are one."""
+        if self.waytree is None:
+            return np.ones(len(c), bool)
+        d, k = self.waytree.query(c, k=8, distance_upper_bound=1.3)
+        k = np.minimum(k, len(self.ways) - 1)
+        return ~((d < self.ways[k, 3]) & (np.abs(self.ways[k, 2] - z[:, None]) < LEVEL)).any(1)
+
     def _parapets(self):
         """Edges of the joined surface that need a parapet, as lines with the outside on the right."""
         g, L = self.g, self.L
@@ -297,7 +324,7 @@ class Decks:
                 z[n == a] = self.z(k, xy[n == a])
         return z
 
-    def _rail(self, i, c, h, own=None):
+    def _rail(self, i, c, h, own=None, free=False):
         g, l = self.g, self.L[i]
         c = np.asarray(c, float)[:, :2]
         keep = np.r_[True, np.hypot(*np.diff(c, axis=0).T) > .02]
@@ -316,8 +343,17 @@ class Decks:
             d = np.diff(np.r_[0, (~on).astype(int), 0])
             for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
                 if b - a > 1 and (a, b) != (0, len(c)):
-                    self._rail(i, c[a:b], h, own)
+                    self._rail(i, c[a:b], h, own, free)
             if on.any():
+                return
+        if not free:
+            q = np.asarray(LineString(c).segmentize(.5).coords)            # a lane may cross between two corners
+            ok = self._free(q, self.fill_z(own, q) if own else self.z(i, q))
+            if not ok.all():
+                d = np.diff(np.r_[0, ok.astype(int), 0])
+                for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+                    if b - a > 1:
+                        self._rail(i, q[a:b], h, own, True)
                 return
         t = np.diff(c, axis=0)
         t /= np.hypot(*t.T)[:, None]
