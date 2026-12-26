@@ -31,6 +31,7 @@ Without it the old fronts keep working with the three lamps as before.
 ## Pictures
 `Handoff/renders/neon/ocean_choice.jpg`, `collins_choice.jpg`: composition by `bench/neon_view.py` (the sums of the shaders written out in Python, real geometry, 5 seconds), NOT the engine: no street lamps, plants, cars; glass is flat
 ## NOT checked
+**No picture from the engine yet**: my drawing job waited 20 minutes in the queue without a turn. First picture first: strength of the wash, halo of the tubes, letters. Knobs: `power` and `reach` in `lights()`, `TUBE` in `tube.gdshader`, `CD` in `fx/neon.py`.
 Metal, frame time, motion (sparkle of far tubes), rain, dusk by eye, the whole facade build with this (27 fronts were built), the light on the real cars and people in a picture.
 ## Still fake
 From 620 m a front is a painted box without tubes. Walls light only themselves, not their neighbour. The light on the ground knows no shadow of cars or umbrellas. Windows of a floodlit house do not mirror the tubes opposite.
