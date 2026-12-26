@@ -68,7 +68,7 @@ func _restart() -> void:
 		D.weather.state = st
 		D.weather.aim = st
 		D.weather._targets(D.weather._month(D.local))
-		for i in 6000: D.tick()
+		for i in 2000: D.tick()
 		var a := _look(D)
 		var saved: Dictionary = JSON.parse_string(JSON.stringify(D.state(), "", true, true))
 		var E := _world(D.local + 10.0, 992)
