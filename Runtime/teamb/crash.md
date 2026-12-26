@@ -14,9 +14,10 @@ Other cars have accidents that are worked out live, out of the traffic that is d
 **Tests** (roads, traffic and houses of the real city, no drawing; machine at load 20 to 40)
 - New `tests/crash_city.gd`, 27 cases: **23 accidents played, 0 failed**, 4 found no place in ten minutes (rear 9, touch 5, spin 5, load 4; every third in the wet). Porsche to the nearest body: 0.78 m at the least. No wreck at rest in a house, a parked car, the traffic or another wreck; everything taken away; energy never rises by more than 0.4 %.
 - The police car came after 2 of 6 accidents in that run; then the call was changed to repeat itself, and it came after 3 of 3 (8 to 220 s later).
+- After lanes was merged for good only two cases and `--brake` were run again: one played (from 28.4 m/s, on the far carriageway, 15.7 m away, the Porsche was still at 18.8 m/s beside it), one found no place in ten minutes; `--brake` passed as before.
 - With job lanes (fin/lanes, trial merge, not kept) and one endless burst: 7 of 7 passed, up to 30.6 m/s reached, never nearer than 1.10 m. `-- --brake`: from 41.5 m/s with a wreck 420 m and 360 m ahead it arrives at 8.1 m/s, braking 3.0 and 3.8 m/s2 at most. That trial tree also passed `run.gd` (297).
 - `tests/crash.gd`: 226 checks, 0 failed (momentum, largest rise of energy 0.071 %, nothing jumps, lane free, no car folds up or stands in another).
-- `crash_shot.tscn -- --test`: 0 failed. `events_rate.gd`: all passed. `run.gd` 295, `steady.gd` 114: 0 failed. `all_scripts.sh` 202 scripts, 0 do not load. `check_assets.py` passed. `solids.gd`: 71, 1 failed: its time limit of 0.3 ms, 0.34 measured on the overloaded machine.
+- `crash_shot.tscn -- --test`: 0 failed. `events_rate.gd`: all passed. `run.gd` 297 (after the last merge), `steady.gd` 114: 0 failed. `all_scripts.sh` 202 scripts, 0 do not load. `check_assets.py` passed. `solids.gd`: 71, 1 failed: its time limit of 0.3 ms, 0.34 measured on the overloaded machine.
 
 **Cost**
 - No accident: nothing. While one is wanted and looks for its place: 0.14 ms in the middle, 95 of 100 pictures under 0.79. While it plays: 0.23 ms, 95 of 100 under 0.77. The picture in which it begins: 3 ms in the middle, up to 47. Single peaks up to 73 ms. In a calmer half hour later (3 accidents) 95 of 100 were under 0.26 ms, worst 11. The Mac has to say.
