@@ -1,4 +1,5 @@
 #include common
+render_mode cull_disabled;      // awnings and boards are single sheets: from behind they were not there
 #include bounce
 // Shop fronts (Runtime/venue/fronts.py): painted metal, tiles, stone, wood, canvas, printed boards, light boxes, lamps. One material, so one draw call for all fronts of a tile.
 uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_disable;

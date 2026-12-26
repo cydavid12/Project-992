@@ -522,7 +522,11 @@ class Ground:
     def standing(self, M):
         """Footprints of the houses that are really built (after trimming at roads and neighbours), as soon as they are known."""
         if getattr(self, "houses", None):
-            return [self.houses.houses[i].poly for i in self.houses.tree.query(M) if not (self.houses.houses[i].z_min or self.houses.houses[i].style == "canopy")]
+            if getattr(self, "fronts", None) is None:                # a hand-finished front is a rectangle, seldom the whole outline: the ground goes on under it, or a trench shows beside it
+                f = os.path.join(C.HERE, "..", "facades", "replace_%s.json" % self.D["slug"])
+                self.fronts = set(json.load(open(f))["skip"]) if os.path.exists(f) else set()
+            h = [self.houses.houses[i] for i in self.houses.tree.query(M)]
+            return [q.poly for q in h if not (q.z_min or q.style == "canopy" or q.id in self.fronts)]
         return [self.blds[i] for i in self.btree.query(M)]
 
     # ------------------------------------------------------------ one tile
@@ -661,6 +665,7 @@ class Ground:
                 m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
+        self.steps(m, cl, B)
         self.verge_mesh = C.Mesh()
         if not lod:
             self.verges(self.verge_mesh, cl, B)
@@ -877,6 +882,30 @@ class Ground:
         k[k] = self.kerb_h((a + (b - a) * (t / L)[:, None])[k]) > KERB - .002
         return np.nonzero(k)[0], t[k]
 
+    def steps(self, m, cl, B):
+        """Upright faces where raised ground (pavement, plaza, lawn: 15 cm) borders a car park or yard at road level: without them one looked in under the raised slab."""
+        low = [cl[k] for k in ("parking", "concrete", "shoulder", "ballast") if k in cl]
+        up = [cl[k] for k in self.RAISED if k in cl and k not in ("sand", "dune")]
+        if not low or not up:
+            return
+        a, b = self.edges(unary_union(low), B)
+        if not len(a):
+            return
+        d = (b - a) / np.maximum(np.hypot(*(b - a).T), 1e-9)[:, None]
+        out = np.stack([d[:, 1], -d[:, 0]], 1)
+        up = unary_union(up)
+        shapely.prepare(up)
+        k = shapely.contains_xy(up, *((a + b) / 2 + out * .06).T)
+        a, b, out = a[k], b[k], out[k]
+        ha, hb = self.kerb_h(a), self.kerb_h(b)
+        k = np.maximum(ha, hb) > .01
+        a, b, out, ha, hb = a[k], b[k], out[k], ha[k], hb[k]
+        if len(a):
+            za, zb, L = self.H(a), self.H(b), np.hypot(*(b - a).T)
+            z = np.zeros(len(a))
+            m.quads("kerb", np.stack([np.c_[b, zb - .02], np.c_[a, za - .02], np.c_[a, za + ha], np.c_[b, zb + hb]], 1), n=np.c_[-out, z],
+                    uv=np.stack([np.c_[L, z], np.c_[z, z], np.c_[z, z + .15], np.c_[L, z + .15]], 1), uv2=np.array([9., 1.]), col=np.ones(4))
+
     def kerbs(self, m, cl, B, lod):
         a, b = self.edges(cl["road"], B)
         if not len(a):
@@ -909,6 +938,13 @@ class Ground:
         x = np.where(hole, .55, 9.)                              # UV2 = (metres from the middle of a drain or 9, height of the kerb as a share of the full one)
         at = np.stack([np.c_[np.where(hole, -x, x), ha / KERB], np.c_[x, hb / KERB]], 1)
         nr = np.c_[-out, np.zeros(len(out))]
+        flat = [cl[k] for k in ("parking", "concrete", "shoulder", "ballast") if k in cl]      # behind it the ground lies as low as the road: the stone needs a back, or one looks through it from the far side
+        if flat:
+            u = shapely.contains_xy(unary_union(flat), *((a + b) / 2 + out * .3).T)
+            if u.any():
+                o = out[u] * (0 if lod else .15)
+                q0, q1 = a[u] + o, b[u] + o
+                m.quads("kerb", np.stack([P(q0, za[u]), P(q1, zb[u]), P(q1, zb[u] + hb[u]), P(q0, za[u] + ha[u])], 1), uv=uv(0, .15)[u], uv2=at[u], col=col[u])
         # face towards the road, seen from the road: from b to a
         if lod:
             m.quads("kerb", np.stack([P(b, zb), P(a, za), P(a, za + ha), P(b, zb + hb)], 1), n=nr, uv=uv(0, .15)[:, [1, 0, 3, 2]], uv2=at[:, [1, 0, 0, 1]], col=col)

@@ -46,16 +46,18 @@ Budget per tile, level 0: 450,000 triangles, 32 MB. Shared textures: 43 MB once.
 **Interrupted build:** `wg_tiles.py miami --resume` keeps the tiles already finished.
 
 ## Visibility list
-`seen_<slug>.json`, made by `python3 Runtime/worldgen/wg_seen.py <slug>` (needs numba and embreex): what the chase camera sees along the set path (every 10 m, also 3 m to either side, 54 degrees, 16:10; 5 degrees more around the picture count as seen without a share). Walls, roofs, ground and bridge decks hide things; plants, furniture, railings and cars do not. Road heights come from the factory's decks and ground.
+`seen_<slug>.json`, made by `python3 Runtime/worldgen/wg_seen.py <slug>` (needs numba and embreex): what the chase camera sees along the set path (every 10 m, every 3 m in turns, from four places round the eye of the chase camera, 54 degrees, 16:10; 10.5 degrees more around the picture count as seen without a share). Walls, roofs, ground and bridge decks hide things; plants, furniture, railings and cars do not. Road heights come from the factory's decks and ground.
 - `row`: the six numbers used everywhere below: largest share of one picture (1/100000), sum over all samples (1/1000 pictures), nearest and farthest metres, first and last route km.
 - `houses`: `{house id: {"0": row, "3": row, "roof": row, "top": metres}}`. The number is the side: edge k of `footprint` in `buildings.json` (corner k to k+1). `top`: nearest distance from which things on the roof show. A house or side that is missing is never seen.
 - `tiles`: `{"x_y": {"ground"|"deck": {"cells": 16 rows of 4 hex digits, "seen": row}}}`, 16 m cells, first row = smallest z, highest bit = smallest x. Shares of a tile add its cells' largest shares.
 - `plants`: `{"x_y": [seen, never seen, largest share, summed share, nearest m, first km, last km]}`; each plant: `cache/worldgen/<slug>/seen_plants.npz`, same order as `plants.json`. Shares are crown rectangles that nothing solid hides: an upper bound.
 - `--look 5,420` draws what the rays hit at sample n (km n/100).
 
-**Use:** houses never seen are left out, except plain closed blocks beside the drive for their shadow; unseen sides are one closed wall; sides under 0.04 % of the picture or never nearer than 190 m get drawn windows, under 0.01 % or beyond 700 m the shell. Ground, decks and furniture only in seen cells plus one cell around. Run `SEEN=1 build.sh <slug> all` after a change of path, roads or houses.
+**Use:** houses never seen are left out, except plain closed blocks beside the drive for their shadow; unseen sides are one closed wall; sides under 0.04 % of the picture or never nearer than 190 m get drawn windows, under 0.01 % or beyond 700 m the shell. Ground, decks and furniture only in seen cells plus one cell around. Under all land lies a coarse `bed` (node of its own, 32 m squares, 0.55 m under the lowest ground nearby, no shadow), so an open cell or a house that a level leaves out never shows the sea. Upper volumes are built when any part of their house is. A wall that a neighbour hides is one closed quad, not a hole. Run `SEEN=1 build.sh <slug> all` after a change of path, roads or houses.
 
 `districts/trees_miami.json.gz` holds the trees rt/nature found in the laser scan (`trees_lidar.py`); `build.sh` puts them where place.py looks.
+
+**Does it hold together?** `wg_rays.py <slug>` asks the built files, not the plan: rays from the camera's true places along the lap, at the levels the app shows; holes, houses in the air, open walls, things in front of the lens. `--stand`: furniture, plants, parked cars and walkers against the drawn ground. `--look <km,..>`: pictures. `wg_settle.py` (run by `wg_clear.py`) sets everything down on the built ground.
 
 **Lane direction and wear:** `UV2` of `asphalt` and `road_concrete` is the lane's direction as a unit vector in engine axes (x, z), without a sense (the corners of one triangle agree). The wear map has 0.25 m per pixel where the tile comes within 15 m of the path, else 0.5 m; channels unchanged.
 
