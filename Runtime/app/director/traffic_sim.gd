@@ -619,6 +619,8 @@ func _drive(i: int, dt: float) -> void:
 			var b := _blocked(t, g.beside(l, s, t) if t != l else s)
 			if b < 200.0:
 				vt = minf(vt, sqrt(56.0 + 3.0 * maxf(b - 12.0, 0.0)))
+	if ego and sight < 1e8:                                  # an accident, on whatever side: brakes early and passes it slowly
+		vt = minf(vt, sqrt(64.0 + 1.7 * maxf(sight - 12.0, 0.0)))
 	var look := vi * vi / 2.6 + vi * 3.0 + 20.0
 	var acc := 9.0
 	var gap := 1e9
@@ -690,6 +692,8 @@ func _drive(i: int, dt: float) -> void:
 		if behind_ego:                                        # the camera stands there: a line, not only a wish (a lorry had crept up to 4.8 m, with the eye in its cab)
 			var eye := gap - EYE
 			acc = minf(acc, _wall(eye, vi, am) if eye > vi * vi / 5.0 else -1.4 if vi > 0.05 else 0.0)
+	if ego and sight < 1e8 and vi > 10.0:                     # it happened late or the Porsche is fast: as hard as it takes to be slow there, never an emergency stop
+		acc = minf(acc, -minf((vi * vi - 64.0) / (2.0 * maxf(sight - 12.0, 5.0)), 3.8 * mu) if vi > vt + 1.5 else acc)
 	# --- lines it may not cross yet
 	var wall := 1e9
 	var decide := vi * vi / (3.6 * mu) + vi * 1.2 + 7.0
@@ -1371,12 +1375,16 @@ func _ahead(l: int, s: float, i: int) -> Vector2:
 # ------------------------------------------------------------------ guests: things on the road that the cast draws
 var guests: Array = []                   # {x, z, yaw, speed, length, width, hazard}, set from outside
 var _hazard := {}                        # lane -> [[from, to], ..]
+var sight := 1e9                         # metres to a wreck somebody would look at
 
 
 func _seat_guests() -> void:
 	_hazard.clear()
+	sight = 1e9
 	for k in mini(guests.size(), GUESTS):
 		var q: Dictionary = guests[k]
+		if q.get("look", false) and q.ahead_m > -6.0:
+			sight = minf(sight, maxf(q.ahead_m, 0.0))
 		var i := CAP + k
 		v[i] = 0.0 if q.get("hazard", false) else float(q.get("speed", 0.0))
 		ln[i] = float(q.get("length", 4.6))
