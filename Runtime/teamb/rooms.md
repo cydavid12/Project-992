@@ -16,12 +16,12 @@ READY fb15310
 **Into the finished city:** no new tiles, no new textures, no pack of the geometry. The materials have to be written again: `pack.gd` with `--mats` for the city and the facades pack (`Runtime/facades/godot/pack.gd`) for `s_window`, `s_tower_face`, `s_tower_rail`, `s_vitrine`; a full build does both.
 
 **Cost:** texture reads as before in every changed shader (pane 1 + mirror 1, shop 1 more; facade 2; window 3; tower_face 10; vitrine 1; wyn_glass 3), no draw call, no triangle, no light.
-Operations: being counted, follows.
+Arithmetic is MORE, only on pixels with glass (static count, `shader_cost.py`, colour pass, the engine's own 3,018 not included): pane 464 to 766, facade near 895 to 1,199, tower_face 691 to 830, window 377 to 444, vitrine 404 to 405. The branches of a dark, distant or curtained room are counted as if taken. From 620 m no ray is followed (420 and 505 to 620). To save: people and free furniture in `behind()` go first.
 
 **Tests:** `worldgen/tools/test_lamps.py` (new: the shader's own text run in numpy, 300,000 rooms): share right within 7 points from 0.10 to 0.72, brightness of the lit rooms 9.8 times apart, 81 % warm, 14 % cooler, 5 % television, neighbours alike no more than 0.20, far mean equals near mean within a third, a point 6 cm away gives another answer in 3.5 % of rooms. `test_shaders.gd` 108 of 108 compile (4 levels), all kits compile, `all_scripts.sh` 177 of 177, `tests/run.gd` 260 checks 0 failed, `test_deco`, `test_collins` 0 failed, `test_wynwood` 2,896 of 2,896, `check_assets` passed.
 Pictures `Handoff/renders/rooms`: km 1.2 from the real packed tile (houses only, one plain sky, no street lamps, no mirrors, exposure as measured in the app at night), and bench walls with the city's panes.
 
-**Not checked:** the whole city, the app's own light and tone curve on these windows, the Mac (time, Metal), Wynwood and the vitrines of 41st Street in a picture (compiled only), the change of level at 170 m in motion. Curtains and furniture of a city window still change at 170 m as before; its light does not.
+**Not checked:** the whole city, the app's own light and tone curve on these windows, the Mac (time, Metal), Wynwood and the vitrines of 41st Street in a picture (compiled only), the change of level at 170 m in motion (still pictures: near panes and far wall light the same rooms, `bench_near_panes_above_far_wall_below.jpg`). No picture of the old look at 23:30. Curtains and furniture of a city window still change at 170 m as before; its light does not.
 
 **Still fake:** people stand like cut paper; the shelves of the brick house's shops are drawn boxes; no light of the rooms falls on balconies or the pavement.
 
