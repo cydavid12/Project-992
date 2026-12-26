@@ -93,6 +93,7 @@ func one(id: String) -> void:
 			near = minf(near, l[1]); gap = minf(gap, gap_to(ev.guests)); if m.director.ego().speed < 0.3 and ev.guests.any(func(g: Dictionary) -> bool: return g.hazard and g.ahead_m > 0.0 and g.ahead_m < 25.0): stood += STEP
 			if trace and int(t / STEP) % 30 == 0: print("   %5.1f s  %6.0f px  %6.0f m  v %.1f  gap %.1f  at %d" % [t - began, l[0], l[1], m.director.ego().speed, gap, ev.at_m])
 		if began < 0.0: say = "%s (can: %s)" % [ev.missed.get(id, "never began"), can]; continue
+		if ev.missed.has(id) and tries < places.size(): say = ev.missed[id]; continue      # it says so itself, and the director hears it: next place
 		for i in 45: frame(); if i % 10 == 0: await process_frame
 		var left := count() - before; var clean: bool = left <= 0 and ev.guests.filter(func(g: Dictionary) -> bool: return g.id != "bike").is_empty() and ev._pending.is_empty()
 		var faults := PackedStringArray()

@@ -141,7 +141,10 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	for k: String in _on.keys():
 		var s: Dictionary = _on[k]; s.t += delta
 		var span := maxf(float(s.e.t1) - float(s.e.t0), 4.0) + (12.0 if s.do != "car" else 280.0) ## a run() that never returns false still ends
-		if s.t > span or not call("_run_" + s.do, s, delta, traffic): _end(k)
+		if s.t > span or not call("_run_" + s.do, s, delta, traffic):
+			if s.do == "car" and s.way != "oncoming" and s.cars.all(func(q: Dictionary) -> bool: return float(q.get("back", 0.0)) > 0.0) and not s.has("shown"): missed[s.id] = "never got past us"; _failed(s.id)      # a queue: it does not count
+			_end(k)
+		elif s.do == "car" and not s.has("shown") and s.cars.any(func(q: Dictionary) -> bool: return q.s > 0.0): s.shown = true
 	if director.has_method("guests"):
 		guests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(a.ahead_m) < absf(b.ahead_m)); director.guests(guests.slice(0, 16))
 
@@ -393,13 +396,13 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
 		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": float(n._now.info.L), "width": float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9, "y": p.y, "hazard": false, "ahead_m": c.s})
-		if (c.s > -45.0 if s.way != "pass" else c.s < 318.0) and not (s.way == "pace" and c.s > 318.0) and s.t < 300.0 and not (s.way != "oncoming" and _tired(s, c, delta)): alive = true      # never taken away in the picture
+		if (c.s > -45.0 if s.way != "pass" else c.s < 318.0) and not (s.way == "pace" and c.s > 318.0) and s.t < 240.0 and not (s.way != "oncoming" and _tired(c, delta)): alive = true      # never taken away in the picture
 	return alive
 
 ## Half a minute behind us without a way past (a queue, a red lamp, one lane): it has turned off somewhere. Never while it can be seen.
-func _tired(s: Dictionary, c: Dictionary, delta: float) -> bool:
+func _tired(c: Dictionary, delta: float) -> bool:
 	c.back = float(c.get("back", 0.0)) + delta if c.s < -9.0 else 0.0
-	return c.back > 30.0 and s.cars.all(func(q: Dictionary) -> bool: return q.s < -9.0)
+	return c.back > 30.0
 
 ## Paint, livery and light bar of one car. c.look: {paint, siren, livery}; c also keeps the light bar's nodes.
 func _dress(c: Dictionary, n: TrafficCar, t: float) -> void:
@@ -416,8 +419,8 @@ func _siren(s: Dictionary, n: Node3D, t: float) -> void:
 	if not s.has("bar"):
 		var bar := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(1.05, 0.09, 0.26); bar.mesh = b; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.05); m.roughness = 0.15; bar.material_override = m; bar.position = Vector3(0, float(n._now.info.H) + 0.05, 0.15); n.add_child(bar); s.bar = bar; s.glow = CastFx.Points.new(8); n.add_child(s.glow); var l := OmniLight3D.new(); l.omni_range = 26.0; l.light_specular = 0.4; l.position = bar.position + Vector3(0, 0.3, 0); n.add_child(l); s.lamp = l
 	var a := fmod(t * 2.6, 1.0); var red := a < 0.5; var on := fmod(a * 6.0, 1.0) < 0.6; var y: float = s.bar.position.y + 0.02; var c := Color(8, 0.25, 0.15) if red else Color(0.2, 0.6, 9)
-	for i in 8: s.glow.put(i, Vector3((i % 4 - 1.5) * 0.27, y, 0.15 + (0.17 if i < 4 else -0.17)), 0.55 if on and (i % 4 < 2) == red else 0.0001, c)      # before and behind the bar: inside it nobody saw them
-	s.lamp.light_color = Color(1, 0.08, 0.05) if red else Color(0.1, 0.3, 1.0); s.lamp.light_energy = (0.25 + 2.2 * ctx.night) if on else 0.0
+	for i in 8: s.glow.put(i, Vector3((i % 4 - 1.5) * 0.27, y, 0.15 + (0.17 if i < 4 else -0.17)), 0.42 if on and (i % 4 < 2) == red else 0.0001, c)      # before and behind the bar: inside it nobody saw them
+	s.lamp.light_color = Color(1, 0.08, 0.05) if red else Color(0.1, 0.3, 1.0); s.lamp.light_energy = (0.25 + 1.3 * ctx.night) if on else 0.0
 
 func _ribbon(s: Dictionary, p: Vector3) -> void:
 	var w = Vector3(ctx.origin[0], ctx.origin[1], ctx.origin[2]); var past: Array = s.past
@@ -615,7 +618,8 @@ func _open_pass(s: Dictionary) -> String:
 	if s.get("at", "") == "walk":
 		p = _near_walk(r)
 		if p == Vector3.INF: return "no pavement in view"
-		s.actor = _actor(s, p + Vector3(0, hh, 0), float(s.e.seed % 6)); return ""
+		var over := Vector3(ctx.fwd.x, 0, ctx.fwd.y); over = over.rotated(Vector3.UP, 0.4 * signf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(Vector2(-ctx.fwd.y, ctx.fwd.x))))      # up and over the street, in front of us
+		s.actor = _actor(s, p + Vector3(0, hh, 0), yaw_of(over)); return ""
 	if s.get("along", false):
 		var at := straight(minf(r, 60.0), 90.0, 0.09)
 		if at < 0.0: return "wait"
@@ -641,7 +645,7 @@ func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
 	for i in roofs(ctx.x, ctx.z, 100.0, _walks):
 		var p := _walk[i]; var f := along(p)
-		if f < 15.0 or f > 90.0: continue
+		if f < 28.0 or f > 95.0: continue
 		var q = absf(far(p) - r) + absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) * 0.7
 		if q < score: score = q; best = p
 	return best

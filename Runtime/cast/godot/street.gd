@@ -115,6 +115,7 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 				if d < from or d > AHEAD[1]: continue
 				var off := 1e9; for k in range(2, ahead.size()): off = minf(off, Vector2(p.x - ahead[k].x, p.z - ahead[k].z).length())
 				if off < (3.0 if kind == SHOULDER else 3.2) or off > (13.0 if kind == BAY else 16.0 if kind == WALL else 76.0 if kind == SAND else 48.0): continue
+				if kind == BAY and not _bays_clear(i, ahead): continue
 				if absf(p.y - ahead[mini(int(d / 4.0), ahead.size() - 1)].y) > 5.0: continue                       # another level of the road
 				if not live.any(func(s: Dictionary) -> bool: return Vector2(s.p.x - p.x, s.p.z - p.z).length() < APART * 0.8): near.get_or_add(kind, []).append(i)
 	if near.is_empty(): return
@@ -130,6 +131,14 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 	for q: Array in list:
 		u -= q[2]
 		if u <= 0.0 or q == list[-1]: _begin(q[0], q[1]); return
+
+## Every bay of the row at least 2.75 m beside the middle of our lane.
+func _bays_clear(i: int, ahead: PackedVector3Array) -> bool:
+	var f: Vector3 = -Basis(Vector3.UP, _pa[i].z).z
+	for b: int in bay_row(_bays, _bay_near, int(_pa[i].w), f):
+		var p := Vector2(_bays[b].x, _bays[b].z)
+		for k in range(1, ahead.size()): if Geometry2D.get_closest_point_to_segment(p, Vector2(ahead[k - 1].x, ahead[k - 1].z), Vector2(ahead[k].x, ahead[k].z)).distance_to(p) < 2.75: return false
+	return true
 
 func _begin(id: String, i: int) -> void:
 	var a := _pa[i]; var s := {"id": id, "p": _place[i], "yaw": a.z, "kind": int(a.x), "bay": int(a.w), "seed": _r.randi() & 0xffffff, "t": 0.0, "nodes": [], "men": [], "cars": [], "held": []}
@@ -262,12 +271,14 @@ static func touch(sd: int, i: int) -> Vector3:
 	match posmod(i, 3):
 		0: return Vector3(side * lerpf(3.8, 5.4, _rnd(sd, g, 2)), 0.78, z)
 		1: return Vector3(side * lerpf(1.5, 2.1, _rnd(sd, g, 3)), 2.05, z * 0.35)
-	return Vector3(side * 0.95, 2.88, z * 0.35 + (0.9 if z < 0.0 else -0.9))
+	return Vector3(side * 0.95, 2.88, z * 0.35 + (-0.9 if z < 0.0 else 0.9))      # on the side the digger comes from: he runs past his setter, not through him
 static func ball_at(sd: int, t: float) -> Vector3:
 	var i := floori(t / ROUND) * 6; while touch_time(i + 1) <= t: i += 1
 	var a := touch(sd, i); var b := touch(sd, i + 1); var T := touch_time(i + 1) - touch_time(i); var u := (t - touch_time(i)) / T; return a.lerp(b, u) + Vector3(0, 0.5 * 9.81 * T * T * u * (1.0 - u), 0)
 ## Who plays the i-th ball: 0, 1 on the left, 2, 3 on the right. The digger also strikes.
-static func player_of(sd: int, i: int) -> int: var g := floori(i / 3.0); var d := int(_rnd(sd, g, 5) < 0.5); return (0 if posmod(i, 6) < 3 else 2) + (d if posmod(i, 3) != 1 else 1 - d)
+static func player_of(sd: int, i: int) -> int:
+	var g := floori(i / 3.0); var d := int(_rnd(sd, g, 1) > 0.5)      # whoever stands on that side of the court digs
+	return (0 if posmod(i, 6) < 3 else 2) + (d if posmod(i, 3) != 1 else 1 - d)
 static func _stand(sd: int, i: int) -> Vector3: var p := touch(sd, i); var k := posmod(i, 3); var s := signf(p.x); return Vector3(p.x + s * [0.42, 0.10, 0.38][k], 0, p.z)
 ## [place, yaw, clip, time in the clip or metres run, speed] of player n at time t.
 static func player_at(sd: int, n: int, t: float) -> Array:

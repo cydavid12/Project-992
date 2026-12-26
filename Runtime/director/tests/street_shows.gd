@@ -6,7 +6,8 @@ func ok(what: String, yes: bool, more := "") -> void:
 	if not yes: bad += 1
 	print(("PASS " if yes else "FAIL ") + what + ("  " + more if more != "" else ""))
 
-func _init() -> void:
+func _init() -> void: run.call_deferred()      # in the tree: the cars are made in _ready
+func run() -> void:
 	var line := PackedVector3Array(); for q: Array in JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/miami.json")).line: line.append(Vector3(q[0], q[1], q[2]))
 	var people := CastPeople.new(); var parked := CastParked.new(); var st := CastStreet.new(); for n: Node in [people, parked, st]: root.add_child(n)
 	st.people = people; st.parked = parked; var pack := {}

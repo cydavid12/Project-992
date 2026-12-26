@@ -32,10 +32,15 @@ func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
 func run(t: float, _delta: float, c: Dictionary, _ev: Node3D) -> bool:
 	var o := Vector3(c.origin[0], c.origin[1], c.origin[2]); return call("_" + kind, t, c, o)
 
+## A show over the bay keeps its distance while we drive towards it: at 90 km/h it would stand over our heads, out of the picture, within half a minute.
+func _keep(c: Dictionary) -> void:
+	var v := at - Vector3(c.x, at.y, c.z); if v.length() < far * 0.85: at = Vector3(c.x, at.y, c.z) + v.normalized() * far * 0.85
+
 func _fireworks(t: float, c: Dictionary, o: Vector3) -> bool:
+	_keep(c)
 	var h := 1.0
 	while shells.size() < 400 and (shells.is_empty() or float(shells[-1].t) < t + 6.0):
-		var last: float = shells[-1].t if not shells.is_empty() else 0.0; var side := out.cross(Vector3.UP); shells.append({"t": last + rng.randf_range(0.25, 1.5), "p": side * rng.randf_range(-0.20, 0.20) * far + Vector3(0, rng.randf_range(0.085, 0.18) * far, 0), "c": COLOURS[rng.randi() % 6], "c2": COLOURS[rng.randi() % 6], "v": rng.randf_range(48, 86), "k": rng.randi() % 3, "seed": rng.randi()})
+		var last: float = shells[-1].t if not shells.is_empty() else 0.0; var side := out.cross(Vector3.UP); shells.append({"t": last + rng.randf_range(0.25, 1.5), "p": side * rng.randf_range(-0.20, 0.20) * far + Vector3(0, rng.randf_range(0.075, 0.155) * far, 0), "c": COLOURS[rng.randi() % 6], "c2": COLOURS[rng.randi() % 6], "v": rng.randf_range(48, 86), "k": rng.randi() % 3, "seed": rng.randi()})
 	var live = shells.filter(func(s: Dictionary) -> bool: return t > s.t - 1.4 and t < s.t + 3.4); var i := 0
 	for s: Dictionary in live.slice(0, 12):
 		var a: float = t - s.t; var base: Vector3 = at - o + s.p; base.y = s.p.y - o.y
@@ -45,7 +50,7 @@ func _fireworks(t: float, c: Dictionary, o: Vector3) -> bool:
 			var z := 1.0 - 2.0 * (k + 0.5) / SHELL; var f = k * 2.39996 + (s.seed % 100); var q := sqrt(1.0 - z * z); var d := Vector3(q * cos(f), z, q * sin(f)); var v: float = s.v * (1.0 if s.k != 1 else (0.55 if k % 2 else 1.0)) * (0.93 + 0.14 * fposmod(sin(k * 78.233 + s.seed % 1000) * 43758.5, 1.0)); var col: Color = s.c if s.k == 0 or k % 2 == 0 else s.c2; var life := clampf(1.0 - a / 3.2, 0.0, 1.0)
 			for j in 3:                                            # the spark and its fading trail
 				var b := maxf(a - j * 0.07 * (1.0 + a), 0.0); var e := (1.0 - exp(-1.35 * b)) / 1.35; var twinkle = 1.0 if s.k != 2 or a < 1.3 else (1.0 if fposmod(sin(k * 12.9 + floorf(t * 14.0)) * 43758.5, 1.0) > 0.6 else 0.05)
-				pts.put(i, base + d * v * e - Vector3(0, 4.9 * b * b * 0.45, 0), 2.6 - j * 0.6, col.lerp(Color(1, 0.9, 0.75), clampf(0.7 - a * 1.6, 0.0, 0.7)) * (10.0 * life * life * h * twinkle * [1.0, 0.45, 0.2][j])); i += 1
+				pts.put(i, base + d * v * e - Vector3(0, 4.9 * b * b * 0.45, 0), 2.6 - j * 0.6, col.lerp(Color(1, 0.9, 0.75), clampf(0.7 - a * 1.6, 0.0, 0.7)) * (14.0 * life * life * h * twinkle * [1.0, 0.45, 0.2][j])); i += 1
 	for k in range(i, pts.multimesh.instance_count): pts.put(k, Vector3(0, -999, 0), 0.001, Color.BLACK)
 	return true
 
@@ -57,10 +62,11 @@ func _shape(n: int, k: int, t: float) -> Vector3:              # own simple figu
 		2: var z := 1.0 - 2.0 * u; var a := k * 2.39996 + t * 0.4; var q := sqrt(1.0 - z * z); return Vector3(q * cos(a), z, q * sin(a)) * 48.0
 	var a := TAU * u * 5.0 + t * 0.5; return Vector3(cos(a) * 60.0 * u, (u - 0.5) * 110.0, sin(a) * 60.0 * u)
 
-func _drones(t: float, _c: Dictionary, o: Vector3) -> bool:
+func _drones(t: float, c: Dictionary, o: Vector3) -> bool:
+	_keep(c)
 	var n := int(t / 14.0); var w := smoothstep(9.5, 14.0, fmod(t, 14.0)); var side := out.cross(Vector3.UP); var up := smoothstep(0.0, 9.0, t)
 	for k in 260:
-		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x * far / 1000.0 + Vector3(0, (far * 0.135 + p.y * far / 1000.0) * up, 0) + out * p.z, 1.3, col * 14.0)
+		var p := _shape(n, k, t).lerp(_shape(n + 1, k, t), w); var col: Color = COLOURS[(n * 2 + k / 90) % 6].lerp(COLOURS[(n * 2 + 2 + k / 90) % 6], w); pts.put(k, at - o + side * p.x * far / 1000.0 + Vector3(0, (far * 0.115 + p.y * far / 1000.0) * up, 0) + out * p.z, 1.3, col * 14.0)
 	return true
 
 func _beam(t: float, _c: Dictionary, o: Vector3) -> bool:
@@ -84,8 +90,9 @@ func _lightning(t: float, c: Dictionary, _o: Vector3) -> bool:
 	for s: Array in strikes:
 		last = maxf(last, float(s[0])); var a: float = t - s[0]
 		if a > 0.0 and a < 0.9: var q: float = s[2] * (exp(-a * 9.0) + 0.7 * exp(-absf(a - 0.22) * 16.0)); if q > e: e = q; az = s[1]
-	flash.light_energy = 0.10 * e; var d := out.rotated(Vector3.UP, clampf(az, -0.2, 0.2)) ## keep the bolt inside the chase slot; height stays under about 11 deg
-	for k in 26: var h := 500.0 + 480.0 * fposmod(sin(k * 7.7) * 91.0, 1.0); pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 180.0) + Vector3(0, h, 0), 140.0, Color(0.62, 0.70, 1.0) * 0.16 * e * (0.5 + 0.5 * sin(k * 1.3)))
+	flash.light_energy = 0.02 * e      # it is far away: the clouds light up, the street hardly
+	var d := out.rotated(Vector3.UP, clampf(az, -0.2, 0.2)) ## keep the bolt inside the chase slot; height stays under about 11 deg
+	for k in 26: var h := 500.0 + 480.0 * fposmod(sin(k * 7.7) * 91.0, 1.0); pts.put(k, Vector3(c.eye) + d * 7000.0 + d.cross(Vector3.UP) * (sin(k * 2.1) * 180.0) + Vector3(0, h, 0), 240.0, Color(0.66, 0.72, 1.0) * 0.55 * e * (0.5 + 0.5 * sin(k * 1.3)))
 	return t < last + 1.1
 
 func _moon(_t: float, c: Dictionary, _o: Vector3) -> bool: beams[0].position = Vector3(c.eye) + out.rotated(Vector3.UP, 0.12) * 8800.0 + Vector3(0, 1450.0, 0); return true
