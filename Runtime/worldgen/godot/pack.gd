@@ -316,7 +316,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	var g := read_glb(d.path_join(l.file + ".glb"), own, level)
 	for n: String in g:
 		var mi := MeshInstance3D.new(); mi.name = n; mi.mesh = g[n][0]; bytes += g[n][1]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "ground" and level > 0 or n == "verge" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "ground" and level > 0 or n in ["verge", "bed"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		root.add_child(mi); mi.owner = root
 	_cells(root)

@@ -98,6 +98,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     from scipy.spatial import cKDTree
     from shapely.geometry import Polygon, Point
     P = PLACES[slug]; folder = os.path.join(OUT, slug)
+    if not depth and os.path.exists(f"{HERE}/paths/{slug}.blocked.json"):     # what tests/through.py found: ways beside the drive that lead through houses, parapets or posts of the city as it is built
+        B_ = json.load(open(f"{HERE}/paths/{slug}.blocked.json")); ban, turn_ban = ban | set(B_["roads"]), turn_ban | {tuple(t) for t in B_["turns"]}
     if not os.path.exists(f"{folder}/net.xml"): prep(slug); net(slug)
     left = -1 if P.get("left") else 1
     R = ET.parse(f"{folder}/net.xml").getroot(); fe = json.load(open(f"{folder}/features.json"))
@@ -179,22 +181,35 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     # lanes no legal turn leaves from: a lane that ends. Its cars must merge; the runtime treats the end as a wall and changes lane before it.
     new = {o: n for n, o in enumerate(keep)}; E = [E[i] for i in keep]; C = [dict(c, a=new[c["a"]], b=new[c["b"]]) for c in C if c["a"] in new and c["b"] in new]
     # ---- a lane no legal turn leaves from is dropped; turns into it use the nearest lane that goes on
-    gone = 0
-    while True:
-        live = {(c["a"], c["la"]) for c in C}; m = 0
-        for i, e in enumerate(E):
-            ok = [l for l in range(len(e["lanes"])) if (i, l) in live]
-            if len(ok) == len(e["lanes"]) or not ok: continue
-            m += len(e["lanes"]) - len(ok); to = {l: min(range(len(ok)), key=lambda k: abs(ok[k] - l)) for l in range(len(e["lanes"]))}
-            for c in C:
-                if c["a"] == i: c["la"] = to[c["la"]]
-                if c["b"] == i: c["lb"] = to[c["lb"]]
-            e["lanes"] = [e["lanes"][l] for l in ok]; e["width"] = [e["width"][l] for l in ok]
-        gone += m
-        if not m: break
+    gone = 0; wall = json.load(open(f"{HERE}/paths/{slug}.blocked.json"))["lanes"] if os.path.exists(f"{HERE}/paths/{slug}.blocked.json") else []; wall = {tuple(x) for x in wall}
+    for again_ in (0, 1):
+        if again_: C = [c for c in C if (E[c["a"]]["id"], c["la"]) not in wall or len({o["la"] for o in C if o["a"] == c["a"]}) < 2]     # a lane that something of the built city stands in ends as well
+        while True:
+            live = {(c["a"], c["la"]) for c in C}; m = 0
+            for i, e in enumerate(E):
+                ok = [l for l in range(len(e["lanes"])) if (i, l) in live]
+                if len(ok) == len(e["lanes"]) or not ok: continue
+                m += len(e["lanes"]) - len(ok); to = {l: min(range(len(ok)), key=lambda k: abs(ok[k] - l)) for l in range(len(e["lanes"]))}
+                for c in C:
+                    if c["a"] == i: c["la"] = to[c["la"]]
+                    if c["b"] == i: c["lb"] = to[c["lb"]]
+                e["lanes"] = [e["lanes"][l] for l in ok]; e["width"] = [e["width"][l] for l in ok]
+            gone += m
+            if not m: break
     seen = {}
     for c in C: seen.setdefault((c["a"], c["la"], c["b"], c["lb"]), c)
     C = list(seen.values()); stats["ending_lanes_dropped"] = gone
+    # ---- as many lanes go straight on as there are to take them, but two share one and another has two: each gets its own (cars stood up to 154 s on the MacArthur Causeway, km 5.8, for a needless merge)
+    straight_ = collections.defaultdict(list); own = 0; keep_ = {(wa, wb) for wa, wb, _ in PT.get("extra_turns", [])}
+    for c in C:
+        if c["dir"] == 0 and not c["jump"]: straight_[c["a"], c["b"]].append(c)
+    for (a, b), L in straight_.items():
+        A_, B_ = sorted({c["la"] for c in L}), sorted({c["lb"] for c in L})
+        if len(A_) != len(B_) or len(A_) < 2 or len(L) == len(A_) and len({c["lb"] for c in L}) == len(L) or (E[a]["way"], E[b]["way"]) in keep_ or len({c["lb"] for c in L if sum(o["la"] == c["la"] for o in L) == 1}) == sum(sum(o["la"] == c["la"] for o in L) == 1 for c in L): continue
+        for x, y in zip(A_, B_):
+            best = min((c for c in L if c["la"] == x), key=lambda c: abs(c["lb"] - y)); best["lb"] = y; best["mine"] = True
+        C = [c for c in C if not (c["a"] == a and c["b"] == b and c["dir"] == 0 and not c.get("mine"))]; own += 1
+    stats["lanes_go_on_each_in_its_own"] = own
     bl = Built(P.get("base", slug)); share = {}
     onpath = set()
     for f in (f"{HERE}/paths/{P.get('base', slug)}.json", f"{HERE}/paths/{slug}.json"):
@@ -218,7 +233,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     spread = 0
     for e in E:
         for l in range(len(e["lanes"]) - 1, 0, -1):
-            a, b = e["lanes"][l - 1], e["lanes"][l]; gapd = cKDTree(resample(b, 0.5)).query(a)[0]
+            a, b = e["lanes"][l - 1], e["lanes"][l]; gapd, near_ = cKDTree(f_ := resample(b, 0.5)).query(a); g_ = np.gradient(f_, axis=0)[near_]; gapd = np.where(((a - f_[near_]) * np.stack([g_[:, 1], -g_[:, 0]], -1)).sum(1) * left < 0, -gapd, gapd)      # below zero: it lies on the wrong side of its neighbour
             if gapd.min() >= 2.85: continue
             h = np.gradient(a, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; m = np.where(gapd < 3.0, 3.0 - gapd, 0); m = np.maximum.reduce([np.roll(m, x) for x in (-2, -1, 0, 1, 2)]); r = np.stack([h[:, 1], -h[:, 0]], -1) * left
             e["lanes"][l - 1] = a + r * m[:, None]; spread += 1
@@ -506,19 +521,29 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     ap = collections.defaultdict(list)
     for c in C:
         if c["tls"]: ap[c["tls"]].append(c)
-    num = {id(c): i for i, c in enumerate(C)}; regrouped = 0
+    num = {id(c): i for i, c in enumerate(C)}; regrouped = together = 0
+    def leads(i):                                             # a turn and those behind it over stubs without a lamp, where nobody can wait
+        L = [i]
+        for x in L:
+            if C[x]["b"] in short: L += [y for y in (num[id(c)] for c in sout[C[x]["b"]] if c["lb"] is not None and c["la"] == C[x]["lb"] and not c["tls"]) if y not in L]
+        return L
+    reach = {num[id(c)]: leads(num[id(c)]) for t in tls for c in ap[t]}; face = {i: tangent(E[C[i]["a"]]["uncut"][C[i]["la"]], 1) for i in reach}; cross = [{k for k, *_ in f} for f in found]
+    def clash(i, k):                                          # they cross or run together, and not as one that turns across the oncoming traffic
+        A, B = reach[i], reach[k]
+        return C[i]["a"] != C[k]["a"] and face[i] @ face[k] > -0.5 and any(b in cross[a] for a in A for b in B if a not in B and b not in A)
     for t in tls:
         ph = [(float(p.get("duration")), p.get("state")) for p in prog[t].findall("phase")]; G0 = [s for _, s in ph if "y" not in s and set(s) != {"r"}]
-        if (cyc - sum(d for d, s in ph if s not in G0)) / max(len(G0), 1) < 14:           # too many short phases: roads that do not cross go together
+        ids = [num[id(c)] for c in ap[t]]; twice = any(clash(i, k) and any(s[C[i]["link"]] in "gGO" and s[C[k]["link"]] in "gGO" for s in G0) for x, i in enumerate(ids) for k in ids[x + 1:]); together += twice
+        if twice or (cyc - sum(d for d, s in ph if s not in G0)) / max(len(G0), 1) < 14:           # too many short phases: roads that do not cross go together. Or green for two streams at once that cross (a lamp moved in front of a stub): then a phase for each
             by_road = collections.defaultdict(list)
             for c in ap[t]: by_road[c["a"]].append(num[id(c)])
-            hard = lambda u, w: any(k in w and not (C[i]["dir"] in (1, 2, 4, 5) and C[k]["dir"] in (0, 3)) and not (C[k]["dir"] in (1, 2, 4, 5) and C[i]["dir"] in (0, 3)) for i in u for k, *_ in found[i])
+            hard = lambda u, w: any(clash(i, k) for i in u for k in w) or any(k in w and not (C[i]["dir"] in (1, 2, 4, 5) and C[k]["dir"] in (0, 3)) and not (C[k]["dir"] in (1, 2, 4, 5) and C[i]["dir"] in (0, 3)) for i in u for k, *_ in found[i])
             groups = []
             for r in sorted(by_road, key=lambda r: (rank(E[r]), -len(by_road[r]), r)):
                 L = by_road[r]; z = next((x for x in groups if not hard(L, x) and not hard(x, L)), None)
                 if z is None: groups.append(list(L))
                 else: z += L
-            if len(groups) < len(G0):
+            if twice or len(groups) < len(G0):
                 regrouped += 1; ph = []
                 for n, i in enumerate(sorted(num[id(c)] for c in ap[t])): C[i]["link"] = n
                 for g in groups:
@@ -531,6 +556,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
         h = tangent(e["lanes"][0], 1); toff.append(float((dur[:k].sum() - (e["lanes"][0][-1] @ h) / (e["speed"] * 0.85)) % cyc)); tp.append(len(pdur)); tn.append(len(ph)); to.append(len(st)); W.append(len(ph[0][1]))
         for x, (_, s) in zip(dur, ph): pdur.append(x); st += bytes({"r": 0, "y": 1, "g": 2, "G": 3, "s": 4, "u": 0, "o": 2, "O": 3}[q] for q in s)
     stats["signals_regrouped"] = regrouped
+    stats["green_for_two_that_cross_cured"] = together
     for c in C:
         if c["tls"]: E[c["a"]]["flags"] |= F["signal_end"]
     # ---- destinations with a name people would recognise
@@ -590,7 +616,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
                 credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
     if bl.ok: meta["network"] = {"md5": hashlib.md5(open(bl.file, "rb").read()).hexdigest(), "what": "cache/worldgen/<place>/network.json: the built roads this graph lies on"}
-    json.dump(dict(edges=len(E), lanes=NL, ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
+    json.dump(dict(edges=len(E), lanes=NL, ids=[e["id"] for e in E], ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

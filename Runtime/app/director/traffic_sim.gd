@@ -48,6 +48,9 @@ var pi := PackedInt32Array()             # element the nose is on
 var lat0 := PackedFloat32Array()         # sideways offset at the start of a lane change, + right
 var latq0 := PackedFloat32Array()
 var drawn_at := -1.0                     # while a picture is drawn: how far between two ticks. Without it every lane change went sideways in ten steps a second of up to 13 cm
+var nose_at := -1.0                      # the odometer of the nose it is drawn with; below zero: where it is
+const SLOW := 4.0                        # below this speed a lane change takes its metres, not its seconds
+const SLOW_EGO := 6.5
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
 var lc_from := PackedFloat64Array()      # odometer where the lane it moves on to begins: what lies behind belongs to the old way. A change that lasted into the next turn hopped sideways there
@@ -421,7 +424,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 						return false
 					if slow_wait > 25.0 and v[j] < 4.0:
 						continue
-					var need := (d + g.lane_len[L] * 0.6 + ln[i]) / clampf(v[i], 4.0, 12.0) + 1.6
+					var need := (d + g.lane_len[L] * 0.6 + ln[i]) / clampf(v[i], 4.0, 12.0) + lerpf(1.6, 0.6, clampf((slow_wait - 10.0) / 20.0, 0.0, 1.0))      # who has waited long takes a smaller gap
 					if dj / v[j] < need:
 						why[i] = "yield" + str([j, f])
 						return false
@@ -603,10 +606,11 @@ func _drive(i: int, dt: float) -> void:
 	var s: float = f - st[k]
 	var ego := i == 0
 	var am := amax[i] * (0.55 + 0.45 * mu)
-	var am2 := lerpf(am, 5.0 * mu, push) if ego else am        # pulling away hard
-	var grip := sqrt(mu) * (1.0 if ego else minf(fast[i], 1.08))
+	var am2 := minf(lerpf(am, 8.8 * mu, push), maxf(205.0 / maxf(vi, 1.0) - 0.0004 * vi * vi, am)) if ego else am        # pulling away hard: what the tyres hold, then what 386 kW give 1.55 t
+	var firm := lerpf(am, 8.0 * mu, verve) if ego else am        # what it counts on when it brakes (_wall: about the root of twice this)
+	var grip := sqrt(mu) * (lerpf(1.06, 1.34, verve) if ego else minf(fast[i], 1.08))
 	var own_e := g.lane_edge[l] if l < g.nl else g.lane_edge[g.conn_to[l - g.nl]]
-	var limit := minf(g.lane_speed[l] * (fast[i] * brisk.get(own_e, 1.0) if not ego else show_speed(own_e)) * pace, 36.0)
+	var limit := minf(g.lane_speed[l] * fast[i] * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 42.0)
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
 	if ego and strict and must_change and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
 		vt = minf(vt, 6.5)
@@ -655,8 +659,9 @@ func _drive(i: int, dt: float) -> void:
 								foe_gap = d
 								gv = v[j]
 		if m > k and off > 0.0:
-			var vn := minf(g.lane_speed[p[m]] * (fast[i] * brisk.get(g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]], 1.0) if not ego else show_speed(g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]])) * pace, g.comfort(p[m], 0.0) * grip)
-			vt = minf(vt, sqrt(vn * vn + 2.0 * 1.2 * mu * off))
+			var en := g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]]
+			var vn := minf((g.lane_speed[p[m]] * fast[i] * brisk.get(en, 1.0) if not ego else own_speed(en, g.lane_speed[p[m]])) * pace, g.comfort(p[m], 0.0) * grip)
+			vt = minf(vt, sqrt(vn * vn + 2.0 * (lerpf(1.3, 3.2, verve) if ego else 1.2) * mu * off))
 		m += 1
 	if not ego and lc_dir[0] != 0 and lc_wait[0] > 1.4 and path[0][pi[0]] < g.nl:      # lets the Porsche in, also from the block before
 		var want: int = path[0][pi[0]] + lc_dir[0]
@@ -677,8 +682,8 @@ func _drive(i: int, dt: float) -> void:
 					gv = v[o[w]]
 	if foe_gap < 1e8:
 		gap = foe_gap
-		var T := (1.7 if ego else 1.25) / (0.4 + 0.6 * mu)
-		var ss := (2.6 if ego else 2.0 + (VIEW if behind_ego else 0.0)) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(am * 1.8 * mu)))
+		var T := (lerpf(1.7, 1.2, verve) if ego else 1.25) / (0.4 + 0.6 * mu)
+		var ss := (2.6 if ego else 2.0 + (VIEW if behind_ego else 0.0)) + (3.0 if vt < 4.2 else 0.0) + maxf(0.0, vi * T + vi * (vi - gv) / (2.0 * sqrt(firm * 1.8 * mu)))
 		var q := ss / maxf(gap, 0.3)
 		acc = am2 * (1.0 - q * q) if gap > 25.0 else am * (1.0 - q * q)
 		if gap > 2.0:                                         # no harder than closing speed and gap call for: a car that cuts in is let go
@@ -747,7 +752,7 @@ func _drive(i: int, dt: float) -> void:
 					else:
 						wall = off
 						var long := maxf(wait[i], still[i])
-						if long > 25.0 and off < 4.0 and (fmod(long, 30.0) > 18.0 or lamp or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
+						if long > (25.0 if lamp else 15.0) and off < 4.0 and (fmod(long, 30.0) > 18.0 or lamp or ego and long > 60.0) and (why[i].begins_with("held") or why[i].begins_with("yield") or why[i].begins_with("wide") or why[i].begins_with("queue") or why[i].begins_with("lets")):   # 12 s in 30, only when it helps
 							for m2 in range(m, mini(m + 6, p.size())):
 								if p[m2] >= g.nl:
 									claims[p[m2] - g.nl] = [i, now]
@@ -802,17 +807,17 @@ func _drive(i: int, dt: float) -> void:
 	elif leave[i] > 0.0:
 		vt = minf(vt, 3.5)
 	if wall < 1e8:
-		acc = minf(acc, _wall(wall, vi, am))
+		acc = minf(acc, _wall(wall, vi, firm))
 		if vi < 0.6:
 			wait[i] += dt
 	else:
 		wait[i] = maxf(0.0, wait[i] - dt * 0.5)
 	# --- free road
-	acc = minf(acc, clampf((vt - vi) * 0.9, -1.8 * mu, am2 * (1.0 - pow(minf(vi / maxf(vt, 0.5), 1.0), 4.0)) + 0.02))
+	acc = minf(acc, clampf((vt - vi) * (0.9 if not ego else lerpf(0.9, 1.8, verve)), -(1.8 if not ego else lerpf(1.8, 4.2, verve)) * mu, am2 * (1.0 - pow(minf(vi / maxf(vt, 0.5), 1.0), 4.0)) + 0.02))
 	# --- smooth pedal, unless safety asks for more
 	var a1 := a[i]
-	var jd := lerpf(1.4, 5.0, push) if ego else 2.0
-	var jb := 1.9 if ego else 2.6
+	var jd := lerpf(1.4, 14.0, push) if ego else 2.0
+	var jb := lerpf(1.9, 6.0, verve) if ego else 2.6
 	if acc < -2.6:
 		jb = lerpf(jb, 14.0, clampf((-acc - 2.6) / 2.0, 0.0, 1.0))
 	var na := clampf(acc, a1 - jb * dt, a1 + jd * dt)
@@ -848,6 +853,9 @@ var pause := {}                          # vehicle -> until when it stays where 
 var over := {}                           # vehicle that means to overtake -> [side, seconds left, from which lane]
 var brisk := {}                          # open roads where everybody drives faster than the usual figure: road -> factor
 var swing := 1.0                         # the same, for the moment
+var dash := 0.0                          # m/s it wants right now although the road is usually driven slower (0: nothing special)
+var dash_top := PackedFloat32Array()     # road -> the most of it that road allows, m/s
+var verve := 0.0                         # 0 a calm driver .. 1 late and firm on the brakes, quick through bends
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
 var room := {}                           # lane of the set drive -> metres it can stay in it
 var must_change := false
@@ -855,6 +863,12 @@ var must_change := false
 
 func show_speed(e: int) -> float:
 	return (show[e] if not show.is_empty() else 1.0) * swing
+
+
+## The speed the Porsche means to drive on this road now, m/s.
+func own_speed(e: int, usual: float) -> float:
+	var x := usual * show_speed(e)
+	return x if dash <= 0.0 or dash_top.is_empty() or swing < 0.3 else maxf(x, minf(dash, dash_top[e]))
 
 
 ## Can the Porsche stay in this lane for a good while yet?
@@ -965,7 +979,9 @@ func _long_ones() -> void:
 func _stood(i: int) -> Array:
 	var q := latq[i]
 	latq[i] = latq0[i]
+	nose_at = odo0[i]
 	var b := _box(i, odo0[i])
+	nose_at = -1.0
 	latq[i] = q
 	return b
 
@@ -1176,7 +1192,7 @@ func _advance(i: int) -> void:
 			if m >= 0 and m < pi[i] and odo[i] - ln[i] - 0.5 > st[m] + g.lane_len[c + g.nl]:
 				_drop(i, c)
 	if latq[i] < 1.0:
-		latq[i] = minf(1.0, latq[i] + DT / latT[i] * minf(1.0, v[i] / (6.5 if i == 0 else 2.5)))      # the Porsche needs its 30 m also when it is slow: at 3 m/s it had moved over at 25 degrees
+		latq[i] = minf(1.0, latq[i] + DT / latT[i] * minf(1.0, v[i] / (SLOW_EGO if i == 0 else SLOW)))      # the Porsche needs its 30 m also when it is slow: at 3 m/s it had moved over at 25 degrees
 		if latq[i] > 0.88:
 			lc_old[i] = -1
 	elif (tick + i) % 5 == 0 and p[pi[i]] < g.nl:
@@ -1247,15 +1263,15 @@ func _think_lane(i: int) -> void:
 	if not must and over.has(i):                               # keeps its mind for some seconds: indicator, then a gap
 		over[i][1] -= 0.5
 		var ahead := _ahead(l, s, i)
-		if over[i][1] > 0.0 and l == over[i][2] and rem > 30.0 + v[i] * 2.0 and ahead.x < 90.0 and ahead.y < v[i] + 3.0:
+		if over[i][1] > 0.0 and l == over[i][2] and rem > 30.0 + v[i] * 2.0 and (over[i].size() > 3 or ahead.x < 90.0 and ahead.y < v[i] + 3.0):      # a fourth entry: this lap simply prefers that lane (_lane_habit in world_director.gd)
 			dirn = over[i][0]
 		else:
 			over.erase(i)
 	elif not must:
 		lc_wait[i] = 0.0
-		if v[i] > 4.0 and rem > 60.0 + v[i] * 4.0 and (tick / 5 + i) % 6 == 0:
+		if v[i] > 4.0 and rem > 60.0 + v[i] * (4.0 if i > 0 else 3.0) and (tick / 5 + i) % (6 if i > 0 or dash <= 0.0 else 2) == 0:
 			var here := _ahead(l, s, i)
-			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf(g.lane_speed[l] * (fast[i] if i > 0 else show_speed(e)) * pace, g.comfort(l, s)) - 2.0:
+			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf((g.lane_speed[l] * fast[i] if i > 0 else own_speed(e, g.lane_speed[l])) * pace, g.comfort(l, s)) - 2.0:
 				for q in ([1, -1] if rem > 320.0 or n < 0 or i == 0 else []):
 					var t: int = l + q
 					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < 800.0):
@@ -1283,7 +1299,7 @@ func _think_lane(i: int) -> void:
 		lc_wait[i] = 0.0
 		born[i] = born[i]
 	lc_wait[i] += 0.5
-	if lc_wait[i] < (1.0 if i == 0 and rem < 90.0 else 2.0 if i == 0 else 1.0) and rem > 40.0:
+	if lc_wait[i] < (1.0 if i == 0 and (rem < 90.0 or dash > 0.0) else 2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
 	if s < 6.0 or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
 		if i == 0: lc_why = 1
@@ -1341,7 +1357,7 @@ func _think_lane(i: int) -> void:
 	lat0[i] = (g.lane_width[l] + g.lane_width[t]) * 0.5 * dirn * (-1.0 if g.left else 1.0)
 	latq[i] = 0.0
 	latq0[i] = 0.0
-	latT[i] = clampf(rng.randf_range(3.4, 4.6) if i > 0 else 4.6, 3.0, 5.0)
+	latT[i] = rng.randf_range(3.4, 4.6) if i > 0 else clampf((rem - 8.0) / maxf(v[0], SLOW_EGO), 4.6, 6.2 - 1.6 * verve)      # with room ahead the Porsche takes the six seconds a calm driver takes
 	stat.lane_changes += 1
 	over.erase(i)
 
@@ -1836,10 +1852,12 @@ func shown(i: int, u: float) -> float:
 func pose(i: int, u: float) -> Transform3D:
 	drawn_at = u
 	var o := shown(i, u)
+	nose_at = o
 	var wb := ln[i] * 0.58
 	var f := _at(i, o - ln[i] * 0.2)
 	var r := _at(i, o - ln[i] * 0.2 - wb)
 	drawn_at = -1.0
+	nose_at = -1.0
 	var d := f - r
 	if d.length() < 0.1:
 		return Transform3D(Basis(), r)
@@ -1855,7 +1873,8 @@ func _at(i: int, o: float) -> Vector3:
 	var s: float = o - st[k]
 	var q := g.pos(l, s)
 	var c := latq[i] if drawn_at < 0.0 else lerpf(latq0[i], latq[i], drawn_at)
-	if c < 1.0:
+	if c < 1.0:                                               # a way over the road, not a body pushed sideways: its nose is further along that way than its tail, so it points where it goes
+		c = clampf(c + (o - (odo[i] if nose_at < 0.0 else nose_at) + ln[i] * 0.5) / (latT[i] * maxf(v[i], SLOW_EGO if i == 0 else SLOW)) * minf(1.0, 4.0 * minf(c, 1.0 - c)), 0.0, 1.0)
 		var y := lat0[i] * (1.0 - c * c * c * (10.0 - 15.0 * c + 6.0 * c * c))
 		if st[k] + 0.01 >= lc_from[i]:
 			var t := g.dir(l, s)
@@ -1871,11 +1890,3 @@ func _at(i: int, o: float) -> Vector3:
 func lateral(i: int) -> float:
 	var x := latq[i]
 	return 0.0 if x >= 1.0 else lat0[i] * (1.0 - x * x * x * (10.0 - 15.0 * x + 6.0 * x * x))
-
-
-## How fast it moves over compared with how fast it goes on (+ right), while it changes lanes.
-func moves_over(i: int) -> float:
-	var x := latq[i] if drawn_at < 0.0 else lerpf(latq0[i], latq[i], drawn_at)
-	if x >= 1.0 or v[i] < 0.3:
-		return 0.0
-	return -lat0[i] * 30.0 * x * x * (1.0 - x) * (1.0 - x) * minf(1.0, v[i] / 6.5) / latT[i] / v[i]

@@ -30,6 +30,7 @@ var at := Transform3D()
 var speed := 0.0
 var accel := 0.0
 var last_o := 0.0
+var lie := Callable()       # odometer -> metres up, metres higher on the right for each metre across (world_director.gd)
 var track_error := 0.0      # rear axle from the middle of its lane
 
 
@@ -61,6 +62,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	accel = lerpf(sim.a0[0], sim.a[0], u)
 	var o: float = sim.shown(0, u)
 	sim.drawn_at = u
+	sim.nose_at = o
 	var f := _front(o - (NOSE - WB))
 	if not ready or absf(o - last_o) > 30.0:
 		var b: Vector3 = sim._at(0, o - NOSE)
@@ -71,7 +73,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	last_o = o
 	var f1 := _front(o - (NOSE - WB) + 0.4)
 	var f0 := _front(o - (NOSE - WB) - 0.4)
-	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z)) - atan(sim.moves_over(0))      # it steers into the other lane; without this it slid over sideways, 8 degrees at 10 m/s
+	var course := atan2(-(f1.x - f0.x), -(f1.z - f0.z))      # over the lane change as well: _at() gives the way over the road
 	var n := maxi(1, ceili(ds / 0.25))
 	for i in n:                                          # the rear axle is towed by the front axle, as on a real car
 		yaw += sin(angle_difference(yaw, course)) * ds / n / WB
@@ -85,6 +87,7 @@ func frame(u: float, dt: float) -> Dictionary:
 	var r := f - fwd * WB
 	var under: Vector3 = sim._at(0, o - NOSE)
 	sim.drawn_at = -1.0
+	sim.nose_at = -1.0
 	r.y = under.y
 	var side := Vector2(r.x - under.x, r.z - under.z)
 	track_error = absf(side.x * fwd.z - side.y * fwd.x)
@@ -100,6 +103,10 @@ func frame(u: float, dt: float) -> Dictionary:
 	_gears(dt)
 	var road := (f - r).normalized()
 	at = Transform3D(Basis.looking_at(road, Vector3.UP), r)
+	if lie.is_valid():                                       # as the drawn road lies: its fall to the side, and what it is higher or lower than the line of the lane
+		var q: Vector2 = lie.call(o - NOSE + WB * 0.5)
+		at.basis *= Basis(Vector3.BACK, atan(q.y))
+		at.origin.y += q.x
 	return {"pose": at, "speed": speed, "accel": accel, "lateral": lat, "steer": steer, "steering_wheel": steer * 13.0, "steer_left": atan(WB * tan(steer) / maxf(WB - 0.815 * tan(steer), 0.5)), "steer_right": atan(WB * tan(steer) / maxf(WB + 0.815 * tan(steer), 0.5)),
 		"spin_front": spin_f, "spin_rear": spin_r, "heave": heave.x, "pitch": pitch.x, "roll": roll.x, "brake": brake, "indicator": blink, "indicator_lit": blink != 0 and fposmod(blink_t, 0.667) < 0.36, "gear": gear, "rpm": rpm}
 
@@ -138,12 +145,14 @@ func _lamps(dt: float) -> void:
 func _gears(dt: float) -> void:
 	gear_t += dt
 	var base := maxf(speed, 0.0) / R_R * 60.0 / TAU * FINAL
-	if gear_t > (0.6 if accel > 2.5 else 1.6):
-		var hi := 3400.0 + 900.0 * clampf(accel, 0.0, 5.3)
+	var fire: float = clampf(maxf(sim.push * float(accel > 0.6), (accel - 1.0) / 4.0), 0.0, 1.0)      # full throttle revs out; firm braking goes down through the gears
+	var slow := clampf((-accel - 1.2) / 2.5, 0.0, 1.0) * float(speed > 6.0)
+	if gear_t > lerpf(1.6, 0.35, maxf(fire, slow)):
+		var hi := lerpf(3300.0, 8600.0, fire)
 		if base * RATIOS[gear - 1] > hi and gear < 7:
 			gear += 1
 			gear_t = 0.0
-		elif base * RATIOS[gear - 1] < 1500.0 and gear > 1:
+		elif gear > 1 and base * RATIOS[gear - 1] < maxf(lerpf(1500.0, 3900.0, maxf(fire, slow)), 0.0) and base * RATIOS[gear - 2] < hi * 0.97 + 900.0 * slow:
 			gear -= 1
 			gear_t = 0.0
 	var aim := maxf(base * RATIOS[gear - 1], 900.0 if speed < 0.3 else 1100.0)

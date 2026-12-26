@@ -20,7 +20,8 @@ from shapely.strtree import STRtree
 import known as K
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GROUND = 1.4                      # NAVD88 metres the walls stand on
+GROUND = 1.4                      # NAVD88 metres the heights count from
+SINK = 4.0                        # what stands on the ground goes on so far below it: the land lies between 0 and 8 m, and towers hung over the low shores on a bright gap
 SPAN = 64.0                       # metres one facade picture covers, both ways
 FREE = (-512, -512)               # a tile that is never loaded: what stands on it is never hidden
 CURTAIN, FINS, SLABS, STACKS, STUCCO, WAVE, RIBBON, PRECAST, GARAGE, PLANT, WHITE, LEAVES, GLASSY, FRAMES = range(14)
@@ -84,7 +85,8 @@ class Mesh:
         """pts: around the quad, anticlockwise seen from outside in east, north, up; written clockwise, which is Godot's front."""
         b = len(self.P)
         for p, n, t in zip(pts, normals, uvs):
-            self.P.append((p[0], p[2] + GROUND, -p[1])); self.N.append((n[0], n[2], -n[1])); self.UV.append(t); self.C.append(c); self.O.append(own); self.L.append(self.look)
+            k = SINK if p[2] < 1e-6 else 0.0
+            self.P.append((p[0], p[2] + GROUND - k, -p[1])); self.N.append((n[0], n[2], -n[1])); self.UV.append((t[0], t[1] - k) if k and abs(t[1]) < 1e-6 else t); self.C.append(c); self.O.append(own); self.L.append(self.look)
         self.I += (b, b + 2, b + 1, b, b + 3, b + 2)
 
 
@@ -287,7 +289,7 @@ def shade(mesh, solids, cell=5.0):
     for p, h, own in sorted(solids, key=lambda s: s[1]):
         xy = [((x - x0) / cell, (y - y0) / cell) for x, y in p.exterior.coords]; dt.polygon(xy, fill=float(h)); dw.polygon(xy, fill=int(own) + 1)
     top, who = np.asarray(top), np.asarray(who); P, N, O = np.asarray(mesh.P, np.float32), np.asarray(mesh.N, np.float32), np.asarray(mesh.O) + 1
-    ex, no, up = P[:, 0] + N[:, 0] * 3, -P[:, 2] - N[:, 2] * 3, P[:, 1] - GROUND; best = np.zeros((len(P), 8), np.float32); d = 7.0
+    ex, no, up = P[:, 0] + N[:, 0] * 3, -P[:, 2] - N[:, 2] * 3, np.maximum(P[:, 1] - GROUND, 0); best = np.zeros((len(P), 8), np.float32); d = 7.0
     while d < 1500:
         for k in range(8):
             a = k * math.pi / 4; i = np.clip(((ex + math.sin(a) * d - x0) / cell).astype(int), 0, W - 1); j = np.clip(((no + math.cos(a) * d - y0) / cell).astype(int), 0, H - 1)

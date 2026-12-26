@@ -97,7 +97,7 @@ def drive_fault(kind, M):
 base = run() if fresh() else {}
 print("clean tile:", base)
 ok = True
-for kind in ("hole or double ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck", "hole in the drive", "gap in a parapet", "path off the surface", "step in the drive", "wall across the drive", "wall in the road", "drive on no road"):
+for kind in ("hole in the ground", "inside out", "ground off the surface", "object on the road", "object in a house", "low deck", "hole in the drive", "gap in a parapet", "path off the surface", "step in the drive", "wall across the drive", "wall in the road", "drive on no road"):
     p = fresh()
     try:
         if kind.startswith("object"):
