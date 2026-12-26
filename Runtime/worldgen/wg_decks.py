@@ -187,6 +187,15 @@ class Decks:
                 t[n] += f[n] * np.clip(self.g.H(xy[n]) - self.g.H(l.at(s[n])), -.6, .6)
         return t
 
+    def lowest(self, xy):
+        """Height of the lowest deck over each point (half a metre beside it counts), 1e9 where there is none."""
+        out, pt = np.full(len(xy), 1e9), shapely.points(xy)
+        for i in self.tree.query(shapely.MultiPoint(pt).buffer(.6)):
+            k = shapely.dwithin(self.L[i].poly, pt, .5)
+            if k.any():
+                out[k] = np.minimum(out[k], self.z(int(i), xy[k]))
+        return out
+
     def _level(self, k, way, r):
         """Does the set path inside area r run at the height of deck k?"""
         q = way[shapely.contains_xy(r.intersection(self.L[k].poly).buffer(2), way[:, 0], way[:, 1])]

@@ -25,7 +25,7 @@ def ok(what, good, val=""):
 
 
 class Road:
-    kind, bridge, name = "tertiary", False, "Test"
+    kind, bridge, name, oneway = "tertiary", False, "Test", 0
     at, heading, strip = wg_net.Link.at, wg_net.Link.heading, wg_net.Link.strip
 
     def __init__(self, id, a, b):
@@ -41,6 +41,7 @@ class Road:
 
 class Town:
     D = {"slug": "none"}
+    juncs = []
     H = staticmethod(lambda p: np.zeros(np.shape(p)[:-1]))
 
 
