@@ -67,6 +67,7 @@ func _attach_skyline() -> void:
 
 func _ready() -> void:
 	opt = Options.new(); quality.main = self; quality.view = get_viewport()
+	preload("res://core/first_sight.gd").watch(get_tree())      # what appears has no past: no false movement in its first picture
 	if opt.has("profile"): load("res://core/profile.gd").prepare(opt)
 	# A second opening only asks the running copy for its window. Pictures, benchmarks and the lab take no part.
 	if not (opt.has("shot") or opt.has("bench") or opt.has("profile") or opt.has("endurance") or opt.has("lab") or opt.has("selftest")) and not preload("res://core/panel.gd").claim("user://", Time.get_unix_time_from_system()):

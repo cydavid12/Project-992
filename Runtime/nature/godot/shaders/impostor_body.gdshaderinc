@@ -5,10 +5,10 @@ uniform vec2 size = vec2(10.); uniform float mid = 5.; uniform vec2 lod_range; u
 varying flat float v_fade; varying flat vec2 v_fr; varying flat vec4 v_i; varying flat vec2 v_turn; varying vec2 v_uv;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz, cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); vec3 c = root + vec3(0., mid * s, 0.); vec3 d = cam - c; float el = clamp(atan(d.y, length(d.xz)), 0., 1.2217 / 3. * (rows - 1.)); float yaw = atan(MODEL_MATRIX[0].z, MODEL_MATRIX[0].x);
-	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; bool gone; v_fade = n_fade(root, cam, lod_range, field_q, lod_least, gone);
-	if (field_now > 0.) { float k = v_i.z < 0. ? 1. - (field_now + v_i.z) / 1.5 : (field_now - v_i.z) / 1.5; k = clamp(k, 0., 1.); gone = gone || k <= 0.; v_fade = v_fade < 0. ? -min(-v_fade, k) : min(v_fade, k); }          // a new tile's plants come in within 1.5 s, a dropped one's go (NatureField.APPEAR)
+	float az = atan(d.x, d.z) + yaw; v_fr = vec2(az / TAU * 16., el / 1.2217 * 3.); v_turn = vec2(cos(yaw), sin(yaw)); v_i = INSTANCE_CUSTOM; v_fade = n_fade(root, cam, lod_range, field_q, lod_least);
+	if (field_now > 0.) { float k = v_i.z < 0. ? 1. - (field_now + v_i.z) / 1.5 : (field_now - v_i.z) / 1.5; k = clamp(k, 0., 1.); v_fade = v_fade < 0. ? -min(-v_fade, k) : min(v_fade, k); }          // a new tile's plants come in within 1.5 s, a dropped one's go (NatureField.APPEAR)
 	vec3 f = normalize(d), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r); float g = n_gust(root.xz), v = length(p992_wind) / 6.; vec3 p = c + (r * VERTEX.x * size.x * length(MODEL_MATRIX[0].xyz) / s + u * VERTEX.y * size.y) * s; p.xz += p992_wind / 6. * g * v * .0011 * pow(max(p.y - root.y, 0.), 2.);
-	VERTEX = gone ? vec3(0.) : n_local(p - root, MODEL_MATRIX); v_uv = vec2(VERTEX.x * 0., 0.) + UV;
+	VERTEX = v_fade == 0. ? vec3(0.) : n_local(p - root, MODEL_MATRIX); v_uv = vec2(VERTEX.x * 0., 0.) + UV;
 }
 vec2 cell(vec2 uv, float a, float e) { return (vec2(mod(a, 16.), e) + clamp(uv, .012, .988)) / vec2(16., rows); }
 void fragment() {

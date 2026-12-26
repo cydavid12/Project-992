@@ -7,7 +7,6 @@ It follows the code from vertex(), fragment(), light(), sky() and main() with th
   norm     normalize() of something that can be the zero vector                      init    variable, out parameter, varying or picture output read or left without a value
   deriv    texture() or dFdx, dFdy, fwidth where neighbours of the same four pixels may not go: the mip level is rubbish     equal     == between numbers that were worked out
   sinhash  fract(sin(..)): every graphics chip rolls other dice                      samplers  too many textures in one shader
-  jump     the corners of something solid are drawn together in one point the moment it is hidden: when it comes back its movement vector is that whole way, one flash (nature/FLASH.md, 8)
 What is known to be safe stands in shader_check.txt:  file | rule | the code as reported | reason. A uniform with a default above zero counts as above zero (materials keep that)."""
 import re, sys, os, math, glob
 INF = math.inf; T = 1e-30
@@ -200,13 +199,13 @@ class P:
 			s = p.nx().s; d += (s == a) - (s == b)
 			if d == 0: return
 	def unit(p):
-		U = {'fn': {}, 'var': {}, 'vary': {}, 'tex': [], 'type': '', 'mode': ''}
+		U = {'fn': {}, 'var': {}, 'vary': {}, 'tex': [], 'type': ''}
 		while p.i < len(p.t):
 			s = p.pk(); q = set(); fmt = ''
 			if s == ';': p.nx(); continue
 			if s == 'shader_type': p.nx(); U['type'] = p.nx().s; p.eat(';'); continue
 			if s in ('render_mode', 'group_uniforms', 'stencil_mode', 'precision', 'extension'):
-				while p.pk() != ';': U['mode'] += p.nx().s
+				while p.pk() != ';': p.nx()
 				p.nx(); continue
 			if s == 'struct':
 				p.nx(); nm = p.nx().s; p.eat('{'); fs = []; p.structs[nm] = fs
@@ -320,7 +319,7 @@ def ends(st):
 	return False
 
 class Run:
-	def __init__(r, unit, structs, rep): r.U, r.S, r.rep = unit, structs, rep; r.memo = {}; r.quiet = 0; r.ctl = False; r.depth = 0; r.stage = ''; r.loops = []; r.stack = []; r.cond = ''; r.opaque = 'blend_' not in unit['mode'] and 'unshaded' not in unit['mode']
+	def __init__(r, unit, structs, rep): r.U, r.S, r.rep = unit, structs, rep; r.memo = {}; r.quiet = 0; r.ctl = False; r.depth = 0; r.stage = ''; r.loops = []; r.stack = []
 	def hit(r, rule, e, what=None):
 		if r.quiet: return
 		t = e[1]; r.rep(rule, t.f, t.l, what or text(e))
@@ -457,7 +456,6 @@ class Run:
 	def exact(r, e, env): return e[0] in ('call',) and e[1].s in ('floor', 'round', 'step', 'sign', 'mod') or e[0] == 'dot' and text(e).startswith('PROJECTION') or 'MATRIX' in text(e)
 	def put(r, l, v, env):
 		k = l[0]
-		if k == 'var' and l[1].s == 'VERTEX' and r.stage == 'vertex' and r.opaque and v.a == v.b and r.cond: r.hit('jump', l, 'VERTEX = ' + r.cond)
 		if k == 'var': env[l[1].s] = v.cp(d=v.d or r.ctl, un=False, i=r.get(l[1].s, env).i if l[1].s in env else v.i); return
 		if k == 'dot':
 			b = r.evq(l[2], env); f = l[1].s
@@ -659,9 +657,7 @@ class Run:
 			inner = old or c.d; go_a = go_b = True
 			if c.a >= 1: b = None
 			if c.b <= 0: a = None
-			old_c = r.cond; r.cond = text(s[2])
 			if a is not None: r.ctl = inner; go_a = r.st(s[3], a); r.ctl = old
-			r.cond = old_c
 			if b is not None and s[4]: r.ctl = inner; go_b = r.st(s[4], b); r.ctl = old
 			a = a if a is not None and go_a else None; b = b if b is not None and go_b else None
 			if a is None and b is None: return False

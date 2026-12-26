@@ -8,7 +8,7 @@ void vertex() {
 	// Two tufts in three do not stand (another level draws them, no lawn here, too dense): they leave as soon as that is known, cheapest question first. What is left is worked out only for those that are seen.
 	vec3 root = MODEL_MATRIX[3].xyz; vec2 w = root.xz + p992_origin.xz, l = w - tile_rect.xy; vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz; v_fade = 1.; v_i = vec4(0.); v_soft = NORMAL; float shrink = 1.;
 #ifndef N_SOLID
-	if (ends) shrink = max(n_sink(root, eye, lod_range.y, nature_reach), .001); else { bool gone; v_fade = n_fade(root, eye, lod_range, nature_reach, vec2(0.), gone); }          // grass that stands still keeps its buffer: its last place is never asked for
+	if (ends) shrink = max(n_sink(root, eye, lod_range.y, nature_reach), .001); else v_fade = n_fade(root, eye, lod_range, nature_reach, vec2(0.));
 #endif
 	vec4 m = v_fade == 0. ? vec4(0.) : textureLod(mask, l / tile_rect.zw, 0.); vec2 q = mod(w, 4096.); float edge = m.g * 4., k = n_hash(q * 7.3), k2 = n_hash(q * 3.1 + 5.), den = 0.;
 	if (m.r + m.b > 0.) {

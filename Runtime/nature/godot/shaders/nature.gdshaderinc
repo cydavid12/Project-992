@@ -29,12 +29,9 @@ vec3 n_wind(float own, vec3 wpos, float height, float sway, float phase, float f
 }
 // Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .90 to .95 of the limit; only then the other level goes out: .95 to 1 (IN_A, IN_B, OUT_B in nature_field.gd). At 30 m and 15 m/s that is three pictures each way; the old .025 was one, a pop.
 // range: x = near limit, y = far limit (metres), q = the field's own distance factor (0: the global nature_lod), least = smallest limits in metres whatever q says. Returns 0 hidden .. 1 whole; negative sign = going out
-// gone: hidden, and N_STEP metres away from being seen. Only then may the corners be drawn together in one point. The engine works vertex() out a second time with the last picture's camera, to know where everything came from:
-// a plant whose last place was that one point seems to have shot out of its own foot. The motion blur smeared the crown over the street and the upscaler fetched its past from the pavement: one flash at every change of level.
-const float N_STEP = 2.;
-float n_fade(vec3 root, vec3 cam, vec2 range, float q, vec2 least, out bool gone) {
+float n_fade(vec3 root, vec3 cam, vec2 range, float q, vec2 least) {
 	float d = distance(root, cam); vec2 r = max(range * (q > 0. ? q : nature_lod), least); float a = range.x <= 0. ? 1. : smoothstep(r.x * .90, r.x * .95, d), b = range.y <= 0. ? 1. : 1. - smoothstep(r.y * .95, r.y, d);
-	gone = range.x > 0. && d < r.x * .90 - N_STEP || range.y > 0. && d > r.y + N_STEP; return b < 1. ? -b : a;
+	return b < 1. ? -b : a;
 }
 // A plant without a next level sinks into the ground over the last fifth of its range instead of being thinned out
 float n_sink(vec3 root, vec3 cam, float far, float q) { return 1. - smoothstep(.8, 1., distance(root, cam) / (far * (q > 0. ? q : nature_lod))); }
