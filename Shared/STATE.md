@@ -777,3 +777,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 15:30 UTC: the owner's goal
 - "i want the whole world, every building, every part to look photo realistic", "every feature we talked about at high quality and actually work", "not break and run comfortably", "that vice city and miami feeling"; **"its fine if its done by tomorrow and we get it fully right"**: quality before the clock, finished on 27 December (owner's time UTC-5). People seen from close up may stay as they are.
 - Next as slots get free (ten at most): `Runtime/teamb/jobs/buildings.txt`, parts downtown, skyline, collins, beach, midtown. The Mac (round 5 running since 15:20 UTC) also draws one picture a kilometre (sv_km*).
+
+### 26 Dec 2026, 15:50 UTC: check of every feature
+- Merged **audit** (Runtime/teamb/audit.md, audit.csv): of 236 rows that count for Miami 156 work, 12 built, 61 partly, 7 missing; 37 not wanted any more, 194 other cities. Nothing there says that it looks real. New finds: trains fly without viaduct (job **rails** runs), nothing fills the solid world (job wire next), street signs with chance names, landmarks at km 9.2 to 9.6 are plain houses, birthday never called.
+- Done here: the black car may appear in Miami (`requires` dropped), README describes the live app. run 278, events_rate: 0 failed.
+- Waiting jobs, in this order: buildings downtown (with landmarks), skyline, collins; wire (solids) with street names; small (idle shake, headlamp flash back, battery charge, birthday file, hydrant, exhaust lips); edges (crawl of railings and leaves); plants (steps at 45 and 170 m); life (pelicans, flamingos); buildings beach, midtown.
