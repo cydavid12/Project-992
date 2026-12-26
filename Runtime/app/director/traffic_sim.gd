@@ -50,6 +50,7 @@ var latq0 := PackedFloat32Array()
 var drawn_at := -1.0                     # while a picture is drawn: how far between two ticks. Without it every lane change went sideways in ten steps a second of up to 13 cm
 var latq := PackedFloat32Array()         # its progress 0..1
 var latT := PackedFloat32Array()
+var lc_from := PackedFloat64Array()      # odometer where the lane it moves on to begins: what lies behind belongs to the old way. A change that lasted into the next turn hopped sideways there
 var lc_old := PackedInt32Array()         # lane being left
 var lc_dir := PackedInt32Array()         # wanted direction (+1 towards the middle), for the indicator
 var lc_wait := PackedFloat32Array()
@@ -105,7 +106,7 @@ func _init(graph: Graph, r: RandomNumberGenerator, rp: RandomNumberGenerator) ->
 	g = graph
 	rng = r
 	rng_ped = rp
-	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
+	for x in [on, ln, wd, amax, fast, odo, odo0, v, v0, a, a0, pi, lat0, latq, latq0, latT, lc_from, lc_old, lc_dir, lc_wait, wait, still, goal, seed_of, born, park, leave, beside, parked_at, far]:
 		x.resize(CAP + GUESTS)
 	for i in CAP:
 		kind.append("")
@@ -1329,6 +1330,7 @@ func _think_lane(i: int) -> void:
 	path[i] = p
 	start[i] = st
 	lc_old[i] = l
+	lc_from[i] = st[pi[i]]
 	lat0[i] = (g.lane_width[l] + g.lane_width[t]) * 0.5 * dirn * (-1.0 if g.left else 1.0)
 	latq[i] = 0.0
 	latq0[i] = 0.0
@@ -1844,7 +1846,7 @@ func _at(i: int, o: float) -> Vector3:
 	var c := latq[i] if drawn_at < 0.0 else lerpf(latq0[i], latq[i], drawn_at)
 	if c < 1.0:
 		var y := lat0[i] * (1.0 - c * c * c * (10.0 - 15.0 * c + 6.0 * c * c))
-		if k == pi[i] or st[k] + 0.01 >= st[pi[i]]:
+		if st[k] + 0.01 >= lc_from[i]:
 			var t := g.dir(l, s)
 			q += Vector3(-t.y, 0.0, t.x) * y
 	if park[i] > 0.0 or leave[i] > 0.0:
