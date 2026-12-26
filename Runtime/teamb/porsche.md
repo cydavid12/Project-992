@@ -23,3 +23,5 @@
 **Switch off**: paint values in `shaders/body.gdshader`; the `no_ssr` call in `main.gd`; the `calm` call in `pack.py`.
 
 **Files of others**: `Runtime/app/main.gd` (`weather_on`, `no_ssr` call), `Runtime/app/tests/run.gd` (`_car_weather`).
+
+READY d061c51
