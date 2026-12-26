@@ -537,5 +537,335 @@
    1440
   ],
   "code": "18f9e4b"
+ },
+ {
+  "id": "r3_ocean_day",
+  "ok": true,
+  "seconds": 16.0,
+  "errors": 4,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_ocean_low_sun",
+  "ok": true,
+  "seconds": 16.1,
+  "errors": 6,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_ocean_dusk",
+  "ok": true,
+  "seconds": 14.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_ocean_night",
+  "ok": true,
+  "seconds": 13.6,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_ocean_rain",
+  "ok": true,
+  "seconds": 16.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km02_20",
+  "ok": true,
+  "seconds": 10.7,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km04_60",
+  "ok": true,
+  "seconds": 9.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km06_50",
+  "ok": true,
+  "seconds": 9.9,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km08_80",
+  "ok": true,
+  "seconds": 10.1,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km10_20",
+  "ok": true,
+  "seconds": 9.9,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km11_80",
+  "ok": true,
+  "seconds": 10.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km13_40",
+  "ok": true,
+  "seconds": 10.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km15_60",
+  "ok": true,
+  "seconds": 10.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km18_20",
+  "ok": true,
+  "seconds": 11.8,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km20_40",
+  "ok": true,
+  "seconds": 10.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km22_80",
+  "ok": true,
+  "seconds": 10.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km24_60",
+  "ok": true,
+  "seconds": 12.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km26_40",
+  "ok": true,
+  "seconds": 9.0,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km26_55",
+  "ok": true,
+  "seconds": 8.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km28_20",
+  "ok": true,
+  "seconds": 10.4,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_km08_00",
+  "ok": true,
+  "seconds": 8.6,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_night_km06_50",
+  "ok": true,
+  "seconds": 9.7,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_night_km11_80",
+  "ok": true,
+  "seconds": 10.6,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_night_km18_20",
+  "ok": true,
+  "seconds": 9.1,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_step_km08_80",
+  "ok": true,
+  "seconds": 10.6,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_step_km11_80",
+  "ok": true,
+  "seconds": 11.5,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_step_km18_20",
+  "ok": true,
+  "seconds": 9.8,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_balanced_ocean",
+  "ok": true,
+  "seconds": 6.3,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_balanced_night",
+  "ok": true,
+  "seconds": 6.2,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
+ },
+ {
+  "id": "r3_balanced_brickell",
+  "ok": true,
+  "seconds": 7.0,
+  "errors": 0,
+  "size": [
+   2560,
+   1440
+  ],
+  "code": "2ae769d"
  }
 ]
