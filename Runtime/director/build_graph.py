@@ -98,6 +98,8 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     from scipy.spatial import cKDTree
     from shapely.geometry import Polygon, Point
     P = PLACES[slug]; folder = os.path.join(OUT, slug)
+    if not depth and os.path.exists(f"{HERE}/paths/{slug}.blocked.json"):     # what tests/through.py found: ways beside the drive that lead through houses, parapets or posts of the city as it is built
+        B_ = json.load(open(f"{HERE}/paths/{slug}.blocked.json")); ban, turn_ban = ban | set(B_["roads"]), turn_ban | {tuple(t) for t in B_["turns"]}
     if not os.path.exists(f"{folder}/net.xml"): prep(slug); net(slug)
     left = -1 if P.get("left") else 1
     R = ET.parse(f"{folder}/net.xml").getroot(); fe = json.load(open(f"{folder}/features.json"))
@@ -612,7 +614,7 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     meta = dict(schema="p992.road-graph/1", place=P.get("base", slug), area=slug, origin=P["origin"], tz=P["tz"], left=bool(P.get("left")), urban=P["urban"], cycle=cyc, axes="x east, y up, z south, metres", classes=CLASS, flags=F, categories=CATS, names=list(names), destinations=dest, cells=int(nc), lanes=NL, edges=len(E), stats=stats, layout=lay,
                 credit="Invented place, own road map. Lane network derived with Eclipse SUMO netconvert (EPL-2.0)." if P.get("invented") else "Road data © OpenStreetMap contributors, ODbL 1.0. Lane network derived with Eclipse SUMO netconvert (EPL-2.0). Heights: Terrain Tiles, AWS Open Data (Mapzen, USGS 3DEP, SRTM, GMTED and others).")
     if bl.ok: meta["network"] = {"md5": hashlib.md5(open(bl.file, "rb").read()).hexdigest(), "what": "cache/worldgen/<place>/network.json: the built roads this graph lies on"}
-    json.dump(dict(edges=len(E), lanes=NL, ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
+    json.dump(dict(edges=len(E), lanes=NL, ids=[e["id"] for e in E], ways=[sorted(int(w) for w in e.get("ways", {e["way"]})) for e in E]), open(f"{folder}/edge_ways.json", "w"))
     js = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode(); js += b" " * (-len(js) % 4)
     f = f"{OUT}/{slug}.p9g"
     with open(f, "wb") as h:

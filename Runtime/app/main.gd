@@ -24,6 +24,7 @@ var fixed_step := 0.0
 var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
+var way_back := BackOnWay.new()      # brings the car back when it has left its drive
 var shown_time := 0.0        # seconds for the shaders (p992_time): starts again behind a cut, because a jump of it moves every leaf
 const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the next cut; at the latest here (after that 32 bits are too coarse)
 var flap := 0.0              # where the flags are in their wave, 0..TAU
@@ -90,6 +91,7 @@ func _ready() -> void:
 	tiles.entered.connect(func(n: Node3D, t: Vector2i, lod: int) -> void:
 		_street_plants(n); bridges.enter(n, t)
 		if nature and lod == 0: nature.dress(n, t.x, t.y))
+	way_back.main = self; add_child(way_back)
 	cam.current = true
 	fall.on = not opt.has("no-fall")
 	if opt.has("shutter"): rig.lens.shutter = opt.num("shutter")     # motion blur, 0 = off (comparison pictures)
@@ -311,6 +313,7 @@ func _process(delta: float) -> void:
 		var first := _zone > 1e8; _zone = zone
 		if not first and clock_frozen < 0.0: resume_after_gap()
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
+	way_back.watch(delta)
 	if automatic: _govern(delta)
 
 func _frame(delta: float, eager: bool) -> void:

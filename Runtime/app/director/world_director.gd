@@ -306,6 +306,8 @@ func tick() -> void:
 	if e != _edge:
 		var c: int = plan.get(Vector2i(_edge, e), -1)
 		_new_road = true
+		if path.has(e):
+			_seen_i = path.find(e)
 		_turned = c >= 0 and graph.conn_dir[c] in [1, 2]
 		if _edge >= 0:
 			planner.drove(_edge, local)
@@ -464,6 +466,8 @@ func _load_path(p: String) -> PackedInt32Array:
 				sim_top[int(j.edges[i])] = TOP.get(S[k].style, 0.0)
 				if S[k].style == "pull" and usual < 21.0:
 					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
+				elif S[k].style == "flow":                         # the avenues move along: nobody crawls ahead of the Porsche at 40 there
+					sim_brisk[int(j.edges[i])] = clampf(17.0 / usual, 1.0, 1.3)
 		for i in j.edges.size():
 			for q in j.lane_room[i].size():
 				var k: int = graph.edge_lane0[int(j.edges[i])] + q      # a road the drive takes twice: the shorter of the two, or the lane that is right the second time holds it at the lights for ever the first time (nocturne, lane 1284)
@@ -554,14 +558,14 @@ func _pace(dt: float) -> void:
 			_hard = clampf(r.randf_range(0.45, 1.1) * lerpf(0.7, 1.1, clampf(pulls, 0.0, 1.0)), 0.3, 1.0) * (1.0 if dry else 0.35)
 			_dash = usual * PACE.get(style, 1.0) * r.randf_range(1.08, 1.3)
 	elif _act_t <= 0.0:
-		var clear := gap > (45.0 if style == "pull" else 70.0) and dry
+		var clear := gap > 45.0 and dry
 		var x := r.randf()
 		if style == "pull" and _act != "dash" and clear and x < 0.6 + 0.4 * pulls:
 			_act = "dash"
 			_act_t = r.randf_range(14.0, 34.0) * clampf(pulls, 0.6, 1.3)
 			_hard = r.randf_range(0.7, 1.0)
 			_dash = lerpf(29.0, 41.5, pow(r.randf(), 0.7)) * lerpf(0.88, 1.0, clampf(pulls, 0.0, 1.0))
-		elif style == "flow" and _act != "dash" and clear and x < (0.75 if night else 0.45) * pulls + 0.1:
+		elif style == "flow" and _act != "dash" and clear and x < (0.8 if night else 0.55) * pulls + 0.15:
 			_act = "dash"
 			_act_t = r.randf_range(8.0, 16.0)
 			_hard = r.randf_range(0.5, 1.0)
@@ -576,7 +580,7 @@ func _pace(dt: float) -> void:
 			_act_t = r.randf_range(8.0, 20.0)
 		else:
 			_act = "ease"
-			_act_t = r.randf_range(5.0, 14.0)
+			_act_t = r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
 	elif _act in ["dash", "go"] and style == "cruise" and v > usual * 1.15:
 		_act = "ease"
 	var on: bool = _act in ["dash", "go"]
@@ -688,6 +692,24 @@ func _follow() -> void:
 	if sim.ridx > 40:
 		sim.route = sim.route.slice(sim.ridx - 2)
 		sim.ridx = 2
+
+
+## Off the set drive, on a road that the city was not finished for?
+func astray() -> bool:
+	return not path.is_empty() and not leaving and _edge >= 0 and not on_drive(_edge)
+
+
+## Puts the car on the drive again, on the next road long enough to begin on. Whoever calls this hides the picture meanwhile (core/back_on_way.gd).
+func back_on_drive() -> void:
+	var i := (_seen_i + 1) % path.size()
+	while graph.edge_len[path[i]] < 40.0:
+		i = (i + 1) % path.size()
+	var st := state()
+	st.edge = path[i]
+	st.path_i = i
+	st.s = 9.0
+	resume(JSON.parse_string(JSON.stringify(st, "", true, true)))
+var _seen_i := 0
 
 
 ## Forget the route beyond what the car is already committed to.
