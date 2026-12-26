@@ -42,11 +42,20 @@ func _ready() -> void:
 	for k in kinds: _cars[k] = _build(k); (_cars[k].root as Node3D).visible = false
 	_choose(0, 0)
 
-func _build(k: String) -> Dictionary:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var root := Node3D.new(); root.name = k; add_child(root)
-	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}; var mesh := {}
+## Kept for good, for every kind that has been shown or asked for: the file read, the description parsed, the shadow caster made. Making a caster reads the mesh back from the
+## graphics chip (surface_get_arrays), which stops the picture until everything in flight is drawn: so main.gd asks for all kinds behind the first picture.
+static var _made := {}
+static func prepare(k: String) -> Dictionary:
+	if _made.has(k) or not ResourceLoader.exists(DIR + k + ".glb"): return _made.get(k, {})
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
-	src.free()
+	src.free(); _made[k] = {"info": info, "mesh": mesh}
+	if mesh.has("body_L2"): CarShade.hull(mesh["body_L2"], 0.012)
+	return _made[k]
+
+func _build(k: String) -> Dictionary:
+	var made := prepare(k); var info: Dictionary = made.info; var mesh: Dictionary = made.mesh; var root := Node3D.new(); root.name = k; add_child(root)
+	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
 	if mesh.has("body_L2"):
 		var sh := CarShade.make(mesh["body_L2"], 0.012); sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh

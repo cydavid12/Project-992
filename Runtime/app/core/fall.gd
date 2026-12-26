@@ -11,6 +11,7 @@ var effect: FallEffect
 var _drift := Vector2.ZERO; var _clock := 0.0; var _waft := 0.0
 var _was := {}                        # car -> [place, speed], to see how fast it moves
 var _veil := Vector4(0.0, 0.3, 0.0, 1.0)
+var _first := 3                       # pictures at the start in which the pass runs for nothing
 var _far := 0.0                       # how much the showers kilometres away show now
 ## Where showers stand when the sky is broken: over the ocean, the bay and the Everglades; metres east and south of Miami's origin, half width. Outside every street of the drive.
 const SHOWERS := [[9500.0, -1800.0, 1300.0], [8200.0, 6200.0, 900.0], [1200.0, 8800.0, 1500.0], [-11000.0, 2500.0, 1700.0]]
@@ -22,7 +23,8 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	_clock = fposmod(_clock + delta, 600.0); var main := get_parent(); var air := Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)); var gust := gust_at(_clock, float(w.get("gust", air.length() * 1.6)) / maxf(air.length(), 0.5)); air *= gust
 	_drift += air * delta; _drift = Vector2(fposmod(_drift.x, WRAP), fposmod(_drift.y, WRAP)); _waft = fposmod(_waft + delta * 0.12, 4096.0)
 	var cars := _cars(main, cam, w, delta) if wet > 0.12 or rain > 0.05 else []; _mist(w, delta)
-	var some := on and (amount > 0.02 or _veil.x > 0.0008 or _far > 0.004 or _far_aim(w) > 0.004 or cars.any(func(c: Array) -> bool: return c[11] > 0.02))
+	var early := _first > 0; if early and delta > 0.0: _first -= 1
+	var some := early or on and (amount > 0.02 or _veil.x > 0.0008 or _far > 0.004 or _far_aim(w) > 0.004 or cars.any(func(c: Array) -> bool: return c[11] > 0.02))
 	if effect == null:
 		if not some or not is_instance_valid(main) or main.get("rig") == null: return
 		effect = FallEffect.new()
@@ -40,6 +42,7 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	if rain > 0.12 and snow < 0.02: plan.append([5, int(SWATHE * k * smoothstep(0.1, 0.8, rain))])
 	if amount > 0.02: plan.append([1, int(FAR * k * begin * pow(amount, 0.8))]); plan.append([0, int(NEAR * k * begin * pow(amount, 0.6))])
 	plan = plan.filter(func(q: Array) -> bool: return q[1] > 0)
+	if early and plan.is_empty(): plan = [[6, 1]]      # nothing to see: the program is built behind the still picture of the start, not when the first drop falls
 	var rig: Node = main.rig; var lens: Object = rig.get("lens"); var car: Node3D = main.car; var n := car.global_basis.y.normalized(); var e := cam.global_position; var f := -cam.global_basis.z; f.y = 0.0; f = f.normalized()
 	var bal: Vector3 = lens.balance if lens else Vector3.ONE; var lamps := _lamps(main, e, f)
 	var d := PackedFloat32Array([0.0, 0.0, (float(lens.shutter) if lens else 0.5) / 30.0, 0.0,
