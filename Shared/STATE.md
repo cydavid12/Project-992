@@ -707,3 +707,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - collins goes on: far levels of all house kits down to about the old box figures, by 09:35.
 - City here: path free (0 left), packing since 08:30 (old tiles, new pack code).
 - `water` started. Running: events, clouds, grime, wynwood, people, shops, weather, skyshow, collins, water.
+
+### 26 Dec 2026, 08:50 UTC
+- Merged **fin/clouds** (4c84f35). Reads per ray: clear days 7 to 23 % more, rain and storm 30 to 39 % less. The worker goes on: near undersides are flat plates, at night too bright; READY by 09:40.
