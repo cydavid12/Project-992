@@ -61,11 +61,12 @@ func step(delta: float, ctx: Dictionary) -> void:
 	if ctx.get("cut", false) or car.distance_to(_last) > 60.0: _fresh = true; walkers = []; still = []
 	_last = car
 	if _ask <= 0.0 or _fresh: _ask = 0.5; _fill(car, ctx.fwd, ctx, _fresh); _fresh = false
-	var eye: Vector3 = ctx.eye; var wet: bool = ctx.rain > 0.12
+	var eye: Vector3 = ctx.eye; var open: float = ctx.get("umbrellas", 1.0 if ctx.rain > 0.12 else 0.0); var wet: bool = open > 0.5      # share of the umbrellas that are up (core/fall.gd): one after another, not all in one picture
 	if not _out.is_empty() or not shut.is_empty():
 		if not _out.is_empty() and Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
 		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
-	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
+	for w: Dictionary in walkers: _walk(w, delta, o, eye, open > 0.0 and float(absi(hash(int(float(w.v) * 9973.0))) % 97) / 97.0 < open)      # who walks together opens together
+	if ctx.rain > 0.3: still = still.filter(func(s: Dictionary) -> bool: return not s.sit or (s.p - o - eye).length() < 45.0)      # terraces empty before we come, not while we look
 	for s: Dictionary in still:
 		if not s.has("id"): s.id = _next()
 		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; var t: Vector3 = s.get_or_add("track", crowd.track(s.body, s.clip)) if clip == s.clip else crowd.track(s.body, clip); crowd.add(s.body, s.col, p, s.yaw, t.x + fposmod((_t + s.phase) * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))

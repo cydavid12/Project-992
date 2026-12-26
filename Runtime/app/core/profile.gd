@@ -14,6 +14,7 @@ const SPOTS := [
 	{"id": "causeway", "km": 5.5, "street": "MacArthur Causeway", "time": "10:00", "weather": "clear"},
 	{"id": "brickell", "km": 11.6, "street": "Brickell Avenue", "time": "10:00", "weather": "clear"}]
 const LABEL := {
+	"rain": "rain, splashes and spray off",
 	"ssr": "SSR off", "ssao": "SSAO off", "ssil": "SSIL off", "fog": "volumetric fog off", "glow": "glow off", "probes": "reflection probes hidden", "sun_size": "sun shadow map at half size",
 	"sun_far": "sun shadow distance halved", "lamp_shadows": "lamp and headlamp shadows off", "lamp_count": "half of the lamps lit (nearest stay)", "plants": "plants hidden", "plant_shadows": "plants: shadows only off",
 	"cast": "people and events hidden", "parked": "parked cars hidden", "traffic": "traffic hidden", "facade_parts": "facades: small parts hidden", "street_parts": "streets: furniture and small parts hidden",
@@ -340,6 +341,7 @@ func _entries(id: String) -> Array:
 		"clouds": return [] if not rig.gpu.ready or rig.weather.cover <= 0.0 and rig.weather.ci_cover <= 0.0 else [[rig, "gpu", Cloudless.new(rig.gpu), rig.gpu], [rig.sky_mat, "shader_parameter/has_clouds", 0.0, 1.0], [rig.air, "shade", 0.0, rig.air.shade]]
 		"ocean": var sea := nodes("ocean"); return [] if sea.is_empty() else [[main, "ocean", _still, sea[0]], [sea[0], "visible", false, true]]
 		"mirror": return [] if main.ocean.get("_mirror") == null or rig.night < 0.25 else [[main.ocean, "_mwait", 1000, 6]]
+		"rain": return [] if main.fall.effect == null or not main.fall.effect.enabled else _sets([main.fall], "on", false)
 		"msaa": return _sets([vp], "msaa_3d", Viewport.MSAA_DISABLED)
 		"motion_blur": return _sets([rig.lens], "shutter", 0.0)
 		"film": return _sets([rig.air, rig.lens], "enabled", false)

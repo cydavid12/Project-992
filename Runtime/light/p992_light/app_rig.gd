@@ -53,7 +53,7 @@ static func from_director(d: Dictionary) -> Dictionary:
 	var ice := float(d.get("ice", 1.0))
 	return {"base": base, "top": top, "heap": (heaps - base) / (top - base), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(2000.0 * float(d.get("size", 1.0)), 2600.0, lay),
 		"layered": lay, "ci_cover": (0.12 + 0.3 * cloud) * ice, "ci_od": 0.28, "dry": d.get("dry", 1.0), "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
-		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(500.0, 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
+		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(lerpf(500.0, 200.0, wet), 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
 		"wet": maxf(wet, wetness), "temp_c": float(d.temperature) if d.has("temperature") else -100.0}
 
 ## The character of a day, drawn from its date: the same day always looks the same, no two days alike. Passes into the next one between 1 and 5 in the morning. `days`: local days.

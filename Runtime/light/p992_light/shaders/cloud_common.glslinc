@@ -14,6 +14,7 @@ float field(vec2 x) {
 }
 // Set by every call that finds cloud: top of the cell (metres above the base) and how strong the field is here; the light needs both.
 float CELL = 1000.0, FIELD = 0.5;
+float LUMP = 0.5;   // 0 in the creases of an underside, 1 on the lumps that hang from it
 // Share of tower weather at the sample. Towers stand over the Everglades, far west of every road; the map sets this for each sample, the shade on the ground never needs it.
 float WEST = 0.0;
 // A tower: x = metres inside its skin. Each stands on the middle of a wide cell of the noise and is slimmer upwards; the middle lies higher or lower than this
@@ -29,7 +30,7 @@ float tower(vec2 q, float hb, float thick, float lod, float f) {
 	if (lod > 1.5) return x > -500.0 ? 1.0 : 0.0;
 	if (x > -500.0 && x < 900.0) x += (textureLod(detail, vec3(q.x, hb - AGE * 1.3, q.y) / (s * 0.8), 0.0).r - 0.60) * 1100.0 * (1.0 - smoothstep(0.55, 1.0, lod));
 	if (x <= 0.0) return 0.0;
-	CELL = thick * 0.7; FIELD = f;
+	CELL = thick * 0.7; FIELD = f; LUMP = 0.5;
 	return smoothstep(0.0, 260.0, x) * smoothstep(0.0, 200.0, hb) * p.cl0.w * 2.0;
 }
 // Extinction per metre. q = world xz with wind removed, h = height, f = field(q). lod 0 full, 1 without fine detail, below 0 with the finest lumps
@@ -45,7 +46,10 @@ float cloud_in(vec2 q, float h, float lod, float f) {
 	float top = low * mix(min(0.12 + 1.05 * cov, 1.0), 1.0, lay);
 	if (cov <= 0.01 || hb > top) return 0.0;
 	vec4 n = textureLod(shape, vec3(q.x, h * 1.15 - AGE * 0.6, q.y) / (s * 3.1), 0.0);
-	CELL = top; FIELD = f;
+	LUMP = remap(n.g * 0.75 + n.b * 0.25, 0.48, 0.80);
+	// How much cloud lies overhead: little at the rim of a cell, much over its core. This makes the dark heart and the light edge of an underside.
+	CELL = top * mix(mix(0.12, 1.35, smoothstep(0.0, 0.42, remap(mix(n.r, n.b, 0.35), 0.98 - cov * 0.93, 1.0))), 1.0, lay); FIELD = f;
+	hb -= (1.0 - lay) * min(top * 0.21, 200.0) * (1.0 - LUMP) * (lod > 1.5 ? 0.8 : 1.0);   // lumps of 800, 400 and 200 m hang from a heap, between them it is hollow
 	if (lod < 1.5) hb -= lay * 420.0 * remap(n.g + n.b, 0.75, 1.25);   // the underside of a sheet sags in lumps
 	float prof = smoothstep(0.0, mix(120.0, 320.0, lay), hb) * (1.0 - smoothstep(top * mix(0.25, 0.7, lay), top, hb) * mix(0.85, 1.0, lay));
 	float d = remap(mix(n.r, n.r * 0.5 + n.b * 0.5, lay) * prof, 1.0 - cov * 0.93 - 0.02, 1.0);
@@ -53,18 +57,19 @@ float cloud_in(vec2 q, float h, float lod, float f) {
 	if (d <= 0.0) return 0.0;
 	// Billows: rounded lumps on lumps. Each octave moves the surface in or out by its own size; bases stay flat and ragged.
 	float thin = 1.0 - smoothstep(0.12, 0.5, cov);   // weak cells are loose shreds, strong ones solid
-	float amp = mix(0.40, 0.16, lay) * (1.0 + 0.4 * thin) * smoothstep(-60.0, clamp(top * 0.28, 90.0, 260.0), hb);
+	float amp = mix(0.40, 0.16, lay) * (1.0 + 0.4 * thin) * mix(0.45 * (1.0 - lay), 1.0, smoothstep(-60.0, clamp(top * 0.28, 90.0, 260.0), hb));   // some of it down to the base: tatters
 	d += (n.g - 0.62) * amp * 1.1;
 	if (d <= -0.12) return 0.0;
 	if (lod < 0.99) {   // lumps fade out before they are smaller than a texel of the map: finer ones only make its outlines ragged
 		vec3 w = vec3(q.x, h - AGE * 1.3, q.y) + (vec3(n.b, n.a, n.r) - 0.5) * s * 0.10;
 		float e1 = textureLod(detail, w / (s * 0.36), 0.0).r, e2 = lod < 0.3 ? textureLod(detail, w.zxy / (s * 0.088), 0.0).r : 0.60;
 		d += (e1 - 0.60) * amp * (0.80 + 0.90 * thin) * (1.0 - smoothstep(0.35, 1.0, lod)) + (e2 - 0.60) * amp * 0.42 * (1.0 - smoothstep(0.0, 0.3, lod));
+		LUMP = clamp(LUMP + (e1 - 0.60) * 1.3 + (e2 - 0.60) * 0.6, 0.0, 1.0);
 		if (lod < 0.0 && d > -0.06 && d < 0.22) d -= (textureLod(detail, w.yzx / (s * 0.023), 0.0).r - 0.60) * amp * (0.32 - 0.12 * thin) * lod;   // lumps of 3 to 12 m, only in the skin
 	} else d += lod > 1.5 ? mix(0.03, -0.012, min(lay * 2.0, 1.0)) : -0.012;
 	if (lod < 1.5) d -= 0.045 * thin * (1.0 - lay);   // the smallest puffs go: thinner than a stride of the search they were found by every second ray only, and stood in the sky as a grid
 	// A sharp skin over dense cores; low down it dissolves into wisps.
-	return smoothstep(0.0, mix(0.16 + 0.14 * thin, 0.30, lay), d) * (1.0 - 0.6 * thin) * (0.30 + 0.70 * remap(hb, -60.0, 600.0)) * p.cl0.w * 3.0;
+	return smoothstep(0.0, mix(0.16 + 0.14 * max(thin, 1.0 - smoothstep(20.0, 260.0, hb)), 0.30, lay), d) * (1.0 - 0.6 * thin) * (0.30 + 0.70 * remap(hb, -60.0, 600.0)) * p.cl0.w * 3.0;
 }
 // Above the ordinary heaps nobody asks for their field: two reads saved for each step through tall air.
 float field_at(vec2 q, float h) { return h > mix(p.cl0.x, p.cl0.y, p.cyc.w) ? 0.5 : field(q); }
