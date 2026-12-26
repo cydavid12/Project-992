@@ -13,6 +13,7 @@ var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
 var walkers: Array = []
 var still: Array = []
 var _r := RandomNumberGenerator.new()
+var _dogs := 0.0                         # share of single walkers with a dog now
 var _id := 0; var _cross := {}            # number of the next person; crossing groups: how much they stand (1) or walk (0)
 var _street := {}                       # Busy.pavement() of the street we are on; empty: the same everywhere
 var _t := 0.0; var _ask := 0.0; var _step := 0.0; var _fresh := true; var _last := Vector3.ZERO
@@ -45,7 +46,12 @@ func dress(temperature: float) -> void:
 
 func _next() -> int: _id += 1; return _id
 
-func _body() -> Vector2i: return Vector2i(crowd.walkers[_r.randi() % crowd.walkers.size()], _r.randi() % int(crowd.info.colours))
+## Children are never alone: whoever asks for one person gets a grown one.
+func _body(any := false) -> Vector2i:
+	var b := _any(); var n := 0
+	while not any and n < 20 and crowd.bodies[b.x].kind == "child": b = _any(); n += 1
+	return b
+func _any() -> Vector2i: return Vector2i(crowd.walkers[_r.randi() % crowd.walkers.size()], _r.randi() % int(crowd.info.colours))
 
 ## ctx: x, z of the car, fwd (Vector2), origin, eye (camera, relative to origin), hour, rain, cut, crossings
 func step(delta: float, ctx: Dictionary) -> void:
@@ -60,7 +66,9 @@ func step(delta: float, ctx: Dictionary) -> void:
 		for w: Dictionary in walkers: if _blocked(w.p + (Vector3(_p[_from[w.walk] + 1].x - _p[_from[w.walk]].x, 0, _p[_from[w.walk] + 1].z - _p[_from[w.walk]].z)).normalized() * w.dir * 2.0): w.dir = -w.dir      # they turn round before it
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, wet)
 	for s: Dictionary in still:
-		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.get_or_add("id", _next()))
+		if not s.has("id"): s.id = _next()
+		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; crowd.add(s.body, s.col, p, s.yaw, crowd.row(s.body, clip, _t + s.phase), 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
+		if s.has("dog"): _with_dog(s.dog, s, p, s.yaw, "wait", _t + s.phase, eye)
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	crowd.flush()
 
@@ -77,7 +85,7 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 	var keep := func(p: Vector3) -> bool:
 		var d := Vector2(p.x - car.x, p.z - car.z); return d.length() < NEAR + 12.0 and d.dot(fwd) > -BEHIND
 	walkers = walkers.filter(func(w: Dictionary) -> bool: return keep.call(w.p)); still = still.filter(func(s: Dictionary) -> bool: return keep.call(s.p))
-	var hour: float = ctx.hour; _street = ctx.get("pavement", {}); var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * float(_street.get("crowd", 0.45 if ctx.rain > 0.12 else 1.0)); var have := {}; var c0 := _cell(car); var reach := ceili(NEAR / CELL)
+	var hour: float = ctx.hour; _street = ctx.get("pavement", {}); var busy := lerpf(HOURS[int(hour) % 24], HOURS[(int(hour) + 1) % 24], fposmod(hour, 1.0)) * density * float(_street.get("crowd", 0.45 if ctx.rain > 0.12 else 1.0)); var have := {}; _dogs = 0.0 if ctx.rain > 0.12 or crowd.roles.dog.is_empty() else lerpf(0.02, 0.10, clampf(minf(hour - 5.5, 23.0 - hour), 0.0, 1.0)); var c0 := _cell(car); var reach := ceili(NEAR / CELL)
 	for w: Dictionary in walkers: var k := Vector2i(w.walk, int(w.s / 16.0)); have[k] = int(have.get(k, 0)) + 1
 	var held := {}
 	for s: Dictionary in still: held[s.key] = true
@@ -108,15 +116,26 @@ func _spawn(walk: int, s: float) -> void:
 	var g: float = _street.get("groups", 0.40)                       # share that is not alone; one group in six is a three
 	if u < g * 0.85: n = 2
 	elif u < g: n = 3
-	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.2, 0.2)
+	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.42, 0.42)      # the lines are 0.9 m apart: nobody walks in a file
 	for k in n:
-		var b := _body(); var clips: Dictionary = crowd.bodies[b.x].clips; var c: String = "walk_talk" if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_strap", "walk_coffee", "walk_pockets"][_r.randi() % 7]
-		if n == 1 and _r.randf() < float(_street.get("bags", 0.0)): c = "walk_strap"       # to or from the beach
+		var b := _body(k > 0); var clips: Dictionary = crowd.bodies[b.x].clips; var c: String = ["walk_talk", "walk_talk", "walk_walk"][_r.randi() % 3] if n > 1 else ["walk_walk", "walk_walk", "walk_walk", "walk_phone", "walk_walk", "walk_coffee", "walk_pockets"][_r.randi() % 7]
+		var bag := 0; var girl: bool = crowd.bodies[b.x].female
+		if crowd.bodies[b.x].kind == "adult" and _r.randf() < maxf(0.30, float(_street.get("bags", 0.0))): bag = 2 if _r.randf() < (0.75 if girl else 0.15) else 1      # to or from the beach, more
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = float(clips[c].speed) * _r.randf_range(0.92, 1.08)
-		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.66, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
+		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * _r.randf_range(0.58, 0.70), "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true}
+		w.s += _r.randf_range(-0.22, 0.22) if n > 1 else 0.0
+		if n == 1 and _dogs > 0.0 and _r.randf() < _dogs: w.clip = "walk_walk"; w.v = float(clips.walk_walk.speed) * _r.randf_range(0.86, 0.98); w.dog = _dog(); w.s = clampf(w.s, 0.5, (_len[walk] - 1) * 2.0 - 0.5)
 		_where(w)
 		if not _blocked(w.p): walkers.append(w)
+
+func _dog() -> Vector2i: return Vector2i(crowd.roles.dog[_r.randi() % crowd.roles.dog.size()], _r.randi() % int(crowd.info.colours))
+
+## Dog d of the person at p: before the owner's right hand, on a lead.
+func _with_dog(d: Vector2i, w: Dictionary, p: Vector3, yaw: float, clip: String, at: float, eye: Vector3) -> void:
+	var f := Vector3(-sin(yaw), 0.0, -cos(yaw)); var r := Vector3(-f.z, 0.0, f.x); var b: Dictionary = crowd.bodies[d.x]; var walks := clip == "walk_walk"; var q := p + f * (0.62 + float(b.height) * 0.45) + r * 0.42 if walks else p + f * 0.55 + r * 0.55; var turn := yaw if walks else yaw + 0.9; var n: Array = b.neck
+	crowd.add(d.x, d.y, q, turn, crowd.row(d.x, clip, at, d.y), 0.0, 0.0, q.distance_to(eye), false, -int(w.id) - 1000000)
+	if q.distance_to(eye) < 26.0: crowd.lead(p + crowd.grip(w.body, clip, at, w.col, yaw), q + Vector3(n[0], n[1], n[2]).rotated(Vector3.UP, turn) * CastCrowd.size(d.x, d.y), w.id)
 
 func _where(w: Dictionary) -> Vector3:
 	var f: float = w.s * 0.5; var last: int = _len[w.walk] - 1; var i := clampi(int(f), 0, last - 1); var a := _p[_from[w.walk] + i]; var b := _p[_from[w.walk] + i + 1]; var d: Vector3 = (b - a) * float(w.dir); var h := Vector3(d.x, 0.0, d.z).normalized()
@@ -128,7 +147,9 @@ func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> 
 	var h := _where(w); var yaw := atan2(-h.x, -h.z); w.yaw = yaw if w.new else lerp_angle(w.yaw, yaw, 1.0 - exp(-delta * 4.0)); w.dist += w.v * delta
 	if w.new: w.new = false; w.gap = Vector3.ZERO
 	w.gap *= exp(-delta * 1.6); var p: Vector3 = w.p + w.gap - o; var umb: bool = wet and w.umb and crowd.has_clip(w.body, "walk_umbrella")
-	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist, w.col), 0.0, 0.0, p.distance_to(eye), umb, w.get_or_add("id", _next()))
+	if not w.has("id"): w.id = _next()
+	crowd.add(w.body, w.col, p, w.yaw, crowd.row(w.body, "walk_umbrella" if umb else w.clip, w.dist, w.col), 0.0, 0.0, p.distance_to(eye), umb, w.id, w.bag)
+	if w.has("dog"): _with_dog(w.dog, w, p, w.yaw, "walk_walk", w.dist, eye)
 
 ## At the end of a line: go on along the nearest other line, or turn round.
 func _turn(w: Dictionary, end: float) -> void:
@@ -145,11 +166,16 @@ func _turn(w: Dictionary, end: float) -> void:
 func _group(i: int, p: Vector3, yaw: float, u: float) -> void:
 	var out := Vector3(-sin(yaw), 0.0, -cos(yaw)); var n := 1 if u < 0.45 else 2 if u < 0.78 else 3 if u < 0.93 else 4
 	if n == 1:
-		var b := _body(); var list := ["wait", "phone", "look", "coffee", "crossed", "pockets", "hips"]; var c: String = list[_r.randi() % list.size()]
+		var b := _body(); var list := ["wait", "phone", "look", "coffee", "crossed", "call", "phone", "photo"]; var c: String = list[_r.randi() % list.size()]
 		if not crowd.has_clip(b.x, c): c = "wait"
-		still.append({"key": i, "p": p, "yaw": yaw + _r.randf_range(-0.5, 0.5), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6}); return
-	var mid := p + out * 0.35; var rad := 0.42 + 0.12 * n; var a0 := _r.randf() * TAU
-	for k in n: var a := a0 + TAU * k / n + _r.randf_range(-0.25, 0.25); var b := _body(); still.append({"key": i, "p": mid + Vector3(sin(a), 0.0, cos(a)) * rad, "yaw": a, "body": b.x, "col": b.y, "clip": "chat", "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6})
+		var one := {"key": i, "p": p + out * _r.randf_range(0.0, 0.5), "yaw": yaw + _r.randf_range(-0.9, 0.9), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6, "bag": 0 if _r.randf() < 0.7 else 2 if crowd.bodies[b.x].female else 1}
+		if _r.randf() < _dogs * 1.5: one.clip = "wait"; one.dog = _dog()
+		still.append(one); return
+	var mid := p + out * 0.35; var rad := (0.40 + 0.11 * n) * _r.randf_range(0.92, 1.15); var a0 := _r.randf() * TAU; var talk := ["chat", "chat", "laugh", "crossed", "look", "chat"]
+	for k in n:
+		var a := a0 + TAU * k / n + _r.randf_range(-0.3, 0.3); var b := _body(k > 0); var c: String = "chat" if k == 0 else talk[_r.randi() % talk.size()]
+		if not crowd.has_clip(b.x, c): c = "wait"
+		still.append({"key": i, "p": mid + Vector3(sin(a), 0.0, cos(a)) * rad * _r.randf_range(0.9, 1.12), "yaw": a + _r.randf_range(-0.22, 0.22), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6, "bag": 2 if crowd.bodies[b.x].female and crowd.bodies[b.x].kind == "adult" and _r.randf() < 0.35 else 0})
 
 ## The director's groups on the crossings. Nobody trails more than 0.9 m behind the group: it clears the road only a second before the cars go.
 func _crossings(list: Array, o: Vector3, eye: Vector3, wet: bool) -> void:

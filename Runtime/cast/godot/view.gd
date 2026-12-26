@@ -20,6 +20,31 @@ func _ready() -> void:
 			if not c.has_clip(b, clip): clip = "wait"
 			c.add(b, i % 16, Vector3((i - (n - 1) * 0.5) * 0.95, 0, 0), PI + 0.5 * sin(i * 2.1) + float(arg("spin", "0")), c.row(b, clip, i * 0.37 + at), 0, 0, lod, "umbrella" in clip)
 		c.flush()
+	if arg("street") != "":                                  # --street=metres:hour[:seconds] -> a plain street with its people, from the height and with the lens of the drive
+		var S: GDScript = load("res://cast/street_sample.gd"); S.write("user://sample"); var v := arg("street").split(":"); var z := float(v[0]); var p := CastPeople.new(); add_child(p); p.open(ProjectSettings.globalize_path("user://sample"), int(arg("seed", "5"))); p.dress(28.0); cam.fov = 41.0; cam.position = Vector3(1.2, 1.9, z + 5.0); cam.look_at(Vector3(1.2, 1.45, z - 30.0)); gm.albedo_color = Color(0.20, 0.20, 0.205); g.position.y = -0.0
+		if not night: sm.sky_top_color = Color(0.16, 0.34, 0.70); sm.sky_horizon_color = Color(0.62, 0.74, 0.88); sm.ground_horizon_color = Color(0.55, 0.52, 0.48); sm.ground_bottom_color = Color(0.40, 0.37, 0.33); sun.light_energy = 4.2; sun.light_color = Color(1.0, 0.94, 0.85); sun.rotation = Vector3(-0.85, float(arg("sun", "0.7")), 0.0); e.tonemap_exposure = 1.25
+		for side: float in [-1.0, 1.0]:
+			for q: Array in [[Vector3(5.6, 0.30, 330.0), Vector3(side * 9.0, 0.0, 0.0), Color(0.56, 0.47, 0.42)], [Vector3(0.4, 4.2, 330.0), Vector3(side * 11.8, 2.1, 0.0), Color(0.80, 0.74, 0.66) if side > 0.0 else Color(0.62, 0.76, 0.74)]]:
+				var bx := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = q[0]; bx.mesh = bm; var m2 := StandardMaterial3D.new(); m2.albedo_color = q[2]; m2.roughness = 0.9; bx.material_override = m2; bx.position = q[1]; add_child(bx)
+		if night: for i in 12: var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.72, 0.42); l.light_energy = 9.0; l.omni_range = 16.0; l.position = Vector3(-6.6 if i % 2 else 6.6, 4.6, z - i * 11.0); l.shadow_enabled = i < 3; add_child(l)
+		for f in int(float(v[2] if v.size() > 2 else "1") * 30.0): p.step(1.0 / 30.0, S.ctx(z, cam.position, float(v[1]), f == 0, float(arg("rain", "0"))))
+		for f in 4: p.step(1.0 / 30.0, S.ctx(z, cam.position, float(v[1]), false, float(arg("rain", "0")))); await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(arg("out")); print("CAST street ", p.walkers.size(), " ", p.still.size()); get_tree().quit(); return
+	if arg("folk") != "":                                    # --folk=first:count:step:metres:level metres:turn:set of colours:clip|clip, ... -> rows of one picture, with the light of a clear Miami day
+		var c := CastCrowd.new(); add_child(c); c.load_season("summer"); var shots: Array[Image] = []; cam.fov = 24.0; gm.albedo_color = Color(0.56, 0.52, 0.47)
+		if not night: sm.sky_top_color = Color(0.16, 0.34, 0.70); sm.sky_horizon_color = Color(0.62, 0.74, 0.88); sm.ground_horizon_color = Color(0.55, 0.52, 0.48); sm.ground_bottom_color = Color(0.40, 0.37, 0.33); sun.light_energy = 4.2; sun.light_color = Color(1.0, 0.94, 0.85); sun.rotation = Vector3(-0.85, float(arg("sun", "0.7")), 0.0); e.tonemap_exposure = 1.25
+		for q in arg("folk").split(","):
+			var v := q.split(":"); var clips := v[7].split("|"); var n := int(v[1]); var d2 := float(v[3]); cam.position = Vector3(0, 1.5, d2); cam.look_at(Vector3(0, 0.95, 0))
+			for f in 4:
+				for i in n:
+					var b := (int(v[0]) + i * int(v[2])) % c.bodies.size(); var clip := clips[i % clips.size()]
+					if not c.has_clip(b, clip): clip = "wait"
+					c.add(b, (int(v[6]) + i * 5) % 16, Vector3((i - (n - 1) * 0.5) * 0.80, 0, 0.25 * sin(i * 2.3)), PI + 0.6 * sin(i * 2.1) + float(v[5]), c.row(b, clip, i * 0.37 + at), 0, 0, float(v[4]), false, i + 1, i % 3)
+				c.flush(); await RenderingServer.frame_post_draw
+			shots.append(get_viewport().get_texture().get_image())
+		var w := shots[0].get_width(); var h := shots[0].get_height(); var all := Image.create_empty(w, h * shots.size(), false, shots[0].get_format())
+		for i in shots.size(): all.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i(0, i * h))
+		all.save_png(arg("out")); print("CAST folk"); get_tree().quit(); return
 	if arg("sky") != "":                                     # --sky=drones:11:900
 		var v := arg("sky").split(":"); var n := CastSkyShow.new(); add_child(n); var c := {"x": 0.0, "y": 0.0, "z": 0.0, "fwd": Vector2(0, -1), "origin": [0.0, 0.0, 0.0], "eye": cam.position, "night": 1.0 if night else 0.0, "sun": Vector3(0.3, 0.3, 0.9)}
 		n.start({"f": v[0], "e": {"seed": 5, "distance": float(v[2]), "bearing": 0.0}}, Vector3.FORWARD, c); cam.fov = 54.0; cam.keep_aspect = Camera3D.KEEP_WIDTH
