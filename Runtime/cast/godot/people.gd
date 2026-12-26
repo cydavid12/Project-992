@@ -163,7 +163,7 @@ func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> vo
 		if crowd.bodies[b.x].kind == "adult" and not run and _r.randf() < maxf(0.30, float(_street.get("bags", 0.0))): bag = 2 if _r.randf() < (0.75 if girl else 0.15) else 1      # to or from the beach, more
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = clampf(float(clips[c].speed) * _r.randf_range(0.97, 1.14), 2.7, clampf(1.53 / crowd.track(b.x, c, b.y).z, 2.7, 3.3)) if run else minf(float(clips[c].speed) * _r.randf_range(0.92, 1.08), 1.15 if small > 0 else 9.0)      # small legs set the pace; nobody runs above 184 steps a minute
-		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * _r.randf_range(0.58, 0.70), "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true, "lag": 0.0, "hop": 0.0}
+		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * _r.randf_range(0.58, 0.70), "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true, "lag": 0.0, "want": 0.0, "hop": 0.0}
 		w.s += _r.randf_range(-0.22, 0.22) if n > 1 else 0.0
 		if run: w.home = w.side
 		elif n == 1 and _dogs > 0.0 and _r.randf() < _dogs: w.clip = "walk_walk"; w.v = float(clips.walk_walk.speed) * _r.randf_range(0.86, 0.98); w.dog = _dog(); w.s = clampf(w.s, 0.5, (_len[walk] - 1) * 2.0 - 0.5)
@@ -196,7 +196,10 @@ func _tight(w: Dictionary) -> float:
 
 func _where(w: Dictionary) -> Vector3:
 	if w.hop > 0.0: w.p = (w.to as Vector3).lerp(w.off, w.hop / w.long); var v: Vector3 = w.to - w.off; return Vector3(v.x, 0.0, v.z).normalized()
-	var side: float = w.side * w.dir; w.p = _at(w.walk, w.s, side); var i := clampi(int(w.s * 0.5), 0, _len[w.walk] - 2); var d: Vector3 = (_at(w.walk, i * 2.0 + 2.0, side) - _at(w.walk, i * 2.0, side)) * float(w.dir); return Vector3(d.x, 0.0, d.z).normalized()
+	var i := clampi(int(w.s * 0.5), 0, _len[w.walk] - 2); var key := Vector4(w.walk, i, w.side, w.dir)
+	if w.get("key") != key:                                                       # the two ends of his stretch hold for the next 2 m
+		var side: float = w.side * w.dir; w.key = key; w.a = _at(w.walk, i * 2.0, side); w.b = _at(w.walk, i * 2.0 + 2.0, side); w.want = _tight(w); var d: Vector3 = (w.b - w.a) * float(w.dir); w.h = Vector3(d.x, 0.0, d.z).normalized()
+	w.p = (w.a as Vector3).lerp(w.b, clampf(w.s * 0.5 - i, 0.0, 1.0)); return w.h
 
 ## Whoever runs goes round those who walk, in good time and back again.
 func _round(w: Dictionary, delta: float) -> void:
@@ -208,7 +211,8 @@ func _round(w: Dictionary, delta: float) -> void:
 	w.side = move_toward(at, clampf(to, -1.1, 1.1), delta * 1.3) * w.dir
 
 func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> void:
-	var lag := move_toward(w.lag, _tight(w), delta * 0.45); var go: float = w.v * delta - (lag - w.lag); w.lag = lag; var end: float = (_len[w.walk] - 1) * 2.0
+	var go: float = w.v * delta; var end: float = (_len[w.walk] - 1) * 2.0
+	if w.lag != w.want: var lag := move_toward(w.lag, w.want, delta * 0.45); go -= lag - w.lag; w.lag = lag
 	if w.hop > 0.0: w.hop -= go
 	else:
 		w.s += w.dir * go
