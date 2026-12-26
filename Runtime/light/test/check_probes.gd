@@ -41,7 +41,7 @@ func _init() -> void:
 					if absf(l.x) > c.size.x * 0.5 or absf(l.y) > c.size.y * 0.5 or absf(l.z) > c.size.z * 0.5: no_car += 1
 			if f % 60 == 0: await process_frame
 		ok(gap == 0 and no_car == 0 and twice == 0, "%2.0f m/s: a picture for the street and for the car at any time, never two faces in one frame (missing %d and %d)" % [v, gap, no_car])
-		ok(most <= 14, "%2.0f m/s: %d probes at most, the atlas holds 16" % [v, most]); ok(jump < 0.12, "%2.0f m/s: no weight jumps (largest step %.3f)" % [v, jump])
+		ok(most <= P992StreetProbes.MOST + 1, "%2.0f m/s: %d probes at most, the atlas holds 13" % [v, most]); ok(jump < 0.12, "%2.0f m/s: no weight jumps (largest step %.3f)" % [v, jump])
 		ok((late == 0 or v > 0.0) and far <= maxf(14.0, v * 1.2) + v * 0.6 + 2.0, "%2.0f m/s: %d faces in 40 s (%.2f a frame), the car's picture is from at most %.0f m away" % [v, late, late / 1200.0, far])
 		var before: Vector3 = p._car[0].p.position; p.shift(Vector3(100, 0, 50)); ok(p._car[0].p.position.is_equal_approx(before + Vector3(100, 0, 50)) and p._car[0].p.cull_mask != P992ProbeEye.LAYER, "the origin moves: the pictures in use move along"); p.cut(); ok(p._live.is_empty() and p._car.is_empty() and p._job.is_empty(), "a jump starts afresh")
 		p.free()

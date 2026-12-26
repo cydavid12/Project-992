@@ -17,14 +17,12 @@ uniform vec3 paint_color = vec3(0.585, 0.665, 0.730);      // linear, measured f
 uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
 uniform float disc_heat = 0.0;
 uniform float nits = 1.0;
-uniform sampler2D t_pass : filter_nearest;      // no_ssr.gd: red 0 in the pass before the picture, 1 while it is drawn; green the width of that view
-uniform bool two_pass = false;
 uniform float tail_glow = 0.0;         // light of the tail bar on the panels beside it, cd/m2 on white
 varying flat float v_first;
 
 void vertex() {
 	v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95);
-	v_first = 0.0; if (two_pass) { vec2 now = texelFetch(t_pass, ivec2(0), 0).rg; if (now.r < 0.5 && abs(now.g - VIEWPORT_SIZE.x) < 0.5) v_first = 1.0; }
+	v_first = before_picture(VIEWPORT_SIZE.x);
 	if (kind == 3) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float low = contact_y + 0.0005 - w.y;
 		if (low > 0.0 && low < 0.05) { w.y += low; float side = sign(VERTEX.x); vec3 ax = normalize(MODEL_MATRIX[0].xyz); w += ax * side * low * 0.35 * smoothstep(0.06, 0.13, abs(VERTEX.x)); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz; }
