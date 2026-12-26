@@ -13,6 +13,7 @@ static var _solid: ShaderMaterial
 static var _glass: ShaderMaterial
 static var _reach := [12.0, 32.0, 85.0, 0.0]
 static var plate_style := 0              # 0 American, 1 European, 2 Japanese, 3 Gulf: set once per place
+const Headlamps := preload("headlamps.gd")
 static var beams_near := 45.0           # real head-lamp light only this near to the camera
 var _cars := {}
 var _now := {}
@@ -41,11 +42,20 @@ func _ready() -> void:
 	for k in kinds: _cars[k] = _build(k); (_cars[k].root as Node3D).visible = false
 	_choose(0, 0)
 
-func _build(k: String) -> Dictionary:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var root := Node3D.new(); root.name = k; add_child(root)
-	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}; var mesh := {}
+## Kept for good, for every kind that has been shown or asked for: the file read, the description parsed, the shadow caster made. Making a caster reads the mesh back from the
+## graphics chip (surface_get_arrays), which stops the picture until everything in flight is drawn: so main.gd asks for all kinds behind the first picture.
+static var _made := {}
+static func prepare(k: String) -> Dictionary:
+	if _made.has(k) or not ResourceLoader.exists(DIR + k + ".glb"): return _made.get(k, {})
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
-	src.free()
+	src.free(); _made[k] = {"info": info, "mesh": mesh}
+	if mesh.has("body_L2"): CarShade.hull(mesh["body_L2"], 0.012)
+	return _made[k]
+
+func _build(k: String) -> Dictionary:
+	var made := prepare(k); var info: Dictionary = made.info; var mesh: Dictionary = made.mesh; var root := Node3D.new(); root.name = k; add_child(root)
+	var car := {"root": root, "info": info, "parts": [] as Array[MeshInstance3D], "wheels": [], "group": info.group}
 	for l in 4: if mesh.has("body_L%d" % l): _part(mesh["body_L%d" % l], l, root, car)
 	if mesh.has("body_L2"):
 		var sh := CarShade.make(mesh["body_L2"], 0.012); sh.name = "Shade"; sh.visibility_range_end = _reach[2]; root.add_child(sh); car.shade = sh
@@ -90,7 +100,6 @@ func drive(s: Dictionary, delta: float) -> void:
 func _light(lit: float) -> void:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null; var near := lit > 0.1 and cam != null and cam.global_position.distance_to(global_position) < beams_near
 	if near and _beam == null:
-		_beam = SpotLight3D.new(); _beam.spot_range = 38.0; _beam.spot_angle = 38.0; _beam.spot_attenuation = 1.3; _beam.light_color = Color(1.0, 0.95, 0.87); _beam.rotation.x = deg_to_rad(-6.0); _beam.light_energy = 6.0; if ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"): _beam.light_energy = 1.0; _beam.light_intensity_lumens = 25000.0; _beam.spot_attenuation = 2.0
-		_beam.light_specular = 0.4; add_child(_beam)
+		_beam = Headlamps.plain(_look, ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units")); add_child(_beam)
 	if _beam:
 		_beam.visible = near; var h: Array = _now.info.heads; _beam.position = Vector3(0, h[1], h[2] - 0.05)

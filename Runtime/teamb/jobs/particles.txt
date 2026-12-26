@@ -1,0 +1,2 @@
+Read Runtime/teamb/SWARM.md and follow it. Job `particles`, worktree /home/user/wt/particles, branch fin/particles. Briefs named here lie in Runtime/teamb/briefs (ignore their "no git" lines). Pictures r2_* lie in Handoff/renders/mac. Change files of others only by a few lines and name them in your hand-in.
+Dust, leaves, steam from covers, exhaust haze on cold mornings, insects at lamps, sand blown over Ocean Drive, sea spray at the causeway: soft, lit right, cheap, few.

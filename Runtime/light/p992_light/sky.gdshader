@@ -20,6 +20,7 @@ uniform float star_gain = 1.0;    // 1 = real brightness
 uniform float has_clouds = 1.0;
 uniform vec4 glow[4];             // azimuth, half width, strength kcd/m2, unused
 uniform vec3 glow_color[4];
+uniform vec4 night_blue = vec4(0.24, 0.40, 1.0, 0.30);   // colour of the city's light once it has come down from high air, and its share of the glow at the horizon; w = 0: the old flat sheet
 uniform vec3 flash = vec3(0.0);   // lightning inside the cloud, kcd/m2
 uniform vec4 flash_dir;           // direction, width
 
@@ -69,7 +70,7 @@ vec3 star_light(vec3 d, float px) {
 
 // A flash lights the cloud from inside: brightest round its place, broken by the cloud's own lumps. Not in reflection maps: they are drawn over many frames and would keep it.
 vec3 flashed(vec3 d, float clear) {
-	float r = acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01); vec2 p = d.xz / max(d.y + 0.10, 0.06), q = p; float n = 0.0, a = 0.5;
+	float r = acos(clamp(dot(d, flash_dir.xyz), -1.0, 1.0)) / max(flash_dir.w, 0.01); vec2 p = d.xz / max(d.y + 0.10, 0.06); float n = 0.0, a = 0.5;
 	for (int i = 0; i < 4; i++) { n += a * (sin(p.x * 1.9 + 1.3 * sin(p.y * 1.3 + float(i))) * sin(p.y * 2.1 + 1.1 * sin(p.x * 1.7)) * 0.5 + 0.5); p = mat2(vec2(1.5, 1.2), vec2(-1.2, 1.5)) * p; a *= 0.55; }
 	return flash * (1.0 - clear) * (exp(-r * r) + 0.10 * exp(-r * 0.7)) * mix(0.35, 1.5, smoothstep(0.35, 0.85, n));
 }
@@ -109,18 +110,23 @@ void sky() {
 			L += T * star_light(d, max(px, 0.0004)) * star_gain;
 		}
 	}
-	vec3 city = vec3(0.0);
+	vec3 city = vec3(0.0), under = vec3(0.0);   // under: what the bellies of clouds get
+	// Near the horizon one looks along the lit haze over the streets: the lamps' own colour. Higher up only clean air sends light back, and that is blue.
+	float low = exp(-max(el, 0.0) * 7.0);
 	for (int i = 0; i < 4; i++) {
 		if (glow[i].z <= 0.0) continue;
 		float a = az - glow[i].x;
 		a = a - TAU * floor(a / TAU + 0.5);
-		city += glow_color[i] * glow[i].z * exp(-a * a / (glow[i].y * glow[i].y)) * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));   // light thrown up by the whole city also fills the zenith
+		float k = glow[i].z * exp(-a * a / (glow[i].y * glow[i].y));
+		under += glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
+		city += night_blue.w > 0.0 ? k * (glow_color[i] * (0.8 * low + 3.2 * exp(-max(el, 0.0) * 13.0)) + night_blue.rgb * night_blue.w * (1.0 - 0.6 * low)) : glow_color[i] * k * (0.3 + 0.7 * exp(-max(el, 0.0) * 5.0));
 	}
 	L += city;
 	if (has_clouds > 0.5 && d.y > -0.003) {
 		vec4 c = mix(cloud_at(map_a, shift_a, d), cloud_at(map_b, shift_b, d), map_mix);
 		c = mix(vec4(0.0, 0.0, 0.0, 1.0), c, smoothstep(-0.003, 0.006, d.y));
-		L = L * c.a + c.rgb + city * 0.35 * (1.0 - c.a) + (AT_CUBEMAP_PASS || flash.g <= 0.0 ? vec3(0.0) : flashed(d, c.a));   // the lit air between the street and the clouds stays in front of them
+		L = L * c.a + c.rgb + under * (night_blue.w > 0.0 ? 0.55 : 0.35) * (1.0 - c.a);   // the lit air between the street and the clouds stays in front of them
+		if (!AT_CUBEMAP_PASS && flash.g > 0.0) L += flashed(d, c.a);
 	}
 	COLOR = min(L * exposure, vec3(30000.0));
 }

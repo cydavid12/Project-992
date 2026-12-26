@@ -46,6 +46,10 @@ func _pc(ints: Array, fl: Array) -> PackedByteArray:                        # le
 func frame(j: Dictionary) -> void:
 	if not ready: return
 	var IMG := RenderingDevice.UNIFORM_TYPE_IMAGE; var BUF := RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER; var SMP := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var s: Dictionary = j.sea; var w: Vector2 = j.wind
+	# Asked for BEFORE a compute list is open: every question to the RenderingServer first carries out what the loading threads have ordered (rendering_server_default.h, FUNC2RC:
+	# command_queue.flush_if_pending). Inside a list the instances of a tile loading just then were refused ("Updating buffers is forbidden during creation of a compute list") and lost.
+	var bed := RID(); var open := RID()
+	if j.shore: bed = RenderingServer.texture_get_rd_texture(j.bed); open = RenderingServer.texture_get_rd_texture(j.open)
 	var us := _uset("fft", "fft", [_u(0, BUF, [h0]), _u(1, BUF, [spec]), _u(2, IMG, [disp]), _u(3, IMG, [slope_v[0]]), _u(4, IMG, [flux])]); var l := rd.compute_list_begin()
 	# whitecap threshold: calibrated so that coverage follows 3.84e-6 U^3.41
 	cap = clampf(.30 + .018 * w.length(), .3, .62) if w.length() > 3.0 else -1.0
@@ -56,9 +60,9 @@ func frame(j: Dictionary) -> void:
 	if j.shore:
 		if bed_seen != j.bed: bed_seen = j.bed; fresh = true; for k in sets.keys(): if k.begins_with("sh"): sets.erase(k)
 		if resting: resting = false; fresh = true
-		var bed := RenderingServer.texture_get_rd_texture(j.bed); var c: Vector2 = j.corner; var sf: Vector2i = j.shift; var re: Vector4 = j.rect; if fresh: sf = Vector2i(99999, 0)
+		var c: Vector2 = j.corner; var sf: Vector2i = j.shift; var re: Vector4 = j.rect; if fresh: sf = Vector2i(99999, 0)
 		var sp := func(st: int, dt: float, q: Vector2i) -> PackedByteArray: var b := _pc([st], [dt, 1.0, j.level, c.x, c.y]); b.resize(24); b.append_array(PackedInt32Array([q.x, q.y]).to_byte_array()); b.append_array(PackedFloat32Array([re.x, re.y, re.z, re.w, minf(s.depth, 14.0), j.t, j.exposed, 0]).to_byte_array()); return b
-		var st := func(a: int, b: int, d: int) -> RID: return _uset("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux])])
+		var st := func(a: int, b: int, d: int) -> RID: return _uset("sh%d%d%d" % [a, b, d], "shore", [_u(0, IMG, [state[a]]), _u(1, IMG, [state[b]]), _u(2, IMG, [state[d]]), _u(3, SMP, [lin, bed]), _u(4, SMP, [rep, flux]), _u(5, SMP, [lin, open])])
 		var g := M / 8
 		if sf != Vector2i.ZERO: _run(l, "shore", st.call(1, 0, 2), sp.call(0, 0.0, sf), g, g); _copy(l, 2, 0, st, sp, g)
 		var steps := clampi(ceili(j.dt * (sqrt(9.81 * 1.25 * minf(s.depth, 14.0)) + 2.0) / .42), 1, 6); var dt: float = j.dt / steps

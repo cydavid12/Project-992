@@ -126,7 +126,7 @@
    [
     25.7826,
     -80.1307,
-    "The Carlyle"
+    "Deco front, 13th Street"
    ],
    [
     25.7805,
@@ -146,7 +146,7 @@
    [
     25.7843,
     -80.1897,
-    "One Thousand Museum"
+    "White frame tower, 9th Street"
    ],
    [
     25.7801,
@@ -156,7 +156,7 @@
    [
     25.7814,
     -80.187,
-    "Kaseya Center"
+    "Bayfront arena"
    ],
    [
     25.7775,
@@ -181,7 +181,7 @@
    [
     25.8186,
     -80.1221,
-    "Fontainebleau"
+    "Curved hotel, 44th Street"
    ]
   ]
  },
@@ -280,7 +280,7 @@
  },
  "dubai": {
   "extra_turns": [[176079099, 484081095, 2]],
-  "title": "Sheikh Zayed Road north-east past Business Bay, round the Burj Khalifa on the Downtown boulevard, the financial centre and the Museum of the Future, then Jumeira Street south-west along the coast to the Burj Al Arab, and back to Sheikh Zayed Road",
+  "title": "Sheikh Zayed Road north-east past Business Bay, round the Burj Khalifa on the Downtown boulevard, the financial centre and the Museum of the Future, then Jumeira Street south-west along the coast to the sail-shaped hotel, and back to Sheikh Zayed Road",
   "landmarks": [
    [
     25.1972,
@@ -295,12 +295,12 @@
    [
     25.1412,
     55.1853,
-    "Burj Al Arab"
+    "Sail-shaped hotel"
    ],
    [
     25.1304,
     55.1171,
-    "Atlantis The Palm"
+    "Palm island hotel"
    ],
    [
     25.2637,
@@ -462,7 +462,7 @@
    [
     46.5721,
     8.3325,
-    "Grimsel Hospiz"
+    "House by the Grimsel lake"
    ],
    [
     46.656,
@@ -603,5 +603,5 @@
   "landmarks": []
  },
  "swiss-alps.winter": {"tunnel": true, "months": [10, 11, 12, 1, 2, 3, 4, 5], "title": "Winter: the Grimsel pass is shut. Innertkirchen up the Haslital, through the village of Guttannen and down again; the ends join in a tunnel", "points": [[46.70016, 8.23331, "Grimselstrasse", 142, ""], [46.68577, 8.24236, "6", 152, ""], [46.65918, 8.28461, "6", 126, ""], [46.65643, 8.29097, "", 359, ""], [46.65577, 8.29184, "", 267, ""], [46.65922, 8.28457, "6", 306, ""], [46.68577, 8.24236, "6", 332, ""]], "landmarks": [[46.656, 8.29, "Guttannen"]]},
- "miami-long": {"title": "Greater Miami: Ocean Drive, South Pointe, MacArthur Causeway, Biscayne Boulevard, Brickell, Key Biscayne, Coconut Grove, Coral Gables, Dolphin Expressway, Little Havana, I-95, Little Haiti, Design District, Wynwood, Julia Tuttle Causeway, Miami Beach to Bal Harbour and back", "points": [[25.7858, -80.1297, "Ocean Drive", 190, ""], [25.776, -80.1315, "Ocean Drive", 190, ""], [25.7705, -80.1328, "Ocean Drive", 190, ""], [25.7687, -80.137, "South Pointe Drive", 270, ""], [25.771, -80.1395, "Alton Road", 350, ""], [25.7725, -80.149, "MacArthur Causeway", 290, ""], [25.7805, -80.17, "MacArthur Causeway", 300, ""], [25.78, -80.1893, "Biscayne Boulevard", 180, ""], [25.7745, -80.188, "Biscayne Boulevard", 180, ""], [25.765, -80.1905, "Brickell Avenue", 190, ""], [25.7575, -80.193, "Brickell Avenue", 200, ""], [25.7464, -80.186, "Rickenbacker", 90, ""], [25.7363, -80.1655, "Rickenbacker", 140, ""], [25.7103, -80.1567, "Rickenbacker", 205, ""], [25.6929, -80.1631, "Crandon", 190, ""], [25.6873, -80.1636, "Crandon", 180, ""], [25.695, -80.163, "Crandon", 5, ""], [25.7363, -80.1655, "Rickenbacker", 320, ""], [25.7464, -80.186, "Rickenbacker", 270, ""], [25.7483, -80.2091, "South Miami Avenue", 225, ""], [25.7368, -80.2276, "South Bayshore", 220, ""], [25.7295, -80.2366, "South Bayshore", 220, ""], [25.7218, -80.248, "Main Highway", 220, ""], [25.7103, -80.2561, "Ingraham", 225, ""], [25.706, -80.2634, "Granada", 330, ""], [25.7144, -80.2681, "Granada", 340, ""], [25.7313, -80.2722, "Granada", 350, ""], [25.7469, -80.2749, "Granada", 0, ""], [25.749, -80.2795, "Southwest 24th Street", 270, ""], [25.7705, -80.2881, "57th Avenue", 0, ""], [25.7861, -80.2561, "Dolphin", 90, ""], [25.7657, -80.216, "Southwest 8th Street", 90, ""], [25.766, -80.207, "Southwest 8th Street", 90, ""], [25.8, -80.205, "I 95", 0, ""], [25.825, -80.207, "I 95", 0, ""], [25.8325, -80.198, "62nd Street", 90, ""], [25.8257, -80.1919, "Northeast 2nd Avenue", 180, ""], [25.815, -80.1915, "Northeast 2nd Avenue", 180, ""], [25.8037, -80.1992, "Northwest 2nd Avenue", 180, ""], [25.806, -80.1951, "North Miami Avenue", 0, ""], [25.8106, -80.17, "Julia Tuttle", 90, ""], [25.8133, -80.13, "41st Street", 90, ""], [25.8349, -80.1207, "Collins", 0, ""], [25.8533, -80.1204, "Collins", 0, ""], [25.8778, -80.1218, "Collins", 0, ""], [25.8923, -80.1241, "Collins", 0, ""], [25.8814, -80.1232, "Harding", 180, ""], [25.8604, -80.1222, "Harding", 180, ""], [25.835, -80.1207, "Collins", 180, ""], [25.8, -80.127, "Collins Avenue", 190, ""], [25.79, -80.1297, "Collins Avenue", 190, ""]], "landmarks": [[25.7826, -80.1307, "The Carlyle"], [25.7805, -80.1303, "Art Deco Welcome Center"], [25.7649, -80.131, "South Pointe Park"], [25.7853, -80.176, "Jungle Island"], [25.7843, -80.1897, "One Thousand Museum"], [25.7801, -80.1894, "Freedom Tower"], [25.7814, -80.187, "Kaseya Center"], [25.7775, -80.186, "Bayfront Park"], [25.7697, -80.1898, "Brickell Avenue Bridge"], [25.8011, -80.1994, "Wynwood Walls"], [25.8135, -80.192, "Design District"], [25.8186, -80.1221, "Fontainebleau"], [25.7455, -80.179, "Rickenbacker Causeway"], [25.7156, -80.1536, "Crandon Park"], [25.7443, -80.2105, "Vizcaya"], [25.7281, -80.2411, "CocoWalk, Coconut Grove"], [25.7413, -80.279, "Biltmore Hotel"], [25.7497, -80.262, "Miracle Mile"], [25.7655, -80.2195, "Domino Park, Calle Ocho"], [25.828, -80.1918, "Little Haiti"], [25.8882, -80.124, "Bal Harbour"], [25.8793, -80.1226, "Surfside"]], "branches": [{"name": "Venetian Causeway", "points": [[25.7908, -80.1613, "Venetian Way", 270, ""]]}, {"name": "Downtown, Flagler Street", "points": [[25.7741, -80.194, "Flagler", null, ""]]}, {"name": "Brickell Bay Drive", "points": [[25.7596, -80.1893, "Brickell Bay", 180, ""]]}, {"name": "Key Biscayne, Harbor Drive", "points": [[25.6918, -80.1724, "Harbor Drive", 180, ""]]}, {"name": "Coconut Grove, Tigertail Avenue", "points": [[25.7385, -80.2288, "Tigertail", 220, ""]]}, {"name": "Little Havana, Flagler Street", "points": [[25.7733, -80.215, "Flagler", 90, ""]]}, {"name": "Little Haiti, North Miami Avenue", "points": [[25.8279, -80.1962, "North Miami Avenue", 180, ""]]}, {"name": "Biscayne Boulevard, MiMo", "points": [[25.835, -80.1845, "Biscayne", 180, ""]]}, {"name": "La Gorce, Pine Tree Drive", "points": [[25.8313, -80.1243, "Pine Tree", 0, ""]]}, {"name": "Coral Gables, Miracle Mile", "points": [[25.7496, -80.2585, "Miracle Mile", null, ""]]}]}
+ "miami-long": {"title": "Greater Miami: Ocean Drive, South Pointe, MacArthur Causeway, Biscayne Boulevard, Brickell, Key Biscayne, Coconut Grove, Coral Gables, Dolphin Expressway, Little Havana, I-95, Little Haiti, Design District, Wynwood, Julia Tuttle Causeway, Miami Beach to Bal Harbour and back", "points": [[25.7858, -80.1297, "Ocean Drive", 190, ""], [25.776, -80.1315, "Ocean Drive", 190, ""], [25.7705, -80.1328, "Ocean Drive", 190, ""], [25.7687, -80.137, "South Pointe Drive", 270, ""], [25.771, -80.1395, "Alton Road", 350, ""], [25.7725, -80.149, "MacArthur Causeway", 290, ""], [25.7805, -80.17, "MacArthur Causeway", 300, ""], [25.78, -80.1893, "Biscayne Boulevard", 180, ""], [25.7745, -80.188, "Biscayne Boulevard", 180, ""], [25.765, -80.1905, "Brickell Avenue", 190, ""], [25.7575, -80.193, "Brickell Avenue", 200, ""], [25.7464, -80.186, "Rickenbacker", 90, ""], [25.7363, -80.1655, "Rickenbacker", 140, ""], [25.7103, -80.1567, "Rickenbacker", 205, ""], [25.6929, -80.1631, "Crandon", 190, ""], [25.6873, -80.1636, "Crandon", 180, ""], [25.695, -80.163, "Crandon", 5, ""], [25.7363, -80.1655, "Rickenbacker", 320, ""], [25.7464, -80.186, "Rickenbacker", 270, ""], [25.7483, -80.2091, "South Miami Avenue", 225, ""], [25.7368, -80.2276, "South Bayshore", 220, ""], [25.7295, -80.2366, "South Bayshore", 220, ""], [25.7218, -80.248, "Main Highway", 220, ""], [25.7103, -80.2561, "Ingraham", 225, ""], [25.706, -80.2634, "Granada", 330, ""], [25.7144, -80.2681, "Granada", 340, ""], [25.7313, -80.2722, "Granada", 350, ""], [25.7469, -80.2749, "Granada", 0, ""], [25.749, -80.2795, "Southwest 24th Street", 270, ""], [25.7705, -80.2881, "57th Avenue", 0, ""], [25.7861, -80.2561, "Dolphin", 90, ""], [25.7657, -80.216, "Southwest 8th Street", 90, ""], [25.766, -80.207, "Southwest 8th Street", 90, ""], [25.8, -80.205, "I 95", 0, ""], [25.825, -80.207, "I 95", 0, ""], [25.8325, -80.198, "62nd Street", 90, ""], [25.8257, -80.1919, "Northeast 2nd Avenue", 180, ""], [25.815, -80.1915, "Northeast 2nd Avenue", 180, ""], [25.8037, -80.1992, "Northwest 2nd Avenue", 180, ""], [25.806, -80.1951, "North Miami Avenue", 0, ""], [25.8106, -80.17, "Julia Tuttle", 90, ""], [25.8133, -80.13, "41st Street", 90, ""], [25.8349, -80.1207, "Collins", 0, ""], [25.8533, -80.1204, "Collins", 0, ""], [25.8778, -80.1218, "Collins", 0, ""], [25.8923, -80.1241, "Collins", 0, ""], [25.8814, -80.1232, "Harding", 180, ""], [25.8604, -80.1222, "Harding", 180, ""], [25.835, -80.1207, "Collins", 180, ""], [25.8, -80.127, "Collins Avenue", 190, ""], [25.79, -80.1297, "Collins Avenue", 190, ""]], "landmarks": [[25.7826, -80.1307, "Deco front, 13th Street"], [25.7805, -80.1303, "Art Deco Welcome Center"], [25.7649, -80.131, "South Pointe Park"], [25.7853, -80.176, "Jungle Island"], [25.7843, -80.1897, "White frame tower, 9th Street"], [25.7801, -80.1894, "Freedom Tower"], [25.7814, -80.187, "Bayfront arena"], [25.7775, -80.186, "Bayfront Park"], [25.7697, -80.1898, "Brickell Avenue Bridge"], [25.8011, -80.1994, "Wynwood Walls"], [25.8135, -80.192, "Design District"], [25.8186, -80.1221, "Curved hotel, 44th Street"], [25.7455, -80.179, "Rickenbacker Causeway"], [25.7156, -80.1536, "Crandon Park"], [25.7443, -80.2105, "Vizcaya"], [25.7281, -80.2411, "Coconut Grove centre"], [25.7413, -80.279, "Coral Gables hotel tower"], [25.7497, -80.262, "Miracle Mile"], [25.7655, -80.2195, "Domino Park, Calle Ocho"], [25.828, -80.1918, "Little Haiti"], [25.8882, -80.124, "Bal Harbour"], [25.8793, -80.1226, "Surfside"]], "branches": [{"name": "Venetian Causeway", "points": [[25.7908, -80.1613, "Venetian Way", 270, ""]]}, {"name": "Downtown, Flagler Street", "points": [[25.7741, -80.194, "Flagler", null, ""]]}, {"name": "Brickell Bay Drive", "points": [[25.7596, -80.1893, "Brickell Bay", 180, ""]]}, {"name": "Key Biscayne, Harbor Drive", "points": [[25.6918, -80.1724, "Harbor Drive", 180, ""]]}, {"name": "Coconut Grove, Tigertail Avenue", "points": [[25.7385, -80.2288, "Tigertail", 220, ""]]}, {"name": "Little Havana, Flagler Street", "points": [[25.7733, -80.215, "Flagler", 90, ""]]}, {"name": "Little Haiti, North Miami Avenue", "points": [[25.8279, -80.1962, "North Miami Avenue", 180, ""]]}, {"name": "Biscayne Boulevard, MiMo", "points": [[25.835, -80.1845, "Biscayne", 180, ""]]}, {"name": "La Gorce, Pine Tree Drive", "points": [[25.8313, -80.1243, "Pine Tree", 0, ""]]}, {"name": "Coral Gables, Miracle Mile", "points": [[25.7496, -80.2585, "Miracle Mile", null, ""]]}]}
 }
