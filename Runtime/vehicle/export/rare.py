@@ -36,7 +36,7 @@ def built(kind):
     """The finished Skin. Gaps asked for by lines.hooked see the points where they were before the move."""
     sheet, mv, dress = RARE[kind]; own = tg.Mesh.groove; cut = own.__name__ == "groove"
     if not cut:
-        tg.Mesh.groove = lambda self, field, **k: own(self, lambda P: field(mv.back(P)) * mv.k[2], **k)
+        tg.Mesh.groove = lambda self, field, *a, **k: own(self, lambda P: field(mv.back(P)) * mv.k[2], *a, **k)
     try:
         sh = tc.car({**sheet, "lhd": True, "cabin_kw": {**sheet.get("cabin_kw", {}), "guest": True}}, 0)
     finally:
