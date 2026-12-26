@@ -15,15 +15,21 @@ instance uniform vec4 lamps_a = vec4(0.0);                       // head, drl, t
 instance uniform vec4 lamps_b = vec4(0.0);                       // turn left, turn right, reverse, inside + sign
 instance uniform vec4 state = vec4(0.05, 0.0, 0.5, 0.0);         // dirt, wet, seed, beacon
 instance uniform vec4 more = vec4(0.0);                          // number of the kind, age 0..1, second seed
-instance uniform vec4 roll = vec4(0.0);                          // wheel angle front, rear (rad), steering (rad, + left), people: 0 none, 1 driver, 2 and a passenger
+instance uniform vec4 roll = vec4(0.0);                          // wheel angle front, rear (rad), steering (rad, + left), people: 0 none, 1 driver, 2 and a passenger. A bike without a rider stands on its side stand, its bar turned by roll.z
 varying float v_arch;                  // share of light that reaches this point of a wheel inside its arch
-// COLOR.b, a whole number: 0 body, 1 front wheel, 2 rear wheel, 3 driver, 4 passenger, 5 something only some cars carry. A wheel's UV holds its centre: whole centimetres across plus height as the fraction, metres along.
+// COLOR.b, a whole number: 0 body, 1 front wheel, 2 rear wheel, 3 driver, 4 passenger, 5 something only some cars carry, 6 side stand, 7 fork and bar of a bike, 8 its front wheel. A wheel's UV holds its centre: whole centimetres across plus height as the fraction, metres along.
 float whole_car(inout vec3 p, inout vec3 n, float code, vec2 at) {
 	int part = int(code * 255.0 + 0.5); float open = 1.0;
 	if (part == 0) return open;
 	if (part == 5) { if (fract(state.z * 5.17) > 0.4) p = vec3(0.0, 0.3, 0.0); return open; }      // a tool chest or a ladder: not every car has one
-	if (part > 2) { if (roll.w < float(part) - 2.5) p = vec3(0.0, 0.3, 0.0); return open; }
-	vec3 c = vec3(floor(at.x) * 0.01, fract(at.x), at.y); float a = -(part == 1 ? roll.x : roll.y), s = sin(a), k = cos(a); p -= c;
+	if (part == 6) { if (roll.w > 0.5) p = vec3(0.0, 0.3, 0.0); return open; }
+	if (part > 2 && part < 6) { if (roll.w < float(part) - 2.5) p = vec3(0.0, 0.3, 0.0); return open; }
+	vec3 c = vec3(floor(at.x) * 0.01, fract(at.x), at.y);
+	if (part > 6 && roll.w < 0.5) {          // parked: fork, bar and wheel turn together about the raked steering axis, 24 degrees
+		const vec3 ax = vec3(0.0, 0.9135, 0.4067); float s = sin(roll.z), k = cos(roll.z); c.z += 0.03; p -= c; p = p * k + cross(ax, p) * s + ax * dot(ax, p) * (1.0 - k) + c; n = n * k + cross(ax, n) * s + ax * dot(ax, n) * (1.0 - k); return part == 8 ? 0.6 : open; }
+	if (part == 7) return open;
+	if (part == 8) part = 1;
+	float a = -(part == 1 ? roll.x : roll.y), s = sin(a), k = cos(a); p -= c;
 	p.yz = vec2(p.y * k - p.z * s, p.y * s + p.z * k); n.yz = vec2(n.y * k - n.z * s, n.y * s + n.z * k); open = mix(1.0, 0.25, smoothstep(0.35, 0.95, p.y / max(c.y, 0.1)));
 	if (part == 1) { s = sin(roll.z); k = cos(roll.z); p.xz = vec2(p.x * k + p.z * s, p.z * k - p.x * s); n.xz = vec2(n.x * k + n.z * s, n.z * k - n.x * s); }
 	p += c; return open;

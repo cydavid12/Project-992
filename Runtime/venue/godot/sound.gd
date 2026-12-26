@@ -13,7 +13,9 @@ const MOTORS := {"car": ["veh_petrol", 5.0, 80.0, 1.8, 1.0], "city_bus": ["veh_d
 	"motorcycle": ["veh_moto", 6.0, 160.0, 1.5, 1.0], "scooter": ["veh_moto", 3.0, 60.0, 0.7, 1.5], "exotic_mid": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "exotic_gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "exotic": ["veh_exotic", 7.0, 180.0, 1.0, 1.0], "wedge": ["veh_exotic", 7.0, 180.0, 1.0, 1.1], "hyper": ["veh_exotic", 7.0, 180.0, 1.0, 1.15],
 	"gt": ["veh_exotic", 7.0, 180.0, 1.0, 0.9], "roadster": ["veh_exotic", 6.0, 160.0, 0.9, 1.0], "classic": ["veh_petrol", 7.0, 120.0, 1.3, 0.8], "speaker": ["speaker_music", 7.0, 130.0, 0.8, 1.0],
 	"helicopter": ["heli_loop", 80.0, 1400.0, 1.9, 1.0], "seaplane": ["prop_loop", 70.0, 1000.0, 1.5, 1.0], "airship": ["prop_loop", 30.0, 500.0, 0.4, 0.7], "airboat": ["prop_loop", 45.0, 700.0, 1.5, 1.15], "airliner": ["jet_loop", 200.0, 3000.0, 1.6, 1.0],
+	"train_engine": ["train_engine", 30.0, 700.0, 1.6, 1.0], "train_wheels": ["train_wheels", 22.0, 500.0, 1.5, 1.0], "metro": ["metro_loop", 16.0, 260.0, 1.2, 1.0], "bell": ["crossing_bell", 14.0, 260.0, 1.1, 1.0], "skid": ["skid_loop", 14.0, 300.0, 1.3, 1.0],
 	"boat_speed": ["boat_loop", 40.0, 700.0, 1.6, 1.0], "boat_yacht": ["veh_diesel", 14.0, 260.0, 0.6, 0.7], "boat_fishing": ["veh_diesel", 14.0, 260.0, 0.7, 0.8], "boat_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.6], "boat_big_ferry": ["veh_diesel", 25.0, 400.0, 0.7, 0.5]}
+const NO_WHEELS := ["helicopter", "seaplane", "airship", "airboat", "airliner", "speaker", "train_engine", "train_wheels", "metro", "bell", "skid"]
 const SILENT := ["drone", "balloon", "boat_longship"]
 const SIREN := [15.0, 480.0, 1.7]       # full within 15 m, gone at 480 m; a real one would be 30 dB over the engine, this one stays about 6
 const MOST := 12                         # moving things heard at once, the traffic's nearest five among them
@@ -355,11 +357,32 @@ func _player(id: String, near: float, far: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.set_meta("id", id); p.bus = "venue_road"; p.unit_size = near; p.max_distance = far; p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.max_db = 6.0; p.area_mask = 0; p.volume_linear = 0.0; add_child(p); return p
 
 func _mover(key: Variant, kind: String, siren: bool, event: String) -> Mover:
-	var m := Mover.new(); var h := absi(hash(key)); var q: Array = MOTORS.get(kind, MOTORS.car); m.own = 0.92 + 0.16 * ((h / 8) % 100) / 100.0; var wheels: bool = event == "" or not (kind.begins_with("boat") or kind in ["helicopter", "seaplane", "airship", "airboat", "airliner", "speaker"])
+	var m := Mover.new(); var h := absi(hash(key)); var q: Array = MOTORS.get(kind, MOTORS.car); m.own = 0.92 + 0.16 * ((h / 8) % 100) / 100.0; var wheels: bool = event == "" or not (kind.begins_with("boat") or kind in NO_WHEELS)
 	if wheels: m.parts.append([_player("road_dry", 5.0, 90.0), 1.0, "tyre"])
 	if event != "" or MOTORS.has(kind) or h % 8 != 0: m.parts.append([_player(q[0], q[1], q[2]), q[3], "motor" if wheels else "machine", q[4]])      # one car in eight is electric
 	if siren: m.parts.append([_player("siren_ambulance" if event.begins_with("ambulance") else "siren_police", SIREN[0], SIREN[1]), SIREN[2], "siren"])
-	m.linger = 0.5 if event == "" else 9.0; return m
+	m.linger = 0.5 if event == "" else 1.5 if event == "rail" else 0.25 if kind in ["skid", "bell"] else 9.0; return m
+
+## Trains of the director: the engine where it is, the wheels at the car that is nearest (it changes from car to car, so a long train does not pass in one point), bells of the
+## crossings, and the horn, long, long, short, long, once for each crossing when the train is 330 m before it.
+func _rail(ear: Vector3, all: Array) -> void:
+	if not main.get("director") is Node or not main.director.has_method("movers"): return
+	for t: Dictionary in main.director.movers():
+		if t.what != "train" or not t.has("cars") or t.cars.is_empty(): continue
+		var best := 9e9; var at := Vector3.ZERO; for c: Array in t.cars: var d := (c[0] as Vector3).distance_to(ear); if d < best: best = d; at = c[0]
+		if best > 700.0: continue
+		if t.kind in ["commuter", "freight"]:
+			all.append([best * 0.3, "wheels%d" % t.id, at, "train_wheels", false, "rail"]); var p: Vector3 = t.cars[0][0]; all.append([p.distance_to(ear) * 0.3, "engine%d" % t.id, p, "train_engine", false, "rail"])
+		else: all.append([best * 0.5, "wheels%d" % t.id, at, "metro", false, "rail"])
+	var core: Object = main.director.get("core"); var rail: Object = core.get("rail") if core else null
+	if rail == null or not rail.has_method("shown") or rail.get("gates") == null or rail.gates.is_empty(): return
+	for g: Dictionary in rail.shown():
+		var d := (g.at as Vector3).distance_to(ear)
+		if g.bell and d < 260.0: all.append([d * 0.3, "bell%d" % g.id, g.at, "bell", false, "rail"])
+		var key := "horn%d" % g.id
+		if float(g.horn) > 330.0 and float(g.horn) < 2000.0: _heard.erase(key)
+		elif float(g.horn) > 0.0 and d < 900.0 and not _heard.has(key):
+			_heard[key] = true; var gain := clampf(260.0 / maxf(d, 1.0), 0.15, 0.9); for q: Array in [[0.0, 1.0], [3.0, 1.0], [6.0, 1.35], [7.6, 0.97]]: once("train_horn", gain, "events", q[1], q[0] + d / 343.0)
 
 ## The nearest five of the traffic and everything with an engine or siren among the moments (cast: heard()).
 func _move(delta: float) -> void:
@@ -370,6 +393,7 @@ func _move(delta: float) -> void:
 		var n: Node3D = main._traffic[id]; var p := n.global_position + o; var d := p.distance_to(ear) - (8.0 if _movers.has(id) else 0.0); if d < 60.0: near.append([d, id, p, str(n.get_meta("kind", "")), false, ""])
 	near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); near = near.slice(0, 5)
 	for n: Node in get_tree().get_nodes_in_group("sounding"): for q: Array in n.heard(): if not q[2] in SILENT: all.append([(q[1] as Vector3).distance_to(ear) * (0.2 if q[3] else 1.0), q[0], q[1], q[2], q[3], q[4]])
+	_rail(ear, all)
 	all.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); all = near + all.slice(0, MOST - near.size()); var now := {}
 	for q: Array in all:
 		now[q[1]] = true

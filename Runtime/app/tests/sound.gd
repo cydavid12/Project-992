@@ -15,7 +15,7 @@ func _init() -> void: run.call_deferred()
 func run() -> void:
 	S = load(ProjectSettings.globalize_path("res://").path_join("../venue/godot/sound.gd").simplify_path())
 	ok(S != null and S.can_instantiate(), "sound script parses")
-	if S and S.can_instantiate(): _storm(); _pass(); _switch(); _decks(); _shore(); _people(); _motors(); _cues()
+	if S and S.can_instantiate(): _storm(); _pass(); _train(); _switch(); _decks(); _shore(); _people(); _motors(); _cues()
 	print("sound tests: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 ## Thunder: heavens.gd says when; the recording fits the distance, farther is softer and later.
@@ -42,6 +42,18 @@ func _pass() -> void:
 			wrong = maxf(wrong, absf(q.at.x - it)); before = q.shift
 	ok(absf(most - 343.0 / 310.0) < 0.006 and absf(least - 343.0 / 376.0) < 0.006, "the siren falls from %.3f to %.3f as it passes" % [most, least]); ok(jump < 0.06, "no jump of the pitch, also over a new origin and uneven pictures: %.3f" % jump)
 	ok(wrong < 2.0, "it drives on by itself after it is no longer drawn: %.1f m off" % wrong); ok(x._movers.is_empty(), "and is given up when it is far"); m.free()
+
+## A train of 6 cars over a level crossing: wheels, engine, bell, and the horn's four blasts once for the crossing, also when it is asked for in every picture.
+func _train() -> void:
+	var g := GDScript.new(); g.source_code = "extends Node\nvar l := []\nvar core: Object\nfunc movers() -> Array: return l\n"; g.reload(); var c := GDScript.new(); c.source_code = "extends RefCounted\nvar rail: Object\nvar gates := [1]\nvar q := []\nfunc shown() -> Array: return q\n"; c.reload()
+	var k := GDScript.new(); k.source_code = "extends Node3D\nvar director: Node\n"; k.reload(); var m: Node3D = k.new(); var d: Node = g.new(); var core: Object = c.new(); core.rail = core; d.core = core; m.director = d; m.add_child(d); root.add_child(m)
+	var x: Node = S.new(); x.main = m; m.add_child(x); x.live = true; x.list = {"train_horn": {"kind": "event"}}; var s := 1500.0; var all := []; var rang := 0; var longest := 0.0
+	while s > -300.0:
+		s -= 0.8; all = []; var cars := []; for i in 6: cars.append([Vector3(s + 26.0 * i, 0, 60), Vector3(-1, 0, 0), "coach"])
+		d.l = [{"what": "train", "kind": "commuter", "id": 5, "cars": cars}]; core.q = [{"id": 0, "at": Vector3(0, 0, 60), "bell": s < 500.0 and s > -160.0, "horn": s}]
+		x._rail(Vector3.ZERO, all); if all.any(func(q: Array) -> bool: return q[3] == "bell"): rang += 1
+		for q: Array in all: if q[3] == "train_wheels" and s < 0.0 and s > -130.0: longest = maxf(longest, (q[2] as Vector3).length())
+	ok(x._soon.size() == 4, "long, long, short, long, once: %d blasts" % x._soon.size()); ok(rang > 700, "the bell rings while the lamps blink"); ok(longest < 63.0, "the wheels are heard at the nearest car: %.0f m" % longest); core.rail = null; x._soon.clear(); m.free()
 
 ## The switch: nothing exists while it is off, opening and closing are gliding, a pause closes as well.
 func _switch() -> void:

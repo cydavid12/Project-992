@@ -10,8 +10,8 @@ func _ready():
 			var box := Nature.mesh(sp, v, 0).get_aabb(); var R := maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)); var top := box.end.y; var S := maxf(2. * R, top) * 1.04; S = sqrt(4. * R * R + top * top) * .98 if top > 0. else S; var y := top * .5; var nodes := []
 			for e in ROWS: for a in 16:
 				var g := MeshInstance3D.new(); var az := a / 16. * TAU; var el := e / 3. * 1.2217; var b := Basis(Vector3.RIGHT, el) * Basis(Vector3.UP, -az); g.transform = Transform3D(b, Vector3((a - 7.5) * S, ((ROWS - 1) * .5 - e) * S, 0.) - b * Vector3(0, y, 0)); vp.add_child(g); nodes.append(g)
-			cam.size = ROWS * S
-			for pass_ in [1, 2, 3, 4, 5]:
+			cam.size = ROWS * S; var only := OS.get_environment("NATURE_VARIANTS")          # NATURE_VARIANTS=23: draw only these again (a stopped bake), the sizes are written for all
+			for pass_ in ([1, 2, 3, 4, 5] if only == "" or str(v) in only else []):
 				for g in nodes: g.mesh = Nature.mesh(sp, v, 0, pass_)
 				for i in 3: await RenderingServer.frame_post_draw
 				var im := vp.get_texture().get_image(); im.save_png(out + "/%s_%d_%s.png" % [sp, v, ["a", "n", "o", "s", "w"][pass_ - 1]])

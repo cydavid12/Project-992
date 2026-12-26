@@ -77,7 +77,7 @@ Road road_surface(vec2 uv, vec2 uv2, float use, float pm, vec3 pc, float bare, f
 	bool drive = sc == 0 || sc == 2 || sc == 3;
 	float tr = 0., xc = x - w * .5 + (vnoise(vec2(s * .02, w)) - .5) * .35;
 	float oil = 0.;
-	if (drive && w > 2.2) { tr = exp(-pow((abs(xc) - .82) / .30, 2.)) * use; oil = exp(-pow(xc / .42, 2.)) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
+	if (drive && w > 2.2) { tr = exp(-(abs(xc) - .82) * (abs(xc) - .82) / .09) * use; oil = exp(-xc * xc / .1764) * use * (.35 + .75 * vnoise(vec2(s * .09, 3. + w * 9.)) + .35 * (vnoise(vec2(s * .9, x * 14.)) - .5)); }
 	c *= 1. + tr * polish * (polish > 0. ? .28 : .36); R.rough -= tr * abs(polish) * .13; R.n *= 1. - .35 * tr;
 	c *= max(.35, 1. - oil * oil_line * .55); R.rough -= oil * oil_line * .12;
 	// joints of the paver and settled gutter dirt

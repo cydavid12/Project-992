@@ -23,6 +23,7 @@ fi
 for s in $build; do
   [ -f "Runtime/venue/$s.py" ] || { echo "venue: there is no part $s"; exit 1; }
   "$PY" "Runtime/venue/$s.py" > "cache/log/venue_$s.log" 2>&1 || { echo "venue: FAILED $s.py: $(tail -1 "cache/log/venue_$s.log")"; bad=1; build=$(printf " %s " "$build" | sed "s/ $s / /"); }      # nothing half made is packed
+  if [ "$s" = landmarks ]; then for b in Runtime/venue/*/build.py; do "$PY" "$b" >> cache/log/venue_landmarks.log 2>&1 || { echo "venue: FAILED $b: $(tail -1 cache/log/venue_landmarks.log)"; bad=1; }; done; fi      # known buildings of one place, added to the catalogue
 done
 
 # ---- pack what was made (needs Godot); the packed files stay in the app's folder

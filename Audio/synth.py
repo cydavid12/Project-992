@@ -8,7 +8,7 @@ Writes 48 kHz 16-bit WAV files and Audio/manifest.json. `layers` is what the app
 """
 import argparse, hashlib, multiprocessing, os, sys, time, wave
 from snd_core import *
-import snd_engine, snd_events, snd_miami, snd_movers, snd_places, snd_road
+import snd_engine, snd_events, snd_miami, snd_movers, snd_places, snd_rail, snd_road
 
 _ev = dict(snd_events.JOBS)
 _eng = {l["id"]: (lambda l=l: snd_engine.layer(l)) for l in RECIPE["engine"]["layers"]}
@@ -35,6 +35,7 @@ EXTRA.update({"place_" + k: snd_places.bed(k) for k in snd_places.BEDS})
 EXTRA.update(_ev)
 EXTRA.update(snd_miami.JOBS)
 EXTRA.update(snd_movers.JOBS)
+EXTRA.update(snd_rail.JOBS)
 # The three shared beds of the current app are the neutral place beds under their old names: no second file.
 SHARED = {"amb_city": ("place_new-york", ["tokyo", "nocturne", "new-york", "miami", "dubai"]),
           "amb_nature": ("place_norway", ["norway", "iceland", "swiss-alps", "elysium"]),

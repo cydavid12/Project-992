@@ -37,7 +37,7 @@ func _run() -> void:
 		var lods: Array = []
 		for l: Dictionary in t.lods:
 			var b := _tile(t, l)
-			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}.merged({"far_towers": true} if l.get("far_towers", false) else {})); total += b
+			if b > 0: lods.append({"file": l.file + ".scn", "max_distance": FAR[int(l.level)], "bytes": b, "triangles": int(l.triangles)}.merged({"far_towers": true} if l.get("far_towers", false) else {}).merged({"known_towers": true} if l.get("known_towers", false) else {})); total += b
 		if not lods.is_empty(): tiles.append({"x": k.x, "y": k.y, "lods": lods} if int(t.lods[0].level) == 0 else {"x": k.x, "y": k.y, "lods": lods, "scenery": true})
 	var w := {"schema": 1, "slug": slug, "lat": info.origin[0], "lon": info.origin[1], "utc_offset_hours": info.get("utc", -5), "tile_size": info.tile, "sea_level": 0.0, "credits": info.credits, "network_md5": net, "tiles": tiles}
 	var f := FileAccess.open(wj, FileAccess.WRITE); f.store_string(JSON.stringify(w)); f.close()
@@ -316,7 +316,7 @@ func _tile(t: Dictionary, l: Dictionary) -> int:
 	var g := read_glb(d.path_join(l.file + ".glb"), own, level)
 	for n: String in g:
 		var mi := MeshInstance3D.new(); mi.name = n; mi.mesh = g[n][0]; bytes += g[n][1]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "ground" and level > 0 or n == "verge" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n == "ground" and level > 0 or n in ["verge", "bed"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		root.add_child(mi); mi.owner = root
 	_cells(root)
