@@ -813,3 +813,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 20:58 UTC
 - Merged **walls** (f5f6396): walks, spots, benches, crossings planned through the real triangles; people with a fault over the lap 25,931 to 8 (19:32 version; the final one driven for 13 km: 5, none in the lens). Needs places.py after the build. People overlap each other more (37 to 40 pairs per thousand), Ocean Drive at 21:30 18 percent fewer in the lens before the last change. run 297, crowd 11, all others 0 failed.
+
+### 26 Dec 2026, 21:55 UTC
+- City of 19:34 built (767 tiles, 0 on the path). wg_rays over the whole lap: 2 holes, 2 "under", but **a tower from memory (known 812641422) stood in the road at km 12.65**, a second one 2.8 m into a road: both set back in known.json, build.py now names such towers. seen_miami.json is measured on today`s drive and committed: the Mac need not measure. Job **surface** (glass, walls, lit air) is NOT saved: its commit was refused by the safety check, the owner is asked.
