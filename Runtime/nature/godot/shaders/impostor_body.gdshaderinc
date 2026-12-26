@@ -28,6 +28,6 @@ void fragment() {
 	vec3 n = normalize(t.xyz * 2. - 1.); n = vec3(v_turn.x * n.x - v_turn.y * n.z, n.y, v_turn.y * n.x + v_turn.x * n.z);
 	vec3 c = a.rgb * mix(vec3(1.), vec3(1.13, 1.05, .98) / vec3(.88, .95, .90), v_i.x); c = mix(c, vec3(dot(c, vec3(.45, .5, .05))) * vec3(1.35, 1.08, .62), clamp(v_i.y * 1.3 - .3, 0., .85)); float sn = p992_snow * smoothstep(.15, .7, n.y + t.a * .35) * smoothstep(.25, .7, t.a); c = mix(c, vec3(.82, .86, .92), sn);
 	o.xyz = vec3(v_turn.x * o.x - v_turn.y * o.z, o.y, v_turn.y * o.x + v_turn.x * o.z); v_open = vec4((VIEW_MATRIX * vec4(o.xyz, 0.)).xyz, o.w);
-	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = mix(.6, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(t.a, 2.4); AO_LIGHT_AFFECT = 0.; BACKLIGHT = vec3(1., .98, .62) * through * (1. - sn);
+	ALBEDO = c * mix(1., .72, p992_wetness * .6); NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = mix(.6, .22, p992_wetness * .7); SPECULAR = .35; AO = pow(t.a, 1.6); AO_LIGHT_AFFECT = 0.; BACKLIGHT = vec3(1., .98, .62) * through * (1. - sn);
 }
 #include "leaf_light.gdshaderinc"
