@@ -1,4 +1,4 @@
-READY @@
+READY 790d3a8
 
 # speed2: 30 pictures a second at night and in rain (branch fin/speed2)
 **No frame rate is claimed here.** M = measured on the Mac in round 3; E = estimate: pass times of profile 1, scaled to round 3 (day x .42, night .37, rain .56, Brickell .52).
