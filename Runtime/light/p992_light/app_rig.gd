@@ -122,6 +122,9 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	rs.global_shader_parameter_set("p992_night", night)
 	rs.global_shader_parameter_set("p992_wind", _wind)
 	for k in ["wetness", "rain", "snow"]: rs.global_shader_parameter_set("p992_" + k, float(d.get(k, 0.0)))
+	# On a wet street the engine's own fades leave half of a hit at the foot of a car and a third of a lamp half a picture high; the march costs the same either way. Dry as before.
+	var mirror := smoothstep(0.35, 0.9, float(d.get("wetness", 0.0))); var fade := Vector2(lerpf(0.15, 0.05, mirror), lerpf(2.0, 0.8, mirror))
+	if absf(env.ssr_fade_out - fade.y) > 0.02 or (env.ssr_fade_out != fade.y and mirror in [0.0, 1.0]): env.ssr_fade_in = fade.x; env.ssr_fade_out = fade.y
 
 	var h := fposmod(unix_utc / 3600.0 + place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0)), 24.0)
 	var dark := smoothstep(0.0, 0.5, lamp_level)
