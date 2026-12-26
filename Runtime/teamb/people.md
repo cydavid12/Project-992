@@ -10,5 +10,5 @@ READY bdffe9c
 **Tests:** crowd.gd 8, 0 failed; run.gd 227, 0 failed; check_assets passed. Drawn with the software renderer in a plain street (`view.tscn --street=, --folk=`).
 **NOT checked:** the city, the Mac, frame time, the download on macOS, smear in a film, scenes of events with the new clips.
 **Still fake:** faces beyond 24 m are smudged when enlarged; bags look like plastic close up; legs of jeans turned into shorts are a little thick; no strollers, hats or long dresses.
-**Off:** `Cast.people.density = 0` hides them; the old bodies are gone (revert the merge).
+**Off:** all four numbers of `density` in `Runtime/cast/godot/cast.gd` to 0.0 (no walkers, no sitters; crossings stay); the old bodies are gone (revert the merge).
 Files of others: core/shadow_plan.gd (reads the new rows), tech/check_assets.py and ASSETS.csv, CREDITS.txt (MIT text), tests/crowd.gd new.
