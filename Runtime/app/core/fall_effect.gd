@@ -2,7 +2,7 @@ class_name FallEffect extends CompositorEffect
 ## Draws rain, snow, splashes and tyre spray in one pass of its own, after the shutter blur of the light rig and before the upscaler.
 ## Why not as ordinary transparent meshes: these carry no motion of their own, so the shutter blur smeared every thin streak sideways by the movement of the
 ## road behind it, twelve samples four pixels apart: the ladder pattern in the Mac's rain pictures. A streak already is its own motion blur.
-const BYTES := 64 * 3 + 16 * 11 + 48 * 16 + 64 * 12 + 16 * 8
+const BYTES := 64 * 3 + 16 * 11 + 48 * 16 + 64 * 12 + 16 * 8 + 16 * 24
 var data := PackedFloat32Array()       # everything of the uniform block after the three matrices; written by core/fall.gd once a frame
 var draws: Array = []                  # [kind, instances]
 var _rd: RenderingDevice

@@ -39,6 +39,7 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	var throwing := cars.filter(func(c: Array) -> bool: return c[11] > 0.02).size()
 	if throwing > 0: plan.append([3, int(PER_CAR * maxf(k, 0.5)) * cars.size()])
 	if rain > 0.02 and snow < 0.02: plan.append([2, int(SPLASH * k * rain)])
+	var rims := _drips(main, cam_world, f_of(cam), rain, wet, delta); if _dripping > 0: plan.append([7, 40 * _dripping])
 	if rain > 0.12 and snow < 0.02: plan.append([5, int(SWATHE * k * smoothstep(0.1, 0.8, rain))])
 	if amount > 0.02: plan.append([1, int(FAR * k * begin * pow(amount, 0.8))]); plan.append([0, int(NEAR * k * begin * pow(amount, 0.6))])
 	plan = plan.filter(func(q: Array) -> bool: return q[1] > 0)
@@ -50,7 +51,7 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 		n.x, n.y, n.z, -n.dot(car.global_position - e), light.r, light.g, light.b, float(lens.film) if lens else 0.0, bal.x, bal.y, bal.z, float(lens.film_stops) if lens else 0.0, _veil.x, _veil.y, _waft, _veil.w, lamps.size(), cars.size(), float(lens.colour) if lens else 1.0, 0.0])
 	for i in LAMPS: d.append_array(lamps[i] if i < lamps.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	for i in 12: d.append_array(cars[i] if i < cars.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-	d.append_array(showers); effect.data = d; effect.draws = plan; numbers = {"draws": plan, "lamps": lamps.size(), "cars": cars.size(), "throwing": throwing, "gust": gust}
+	d.append_array(showers); d.append_array(rims); effect.data = d; effect.draws = plan; numbers = {"draws": plan, "lamps": lamps.size(), "cars": cars.size(), "throwing": throwing, "gust": gust}
 
 func main_car() -> Node: var m := get_parent(); return m.car if m and m.get("car") is Node else null
 ## A stroke of lightning lights every drop for its moment. The sky's own show (cast/heavens.gd, group "heavens") says how bright it is now; without it nothing flashes. Thunder is its hook too.
@@ -70,6 +71,34 @@ func _showers(main: Node, at: Vector3, w: Dictionary, delta: float) -> PackedFlo
 		var p := Vector2(q[0], q[1]) + blow * (u - 0.5) * 420.0
 		out.append_array([p.x - at.x, -at.y, p.y - at.z, float(q[2]) * lerpf(0.6, 1.1, u), blow.length() * 38.0 * signf(blow.x + 0.01), 950.0, _far * live, 13.7 * i + floorf(t / (2100.0 + 260.0 * i) + 0.31 * i) * 3.1])
 	return out
+
+static func f_of(cam: Camera3D) -> Vector3: var f := -cam.global_basis.z; f.y = 0.0; return f.normalized()
+## Rims of awnings and umbrellas near the camera (tools/drips.gd found them once for the whole city). They go on dripping for some minutes after the rain. [end, length, direction, how fast] times 12
+const RIMS := 12
+var _rims := {}; var _rims_of := ""; var _near := []; var _dripping := 0; var _look := 0.0; var _drip := 0.0
+func open_rims(dir: String) -> void:
+	_rims = {}; _rims_of = dir; _near = []; var f := FileAccess.open(dir.path_join("drips.bin"), FileAccess.READ) if dir != "" else null
+	if f == null or f.get_32() != 0x31445039: return
+	var n := f.get_32(); var all := f.get_buffer(n * 24).to_float32_array()
+	for i in all.size() / 6: _rims.get_or_add(Vector2i(floori(all[i * 6] / 32.0), floori(all[i * 6 + 2] / 32.0)), PackedFloat32Array()).append_array(all.slice(i * 6, i * 6 + 6))
+func _drips(main: Node, at: Vector3, f: Vector3, rain: float, wet: float, delta: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array(); out.resize(RIMS * 8); _dripping = 0; var aim := smoothstep(0.05, 0.6, rain); _drip = aim if delta <= 0.0 else move_toward(_drip, aim, delta / (20.0 if aim > _drip else 240.0))
+	var src: Object = main.tiles.source if main.get("tiles") else null; var dir: String = src.dir if src is WorldSource else ""
+	if dir != _rims_of: open_rims(dir)
+	if _rims.is_empty() or _drip < 0.02 or wet < 0.02: return out
+	_look -= delta
+	if _look <= 0.0 or delta <= 0.0:
+		_look = 0.25; _near = []; var c := Vector2i(floori(at.x / 32.0), floori(at.z / 32.0))
+		for x in range(c.x - 1, c.x + 2): for z in range(c.y - 1, c.y + 2):
+			var e: PackedFloat32Array = _rims.get(Vector2i(x, z), PackedFloat32Array())
+			for i in e.size() / 6:
+				var a := Vector3(e[i * 6], e[i * 6 + 1], e[i * 6 + 2]); var b := Vector3(e[i * 6 + 3], e[i * 6 + 4], e[i * 6 + 5]); var to := (a + b) * 0.5 - at; var far := to.length()
+				if far < 28.0 and to.dot(f) > 0.5: _near.append([far, a, b])
+		_near.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0]); _near = _near.slice(0, RIMS)
+	for i in _near.size():
+		var a: Vector3 = _near[i][1] - at; var b: Vector3 = _near[i][2] - at; var l := a.distance_to(b); var d := (b - a) / l
+		for k in 8: out[i * 8 + k] = [a.x, a.y, a.z, l, d.x, d.y, d.z, _drip][k]
+	_dripping = _near.size(); return out
 
 ## Gusts: share of the mean wind that blows now. Swells of 7 to 40 seconds, never below a third.
 static func gust_at(t: float, ratio: float) -> float:
