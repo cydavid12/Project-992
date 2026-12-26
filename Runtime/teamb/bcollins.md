@@ -1,5 +1,5 @@
 # buildings-collins (branch fin/bcollins)
-READY, part 1: nothing in the roads, closed walls. Part 2 (Collins houses) follows below it.
+READY 6a23f23, part 1: nothing in the roads, closed walls. Part 2 (Collins houses) follows below it.
 ## Houses in the road: cause and cure
 - 879b9b86, dbe227f9, ddb5f406, 56734f13 are known towers: their plan comes from `Runtime/skyline/known.json` and the tower map, not from the city's outline, and lies up to 8 m over Flagler Street, Brickell Avenue and others. `fx/roads.py: clear()` cuts every such volume back to 1.5 m from the built carriageway.
 - e55ccbd3: no podium: a 24 m long roof machine of the laser scan hung 10 m over the edge of a slanting roof. Machines now shrink until they stand on their roof.
