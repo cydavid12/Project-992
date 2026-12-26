@@ -20,6 +20,7 @@ func _init() -> void:
 	_present(S)
 	_same(S)
 	_time(S)
+	_night(S)
 	print("solids: %d checks, %d failed" % [n, bad])
 	quit(1 if bad else 0)
 
@@ -221,3 +222,23 @@ func _time(S) -> void:
 	print("solids frame us ", us)
 	ok(us < 300.0, "frame under 0.3 ms with 5000 solids and 60 cars, measured %.1f us" % us)
 	ok(cars[0].crumple == 0.0 and cars[0].x > 3.0, "gap cars are not dragged into the grid")
+
+
+## Ten laps past the same trees: no more places are used than stand there at once, and a used place holds the new solid only.
+func _night(S) -> void:
+	var a = S.new()
+	for lap in 10:
+		for t in 6:
+			for i in 50:
+				a.add("tree" if i % 2 else "wall", _xf(t * 100.0 + i, 3.0), Vector3(0.3, 0, 0.3), "t%d" % t)
+			if t > 0:
+				a.remove("t%d" % (t - 1))
+		a.remove("t5")
+	ok(a.count() == 0 and a._ax.size() <= 100 and a._in.size() == a._ax.size() and a._hash.is_empty(), "a night of laps reuses its places (%d kept, %d cells)" % [a._ax.size(), a._hash.size()])
+	a.add("tree", _xf(20.0, 0.0), Vector3(0.3, 0, 0), "new")
+	var r: Dictionary = a.sweep(_body(10.0, 0.0, 40.0), 0.5)
+	ok(a._kind[a._by["new"][0]] == "tree" and a.count() == 1 and float(r.get("x", 99.0)) < 20.0, "a tree in a used place still stops a car %s" % r)
+	for k in 200:
+		a.present_guest({"id": "wreck%d" % k, "x": k * 50.0, "z": 50.0, "speed": 0.0}, 0.1)
+	a.forget_guests()
+	ok(a._car.is_empty() and a.guest.is_empty(), "wrecks that are gone are forgotten")

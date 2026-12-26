@@ -65,9 +65,7 @@ func _path(t: Vector2i, lod: int) -> String: return SafePath.inside(dir, _tiles[
 func begin(t: Vector2i, lod: int) -> bool:
 	var p := _path(t, lod)
 	if p == "": _bad[t] = true; return false
-	var ok := ResourceLoader.load_threaded_request(p, "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE) == OK
-	if not ok: _bad[t] = true
-	return ok
+	return ResourceLoader.load_threaded_request(p, "PackedScene", false, ResourceLoader.CACHE_MODE_REUSE) == OK      # the streamer asks again later
 
 func poll(t: Vector2i, lod: int) -> int:
 	var p := _path(t, lod)
@@ -75,7 +73,8 @@ func poll(t: Vector2i, lod: int) -> int:
 	match ResourceLoader.load_threaded_get_status(p):
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS: return 0
 		ResourceLoader.THREAD_LOAD_LOADED: return 1
-	_bad[t] = true; return -1
+		ResourceLoader.THREAD_LOAD_FAILED: ResourceLoader.load_threaded_get(p)      # hands the failed request back; without it a second try only repeats the first answer
+	return -1
 
 func take(t: Vector2i, lod: int) -> Node3D:
 	var p := _path(t, lod)

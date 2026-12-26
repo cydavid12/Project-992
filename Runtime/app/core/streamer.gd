@@ -16,13 +16,14 @@ var added := 0
 var late := 0         # tiles missing inside 150 m of the car
 var pending_mb := 0.0 # of the tiles being loaded now
 var patience_s := 60.0 # loading at once ends when nothing has arrived for so long
+var _failed := {}     # Vector2i -> [times, next try in msec]: a tile that did not load is asked for again, ever more seldom, never in every plan
 var _tick := 0
 var _at_once := false
 var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
 func start(src: Object) -> void:
 	for t: Vector2i in loaded: (loaded[t].node as Node3D).queue_free()
-	loaded.clear(); jobs.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
+	loaded.clear(); jobs.clear(); _failed.clear(); used_mb = 0.0; pending_mb = 0.0; source = src; tile_size = src.tile_size
 
 func rebase(o: PackedFloat64Array) -> void:
 	origin = o
@@ -83,7 +84,7 @@ func _mb(t: Vector2i, lod: int) -> float: return float(source.lods(t)[lod].bytes
 func _missing(x: float, z: float, ahead: PackedFloat64Array) -> int:
 	var n := 0; var need := _need(x, z, ahead)
 	for t: Vector2i in need:
-		if loaded.has(t): continue
+		if loaded.has(t) or _rests(t): continue
 		var lod := _lod(t, need[t][1])
 		if lod >= 0 and (jobs.has(t) or _fits(t, lod, need[t][1])): n += 1
 	return n
@@ -103,11 +104,20 @@ func _plan(x: float, z: float, ahead: PackedFloat64Array) -> void:
 	for t: Vector2i in order:
 		if need[t][1] < 150.0 and not loaded.has(t): late += 1
 		if jobs.size() >= max_jobs: continue
-		if jobs.has(t): continue
+		if jobs.has(t) or _rests(t): continue
 		var lod := _lod(t, need[t][1])
 		if lod < 0 or (loaded.has(t) and loaded[t].lod == lod): continue
 		if not _fits(t, lod, need[t][1]): continue
 		if source.begin(t, lod): jobs[t] = lod; pending_mb += _mb(t, lod)
+		else: _fail(t, lod)
+
+## One hiccup of the disk must not leave a hole in the road for the rest of the night: again after 2, 8, 32 s and so on, at most every 5 minutes.
+const TELL := 3        # a broken tile is reported so many times, not every lap
+func _rests(t: Vector2i) -> bool: return _failed.has(t) and Time.get_ticks_msec() < int(_failed[t][1])
+func _fail(t: Vector2i, lod: int) -> void:
+	var n: int = _failed[t][0] + 1 if _failed.has(t) else 1
+	_failed[t] = [n, Time.get_ticks_msec() + int(minf(2.0 * pow(4.0, mini(n - 1, 6)), 300.0) * 1000.0)]
+	if n <= TELL: push_warning("tile %s lod %d failed (%d)" % [t, lod, n])
 
 func _collect(limit: int) -> void:
 	var done := 0
@@ -117,7 +127,8 @@ func _collect(limit: int) -> void:
 		if state == 0: continue
 		var lod: int = jobs[t]; jobs.erase(t); pending_mb = maxf(pending_mb - _mb(t, lod), 0.0)
 		var n: Node3D = source.take(t, lod) if state == 1 else null
-		if n == null: push_warning("tile %s lod %d failed" % [t, lod]); continue
+		if n == null: _fail(t, lod); continue
+		_failed.erase(t)
 		if loaded.has(t): _drop(t)
 		StreetLights.announce(n); StreetSignals.announce(n); _place(n, t); add_child(n); _keep_shaders(n); entered.emit(n, t, lod)
 		var mb := _mb(t, lod)
