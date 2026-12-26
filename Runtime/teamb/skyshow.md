@@ -1,5 +1,5 @@
 # skyshow: hand-in (branch fin/skyshow)
-READY PENDING
+READY 922575f
 
 **Plays by itself in Miami, by clock and weather (`cast/godot/heavens.gd`, `sky_plan.gd`; cast.gd calls it once a frame)**
 - Thunderstorm: channel with branches or inside the cloud, lights cloud, street, bay; thunder by distance (343 m/s, `due()`, read by `sound.gd`). A warm cloudburst has a few strokes too. Never more than three bright moments a second.
