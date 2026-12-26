@@ -1079,15 +1079,28 @@ func _sweeps(i: int, vi: float) -> float:
 					goes = clampf(w[0] - odo[0], 0.0, goes)
 			for t in [0.7, 1.4]:
 				ways.append(_box(0, odo[0] + minf(v[0] * t, goes)))
+		var touch := (ln[i] + wd[i] + ln[0] + wd[0]) * 0.5 + 1.0
+		var skip := -1.0                                     # up to here it cannot get there, however the road runs: nothing to work out
+		for w in ways:
+			var d: float = (w[0].distance_to(now_b[0]) - touch) / 1.25 - 0.5
+			skip = d if skip < 0.0 else minf(skip, d)
 		var x := 0.35
 		while x < reach:
+			if x < skip:
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var b := _box(i, odo[i] + x)
+			var clear := 1e9
 			for w in ways:
+				clear = minf(clear, w[0].distance_to(b[0]))
+			skip = x + (clear - touch) / 1.25 - 0.5
+			for w in ways if clear < touch else []:
 				if _meet(b, ln[i], wd[i] + 0.3 * spare, w, ln[0] + 0.5 * spare, wd[0] + 0.3 * spare):
 					return x - 0.35 - 0.4 * spare
 			x += 0.6 if x < 4.0 else 1.2
 		return 1e9
 	var best := 1e9
+	var ahead := {}                                             # its own boxes further on, the same for every other vehicle
 	blocker = -1
 	for j in range(1, CAP):
 		if on[j] == 0:
@@ -1104,11 +1117,20 @@ func _sweeps(i: int, vi: float) -> float:
 		for q in side.get(j, []):
 			if q[2] == 0:                                        # it has agreed to let the Porsche go first
 				stops = clampf(q[0] - odo[j], 0.0, stops)
+		if same and in_front and v[j] > vi - 0.5:                  # ordinary following distance: nothing below would count
+			continue
+		var touch := (ln[0] + wd[0] + ln[j] + wd[j]) * 0.5 + 1.0
 		var x := 0.35
 		while x < minf(reach, best + 0.7):
 			var t := minf(x / maxf(vi, 1.0), 3.0)             # it moves too, but not past the line it is stopping at
 			var go := clampf(v[j] * t + 0.5 * minf(a[j], 0.0) * t * t, 0.0, stops) if v[j] > 0.5 else 0.0
-			var mine := _box(0, odo[0] + x)
+			var mine = ahead.get(x)
+			if mine == null:
+				mine = _box(0, odo[0] + x)
+				ahead[x] = mine
+			if mine[0].distance_to(b[0]) > touch + go * 1.25 + 0.5:   # too far apart whatever way they are turned
+				x += 0.6 if x < 4.0 else 1.2
+				continue
 			var here := not same and _meet(mine, ln[0], wd[0] + m, b, ln[j], wd[j] + m)
 			if here or (go > 0.3 and _meet(mine, ln[0], wd[0] + m, _box(j, odo[j] + go), ln[j], wd[j] + m)):
 				if here or not (same and v[j] > vi - 0.5 and in_front):         # going the same way ahead of it: ordinary following distance; beside it: two lines that run together
@@ -1309,9 +1331,15 @@ func _who_first(i: int, j: int) -> void:
 			mm.rows[x] = w
 		if w[1] < y1:
 			var mine := _body(i, x)
-			for y in range(w[1] + 1, y1 + 1):
+			var y: int = w[1]
+			while y < y1:
+				y += 1
 				var o := _body(j, y)
-				if (o[0] - mine[0]).length_squared() < r2 and _meet(mine, la, wa, o, lb, wb, high):
+				var apart: float = (o[0] - mine[0]).length_squared()
+				if apart > r2 * 4.0:                               # far off: on by as many metres as it needs at least to come near
+					y += maxi(int((sqrt(apart) - sqrt(r2)) / 1.25) - 1, 0)
+					continue
+				if apart < r2 and _meet(mine, la, wa, o, lb, wb, high):
 					w[2] = mini(w[2], y)
 					w[3] = maxi(w[3], y)
 					var z = mm.cols.get(y)
