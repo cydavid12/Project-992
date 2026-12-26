@@ -25,18 +25,18 @@ const LABEL := {
 	"cut_dof": "speed cut turned round: no depth of field", "cut_finish": "speed cut turned round: vignette and grain without reading the screen (day)", "cut_glow": "speed cut turned round: glare enlarged simply", "cut_contact": "speed cut turned round: no contact shadows (SSCS)",
 	"cut_ssr": "speed cut turned round: SSR on wet streets only", "cut_lamp_count": "speed cut turned round: 20 real lamps, not 28", "cut_far": "speed cut turned round: plain shaders beyond 25 m", "cut_once": "speed cut turned round: nothing read whose share is 0", "cut_leaves": "speed cut turned round: coarser plants a quarter nearer",
 	"cut_split": "speed cut turned round: one sun map a pixel, not two", "cut_sun": "speed cut turned round: a sun without size (hard shadows)", "cut_prepass": "speed cut turned round: no SSAO, no SSR, no depth pre-pass", "cut_clouds": "speed cut turned round: cloud maps over 144 frames",
-	"cut_aniso": "speed cut turned round: anisotropic filter 2x, not 4x", "cut_sunmap": "speed cut turned round: sun map in 16 bits", "cut_sky": "speed cut turned round: sky reflection 128, not 256", "cut_speed": "all speed cuts that are on: undone",
+	"cut_aniso": "speed cut turned round: anisotropic filter 2x, not 4x", "cut_sunmap": "speed cut turned round: sun map in 16 bits", "cut_sky": "speed cut turned round: sky reflection 128, not 256", "cut_dark": "speed cut turned round: after dark no SSAO, on dry streets no depth pre-pass", "cut_dark_leaves": "speed cut turned round: after dark coarser plants a quarter nearer", "rung": "the governor's last rung (everything given but render size)", "scale_058": "render scale 0.58 (1705 pixels wide)", "cut_speed": "all speed cuts that are on: undone",
 	"brighter": "diagnosis: exposed 1.5 stops brighter", "probe_draw": "while a reflection probe is being redrawn", "skyline": "far skyline hidden"}
 const CUTS := {"cut_people": "light_people", "cut_near": "near_people", "cut_lamps": "few_lamps", "cut_parts": "lamp_parts", "cut_cars": "light_cars", "cut_faint": "faint_light"}
 const SPEED := {"cut_dof": "no_dof", "cut_finish": "light_finish", "cut_glow": "plain_glow", "cut_contact": "no_contact", "cut_ssr": "dry_ssr", "cut_lamp_count": "fewer_lamps", "cut_far": "far_plain", "cut_once": "once", "cut_leaves": "fewer_leaves",
-	"cut_split": "one_split", "cut_sun": "plain_sun", "cut_prepass": "no_prepass", "cut_clouds": "slow_clouds", "cut_aniso": "less_aniso", "cut_sunmap": "thin_sun", "cut_sky": "small_sky"}      # core/speed_plan.gd; on ones are taken off, off ones put on
+	"cut_split": "one_split", "cut_sun": "plain_sun", "cut_prepass": "no_prepass", "cut_clouds": "slow_clouds", "cut_aniso": "less_aniso", "cut_sunmap": "thin_sun", "cut_sky": "small_sky", "cut_dark": "dark_plain", "cut_dark_leaves": "dark_leaves"}      # core/speed_plan.gd; on ones are taken off, off ones put on
 ## --switches=new: what has never been measured on a Mac yet, dearest guess first.
-const FRESH := ["cut_prepass", "cut_split", "cut_sun", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky", "cut_contact", "ssao", "ssr", "clouds", "mirror", "probes", "sun_far"]
+const FRESH := ["cut_prepass", "cut_split", "cut_sun", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky", "cut_contact", "cut_dark", "cut_dark_leaves", "cut_ssr", "rung", "scale_058", "ssao", "ssr", "clouds", "mirror", "probes", "sun_far"]
 const PARTS := ["plants", "cast", "parked", "traffic", "facade_parts", "street_parts", "ocean"]
 const COMPILED := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 	RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
 const BY_COUNT := ["sun_far", "lamp_shadows", "plants", "plant_shadows", "cast", "parked", "traffic", "facade_parts", "street_parts", "sun_shadows", "city_shadows", "small_shadows", "lod", "cut_people", "cut_near", "cut_parts", "cut_cars", "cut_faint", "cut_all", "skyline"]      # these must change what is drawn
-const BY_SIZE := ["scale_077", "scale_067", "msaa", "upscaler"]      # another picture size or method: read back from the engine, that is proof enough
+const BY_SIZE := ["scale_077", "scale_067", "scale_058", "msaa", "upscaler"]      # another picture size or method: read back from the engine, that is proof enough
 const FIELDS := 10               # changed fields of the 40 x 26 picture that count as a changed picture
 const EVERY := 6                 # switches between two baselines
 const RESERVE := 6.0             # seconds kept for the last writing
@@ -296,6 +296,9 @@ func nodes(part: String) -> Array:
 		"porsche": return [main.car]
 	return []
 
+## The app on a rung of the governor, at once.
+func _to_rung(r: int) -> void: main._climb(r); main.quality.hidden = true; main.quality.covered = r < 0
+
 func _sets(objects: Array, prop: String, want: Variant) -> Array:
 	var out := []
 	for q: Object in objects:
@@ -345,8 +348,10 @@ func _entries(id: String) -> Array:
 		"msaa": return _sets([vp], "msaa_3d", Viewport.MSAA_DISABLED)
 		"motion_blur": return _sets([rig.lens], "shutter", 0.0)
 		"film": return _sets([rig.air, rig.lens], "enabled", false)
-		"scale_077": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.77, vp.scaling_3d_mode))
-		"scale_067": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.67, vp.scaling_3d_mode))
+		"scale_077": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.77, vp.scaling_3d_mode, main.quality.width()))
+		"scale_067": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.67, vp.scaling_3d_mode, main.quality.width()))
+		"scale_058": return _sets([vp], "scaling_3d_scale", Presets.clamped(0.58, vp.scaling_3d_mode, main.quality.width()))
+		"rung": return [[func(r: int) -> void: _to_rung(r), null, Presets.LOWEST, Presets.rung_of(Presets.ORDER.find(main.preset_name))]]
 		"upscaler": return _sets([vp], "scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR)
 		"lod": return _sets([vp], "mesh_lod_threshold", Presets.TABLE[main.preset_name].lod * 2.0)
 		"cut_all":
@@ -358,7 +363,7 @@ func _entries(id: String) -> Array:
 			var out := []
 			for k: String in SPEED: out.append_array(_sets([main.speed], SPEED[k], false))
 			return out
-		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves", "cut_split", "cut_sun", "cut_prepass", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
+		"cut_dof", "cut_finish", "cut_glow", "cut_contact", "cut_ssr", "cut_lamp_count", "cut_far", "cut_once", "cut_leaves", "cut_split", "cut_sun", "cut_prepass", "cut_clouds", "cut_aniso", "cut_sunmap", "cut_sky", "cut_dark", "cut_dark_leaves": return _sets([main.speed], SPEED[id], not main.speed.get(SPEED[id]))
 		"brighter": return _sets([rig], "ev_bias", rig.ev_bias + 1.5)
 		"probe_draw": return [] if _probes().is_empty() else [[self, "_redraw", true, false]]
 		"skyline": var far := main.get_node_or_null("Skyline"); return [] if far == null else _sets([far], "visible", false)

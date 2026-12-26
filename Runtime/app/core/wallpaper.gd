@@ -273,13 +273,14 @@ func _dress() -> void:
 	main.intro = {"hold": q.hold, "lamps": {"running": q.tail} if _waking else {"running": q.tail, "head": q.headlamps}}
 	if _cover: (_cover.get_child(0) as ColorRect).color.a = q.black
 	if main.still: main.still.alpha = plate_alpha(revealed, float(q.black))
+	main.covered = not _waking and q.black >= 1.0      # 2.6 s in which the governor may try and change at once
 	_engine = q.engine; _mix()
 	var core: Object = main.director.get("core")
 	if q.hold and core: core.sim.v[0] = 0.0; core.sim.a[0] = 0.0; core.sim.swing = 0.0; core.sim.push = 0.0      # it pulls away gently afterwards
 
 func _end_show() -> void:
 	if _show_t < 0.0: return
-	_show_t = -1.0; main.intro = {}; _engine = 1.0; _mix()
+	_show_t = -1.0; main.covered = false; main.intro = {}; _engine = 1.0; _mix()
 	if _cover: _cover.queue_free(); _cover = null
 	_drop_plate()
 

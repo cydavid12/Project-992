@@ -2,12 +2,14 @@ class_name Quality extends RefCounted
 ## Carries the picture from one preset or rung (core/presets.gd) to another without a step anybody sees. Three kinds of settings:
 ##   sliding   STEPS of the ladder: a little per second
 ##   switched  change in one go: one every GAP_S seconds, so that no frame has to build two new things; all at once in a hidden moment (start, wake, uncovered, jump)
-##   size      a new render size makes every buffer and the upscaler's memory anew, the picture is rough for some frames: only in a hidden moment, or when late frames insist
-const RATE := {"lod": 0.1, "sun": 8.0, "radius": 25.0, "ssr": 3.0, "leaves": 0.015, "crowd": 0.02}      # per second
-const GRAIN := {"lod": 0.05, "sun": 4.0, "radius": 25.0, "ssr": 1.0, "leaves": 0.02, "crowd": 0.05}      # smallest change worth writing: each costs the owner of the setting a refit
+##   size      a new render size makes every buffer and the upscaler's memory anew, the picture is rough for some frames: a larger one only in a hidden moment; a smaller one is asked for when
+##             nothing else is left to give and pictures still come late: it waits a few seconds for such a moment and then comes. One soft moment is better than a minute of jerks
+const RATE := {"lod": 0.1, "sun": 8.0, "radius": 25.0, "ssr": 3.0, "leaves": 0.015, "crowd": 0.02, "bare": 0.15}      # per second
+const GRAIN := {"lod": 0.05, "sun": 4.0, "radius": 25.0, "ssr": 1.0, "leaves": 0.02, "crowd": 0.05, "bare": 0.05}      # smallest change worth writing: each costs the owner of the setting a refit
 const SWITCHED := ["atlas", "ssao", "contact", "fall", "soft", "light", "cover"]
 const HURRY := 3.0                   # while pictures come late the slides down go so much faster: still seconds each, but the ladder has to arrive
-const GAP_S := 2.0; const DOWN_S := 4.0; const UP_S := 60.0; const SIZE_S := 60.0
+const RUSH := 6.0                    # while they come far too late: 30 instead of 45 ms is seen at once, a shadow edge 200 m away that draws in at 1.6 m a picture is not
+const GAP_S := 2.0; const RUSH_GAP_S := 0.4; const RUSH_SIZE_S := 2.0; const DOWN_S := 4.0; const UP_S := 60.0; const SIZE_S := 4.0
 var main: Node3D
 var view: Viewport                   # whose picture it is
 var goal := {}                       # sliding values asked for
@@ -16,6 +18,8 @@ var size_goal := 0.0                 # 0: leave the render size alone
 var hidden := false                  # the next step cannot be seen
 var _set := {}                       # what was written last
 var late := false                    # the governor says pictures come late
+var rush := false                    # and by more than an eighth
+var covered := false                 # something lies over the picture: every step is hidden
 var _share := 1.0; var _queue: Array[String] = []; var _is := {}; var _gap := 0.0; var _size_in := 0.0
 
 ## A preset at once: start, pictures, tests, a choice by hand.
@@ -28,7 +32,7 @@ func glide(rung: int) -> void:
 	var name: String = Presets.ORDER[Presets.tier_of(rung)]; var richer := Presets.ORDER.find(name) > Presets.ORDER.find(_is.get("light", name)); var was := _queue.size()
 	_aim(name, Presets.values(rung))
 	if late and _size_in == INF: size_goal = 0.0      # a larger picture asked for in better times is off
-	if not richer: _gap = clampf(_gap, 0.0, DOWN_S)
+	if not richer: _gap = clampf(_gap, 0.0, RUSH_GAP_S if rush else DOWN_S)
 	elif _queue.size() > was: _gap = UP_S
 
 ## A new place brought parts that have never been told anything.
@@ -38,8 +42,10 @@ func renew() -> void: _set.clear()
 func set_leaf_share(s: float) -> void: _share = s; _set.erase("leaves")
 
 func resize(scale: float, smaller: bool) -> void:
+	if smaller and rush: _size_in = minf(_size_in, RUSH_SIZE_S) if size_goal > 0.0 else RUSH_SIZE_S; size_goal = scale; return
 	_size_in = minf(_size_in, SIZE_S) if smaller and size_goal > 0.0 else SIZE_S if smaller else INF      # asked again: the minute goes on, it does not begin anew
 	size_goal = scale
+func width() -> float: return view.get_visible_rect().size.x if view.is_inside_tree() else 0.0
 func waiting() -> bool: return size_goal > 0.0 or not _queue.is_empty()
 ## Slides still under way: what they save is not in the measured time yet.
 func sliding() -> bool: return not goal.keys().all(func(k: String) -> bool: return is_equal_approx(goal[k], now.get(k, INF)))
@@ -56,14 +62,15 @@ static func _value(k: String, name: String) -> Variant:
 	return {"atlas": p.shadow, "ssao": p.ssao, "contact": p.contact, "fall": name == "battery", "soft": p.soft, "light": name, "cover": p.leaves}[k]
 
 func step(delta: float) -> void:
-	for k: String in goal: now[k] = goal[k] if hidden or not now.has(k) else move_toward(now[k], goal[k], RATE[k] * delta * (HURRY if late else 1.0))
+	hidden = hidden or covered
+	for k: String in goal: now[k] = goal[k] if hidden or not now.has(k) else move_toward(now[k], goal[k], RATE[k] * delta * (RUSH if rush else HURRY if late else 1.0))
 	_gap -= delta
 	if hidden:
 		while not _queue.is_empty(): _switch(_queue.pop_front())
-	elif _gap <= 0.0 and not _queue.is_empty() and _slid(): _switch(_queue.pop_front()); _gap = GAP_S
+	elif _gap <= 0.0 and not _queue.is_empty() and _slid(): _switch(_queue.pop_front()); _gap = RUSH_GAP_S if rush else GAP_S * 0.5 if late else GAP_S
 	if size_goal > 0.0:
 		_size_in -= delta
-		if hidden or _size_in <= 0.0: view.scaling_3d_scale = Presets.clamped(size_goal, view.scaling_3d_mode); size_goal = 0.0
+		if hidden or _size_in <= 0.0: view.scaling_3d_scale = Presets.clamped(size_goal, view.scaling_3d_mode, width()); size_goal = 0.0
 	hidden = false
 	for k: String in now: if not _set.has(k) or absf(_set[k] - now[k]) >= GRAIN[k] or now[k] == goal[k] and _set[k] != now[k]: _set[k] = now[k]; _write(k, now[k])
 
@@ -76,13 +83,14 @@ func _write(k: String, v: float) -> void:
 		"sun": if main.rig.has_method("shadow_distance"): main.rig.shadow_distance(v)
 		"radius": main.tiles.radius = v
 		"ssr": if main.rig.get("env"): main.rig.env.ssr_max_steps = int(v)
+		"bare": main.speed.set("bare", v)      # the ambient occlusion fades out first; at 1 the passes go (core/speed_plan.gd)
 		"crowd": var core: Object = main.director.get("core") if main.director else null; if core: core.density_scale = v
 		"leaves":      # where plants change model. The grass is another matter (it is laid out anew): that is "cover"
 			RenderingServer.global_shader_parameter_set("nature_lod", leaves())
 			if main.nature and main.nature.field: main.nature.field.set_lod(leaves())
 			main._street_plants()
 
-func leaves() -> float: return now.get("leaves", 1.0) * _share
+func leaves() -> float: return maxf(now.get("leaves", 1.0) * _share, 0.6)      # both cuts together stop here: below it near crowns get coarse
 
 func _switch(k: String) -> void:
 	var name: String = main.preset_name; var p: Dictionary = Presets.TABLE[name]; var rs := RenderingServer; _is[k] = name
@@ -91,7 +99,7 @@ func _switch(k: String) -> void:
 		"soft": rs.directional_soft_shadow_filter_set_quality(p.soft); rs.positional_soft_shadow_filter_set_quality(p.soft)
 		"ssao": rs.environment_set_ssao_quality(maxi(p.ssao, 0), p.ssao < 3, 0.5, 2, 50.0, 300.0)
 		"contact": main.speed.set("_for", "")         # the speed plan has the last word there and sets its cuts again
-		"fall": main.fall.quality = 0.4 if name == "battery" else 1.0
+		"fall": main.fall.quality = 0.75 if name == "battery" else 1.0      # 0.4 before: thin rain, for a pass of half a millisecond at most
 		"cover": if main.nature: main.nature.set_quality(p.leaves); _set.erase("leaves")
 		"light":
 			if not OS.has_environment("P992_LIGHT"): main.rig.apply_quality(p.light)

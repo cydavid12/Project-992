@@ -87,6 +87,15 @@ func _init() -> void:
 			cam.position = SHOTS[shot][0]; cam.look_at(SHOTS[shot][1]); cam.fov = SHOTS[shot][2]; lamps._tick = 0; lamps._reach = 0.0; lamps.held = {}
 			for i in (int(a.frames) if first else 4): rig.step(0.03 if i > 3 else 0.0); lamps.update(cam, 1.0, rig); neon.update(Vector3.ZERO, 1.0, rig); await process_frame
 			first = false; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s_%s_%s.jpg" % [a.out, a.post, shot, v], 0.93)
+			if a.has("cuts"):      # the same picture as the presets have it by day: with ambient occlusion, then with screen reflections too (core/speed_plan.gd, dark_plain and dry_ssr)
+				P992Presets.ssao(rig.env); rs.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0); rs.environment_set_ssr_half_size(true); rig.env.ssr_max_steps = 48
+				for c: String in ["ssao", "ssao_ssr"]:
+					rig.env.ssao_enabled = true; rig.env.ssr_enabled = c == "ssao_ssr"
+					for i in 3: lamps.update(cam, 1.0, rig); await process_frame
+					await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [a.out, a.post, shot, c])
+				rig.env.ssao_enabled = false; rig.env.ssr_enabled = false
+				for i in 3: lamps.update(cam, 1.0, rig); await process_frame
+				await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/%s_%s_plain.png" % [a.out, a.post, shot])
 			print("SHOT %s %s ev %.2f lamps %d reach %.0f bias %.5f %.2f, %d s" % [v, shot, rig.ev, lamps._pool.filter(func(l): return l.visible).size(), lamps._reach, lamps._pool[0].shadow_bias, lamps._pool[0].shadow_normal_bias, Time.get_ticks_msec() / 1000])
 		for n: Node in beams: n.free()
 		lamps.free()
