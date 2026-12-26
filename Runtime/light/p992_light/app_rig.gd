@@ -49,7 +49,7 @@ static func from_director(d: Dictionary) -> Dictionary:
 	var base := lerpf(900.0 + float(d.get("lift", 0.0)), 550.0, maxf(wet, 0.5 * lay))
 	var heaps := lerpf(lerpf(base + 1900.0 * float(d.get("deep", 1.0)), 2100.0, lay), 3900.0, wet * lay)
 	var top := lerpf(heaps, 9500.0, float(d.get("towers", 0.0)) * (1.0 - lay))
-	cloud = maxf(cloud, cloud + 0.24 * float(d.get("puffs", 0.0)) * smoothstep(0.55, 0.2, cloud))   # a "clear" hour over warm land still grows small heaps
+	cloud = maxf(cloud, cloud + 0.30 * float(d.get("puffs", 0.0)) * smoothstep(0.55, 0.2, cloud))   # a "clear" hour over warm land still grows small heaps
 	var ice := float(d.get("ice", 1.0))
 	return {"base": base, "top": top, "heap": (heaps - base) / (top - base), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(2000.0 * float(d.get("size", 1.0)), 2600.0, lay),
 		"layered": lay, "ci_cover": (0.12 + 0.3 * cloud) * ice, "ci_od": 0.28, "dry": d.get("dry", 1.0), "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
@@ -62,7 +62,7 @@ static func day_look(days: float, month: int) -> Dictionary:
 	var out := {}
 	var k := smoothstep(1.0 / 24.0, 5.0 / 24.0, days - floorf(days))
 	var i := 0
-	for q in [["size", 0.72, 1.35], ["deep", 0.45, 1.35], ["lift", -150.0, 300.0], ["ice", 0.0, 1.9], ["dry", 0.0, 1.0], ["puffs", -0.35, 1.0], ["towers", -0.4, 1.0]]:
+	for q in [["size", 0.72, 1.35], ["deep", 0.45, 1.35], ["lift", -150.0, 300.0], ["ice", 0.0, 1.9], ["dry", 0.0, 1.0], ["puffs", -0.15, 1.0], ["towers", -0.4, 1.0]]:
 		i += 1
 		out[q[0]] = lerpf(q[1], q[2], lerpf(_dice(floorf(days) - 1.0, i), _dice(floorf(days), i), k))
 	var h := (days - floorf(days)) * 24.0
