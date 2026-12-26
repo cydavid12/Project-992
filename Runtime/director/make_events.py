@@ -23,7 +23,7 @@ e("nocturne", "common", ("freight_train", 45, 80, 600), ("searchlight", 60, 400,
 e("nocturne", "uncommon", ("bats_moon", 20, 80, 500, {"weather": ["clear", "broken-cloud"]}), ("clock_strikes", 30, 150, 800), ("ghost_tram", 25, 20, 200))
 e("nocturne", "rare", ("gargoyle_figure", 6, 60, 250, {"weather": ["storm", "heavy-rain", "rain"]}), ("black_car", 10, 5, 200, {"unlocks": "armoured-car"}), ("gliding_hero", 9, 80, 300))
 e("miami", "common", ("speedboat", 40, 60, 600, SEA), ("convertible_alongside", 25, 4, 60, m(DRY, {"lanes": 2})), ("seaplane", 40, 300, 2000, m(D, DRY)))
-e("miami", "uncommon", ("flamingos", 20, 80, 500, m(D, SEA)), ("airboat", 30, 100, 600, SEA), ("lowrider", 15, 8, 60, {"road": "downtown"}), ("neon_wave", 12, 10, 200, N), ("heat_lightning", 60, 8000, 40000, m(N, {"months": [5, 6, 7, 8, 9, 10]})), ("black_car_again", 10, 5, 200, {"requires": "armoured-car"}))
+e("miami", "uncommon", ("flamingos", 20, 80, 500, m(D, SEA)), ("airboat", 30, 100, 600, SEA), ("lowrider", 15, 8, 60, {"road": "downtown"}), ("neon_wave", 12, 10, 200, N), ("heat_lightning", 60, 8000, 40000, m(N, {"months": [5, 6, 7, 8, 9, 10]})), ("black_car_again", 10, 5, 200))
 e("miami", "rare", ("partial_rainbow", 90, 800, 4000, m(D, {"after_rain": True})), ("dolphins", 25, 60, 300, SEA), ("waterspout", 120, 6000, 15000, m(D, {"weather": ["storm", "rain", "heavy-rain", "broken-cloud"], "months": [5, 6, 7, 8, 9]})), ("boat_aground", 40, 80, 400, m(SEA, {"tags": ["crash"]})))
 e("miami", "legendary", ("rocket_launch", 120, 90000, 300000, CLR))
 e("dubai", "common", ("metro", 25, 30, 300), ("gold_supercar", 20, 5, 150, DRY), ("aircraft_low", 50, 500, 4000))
