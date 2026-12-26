@@ -1,8 +1,8 @@
 extends SceneTree
 ## A drive in simple shapes, so that exposure and grade can be judged without the city: open causeway (z 60 .. -150), a street between towers under
 ## crowns (-150 .. -400), open again. Shapes are plain on purpose; judge light and tone only.
-## args: out=dir tag=new|old (old: no grade, no meter) size=WxH q=test only=name,name   drive=1: rides through at 15 m/s and prints exposure every half second
-var a := {"out": "/tmp/grade", "tag": "new", "size": "1280x720", "q": "test", "only": "", "drive": "0"}
+## Every view is drawn twice: _old without grade and meter, then _new. args: out=dir size=WxH q=test only=name,name   drive=1: rides through at 15 m/s and prints exposure every half second
+var a := {"out": "/tmp/grade", "size": "1280x720", "q": "test", "only": "", "drive": "0"}
 const SHOTS := [["noon_open", "2026-06-21", 13.0, "clear", 0], ["noon_shade", "2026-06-21", 13.0, "clear", -200], ["morning_open", "2026-12-25", 10.0, "broken", 0], ["morning_shade", "2026-12-25", 10.0, "clear", -200],
 	["late_open", "2026-12-25", 16.9, "clear", 0], ["late_shade", "2026-12-25", 16.9, "clear", -200], ["dusk_open", "2026-12-25", 17.75, "clear", 0], ["dusk_shade", "2026-12-25", 17.75, "clear", -200],
 	["rain_open", "2026-12-25", 13.0, "storm", 0], ["rain_shade", "2026-12-25", 13.0, "storm", -200], ["haze_open", "2026-12-25", 12.0, "haze", 0], ["night_open", "2026-12-25", 21.0, "clear", 0]]
@@ -13,9 +13,9 @@ func _init():
 	var sz: PackedStringArray = a.size.split("x")
 	await process_frame
 	cam = Camera3D.new(); cam.fov = 54; cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.15; cam.far = 20000; root.add_child(cam); cam.make_current()
-	rig = P992Light.new(); rig.quality = a.q; rig.manual = true; rig.use_meter = a.tag != "old"; rig.grade_on = a.tag != "old"; root.add_child(rig)
-	_street(); _porsche()
-	probes = P992StreetProbes.new(); probes.ahead = 2; root.add_child(probes)
+	rig = P992Light.new(); rig.quality = a.q; rig.manual = true; rig.use_meter = true; root.add_child(rig)
+	RenderingServer.directional_shadow_atlas_set_size(2048, true); _street(); _porsche(); print("built ", Time.get_ticks_msec(), " ms")
+	probes = P992StreetProbes.new(); probes.ahead = 1; probes.behind = 0; root.add_child(probes)
 	if a.drive == "1": await _drive(); quit(); return
 	for s in SHOTS:
 		if a.only != "" and not s[0] in a.only.split(","): continue
@@ -25,13 +25,15 @@ func _init():
 		rig.set_weather(s[3], 0.0); rig.snap(); _at(s[4]); probes.cut()
 		var way := PackedVector3Array()
 		for i in 40: way.append(car.position + Vector3(0, 0, -8.0 * i))
-		for i in 45: rig.step(0.05); probes.update(car.position, way, 0.12); await process_frame
+		for i in 26: rig.step(0.05); probes.update(car.position, way, 0.12); await process_frame
 		root.size = Vector2i(int(sz[0]), int(sz[1]))
-		for i in 14: rig.step(0.5 if i < 8 else 0.0); await process_frame   # the eye comes to rest at the real size
-		await RenderingServer.frame_post_draw
-		var img := root.get_texture().get_image(); img.save_png("%s/%s_%s.png" % [a.out, s[0], a.tag])
-		var q := _tones(img)
-		print("%-14s sun %5.1f  ev %5.2f eye %+.2f  contrast %.2f  tones: dark %.2f middle %.2f bright %.2f" % [s[0], rad_to_deg(rig.state.sun_alt), rig.ev, rig.eye, rig.env.tonemap_agx_contrast, q[0], q[1], q[2]])
+		for tag in ["old", "new"]:
+			rig.use_meter = tag == "new"; rig.grade_on = tag == "new"
+			for i in (12 if tag == "new" else 3): rig.step(0.8 if i < 9 and tag == "new" else 0.0); await process_frame   # the eye comes to rest at the real size
+			await RenderingServer.frame_post_draw
+			var img := root.get_texture().get_image(); img.save_png("%s/%s_%s.png" % [a.out, s[0], tag])
+			var q := _tones(img)
+			print("%-14s %s sun %5.1f  ev %5.2f eye %+.2f (met %.3f)  contrast %.2f  tones: dark %.2f middle %.2f bright %.2f   %d s" % [s[0], tag, rad_to_deg(rig.state.sun_alt), rig.ev, rig.eye, pow(2.0, rig.air.met.x), rig.env.tonemap_agx_contrast, q[0], q[1], q[2], Time.get_ticks_msec() / 1000])
 	quit()
 
 func _drive() -> void:
@@ -94,11 +96,11 @@ func _street() -> void:
 	for i in 14:   # a far skyline for the haze
 		_box(Vector3(rnd.randf_range(-1800, 1800), 60, -rnd.randf_range(2500, 7000)), Vector3(60, rnd.randf_range(80, 420), 60), _mat(Color(0.4, 0.4, 0.4)))
 	var leaf := _mat(Color(0.045, 0.085, 0.02), 0.6); leaf.cull_mode = BaseMaterial3D.CULL_DISABLED; leaf.backlight_enabled = true; leaf.backlight = Color(0.12, 0.2, 0.03)
-	var q := QuadMesh.new(); q.size = Vector2(0.32, 0.22); q.material = leaf; var bark := _mat(Color(0.13, 0.10, 0.08))
+	var q := QuadMesh.new(); q.size = Vector2(0.62, 0.45); q.material = leaf; var bark := _mat(Color(0.13, 0.10, 0.08))
 	for i in 26:
 		var sd: int = -1 if i % 2 else 1; var open := i > 19; var at := Vector3(sd * (13.0 if open else 9.8), 0, -160.0 - (i / 2) * 22.0 if not open else 40.0 - (i - 20) * 26.0); var r := 3.6 if open else 6.5
 		_box(at + Vector3.UP * 3, Vector3(0.6, 6, 0.6), bark)
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q; mm.instance_count = 9000 if not open else 3500
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = q; mm.instance_count = 1500 if not open else 700
 		for k in mm.instance_count:
 			var v := Vector3(rnd.randfn(), rnd.randfn(), rnd.randfn()).normalized() * r * pow(rnd.randf(), 0.45); v.y *= 0.5
 			mm.set_instance_transform(k, Transform3D(Basis.from_euler(Vector3(rnd.randf() * TAU, rnd.randf() * TAU, 0)), v))
