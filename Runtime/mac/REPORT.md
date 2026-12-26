@@ -4,6 +4,8 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
 
 ## Round 5, 26 December (in progress)
 - **Step 1, merge:** `origin/main` ce2e02d9 merged without a conflict. The five files the last build wrote were put back first. About 188 GB free. scipy, pillow, numba and embreex were already in the build's own Python (`cache/venv`). No worker and no copy of the app was running.
+- **Step 2, build (running):** streets, 32 plant species (23 far cards baked anew, 507 s), 28 traffic cars, 41 people and 2 dogs (folk_check 0 faults) are built. To save time the plants were placed, and the people fetched, beside the bakes; the orders otherwise unchanged.
+- **Repair:** `Runtime/vehicle/export/lines.py` asked for a Linux font (DejaVu) for the number plates and stopped `Runtime/vehicle/install.sh`; on macOS it now uses the project's Overpass 800, as `streets/masks.py` does (`2e39720f`, `f8c83217`).
 
 ## Done
 - **Tools** (checksums verified): Godot 4.8 stable macOS arm64 (SHA-512, same as the pinned template checksum), export templates (SHA-512), Blender 5.1.2 (SHA-256 from Blender's published file), Homebrew `osmium-tool rsync coreutils bash` (user-level, no admin), Python 3.15 venv in `cache/venv` with the list from START_HERE plus `fonttools brotli opencv-python-headless embreex`. Nothing installed in system locations; the existing `/Applications/Blender.app` was left alone.
