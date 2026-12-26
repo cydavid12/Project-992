@@ -60,7 +60,8 @@ func _initialize() -> void:
 	await process_frame
 	if OS.get_cmdline_user_args().has("--world=miami"): await _app(); return
 	P = load("res://cast/sky_plan.gd"); m = Fake.new(); m.rig = SkyRig.new(); root.add_child(m); m.add_child(m.rig); sky = load("res://cast/heavens.gd").new(); sky.main = m; m.add_child(sky); await process_frame
-	_idle(); _storm(); _heat(); _public("07-04"); _public("01-01"); _town(); _private(); _bow(); _moon(); _planets(); _planes(); _drones(); _fans(); _trails()
+	for f: String in ["bolt", "shell", "contrail", "far_storm", "fans", "rainbow", "points"]: ok((load("res://cast/shaders/%s.gdshader" % f) as Shader).get_shader_uniform_list().size() > 0, f + " compiles")
+	line("shaders", "all seven compile"); _idle(); _storm(); _heat(); _public("07-04"); _public("01-01"); _town(); _private(); _bow(); _moon(); _planets(); _planes(); _drones(); _fans(); _trails()
 	print("P992 sky: %d shows, %d failed" % [n, bad]); m.queue_free(); await process_frame; quit(1 if bad else 0)
 
 func _app() -> void:
