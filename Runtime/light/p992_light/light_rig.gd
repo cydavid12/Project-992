@@ -229,7 +229,7 @@ static func daylight_lux(alt_deg: float) -> float:
 			return pow(10.0, r[1] + r[2] * x + r[3] * x * x + r[4] * x * x * x)
 	return 0.0
 
-var slow_clouds := false             ## each cloud map is spread over 144 frames instead of 64: under a closed deck this march is the dearest work outside the picture
+var slow_clouds := false             ## under a mostly closed sky each cloud map is spread over 144 frames instead of 64: there the march is the dearest work outside the picture and single clouds are least seen
 func _process(dt: float) -> void:
 	if not manual: _update(dt)
 
@@ -298,7 +298,7 @@ func _update(dt: float) -> void:
 	if burst and _high_wind.length() > 1e6:   # Vector2 holds 32 bits: after some days of wind a frame's step is lost in the rounding and the clouds stand. All maps are new here anyway.
 		_low_wind = Vector2.ZERO; _high_wind = Vector2.ZERO
 	if _phase == 0 or burst:
-		_phases = 144 if slow_clouds and c.cloud_phases == 64 else c.cloud_phases      # always a square number: clouds.glsl writes every 12th pixel each way instead of every 8th
+		_phases = 144 if slow_clouds and w.cover > 0.6 and c.cloud_phases == 64 else c.cloud_phases      # always a square number: clouds.glsl writes every 12th pixel each way instead of every 8th
 		_steps = c.cloud_steps
 		gpu.resize_map(_maps[2])
 		_meta[_maps[2]] = {"cam": Vector3(pos.x, height, pos.z), "low": _low_wind, "high": _high_wind, "az": heading, "t": clock, "seed": _frame % 97}

@@ -16,7 +16,7 @@ READY 37c2447
 | cut | saves | loss | balanced |
 |---|---|---|---|
 | `one_split` | 8 to 16 of about 77 reads a pixel in the sun: the engine blends two sun maps over the whole split | see picture | on |
-| `slow_clouds` | 56 % of the cloud march (rain, overcast) | clouds change shape every 4.8 s instead of 2.1 | on |
+| `slow_clouds` | 56 % of the cloud march, only when more than 60 % of the sky is covered | there clouds change shape every 4.8 s instead of 2.1 | on |
 | `thin_sun` | 32 MB, half the sun map's traffic | none seen | on |
 | `plain_sun` | 4 to 28 more reads | hard shadows of roofs | off |
 | `no_prepass` | SSAO, SSR and on Apple the whole depth pre-pass | contact darkness, wet reflections | off |

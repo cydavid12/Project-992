@@ -16,7 +16,7 @@ extends Node
 ##                  (scene_forward_clustered.glsl, blend_max): 16 to 32 reads become 8 to 16
 ##   plain_sun      a sun without size: 4 filtered reads, but shadows of roofs and crowns get as sharp as those of tyres
 ##   no_prepass     no ambient occlusion, no screen-space reflections: then nothing needs normals before the picture, and on Apple's chips the engine leaves the whole depth pre-pass out
-##   slow_clouds    the cloud maps are written over 144 frames instead of 64 (light_rig.gd)
+##   slow_clouds    under a mostly closed sky the cloud maps are written over 144 frames instead of 64 (light_rig.gd)
 ##   less_aniso     2 instead of 4 reads along the road for textures seen at a flat angle
 ##   thin_sun       the sun's shadow map in 16 bits: half the memory (32 MB less at 4096) and half the reading and writing
 ##   small_sky      the sky's reflection map 128 instead of 256 wide; it is drawn anew all the time, a layer a frame
