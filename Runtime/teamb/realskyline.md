@@ -1,10 +1,12 @@
 # realskyline: the towers that really stand in Miami
-READY @COMMIT@ (far skyline; street versions included, not yet seen in the built city)
+READY @COMMIT@ (far skyline proven from the causeway eye points; street versions built and seen in the tower bench only)
 
 **Better.** 81 known towers have their own paint, glass and night light; 21 of them a hand-shaped form, 10 the steps of the laser scan, 50 the map's volumes with a drawn-in top. 16 that the old picture did not have are there (the tallest one, topped out on 16 December 2026, among them). One tower the map has but nobody has built was removed. Which is which: `Handoff/renders/realskyline/which_which.jpg` (Brickell to downtown) and `which_whichn.jpg` (north of it), seen from km 6.5.
 The other 530: white condominium with balconies round every floor, sheer glass, bands, stone or render, by use and age from the map; no two of the nearest four alike.
 **One file, two versions.** `Runtime/skyline/known.py` holds form and colour. `model.py` draws the far one, `Runtime/facades/places/known_near.py` builds the street one from the same calls with the tower kit (slabs, rails, rooms, street floor), so nothing changes shape at the handover.
 **fin/landmarks read and merged.** Its six models (white tower with the outer skeleton, arena, old press tower, two halls, deco tower) are good and are the street versions of those houses. Repaired: loader conflict, one of the two versions only at a time, eight unsafe places in its shader.
+
+**A fault found on the way, helps all of downtown:** every office house of the tower kit showed a one metre strip of glass in a blank wall (`row()` opens to 1.0 m unless told otherwise). Now glass from floor to floor: `street_km9_7_before_glass_fix.jpg` against `street_km9_7.jpg`. One word in `places/tower.py`.
 
 ## Ranking (size in the picture x seconds, own occlusion along the drive, 12 m of trees and 22 m street walls taken as in the way)
 MacArthur: halls at the foot, Marquis, Casa Bella, Melody, 900 Biscayne, Ten Museum Park, One Thousand Museum, Venetia, Quantum, Aria on the Bay, Paramount Bay, MarinaBlue, Elysee, Elser, Waldorf Astoria, Okan, Paramount Worldcenter, Aria Reserve. Harbour mouth and Alton Road: Five Park, Murano, Apogee, Murano Grande, Portofino, South Pointe, both Continuum, Icon South Beach. Biscayne and Brickell: the houses passed at 30 to 100 m, all of the list. Tuttle: hotels of 41st Street (ordinary, not in this job).
@@ -22,6 +24,13 @@ MacArthur: halls at the foot, Marquis, Casa Bella, Melody, 900 Biscayne, Ten Mus
 | texture reads a pixel | 1 by day, 2 after dark | the same |
 | memory | about 15 MB | about 17 MB |
 | street version, a tower | 2,100 (mean of the kit's other houses) | 7,600 mean of 50, largest 27,000; at 300 m 4,200; far 440 |
+
+**Tests.** app suite 302 checks, 0 failed; steady 100, 0 failed; all scripts 182 load, 137 shaders compile, 0 to look at; `check.gd` ok (612 towers); new `check_known.py --near`: far 45 of 45, street 40 of 40 at the right place (12 m) and height (3 %); test_towers 183,120 corners, 0 wrong; worldgen grime, lines, thin ok; check_assets passed.
+**Shimmer** (no smoothing, 8 frames at 25 m/s, km 6.5): 0.084 % of the band by day, 0.185 % at night (the old one, at km 6.0 and 12 frames: 0.076 and 0.196).
+**Pictures:** `Handoff/renders/realskyline`. In each strip of km 4.6, 5.5, 6.5, 8.0: before, then day, sunset, night. After them two paints (green glass tower, copper tower in Edgewater) were toned down and the night windows made softer; `km65_night_final.jpg` has that.
+
+**NOT checked.** The Mac: speed and Metal. The built city: handover far to street, the mark `known_towers`, landmarks beside new tiles, street versions against the Metromover of `rails`. A comparison with a real photograph. `worldgen/test_check.py` needs a built city.
+**Still fake.** Balconies of the far towers are flat pictures. At sunset the shaded sides are one brown. In Miami, crowns change colour with the season; here only two houses and the arena do, and near the street their lamps keep one colour. Sail, saw-tooth corner, waist and hollow arch follow memory between the measured points. 41st Street hotels are ordinary houses. Tree line is a cut-out.
 
 **Haze I would like** (light rig untouched): at 5 km the darkest glass should lift to about a quarter of the horizon's brightness, at 8 km to 40 %: extinction near 0.055 per km on a clear winter day, 0.09 with the usual humid air, bluish, thinner above 150 m. Today Brickell stands as dark and sharp as Edgewater.
 

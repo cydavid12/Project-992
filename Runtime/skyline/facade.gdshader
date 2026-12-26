@@ -87,7 +87,7 @@ void fragment() {
 		ROUGHNESS = mix(0.85, 0.16, g); AO = open_sky.x; AO_LIGHT_AFFECT = 0.0;
 		// After dark: rooms by floor and flat, the lamps of the street on the lowest floors, light on the crown.
 		if (night > 0.02) {
-			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w)) * lit;
+			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w), 0.7) * lit;
 			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.95, 0.80, 0.64) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.95, 0.72, 0.50);
 			float glass = layer > 11.5 ? 0.62 * g : layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
 			EMISSION = warm * (kind.w > 0.5 ? 42.0 : 66.0) * glass * (1.0 - dark);
