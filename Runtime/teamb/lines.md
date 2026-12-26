@@ -1,4 +1,5 @@
 READY f6c4e19
+**Correction 10:19 UTC: what is below is right for km 2.19 only. The check of the whole drive finds sunk paint elsewhere (level 0: 2748 m, most at km 7.7, 8.6, 9.2, 12.3, 25.1). Second hand-in follows; f6c4e19 can be merged as it is.**
 # Lines: centre lines with a piece missing (branch fin/lines)
 **Cause at km 2.19: the line was not under the asphalt, it was cut out in the plan.** In the tile of the picture the paint lies 10 mm above the road everywhere and is cut from the same 8 m lattice as the road. `wg_paint.clear()` cut away every edge or centre line within 1.15 m of the set path; the path of 25 December ran 1.04 m from the nearer yellow line, so 3.5 m of that line went, with slanting ends. Repeated with that path: old rule same hole, new rule both lines whole. The tile built at 09:31 with today's path is whole there even without this change.
 **Cure** (`Runtime/worldgen/wg_paint.py`): a line the path only grazes (less than 0.6 m too near) moves aside gently over 24 m to each side; where the path really crosses, both lines of a pair end square at the same place.
