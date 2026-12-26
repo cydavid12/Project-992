@@ -9,7 +9,7 @@ var mats := {}; var tex_bytes := 0; var info_tile := 256.0; var _tile_script: GD
 
 func _init() -> void: _run.call_deferred()
 func _run() -> void:
-	if DisplayServer.get_name() == "headless" and OS.get_environment("P992_NO_INSTANCES") == "":      # tools/bench_tile.py makes tiles without instances push_error("pack.gd needs a renderer, not --headless"); quit(1); return
+	if DisplayServer.get_name() == "headless" and OS.get_environment("P992_NO_INSTANCES") == "": push_error("pack.gd needs a renderer, not --headless"); quit(1); return      # tools/bench_tile.py makes tiles without instances
 	var a := OS.get_cmdline_user_args(); slug = a[0]; src = a[1]; out = a[2].path_join(a[0]); here = (get_script() as Script).resource_path.get_base_dir()
 	DirAccess.make_dir_recursive_absolute(out.path_join("shared"))
 	var part: Array = []
