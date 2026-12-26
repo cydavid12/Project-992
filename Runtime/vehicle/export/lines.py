@@ -122,7 +122,7 @@ def marks(font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
 def sheet(kinds):
     """All kinds in one picture, which the engine takes apart into the layers of an array: lines.png and the numbers in traffic.json."""
     import cv2
-    kinds = [k for k in kinds if os.path.exists(os.path.join(OUT, k + "_lines.png"))]; rows = -(-len(kinds) // COLS); A = np.zeros((rows * S, COLS * S, 4), np.uint8); A[...] = (255, 128, 128, 255); p = os.path.join(OUT, "traffic.json"); d = json.load(open(p)); d["layers"] = {}; d["grid"] = [COLS, rows]
+    kinds = [k for k in kinds if all(os.path.exists(os.path.join(OUT, k + e)) for e in ("_lines.png", ".json")) and "box" in open(os.path.join(OUT, k + ".json")).read()]; rows = -(-len(kinds) // COLS); A = np.zeros((rows * S, COLS * S, 4), np.uint8); A[...] = (255, 128, 128, 255); p = os.path.join(OUT, "traffic.json"); d = json.load(open(p)); d["layers"] = {}; d["grid"] = [COLS, rows]
     for i, k in enumerate(kinds):
         A[i // COLS * S:(i // COLS + 1) * S, i % COLS * S:(i % COLS + 1) * S] = cv2.imread(os.path.join(OUT, k + "_lines.png"), cv2.IMREAD_UNCHANGED); j = json.load(open(os.path.join(OUT, k + ".json"))); d["layers"][k] = dict(at=i, box=j["box"], marks=j["marks"], flank=j["flank"])
     cv2.imwrite(os.path.join(OUT, "lines.png"), A); json.dump(d, open(p, "w")); print("lines.png", COLS, "x", rows)

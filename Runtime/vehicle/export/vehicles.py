@@ -9,12 +9,12 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE, os.path.join(ROOT, "World")]
 OUT = os.path.join(ROOT, "cache", "runtime", "vehicle", "traffic"); C3 = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
-SUPER = ("wedge", "hyper", "gt", "roadster", "classic")
+SUPER = ("concept", "classic")                                    # our own wedge, hyper, gt and roadster had crumpled tails and flanks: thrown out, see ready.py
 CH = ["", "head", "drl", "tail", "brake", "turn_l", "turn_r", "reverse", "interior", "sign", "beacon", "tailbrake"]
 POWER = dict(head=40., drl=9., tail=1.0, brake=3.2, turn_l=3.4, turn_r=3.4, reverse=3., interior=.05, sign=.15, beacon=8., tailbrake=3.2)       # radiance next to the Porsche's own lamps
 MODE = dict(Paint=1, Accent=2, Trim=3, Livery=4, LiveryBox=5, Plate=6, Led=7, Rim=8, Helmet=9, Check=10, Cargo=11, LampRed=12, LampDark=13, Tyre=14, LampBowl=13)
 LEVEL = [dict(err=.0012, nw=.03, small=.005), dict(err=.003, nw=.05, small=.014), dict(err=.010, nw=.08, small=.05), dict(err=.032, nw=.12, small=.15)]       # about half a pixel at 2560 wide where the level begins
-BUDGET = {"car": (27000, 11000, 4200, 1100), "super": (42000, 16000, 5200, 1300), "large": (44000, 16000, 5200, 1400), "bike": (22000, 7500, 2400, 600)}
+BUDGET = {"car": (27000, 11000, 4200, 1100), "super": (27000, 11000, 4200, 1100), "large": (44000, 16000, 5200, 1400), "bike": (22000, 7500, 2400, 600)}
 STEPS = [[(1, 200), (1.3, 200), (1.7, 200), (1.7, 8), (2.2, 8), (3, 8), (3, 1.4)], [(1, 60), (1.3, 60), (1.3, 8), (1.7, 8), (1.7, 1.4), (2.2, 1.4), (2.2, .3), (3, .3), (4.2, .3)], [(1, 1.4), (1, .3), (1.4, .3), (2, .3), (3, .3), (4.2, .3), (6, .3)]]      # (times err, how finely normals are told apart; below .5 a point keeps one, the mean)
 REACH = (12., 32., 85., 0.)
 PART = dict(body=0, front=1, rear=2, driver=3, guest=4, option=5)
@@ -58,13 +58,17 @@ def turned(V, F, whole):
     return ((b > a * 1.6) & (b > (.05 if whole else .02) * n) & (n > .002))[c]
 
 
-def thinner(r, L, k, inside):
-    """Simplified: the cabin with more tolerance than the rest."""
+def groups(pal):
+    """0 paint and glass, 1 the rest, 2 what sits behind glass, turns or lies under the car. The painted skin mirrors its surroundings: a wrong normal there shows as a crumpled panel."""
+    skin = [n[2:] in ("Paint", "Paint2", "Accent", "Livery", "LiveryBox", "Glass", "GlassTint", "GlassDeep", "GlassDark", "Plate") for n in pal]; low = [n in INSIDE or n[2:] in ("Tyre", "Disc", "Rubber", "Under", "Underbody", "Grille", "Caliper", "Seat") for n in pal]
+    return np.where(skin, 0, np.where(low, 2, 1))
+
+
+def thinner(r, L, k, group):
+    """Simplified: the skin with its own strict tolerance, which grows little when the budget is short; the cabin, wheels and underside pay for it."""
     import mesh
-    P, N, I, M = r; s = inside[M[I[:, 0]]]; out = [mesh.simplify(*mesh.compact(P, N, I[q], M), L["err"] * k * f, L["nw"] * f) for q, f in ((~s, 1.), (s, 3.)) if q.any()]
-    if len(out) < 2:
-        return out[0] if out else r
-    a, b = out; return tuple(np.concatenate([x, y + len(a[0]) if j == 2 else y]).astype(x.dtype) for j, (x, y) in enumerate(zip(a, b)))
+    P, N, I, M = r; g = group[M[I[:, 0]]]; out = [mesh.simplify(*mesh.compact(P, N, I[g == q], M), L["err"] * e, L["nw"] * w) for q, e, w in ((0, .8 * k ** .4, 2.5), (1, min(k, 2.), 1.), (2, 3. * k, 2.)) if (g == q).any()]
+    b = np.cumsum([0] + [len(o[0]) for o in out]); return tuple(np.concatenate([o[j] + b[i] if j == 2 else o[j] for i, o in enumerate(out)]).astype(r[j].dtype) for j in range(4)) if out else r
 
 
 def palette():
@@ -87,7 +91,7 @@ def palette():
     for k, v in S.items():
         add("S:" + k, *v)
     add("S:Paint", (.5,) * 3, .33, .4, 1, 1); add("S:Caliper", (.5,) * 3, .3, 0, 1, 2); add("S:Accent", (.5,) * 3, .28, .6, .5, 2); add("S:Helmet", (.5,) * 3, .2, 0, 1, 9); add("S:Plate", (.5,) * 3, .38, 0, 0, 6)
-    add("S:Glass", (.42, .44, .45), .02, glass=1.); add("S:LampLens", (.88, .88, .88), .03, glass=1.); add("S:LensCracked", (.7, .72, .74), .2, glass=1.)
+    add("S:Glass", (.42, .44, .45), .02, glass=1.); add("S:Under", (0, 0, 0), 1., mode=15, glass=1.); add("S:GlassDeep", (.13, .14, .145), .02, glass=1.); add("S:LampLens", (.88, .88, .88), .03, glass=1.); add("S:LensCracked", (.7, .72, .74), .2, glass=1.)
     add("S:HeadEmit", (.8, .8, .8), .12, .4, 1, 0, "head", (1., .95, .88)); add("S:DRLEmit", (.75, .75, .75), .3, 0, 0, 0, "drl", (1., .97, .92)); add("S:TailLens", (.16, .004, .004), .08, 0, 1, 0, "tailbrake", (1., .014, .006)); add("S:BrakeEmit", (.16, .004, .004), .08, 0, 1, 0, "brake", (1., .014, .006))
     add("S:TurnLensL", (.45, .16, .01), .08, 0, 1, 0, "turn_l", (1., .30, .012)); add("S:TurnLensR", (.45, .16, .01), .08, 0, 1, 0, "turn_r", (1., .30, .012)); add("S:ReverseLens", (.6, .6, .6), .08, 0, 1, 0, "reverse", (1., 1., 1.))
     for n in ("Alu", "Trim", "Cargo"):                           # things only some cars of a kind carry
@@ -101,7 +105,9 @@ def palette():
 
 def source(kind):
     """(parts {body, wheel_F, wheel_R: (V, N, F, material names)}, sheet) in the car's own axes: right, forward, up; origin under the rear axle."""
-    import more                                                  # noqa: F401  adds the pickup and the older saloon, American plates
+    import ready, more                                           # noqa: F401  adds the pickup and the older saloon, American plates
+    if kind in ready.READY:
+        return ready.source(kind)
     if kind in SUPER:
         import supercars_designs as D, supercars_geo as G
         D.Builder.plate.__defaults__ = (.305, .152); import supercars_modern as MO; parts, m = (MO.MODERN.get(kind) or D.DESIGNS[kind])(0); names = np.array(G.MATS)
@@ -158,9 +164,11 @@ def lines_key(kind, sheet):
 
 
 def make(kind):
-    import cull, ao, mesh, lines
+    import cull, ao, mesh, lines, ready
     from pack import Glb
     t0 = time.time(); pal = list(palette()); idx = {n: i for i, n in enumerate(pal)}; seams = []; parts, sheet = lines.hooked(lambda: source(kind), seams.append); lines_key(kind, sheet)
+    if kind in ready.READY:
+        seams = ready.seams(kind)
     if sheet["group"] != "bike":
         lines.maps(kind, (lambda: source(kind)) if kind not in SUPER else seams, sheet, parts["body"])
     glass = np.array([palette()[n]["glass"] > 0 for n in pal]); W = {}
@@ -182,7 +190,7 @@ def make(kind):
             for step, k in enumerate((8, 24, 120)):
                 i = np.nonzero(~seen)[0]; w = np.random.default_rng(step).dirichlet((2, 2, 2), len(i)); seen[i] = cast(((A[i] * w[..., None]).sum(1), f[i], k, step))
         hit = np.zeros(len(V), bool); hit[F[seen].ravel()] = True; done[n] = (F[hit[F].any(1)], M[hit[F].any(1)])
-    inside = np.array([n in INSIDE for n in pal]); people = np.array([n in PEOPLE for n in pal]); opt = np.array([":Opt" in n for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
+    group = groups(pal); inside = np.array([n in INSIDE for n in pal]); people = np.array([n in PEOPLE for n in pal]); opt = np.array([":Opt" in n for n in pal]); dark = idx["T:GlassDark"]; lhd = kind not in ("kei", "kei_van", "taxi_black")
     bud = BUDGET[sheet["group"]]; info, G = [], Glb(); G.node("Vehicle"); off = np.array([0, -sheet["WB"] / 2, 0]); nw = len(sheet["wheels"])
     for lod, L in enumerate(LEVEL):
         for k, hard in STEPS[min(lod, 2)]:                       # more tolerance and fewer hard edges until the budget holds
@@ -193,7 +201,7 @@ def make(kind):
                     q = ~inside[M]; F, M = F[q], M[q]; red = np.isin(M, (idx["T:LensRed"],)); clear = np.isin(M, (idx["T:LensClear"], idx["S:LampLens"])); M = np.where(glass[M], dark, M)
                     if n == "body":
                         y = V[F][..., 1].mean(1); M = np.where(red | clear & (y < 1.), idx["T:TailFar"], np.where(clear, idx["T:HeadFar"], M))
-                r = mesh.weld(V, F, N[F], M, min(hard, (200, 60, 1.4, .6)[lod]), (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*(smooth(*r[:4]) if hard < .5 else r[:4]), L["small"] * min(k, 5)); R[n] = thinner(r, L, k, inside)
+                r = mesh.weld(V, F, N[F], M, min(hard, (200, 60, 1.4, .6)[lod]), (1e5, 1e5, 2e3, 3e2)[lod]); r = mesh.drop_small(*(smooth(*r[:4]) if hard < .5 else r[:4]), L["small"] * min(k, 5)); R[n] = thinner(r, L, k, group)
             tris = len(R["body"][2]) + sum(len(R["wheel_" + q[0]][2]) for q in sheet["wheels"])
             if tris <= bud[lod]:
                 break
@@ -217,6 +225,8 @@ def make(kind):
                     left = P[:, 0] < 0; part[people[M]] = np.where(left == lhd, PART["driver"], PART["guest"])[people[M]]
                 part[opt[M]] = PART["option"]
                 fused.append((Pc, Nc, I, M, U, shade, part, h))
+        if lod < 3 and sheet["group"] != "bike":                 # soft shade on the road, two triangles in the glass surface: no draw of its own. Green and alpha: half width / 3 m, half length / 10 m
+            q = solid.reshape(-1, 3); y0, y1 = q[:, 1].min() + off[1], q[:, 1].max() + off[1]; w = sheet["W"] / 2; c = np.array([[-w, y0, .02], [w, y0, .02], [w, y1, .02], [-w, y1, .02]]); fused.append((c, np.tile([0., 0, 1], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), np.full(4, idx["S:Under"]), np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], np.float32), np.full(4, w / 3), np.zeros(4, np.uint8), np.full(4, (y1 - y0) / 20)))
         b = np.cumsum([0] + [len(q[0]) for q in fused]); P, N, I, M, U, S, part, h = (np.concatenate([q[j] + (b[i] if j == 2 else 0) for i, q in enumerate(fused)]) for j in range(8)); prim = []; name = f"body_L{lod}"
         for g in (False, True):
             T = I[glass[M[I[:, 0]]] == g]
@@ -240,7 +250,7 @@ def guarded(k):
 def main(kinds):
     import traffic as tr, traffic_text, cv2, more, lines
     allk = [k for k in tr.KINDS if not k.startswith("exotic")] + list(more.MORE) + list(SUPER); kinds = kinds or allk; os.makedirs(OUT, exist_ok=True); h = hashlib.sha256()
-    for f in sorted(glob.glob(os.path.join(ROOT, "World", "traffic*.py")) + glob.glob(os.path.join(ROOT, "World", "supercars*.py")) + [os.path.join(HERE, x) for x in ("vehicles.py", "mesh.py", "cull.py", "ao.py", "pack.py", "more.py", "lines.py")]):
+    for f in sorted(glob.glob(os.path.join(ROOT, "World", "traffic*.py")) + glob.glob(os.path.join(ROOT, "World", "supercars*.py")) + [os.path.join(HERE, x) for x in ("vehicles.py", "mesh.py", "cull.py", "ao.py", "pack.py", "more.py", "lines.py", "ready.py")]):
         h.update(open(f, "rb").read())
     key = h.hexdigest()[:16]; sf = os.path.join(OUT, "stamp.json"); stamp = json.load(open(sf)) if os.path.exists(sf) else {}
     json.dump(dict(materials=[dict(name=n, **v) for n, v in palette().items()], channels=CH, reach=REACH), open(os.path.join(OUT, "traffic.json"), "w")); cv2.imwrite(os.path.join(OUT, "text.png"), (np.clip(traffic_text.atlas()[::-1], 0, 1) * 255).astype(np.uint8))

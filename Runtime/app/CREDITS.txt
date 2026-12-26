@@ -30,6 +30,7 @@ Licence: https://creativecommons.org/licenses/by/4.0/ . Every model was simplifi
 "Brick & Door in Berlin, Germany" by Azad Balabanian, https://sketchfab.com/3d-models/brick-door-in-berlin-germany-097ea6845423427480b15a3e1cfb0801
 "Broken Barrier 01" by CrazyScans, https://sketchfab.com/3d-models/broken-barrier-01-cc69ab60fb5345a7b8a3bcca1c3cb1d8
 "Cabbage" by Yu, https://sketchfab.com/3d-models/cabbage-a2ce58a7c4a64a42bfb13af2350d18db
+"Car Concept" by Eric Chadwick, Darmstadt Graphics Group GmbH, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
 "Cardboard transport shipping box" by 3dhdscan, https://sketchfab.com/3d-models/cardboard-transport-shipping-box-7ec06f3b181c47149d31b521b87ed799
 "Challah Bread" by Moshe Caine, https://sketchfab.com/3d-models/challah-bread-6b011856b5374c8a814c6532ef94a68b
 "City Roots" by Manoelodrone, https://sketchfab.com/3d-models/city-roots-3af2e070b6804b6e95836311ffe723f1

@@ -9,6 +9,7 @@ const PAINTS := {"white": Color(0.70, 0.70, 0.685), "pearl": Color(0.60, 0.59, 0
 const USUAL := {"white": 25.0, "pearl": 7.0, "black": 19.0, "grey": 13.0, "graphite": 6.0, "chalk": 2.0, "silver": 10.0, "blue": 4.0, "navy": 3.0, "steel": 1.5, "red": 5.0, "maroon": 1.5, "sand": 1.0, "brown": 0.8, "green": 1.0, "orange": 0.5, "yellow": 0.3, "teal": 0.4}
 const FIXED := {"taxi_yellow": ["taxi"], "taxi_suv": ["taxi"], "taxi_white": ["white"], "taxi_cream": ["cream"], "taxi_black": ["graphite", "navy", "black"], "van": ["white", "white", "white", "silver", "grey"], "delivery_van": ["white"], "box_truck": ["white"], "city_bus": ["white", "teal", "red"], "coach": ["white", "silver", "navy"],
 	"snowplough": ["orange"], "exotic": ["orange", "lime", "white", "red", "navy", "silver", "graphite", "sand", "blue"]}
+const GONE := {"wedge": "concept", "hyper": "concept", "gt": "concept", "roadster": "concept"}      # thrown out for crumpled bodies; whoever still asks for one gets the car that took its place
 @export var kinds: PackedStringArray = ["sedan"]      # more than one: chosen by id
 static var _solid: ShaderMaterial
 static var _glass: ShaderMaterial
@@ -45,6 +46,7 @@ static func _shared() -> void:
 	_solid.set_shader_parameter("letters", load(DIR + "text.png")); _solid.set_shader_parameter("marks", load(DIR + "marks.png")); _solid.set_shader_parameter("lines", load(DIR + "lines.png")); _solid.set_shader_parameter("box", box); _solid.set_shader_parameter("mark_at", mark); _solid.set_shader_parameter("mark_too", more_)
 
 static func _kind(k: String) -> Dictionary:
+	k = GONE.get(k, k)
 	if _lib.has(k): return _lib[k]
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")); var src: Node = (load(DIR + k + ".glb") as PackedScene).instantiate(); var mesh := {}
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false): mesh[String(m.name)] = m.mesh
@@ -75,7 +77,7 @@ func set_lod(l: int) -> void:
 		for m: MeshInstance3D in c.parts: m.visible = m.get_meta("lod") == l; m.visibility_range_begin = 0.0; m.visibility_range_end = 0.0
 
 func _choose(id: int, sd: int) -> void:
-	_who = id; _moved = false; _sent.clear(); var r := RandomNumberGenerator.new(); r.seed = hash([id, sd, 992]); var k := kinds[r.randi() % kinds.size()]
+	_who = id; _moved = false; _sent.clear(); var r := RandomNumberGenerator.new(); r.seed = hash([id, sd, 992]); var k: String = kinds[r.randi() % kinds.size()]; k = GONE.get(k, k)
 	var before := _now
 	if not _now.is_empty(): (_now.root as Node3D).visible = false
 	if not _cars.has(k):

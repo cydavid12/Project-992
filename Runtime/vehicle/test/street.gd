@@ -25,6 +25,7 @@ func _ready() -> void:
 		var len_: float = c._now.info.L; c.position = Vector3([-3.7, 0.4, 3.5][s + 1], 0, z[s] - len_ * 0.5 + 2.3); if s < 0: c.rotation.y = PI
 		z[s] -= len_ + (1.1 if s else 9.0); cars.append([c, id, s == 0]); if opt.has("lod"): c.set_lod(int(opt.lod))
 	var cam := Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; add_child(cam); cam.current = true
+	if opt.has("sheet"): await _sheet(cam, cars, night); return
 	for s: String in String(opt.get("shots", "chase")).split(","):
 		var c: Array = SHOTS.get(s, SHOTS.chase); cam.fov = c[2]; cam.look_at_from_position(c[0], c[1])
 		if opt.has("at"): cam.fov = float(opt.get("fov", "40")); cam.look_at_from_position(_v(opt.at), _v(opt.to))
@@ -36,5 +37,20 @@ func _ready() -> void:
 				o[0].drive(d, 1.0 / 30.0)
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s_%s.jpg" % [opt.out, s], 0.92); print("VIEW ", s)
+	get_tree().quit()
+## --sheet: every car of the row alone, tail and nose from 6 m, tail from 25 m, side from 6 m (all with the chase camera's lens), four pictures side by side per kind.
+func _sheet(cam: Camera3D, cars: Array, night: float) -> void:
+	for o: Array in cars: o[0].hide()
+	cam.fov = 58.0 if not opt.has("fov") else float(opt.fov)
+	for o: Array in cars:
+		var c: TrafficCar = o[0]; c.show(); c.position = Vector3.ZERO; c.rotation = Vector3.ZERO; var out: Image = null; var l: float = c._now.info.L * 0.5
+		for v: Array in [[24.0, 6.0], [205.0, 6.0], [90.0, 6.0], [15.0, 25.0]]:
+			var a := deg_to_rad(v[0]); var d := Vector3(sin(a), 0, cos(a)); var gap: float = v[1] + absf(d.z) * l * 0.6; cam.look_at_from_position(d * gap + Vector3(0, 1.75, 0), Vector3(0, 0.75, 0))
+			for i in 10:
+				var q := {"id": o[1], "seed": o[1], "speed": 0.0, "night": night}; if night > 0.5: q.brake = 0.0
+				c.drive(q, 1.0 / 30.0); await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var w := im.get_width(); var h := im.get_height(); if out == null: out = Image.create(w * 2, h * 2, false, Image.FORMAT_RGB8)
+			var n := [24.0, 205.0, 90.0, 15.0].find(v[0]); out.blit_rect(im, Rect2i(0, 0, w, h), Vector2i(w * (n % 2), h * (n / 2)))
+		out.save_jpg("%s_%s.jpg" % [opt.out, c._now.root.name], 0.9); c.hide(); print("VIEW ", c._now.root.name)
 	get_tree().quit()
 func _v(s: String) -> Vector3: var p := s.split(","); return Vector3(float(p[0]), float(p[1]), float(p[2]))
