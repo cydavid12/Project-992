@@ -76,7 +76,7 @@ func _lights(p: Dictionary) -> void:
 	var a := "%d" % p.atlas if few_lamps else "old"
 	var fit := a != _atlas
 	if fit:
-		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096
+		_atlas = a; var vp := get_viewport(); vp.positional_shadow_atlas_size = p.atlas if few_lamps else 4096; vp.positional_shadow_atlas_16_bits = false      # 16 bits step 5 cm under a street lamp: stripes on paint, or no shadows at all with the bias that hides them. Costs 8 MB at 2048
 		for q in 4: vp.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1 if few_lamps else [Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_4, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_64][q])
 	# Bias depends on the slot and on the filter. High and balanced share an atlas size, so this is not only inside the atlas change above.
 	if lamps.get("soft_quality") != null and Presets.TABLE.has(main.preset_name):
@@ -153,7 +153,7 @@ static func _put(into: PackedFloat32Array, q: PackedFloat32Array, at: int, s: fl
 func _send(n: MultiMeshInstance3D, q: PackedFloat32Array) -> void:
 	var count := q.size() / STRIDE; var mm := n.multimesh; n.visible = count > 0
 	if count == 0: return
-	if mm.instance_count < count or mm.instance_count > count * 3 + 16: mm.instance_count = count + 4
+	if mm.instance_count < count or mm.instance_count > count * 3 + 64: mm.instance_count = count + count / 4 + 16      # with room: every new count is a new buffer on the graphics chip
 	q.resize(mm.instance_count * STRIDE); mm.buffer = q; mm.visible_instance_count = count
 
 # ------------------------------------------------------------------ city and cars
@@ -166,7 +166,7 @@ static func group(n: GeometryInstance3D, small: float) -> int:
 	return SUN_ONLY if (s.begins_with("f_") or s.begins_with("st_")) and small < SMALL_M else 0
 
 func _tile(t: Node3D) -> void:
-	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0]))
+	_parts = _parts.filter(func(q: Array) -> bool: return is_instance_valid(q[0])); _unread = _unread.filter(func(u: Array) -> bool: return is_instance_valid(u[0]))      # nobody reads them while the shades are off
 	_feet = _feet.filter(func(f: Dictionary) -> bool: return is_instance_valid(f.root)); var feet := {"root": t, "cells": {}}; _feet.append(feet)
 	for n: GeometryInstance3D in t.find_children("*", "GeometryInstance3D", true, false):
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or n.layers != 1: continue

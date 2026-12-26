@@ -1,6 +1,7 @@
 // Shared by every nature shader. Uses the app's globals (Runtime/app/API.md). nature_lod is created by Nature.globals().
 global uniform vec2 p992_wind;        // m/s, the way the air moves
 global uniform float p992_time;       // seconds
+global uniform vec2 p992_drift;       // how far the gusts have blown, metres. Not wind * time: every small change of the wind was multiplied by hours, and the gusts raced over the crowns
 global uniform vec3 p992_origin;      // world position of the moving origin
 global uniform float p992_snow;       // lying snow 0..1
 global uniform float p992_wetness;    // 0..1
@@ -10,7 +11,11 @@ const float N_GUST = .5;
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
-float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_wind * p992_time * .9; return .55 * n_noise(q / 23.) + .30 * n_noise(q / 8.3 + 17.) + .15 * n_noise(q / 3.1 + 5.); }
+// Wind is worked out at every corner of every leaf in up to four passes a picture, so its noise has its own hash: one for all four corners of a square (after FAST_32 by Brian Sharpe), a third of the work.
+float n_quick(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); vec4 q = vec4(i, i + 1.); q = q - floor(q / 71.) * 71. + vec4(26., 161., 26., 161.); q *= q; vec4 h = fract(q.xzxz * q.yyww * (1. / 951.135664)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+float n_gust(vec2 xz) { vec2 q = mod(xz + p992_origin.xz, 4096.) - p992_drift; return .055 + .53 * n_quick(q / 23.) + .36 * n_quick(q / 8.3 + 17.); }
+// A step in the world as a step in the model. The columns of a model matrix stand at right angles (turned and scaled, never sheared), so three products do what inverse() did.
+vec3 n_local(vec3 o, mat4 m) { return vec3(dot(m[0].xyz, o) / dot(m[0].xyz, m[0].xyz), dot(m[1].xyz, o) / dot(m[1].xyz, m[1].xyz), dot(m[2].xyz, o) / dot(m[2].xyz, m[2].xyz)); }
 
 // World-space offset for a vertex. sway: metres at a 6 m/s wind, phase 0..1 per branch, flutter: metres at the leaf tip
 vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float flutter) {
@@ -18,8 +23,8 @@ vec3 n_wind(vec3 root, vec3 wpos, float height, float sway, float phase, float f
 	float own = n_hash(root.xz); float f0 = 2.6 / sqrt(1. + .22 * height);                      // tall trees swing slowly
 	float bend = height * height * .00055 * s * s * g * g * (1. + .45 * sin(t * f0 + own * 6.28)); 
 	vec2 side = vec2(-d.y, d.x); vec2 o = d * (bend + sway * s * (g * .75 + .55 * sin(t * f0 * 1.9 + phase * 6.28))) + side * sway * s * .45 * sin(t * f0 * 1.45 + phase * 11.);
-	float fl = flutter * min(s, 1.8) * g; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
-	return vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y) + w * fl;
+	float fl = flutter * min(s, 1.8) * g; vec3 sway3 = vec3(o.x, -length(o) * .18 - sway * s * .12 * sin(t * f0 * 1.9 + phase * 6.28), o.y); if (fl <= 0.) return sway3; vec3 w = vec3(sin(t * 7.3 + phase * 40. + wpos.x * 3.), cos(t * 9.1 + phase * 31. + wpos.y * 4.), sin(t * 8.2 + phase * 23. + wpos.z * 3.));
+	return sway3 + w * fl;
 }
 // Change of level: near a limit BOTH levels are drawn and one of them is always whole, so a plant is never see-through. Coming in: .955 to .98 of the limit; only then the other level goes out: .98 to 1.005.
 // range: x = near limit, y = far limit (metres), q = the field's own distance factor (0: the global nature_lod), least = smallest limits in metres whatever q says. Returns 0 hidden .. 1 whole; negative sign = going out

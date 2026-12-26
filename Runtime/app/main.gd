@@ -23,6 +23,13 @@ var fixed_step := 0.0
 var clock_offset := 0.0      # seconds added to the wall clock (--time)
 var clock_frozen := -1.0     # civil unix time when the run must be repeatable
 var elapsed := 0.0
+var shown_time := 0.0        # seconds for the shaders (p992_time): starts again behind a cut, because a jump of it moves every leaf
+const TIME_SOON := 3600.0; const TIME_LAST := 16384.0      # from here at the next cut; at the latest here (after that 32 bits are too coarse)
+var flap := 0.0              # where the flags are in their wave, 0..TAU
+var drift := Vector2.ZERO     # how far the gusts have blown (p992_drift), metres
+var _off_at := -1e9
+var _shown_n := -1; var _unshown := 0      # frames drawn when last looked, and how many steps since without one
+var _zone := 1e9             # minutes the Mac's clock is ahead of UTC
 var _traffic := {}
 var _kinds := {}
 var _spare := {}
@@ -49,7 +56,8 @@ var refused := ""              # why this drive cannot be made (--at, --km, road
 ## Once, for Miami. tools/plug_in.sh puts Runtime/skyline here like every other part.
 func _attach_skyline() -> void:
 	if skyline: skyline.queue_free(); skyline = null
-	if slug != "miami" or opt.has("no-skyline") or not ResourceLoader.exists("res://skyline/skyline.gd"): return
+	if slug != "miami" or opt.has("no-skyline"): return
+	if not ResourceLoader.exists("res://skyline/skyline.gd"): push_warning("no far skyline: run tools/plug_in.sh"); return
 	var code: GDScript = load("res://skyline/skyline.gd")
 	if not code.can_instantiate(): push_warning("skyline did not compile"); return
 	skyline = code.new(); skyline.name = "Skyline"; add_child(skyline)
@@ -77,6 +85,7 @@ func _ready() -> void:
 	if opt.has("weather"): weather_fixed = load("res://core/lab.gd").sky_for(opt.text("weather"))
 	set_quality(opt.text("preset", "ultra" if opt.has("shot") else "balanced"))      # pictures are taken at full quality and full size
 	car = _part("res://vehicle/car.tscn", "res://standin/car.gd", "car"); add_child(car)
+	if opt.has("no-ssr-on-car") and car.has_method("no_ssr"): car.no_ssr(rig.world_env.compositor)      # off: it did not cure the ragged borders (teamb/porsche.md), and it was never seen on Metal; to try there
 	ocean = _part("" if opt.has("no-ocean") else "res://ocean/ocean.tscn", "res://standin/ocean.gd", "ocean"); add_child(ocean); _guard_sea()
 	_load_traffic(); car.add_to_group("agents")
 	_link_worlds()
@@ -108,6 +117,7 @@ func set_running(on: bool) -> void:
 ## After sleep, a long pause or a changed clock: the drive goes on where it was, the sky and the tiles jump to now.
 func resume_after_gap() -> void:
 	resumes += 1; quality.hidden = true      # nobody has seen the picture before: now is the time for whatever would show
+	if shown_time > TIME_SOON: shown_time = 0.0; drift = Vector2.ZERO
 	if director == null: return
 	director.step(0.0, _clock())
 	if tiles.source is WorldSource and director.get("core"): _start_inside(tiles.source); director.step(0.0, _clock())
@@ -253,12 +263,30 @@ func _rebase(e: Dictionary, force := false) -> void:
 	var moved := Vector3(before[0] - origin[0], 0.0, before[2] - origin[2]); _cam_last += moved
 	RenderingServer.global_shader_parameter_set("p992_origin", Vector3(origin[0], origin[1], origin[2]))
 
+## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
+static func weather_on(e: Dictionary, w: Dictionary) -> void:
+	e.wetness = w.get("wetness", 0.0); e.rain = w.get("rain", 0.0); e.snow = w.get("snow", 0.0)
+	e.loose = 0.35 * smoothstep(9.0, 20.0, float(w.get("gust", 0.0))) * (1.0 - smoothstep(0.02, 0.15, float(e.wetness)))      # sand on dry streets in strong wind
+
 func pose(p: Dictionary) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(p.get("pitch", 0.0), p.yaw, p.get("roll", 0.0))), Vector3(p.x - origin[0], p.y - origin[1], p.z - origin[2]))
 
 func _process(delta: float) -> void:
+	# Summer time or another zone: the clock jumps, but no time has passed, so nothing else notices it.
+	var zone := float(Time.get_time_zone_from_system().bias)
+	if zone != _zone:
+		var first := _zone > 1e8; _zone = zone
+		if not first and clock_frozen < 0.0: resume_after_gap()
+	if fixed_step <= 0.0 and _nobody_draws(): return
 	_frame(fixed_step if fixed_step > 0.0 else pace.step(delta), false)
 	if automatic: _govern(delta)
+
+## A covered window or a dark screen: macOS lets the engine run but draws nothing. The graphics device then never ends a frame, so whatever sky, sea and tiles
+## hand to it, and all they free, piles up in it without end. The pause comes after two seconds; where the helper does not see it, this holds the drive.
+const UNSHOWN := 90
+func _nobody_draws() -> bool:
+	var d := Engine.get_frames_drawn(); _unshown = _unshown + 1 if d == _shown_n else 0; _shown_n = d
+	return _unshown > UNSHOWN and DisplayServer.get_name() != "headless"
 
 func _frame(delta: float, eager: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -270,11 +298,12 @@ func _frame(delta: float, eager: bool) -> void:
 	if held: e.speed = 0.0; e.accel = 0.0
 	if venue and venue.is_inside_tree(): venue.place_ego(e)
 	var w: Dictionary = weather_fixed if not weather_fixed.is_empty() else director.weather()
-	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0:
+	if not eager and not (venue and venue.in_passage()) and tiles.source is WorldSource and tiles.source.depth(e.x, e.z) == 0 and elapsed - _off_at > 10.0:      # not in every frame: loading everything again freezes the picture
+		_off_at = elapsed
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-	e.night = rig.night; e.wetness = w.get("wetness", 0.0)
+	e.night = rig.night; weather_on(e, w)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
@@ -294,7 +323,9 @@ func _frame(delta: float, eager: bool) -> void:
 		_guard_sea()
 		ocean.set_state({"time": elapsed, "level": place.get("sea_level", 0.0), "wind": Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)), "sun_dir": rig.sun_dir,
 			"camera": cam.global_position, "origin_x": origin[0], "origin_y": origin[1], "origin_z": origin[2]})
-	RenderingServer.global_shader_parameter_set("p992_time", fposmod(elapsed, 3600.0))
+	shown_time = fmod(shown_time + delta, TIME_LAST); flap = fposmod(flap + delta * (1.5 + 0.9 * Vector2(w.get("wind_x", 0.0), w.get("wind_z", 0.0)).length()), TAU)
+	drift = Vector2.ZERO if shown_time < delta else drift + (rig._wind as Vector2) * delta * 0.9; RenderingServer.global_shader_parameter_set("p992_drift", drift)
+	RenderingServer.global_shader_parameter_set("p992_time", shown_time); RenderingServer.global_shader_parameter_set("p992_flap", flap)
 	quality.step(delta)
 	_script_ms = (Time.get_ticks_usec() - started) / 1000.0
 	if not eager: worst_ms = maxf(worst_ms, _script_ms)

@@ -612,3 +612,43 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 04:15 UTC
 - The owner said the stop was a mistake: city build (`/tmp/x/build2.sh`) and `traffic` are running again. The "do not start" line above no longer holds.
+
+### 26 Dec 2026, 04:50 UTC
+- Merged **fin/soak** (2721479 + repairs at the merge: stand-in city clears half-made tiles, indentation in sound.gd). Combined: run.gd 178, steady 100, first start 45, soak (1 h of drive, stand-in director) 13, 0 failed. `solids.gd` fails only its time limit (0.3 ms) on this overloaded machine, old code the same; repeat on a quiet machine or the Mac.
+- `check_eye.gd` drawn on the combined code: 13 ok. `sharp.gd` on the combined code still waits for a drawing slot.
+- For the Mac's night: `--endurance` 8 h, cover and uncover the window, screen sleep, Mac sleep, after 3 h calm palms and sea.
+- City build: all 23 plants baked, now their far pictures (impostors).
+- Running: speed, plants, fronts, skyline, porsche, traffic, memory, street, night, lap.
+
+### 26 Dec 2026, 04:55 UTC
+- Merged **fin/street** (7f4707d) while the city build here was still at the textures, so its tiles get the new lines. Lines across a lane 86 -> 0, under the car 49 -> 0, spray marks 1273 -> 34 (paint plan, not yet the built tiles). Combined: run.gd 185, street_life 658, 0 failed.
+- **Mac must measure** CPU time and hitches with causeway traffic: 20 ms a simulation step (10 a second) against 3.8 without, on this overloaded machine, test's own counting included. Off: `Busy.life = false`.
+- Open: path runs along a line at km 19.1, 20.7, 24.5 (line missing there); edge lines jump where lane counts change (km 5.9, 7.9); gores without chevrons; paint too clean.
+- `sharp.gd` drawn on the combined code: plate 100 % at 30 m/s, also while nodes are freed; 0 failed.
+
+### 26 Dec 2026, 05:07 UTC
+- Merged **fin/speed** (33a0bff) before the city build here reached the houses. Combined: run.gd 179, bench 10296 rays with 0 faults, all shaders compile. Test street: picture 1.00 M to 0.31 M triangles, shadows 2.62 M to 0.21 M. No time measured. Notes `Runtime/teamb/speed.md`, `Runtime/worldgen/CHEAP.md`.
+- **Mac:** fresh build with P992_MATS=1, then profile ocean-day, night, rain, Brickell with plants shown and hidden; light at wall feet in low sun; jumps at 45 m and 170 m; house memory (up by a third in the test).
+- `plants` and `palms` must merge `Runtime/nature/godot` with care (nature.gdshaderinc, leaf_body, bark_body, cover_body, impostor_body, nature_field.gd).
+- City build: shop rooms (Blender) since 04:47. The tenth worker's place stays empty until the city is built, because the machine is overloaded (load about 20 on 4 cores).
+- Running: plants, fronts, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:22 UTC
+- Merged **fin/fronts** (3006845): Art Deco houses km 0 to 3.5, new towers km 8.4 to 14.1. Combined: run.gd 179, test_deco 0 failed, test_towers 136016 corners 0 wrong, assets PASSED. New stone texture, so textures must be made again (P992_MATS=1). Never packed with the real city yet. Cost: beach nearest level about twice the triangles; judge with speed's cells on the Mac.
+- City build changed: `/tmp/x/build3.sh` (with `/tmp/x/build_side.sh`, a copy of build.sh) makes streets and houses while the shop rooms (Blender, 7 minutes each, 5 of 12 done at 05:14) go on beside it; it waits for the rooms before packing. If both are lost: plain `P992_MATS=1 Runtime/worldgen/build.sh miami all` does everything.
+- `fin/collins` (km 25 to 30) is unreviewed work for later.
+- Running: plants, skyline, porsche, traffic, memory, night, lap, cars.
+
+### 26 Dec 2026, 05:40 UTC
+- Merged **fin/night** (76ae284; 195 checks, stucco shader compiles) and **fin/skyline** (93e3d72; 196 checks, 599 towers, pack_check 20), both before the tiles were built. Merge note: speed's `houses()` in wg_tiles.py now leaves out towers that Runtime/skyline draws at the far levels.
+- Repaired in fronts: styles held a function, the real city could not be cached; test added to test_deco.py.
+- City build runs as `/tmp/x/build4.sh` (no plants step: speed's shader change made all 23 bakes count as old although only wind in motion changed; the bake sets wind to 0). **On the Mac the plants will be baked again once** (about 8 s each there).
+- Mac must check: night, dusk, rain profiles, brake pool, neon jumps, stripes on paint; far towers handing over to near tiles; midday haze at km 6 too thin.
+- Running: plants, porsche, traffic, memory, lap, cars. Free places are kept empty until the city is built.
+- Freed 5 GB: removed the downloaded character set `scratchpad/rb/raw` (free set, `rb/get.sh` fetches it again; job `people` will need it) and the bridge bench cache.
+
+### 26 Dec 2026, 05:45 UTC
+- Merged **fin/porsche** (d061c51) with two changes at the merge: clear coat back to .36 (at .85 hardly better by day and the ragged reflection borders show more) and `no_ssr` off by default (no cure, never seen on Metal; try with `--no-ssr-on-car`). Combined: run.gd 208, habits ALL PASS. Car files packed again here; on the Mac: `python3 Runtime/vehicle/export/pack.py cache/rtvehicle/final cache/runtime/vehicle`, then `Runtime/vehicle/install.sh`.
+- **Open on the Porsche:** ragged reflection borders on the haunches and lid corners (cause unknown; first see on the Mac whether they show there), wing carbon reads as plain dark metal, drops flat close up.
+- `plug_in.sh` cut off by a time limit leaves classes unknown ("Could not resolve class"): run `godot --headless --path Runtime/app --import` once more.
+- Running: plants, traffic, memory, lap, cars, and the city build.
