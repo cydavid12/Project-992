@@ -757,3 +757,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 26 Dec 2026, 13:02 UTC
 - Merged **wynwood** beach part (026982c: no wall of 12 m beside km 0 to 3.5 stays bare; not seen in a picture yet). test_deco, test_wynwood 2896, test_fronts: 0 failed.
 - lap.gd on the finished city (older graph): no crash, no script error, small faults (bus touched by 0.01 m km 10.51, camera in a truck while standing km 5.86, lamp posts km 2.24, 10.48, 12.50, barrier km 26.61, 2 to 4 objects leaked at exit): job **laps** cures them, READY 14:45.
+
+### 26 Dec 2026, 14:18 UTC
+- Merged **people** heads (148b509: reduced heads are one closed skin with painted eyes). Rebuilt whole with the final code here (`P992_JOBS=2 Runtime/cast/install.sh miami`): folk_check 123 heads 0 faults, triangles at most 2700/900/262; run 269, all_scripts 177, steady 100, crowd 10, first start 45, endurance 17, soak 13, assets: 0 failed. Not seen in the app's picture yet.
+- install.sh prints FAILED for villain_chase, train_steam, floating_temple, glacier here: they belong to other cities (openvdb is missing in this container); Miami uses none of them.
+- Pictures of the finished city (seen by the lead): km 6.5 sunset, 11.8, 18.2, 2.2 good; km 1.2 rain NOT good (splashes like popcorn, road hardly mirrors): job **rain2**. Palms too yellow in the sun, truck rear doors black: job **details**. Stray lines km 28.2: job lines.
