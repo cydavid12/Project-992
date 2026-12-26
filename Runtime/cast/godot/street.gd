@@ -226,9 +226,9 @@ func _cap(s: Dictionary) -> MeshInstance3D: return _thing(s, "cap", Vector3.ZERO
 func _run_police_stop(s: Dictionary, _d: float) -> void:
 	var c: Node3D = s.police
 	if not s.has("bar"):
-		var h: float = float(c._now.info.H) if c.get("_now") is Dictionary and c._now.has("info") else 1.75; s.bar = _thing(s, "lightbar"); s.bar.remove_meta("at"); s.bar.reparent(c, false); s.bar.position = Vector3(0, h + 0.03, 0.15); s.glow = CastFx.Points.new(6); c.add_child(s.glow); s.lamp = _lamp(s, Vector3.ZERO, Color.WHITE, 0.0, 22.0); s.lamp.remove_meta("at"); s.lamp.reparent(c, false); s.lamp.position = Vector3(0, h + 0.4, 0.15); s.y = h + 0.09
+		var h: float = float(c._now.info.H) if c.get("_now") is Dictionary and c._now.has("info") else 1.75; s.bar = _thing(s, "lightbar"); s.bar.remove_meta("at"); s.bar.reparent(c, false); s.bar.position = Vector3(0, h + 0.03, 0.15); s.glow = CastFx.Points.new(12); c.add_child(s.glow); s.lamp = _lamp(s, Vector3.ZERO, Color.WHITE, 0.0, 22.0); s.lamp.remove_meta("at"); s.lamp.reparent(c, false); s.lamp.position = Vector3(0, h + 0.4, 0.15); s.y = h + 0.09
 	var a := fmod(_t * 1.7, 1.0); var red := a < 0.5; var on := fmod(a * 6.0, 1.0) < 0.55; var k: float = 1.0 + 1.5 * ctx.night
-	for i in 6: s.glow.put(i, Vector3((i - 2.5) * 0.2, s.y, 0.15), 0.34 if on and (i < 3) == red else 0.0001, (Color(5, 0.16, 0.10) if i < 3 else Color(0.14, 0.4, 6)) * k)
+	for i in 12: s.glow.put(i, Vector3((i % 6 - 2.5) * 0.2, s.y, 0.15 + (0.19 if i < 6 else -0.19)), 0.38 if on and (i % 6 < 3) == red else 0.0001, (Color(5, 0.16, 0.10) if i % 6 < 3 else Color(0.14, 0.4, 6)) * k)
 	s.lamp.light_color = Color(1, 0.08, 0.05) if red else Color(0.1, 0.3, 1.0); s.lamp.light_energy = (0.15 + 2.0 * ctx.night) if on else 0.0
 	for i in s.men.size(): var m: Dictionary = s.men[i]; var tall: float = people.crowd.bodies[m.body].height if not people.crowd.bodies.is_empty() else 1.75; s.caps[i].transform = (s.f as Transform3D) * Transform3D(Basis(Vector3.UP, m.yaw) * Basis(Vector3.RIGHT, -0.22 if m.clip == "act_write" else 0.0), m.at + Vector3(0, tall - 0.075, 0) + Basis(Vector3.UP, m.yaw) * Vector3(0, 0, -0.045 if m.clip == "act_write" else -0.01))
 

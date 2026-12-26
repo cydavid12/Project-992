@@ -120,7 +120,8 @@ func _waters(from: float, to: float) -> Array:
 func _failed(id: String) -> void: if _plan and _plan.has_method("failed"): _plan.failed(id, ctx.now)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
-	ctx = c; var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
+	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
+	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
 	guests = also; also = []; var here := Vector3(c.x, c.y, c.z)
 	if _trail.is_empty() or _trail[-1].distance_to(here) > 60.0: _trail = [here]
@@ -168,7 +169,7 @@ var _found := {}
 func scan(slug: String) -> Dictionary:
 	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
 	for m in range(0, n, 4):
-		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
+		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd.rotated(0.26); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
 		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
@@ -285,7 +286,7 @@ func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 	for w: Vector2 in (_waters(60.0, most) if most < 1500.0 else _water.values()):
 		var v := w - Vector2(ctx.x, ctx.z); var r: float = v.length()
 		if r > most or r < 60.0 or r > 6000.0: continue
-		var a = absf(v.angle_to(ctx.fwd))
+		var a = absf(v.angle_to(ctx.look))
 		if a > wide: continue
 		var q = absf(log(r / dist)) + a * 0.8
 		if q < score: score = q; best = Vector3(w.x, ctx.sea, w.y)
@@ -413,9 +414,9 @@ func _dress(c: Dictionary, n: TrafficCar, t: float) -> void:
 
 func _siren(s: Dictionary, n: Node3D, t: float) -> void:
 	if not s.has("bar"):
-		var bar := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(1.05, 0.09, 0.26); bar.mesh = b; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.05); m.roughness = 0.15; bar.material_override = m; bar.position = Vector3(0, float(n._now.info.H) + 0.05, 0.15); n.add_child(bar); s.bar = bar; s.glow = CastFx.Points.new(4); n.add_child(s.glow); var l := OmniLight3D.new(); l.omni_range = 26.0; l.light_specular = 0.4; l.position = bar.position + Vector3(0, 0.3, 0); n.add_child(l); s.lamp = l
+		var bar := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(1.05, 0.09, 0.26); bar.mesh = b; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.05); m.roughness = 0.15; bar.material_override = m; bar.position = Vector3(0, float(n._now.info.H) + 0.05, 0.15); n.add_child(bar); s.bar = bar; s.glow = CastFx.Points.new(8); n.add_child(s.glow); var l := OmniLight3D.new(); l.omni_range = 26.0; l.light_specular = 0.4; l.position = bar.position + Vector3(0, 0.3, 0); n.add_child(l); s.lamp = l
 	var a := fmod(t * 2.6, 1.0); var red := a < 0.5; var on := fmod(a * 6.0, 1.0) < 0.6; var y: float = s.bar.position.y + 0.02; var c := Color(8, 0.25, 0.15) if red else Color(0.2, 0.6, 9)
-	for i in 4: s.glow.put(i, Vector3((i - 1.5) * 0.27, y, 0.15), 0.5 if on and (i < 2) == red else 0.0001, c)
+	for i in 8: s.glow.put(i, Vector3((i % 4 - 1.5) * 0.27, y, 0.15 + (0.17 if i < 4 else -0.17)), 0.55 if on and (i % 4 < 2) == red else 0.0001, c)      # before and behind the bar: inside it nobody saw them
 	s.lamp.light_color = Color(1, 0.08, 0.05) if red else Color(0.1, 0.3, 1.0); s.lamp.light_energy = (0.25 + 2.2 * ctx.night) if on else 0.0
 
 func _ribbon(s: Dictionary, p: Vector3) -> void:
@@ -524,7 +525,7 @@ func _hydrant(a: CastActor) -> Vector3:
 # ---------------------------------------------------------------- sea
 ## They swim across or along our view and come up three times over; each recording begins and ends under water.
 func _open_sea(s: Dictionary) -> String:
-	var c := _course(3.0, 24.0, 90.0 + ctx.speed * 3.0, float(s.most) + ctx.speed * 6.0, 120.0)
+	var c := _course(3.0, 24.0, 90.0 + ctx.speed * 3.0, float(s.most) + ctx.speed * 6.0, 120.0, 1.1)
 	if c.is_empty(): return "no water in view"
 	var by := 1e9; var to := Vector3.ZERO; for m in range(20, 380, 20): var q: Vector3 = way(m)[0]; var u := Vector3(q.x - c[0].x, 0, q.z - c[0].z); if u.length() < by: by = u.length(); to = u
 	c[0] += to.normalized() * clampf(by - 34.0, 0.0, 24.0)           # the points lie 45 m and more from the shore; they come nearer
@@ -532,7 +533,9 @@ func _open_sea(s: Dictionary) -> String:
 
 func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
 	var a: CastActor = s.actor; var n := int(s.t / a.seconds)
-	if n > s.round: s.round = n; s.p += s.d * 34.0; s.spray = {}
+	if n > s.round:
+		s.round = n; s.spray = {}
+		if wet(s.p + s.d * 34.0): s.p += s.d * 34.0                    # else the shore or the causeway itself: they stay
 	var t := fmod(s.t, a.seconds); a.at(t)
 	a.position = rel(s.p); var i := 0
 	for c: Array in a.info.cues:
@@ -543,11 +546,11 @@ func _run_sea(s: Dictionary, _d: float, _t: Array) -> bool:
 
 ## A place and a course on open water that bring the boat from afar into our view and keep it there: we follow our street at our speed (beyond 390 m straight on). [place, direction] or [].
 ## close: metres at which it is well seen. Counted in plain numbers and only the best few are looked at for houses: about 4 ms.
-func _course(v: float, seconds: float, near := 330.0, far_ := 800.0, close := 220.0) -> Array:
-	var here := Vector2(ctx.x, ctx.z); var from := _waters(near, far_).filter(func(w: Vector2) -> bool: return absf((w - here).angle_to(ctx.fwd)) < 0.60); var steps := mini(int(seconds / 3.0), 8); var list := []; var we := PackedVector2Array(); var look := PackedVector2Array()
+func _course(v: float, seconds: float, near := 330.0, far_ := 800.0, close := 220.0, good := 0.4) -> Array:
+	var here := Vector2(ctx.x, ctx.z); var from := _waters(near, far_).filter(func(w: Vector2) -> bool: return absf((w - here).angle_to(ctx.look)) < 0.60); var steps := mini(int(seconds / 3.0), 8); var list := []; var turn: float = ctx.fwd.angle_to(ctx.look); var we := PackedVector2Array(); var look := PackedVector2Array()
 	if from.is_empty(): return []
 	for i in steps + 1:                                            # where we are and where we look, every 3 s
-		var m: float = maxf(ctx.speed, 8.0) * 3.0 * i; var q := way(minf(m, 380.0)); var f := Vector2(q[1].x, q[1].z).normalized(); we.append(Vector2(q[0].x, q[0].z) + f * maxf(m - 380.0, 0.0)); look.append(f)
+		var m: float = maxf(ctx.speed, 8.0) * 3.0 * i; var q := way(minf(m, 380.0)); var f := Vector2(q[1].x, q[1].z).normalized(); we.append(Vector2(q[0].x, q[0].z) + f * maxf(m - 380.0, 0.0)); look.append(f.rotated(turn))
 	for n in mini(from.size(), 14):
 		var w: Vector2 = from[(n * 7919 + int(ctx.x)) % from.size()]
 		for k in 10:
@@ -557,7 +560,7 @@ func _course(v: float, seconds: float, near := 330.0, far_ := 800.0, close := 22
 				if not _water.has(Vector2i(floori(q.x / 60.0), floori(q.y / 60.0))): sum -= 0.3 * (steps - i); break
 				var u := q - we[i]; var f := look[i]; var a := u.dot(f)
 				if a > 20.0 and absf(u.cross(f)) < a * 0.46: var c := close / a; sum += minf(c * c, 2.5)
-			if sum > 0.4: list.append([sum, w, d])
+			if sum > good: list.append([sum, w, d])
 			if v == 0.0: break
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	for q: Array in list.slice(0, 5): var p := Vector3(q[1].x, ctx.sea, q[1].y); if _sees(p): return [p, Vector3(q[2].x, 0, q[2].y)]
@@ -582,7 +585,7 @@ func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
 # ---------------------------------------------------------------- air
 func _open_fly(s: Dictionary) -> String:
 	# The chase camera sees 27 degrees to each side and about 13 up; houses close the sides. So: near the middle, low above the roofs, on a slanting course.
-	var least := 45.0 if s.a == "drone" else 170.0 if s.a == "seaplane" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
+	var least := 45.0 if s.a == "drone" else 170.0 if s.a == "seaplane" else 260.0; var r := clampf(float(s.e.distance), least, 5000.0); var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.22); var h := clampf(r * 0.17, minf(float(s.h), 24.0), maxf(float(s.h), r * 0.13)); var turn := (0.75 + 0.35 * sin(float(int(s.e.seed) % 100))) * float(s.e.side); var course := out.rotated(Vector3.UP, turn)
 	if s.a != "drone" and (_walled(way(60.0)[0], 20.0) or _walled(way(110.0)[0], 20.0)):           # between towers only the slot over the avenue is open
 		var d: Vector3 = way(150.0)[1]; out = Vector3(d.x, 0, d.z).normalized().rotated(Vector3.UP, -float(s.e.bearing) * 0.05); course = out.rotated(Vector3.UP, PI - 0.10 * float(s.e.side)) if int(s.e.seed) % 2 else out.rotated(Vector3.UP, 0.08 * float(s.e.side)); r = clampf(r, 260.0, 520.0); h = r * 0.165
 	var way_ := float(s.v) * (float(s.e.t1) - float(s.e.t0)); var mid := Vector3(ctx.x, ctx.y + h, ctx.z) + out * r; s.fleet = []; s.d = course
@@ -619,7 +622,7 @@ func _open_pass(s: Dictionary) -> String:
 		var q := way(at + 45.0); p = q[0]; d = q[1]
 		if s.has("tall") and not _walled(p, float(s.tall)): return "wait"
 	else:
-		var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); p = Vector3(ctx.x, ctx.y, ctx.z) + out * (r + minf(ctx.speed, 32.0) * 5.0); d = out.rotated(Vector3.UP, 1.2 * float(s.e.side))      # we meet them in the middle of their way: at 100 km/h that is 140 m farther on
+		var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); p = Vector3(ctx.x, ctx.y, ctx.z) + out * (r + minf(ctx.speed, 32.0) * 5.0); d = out.rotated(Vector3.UP, 1.2 * float(s.e.side))      # we meet them in the middle of their way: at 100 km/h that is 140 m farther on
 	s.actor = _actor(s, p + Vector3(0, hh, 0), yaw_of(d)); s.actor.far_level = 160.0; s.actor.scale = Vector3.ONE * float(s.get("scale", 1.0))
 	if s.has("wash"): s.actor.set_look("wash", Color(s.wash[0], s.wash[1], s.wash[2]))
 	if s.get("holo", false): s.actor.set_look("gain", 1.6)
@@ -668,7 +671,7 @@ func _run_ledge(s: Dictionary, _d: float, _t: Array) -> bool:
 
 ## Stands somewhere beyond the road: only where the ground is known not to be a street or a house is left to the place; far ones stand on the horizon.
 func _open_stand(s: Dictionary) -> String:
-	var r := clampf(float(s.e.distance), float(s.get("least", 90.0)), float(s.get("most", 6000.0))); var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.45, 0.45)); var p := Vector3(ctx.x, ctx.y, ctx.z) + out * r; var h: Variant = ctx.ground.call(p)
+	var r := clampf(float(s.e.distance), float(s.get("least", 90.0)), float(s.get("most", 6000.0))); var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.45, 0.45)); var p := Vector3(ctx.x, ctx.y, ctx.z) + out * r; var h: Variant = ctx.ground.call(p)
 	if h == null and r < 700.0: return "no known ground"
 	if h != null: p.y = h
 	s.actor = _actor(s, p, yaw_of(-out) if s.get("face", false) else yaw_of(out.cross(Vector3.UP))); s.actor.far_level = 200.0; return ""
@@ -683,7 +686,7 @@ func _open_steam(s: Dictionary) -> String:
 func _run_steam(s: Dictionary, _d: float, _t: Array) -> bool: s.f.position = rel(s.p); s.f.emitting = s.t < 12.0; return s.t < 17.0 and along(s.p) > -30.0
 
 func _open_geyser(s: Dictionary) -> String:
-	var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.7); s.p = Vector3(ctx.x, ctx.y, ctx.z) + out * clampf(float(s.e.distance), 150.0, 700.0); var h: Variant = ctx.ground.call(s.p)
+	var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.7); s.p = Vector3(ctx.x, ctx.y, ctx.z) + out * clampf(float(s.e.distance), 150.0, 700.0); var h: Variant = ctx.ground.call(s.p)
 	if h == null: return "no known ground"
 	s.p.y = h; var f = CastFx.cloud({"color": Color(0.86, 0.88, 0.90), "size": 9.0, "grow": 5.0, "life": 5.0, "n": 160, "speed": Vector3(0, 26.0, 0), "spread": 5.0, "gravity": Vector3(ctx.wind.x * 0.3, -6.5, ctx.wind.y * 0.3), "drag": 1.0, "alpha": 0.6, "reach": 80.0}); add_child(f); s.nodes.append(f); s.f = f; return ""
 func _run_geyser(s: Dictionary, _d: float, _t: Array) -> bool: s.f.position = rel(s.p); s.f.emitting = s.t > 1.0 and s.t < 11.0; return s.t < 18.0
@@ -720,7 +723,7 @@ func _open_sky(s: Dictionary) -> String:
 		var sun: Vector3 = ctx.get("sun", Vector3(0.2, 0.3, 0.9))
 		if sun.y < 0.04 or sun.y > 0.6: return "wait" ## do not start a bow the sky show would kill at once
 	if s.f != "rocket" and not s.get("day", false) and ctx.night < 0.25: return "too light"
-	var n: Node3D = load("res://cast/skyshow.gd").new(); add_child(n); s.nodes.append(n); s.n = n; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.4, 0.4)); n.start(s, out, ctx); return ""
+	var n: Node3D = load("res://cast/skyshow.gd").new(); add_child(n); s.nodes.append(n); s.n = n; var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.4, 0.4)); n.start(s, out, ctx); return ""
 func _run_sky(s: Dictionary, delta: float, _t: Array) -> bool: return s.n.run(s.t, delta, ctx, self) and ctx.now < float(s.e.t1) + 4.0
 
 # ---------------------------------------------------------------- side streets, tracks, crowds
@@ -806,12 +809,12 @@ func _run_folk(s: Dictionary, delta: float, _t: Array) -> bool:
 
 # ---------------------------------------------------------------- big far things
 func _open_hover(s: Dictionary) -> String:
-	var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 900.0, 6000.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * float(s.up), ctx.z) + out * r, yaw_of(-out)); s.actor.far_level = 1e6; return ""
+	var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 900.0, 6000.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * float(s.up), ctx.z) + out * r, yaw_of(-out)); s.actor.far_level = 1e6; return ""
 func _run_hover(s: Dictionary, _d: float, _t: Array) -> bool:
 	s.actor.at(fmod(s.t, s.actor.seconds * 2.0) if fmod(s.t, s.actor.seconds * 2.0) < s.actor.seconds else s.actor.seconds * 2.0 - fmod(s.t, s.actor.seconds * 2.0)); s.actor.position = rel(s.p) + Vector3(0, sin(s.t * 0.1) * 6.0, 0); return ctx.now < float(s.e.t1) and along(s.p) > 0.0
 
 func _open_bank(s: Dictionary) -> String:
-	var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 700.0, 8000.0); s.p = Vector3(ctx.x, ctx.y, ctx.z) + out * r; var z := float(s.size); var wide := float(s.get("wide", 0.0)); var col: bool = s.get("column", false)
+	var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.5); var r := clampf(float(s.e.distance), 700.0, 8000.0); s.p = Vector3(ctx.x, ctx.y, ctx.z) + out * r; var z := float(s.size); var wide := float(s.get("wide", 0.0)); var col: bool = s.get("column", false)
 	if col and _water.is_empty(): return "no water in view"
 	var f := CastFx.cloud({"color": Color(s.tone[0], s.tone[1], s.tone[2]), "size": z, "grow": 1.6 if not s.get("slide", false) else 4.0, "life": 26.0 if not s.get("slide", false) else 9.0, "n": s.n, "speed": Vector3(0, 34.0, 0) if col else Vector3(0, 3, 0), "spread": 2.0 if col else 80.0, "box": Vector3(18, 5, 18) if col else Vector3(maxf(wide * 0.5, 60.0), z * 0.25, 60), "alpha": 0.8, "reach": 5000.0}); f.preprocess = 26.0 if not s.get("slide", false) else 0.0; add_child(f); s.nodes.append(f); s.f = f; f.rotation.y = yaw_of(out); return ""
 func _run_bank(s: Dictionary, _d: float, _t: Array) -> bool:
@@ -854,7 +857,7 @@ func _run_ride(s: Dictionary, delta: float, _t: Array) -> bool:
 	return s.s > -45.0 and s.t < 90.0
 
 func _open_cable(s: Dictionary) -> String:
-	s.a = "gondola"; var out := Vector3(ctx.fwd.x, 0, ctx.fwd.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.3); var r := clampf(float(s.e.distance), 130.0, 700.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * 0.16 + 6.0, ctx.z) + out * r, yaw_of(out.rotated(Vector3.UP, 1.1 * float(s.e.side)))); s.actor.rotation.x = 0.22; s.actor.far_level = 1e5; s.actor.rotation_order = EULER_ORDER_YXZ; return ""
+	s.a = "gondola"; var out := Vector3(ctx.look.x, 0, ctx.look.y).rotated(Vector3.UP, -float(s.e.bearing) * 0.3); var r := clampf(float(s.e.distance), 130.0, 700.0); s.actor = _actor(s, Vector3(ctx.x, ctx.y + r * 0.16 + 6.0, ctx.z) + out * r, yaw_of(out.rotated(Vector3.UP, 1.1 * float(s.e.side)))); s.actor.rotation.x = 0.22; s.actor.far_level = 1e5; s.actor.rotation_order = EULER_ORDER_YXZ; return ""
 func _run_cable(s: Dictionary, _d: float, _t: Array) -> bool: s.actor.position = rel(s.p); s.actor.at(clampf(s.t * 0.7, 0.0, s.actor.seconds)); return s.t * 0.7 < s.actor.seconds and along(s.p) > -30.0
 
 func _open_sparks(s: Dictionary) -> String:                       # needs one of the director's trains in view, raised above the street
@@ -935,7 +938,7 @@ func _run_queue(s: Dictionary, delta: float, _t: Array) -> bool:
 
 ## A cloud in the shape of a whale that slowly swims.
 func _open_whale(s: Dictionary) -> String:
-	s.p = Vector3(ctx.x, ctx.y, ctx.z) + Vector3(ctx.fwd.x, 0, ctx.fwd.y) * 5200.0 + Vector3(0, 950.0, 0); s.d = Vector3(-ctx.fwd.y, 0, ctx.fwd.x) * float(s.e.side); var m := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var q := QuadMesh.new(); var mat := StandardMaterial3D.new(); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mat.billboard_keep_scale = true; mat.albedo_texture = CastFx.puff_texture(); mat.vertex_color_use_as_albedo = true; mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; mat.roughness = 1.0; q.material = mat; mm.mesh = q; mm.instance_count = 230; m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3.ONE * -2500.0, Vector3.ONE * 5000.0); add_child(m); s.nodes.append(m); s.m = m; return ""
+	s.p = Vector3(ctx.x, ctx.y, ctx.z) + Vector3(ctx.look.x, 0, ctx.look.y) * 5200.0 + Vector3(0, 950.0, 0); s.d = Vector3(-ctx.fwd.y, 0, ctx.fwd.x) * float(s.e.side); var m := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var q := QuadMesh.new(); var mat := StandardMaterial3D.new(); mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mat.billboard_keep_scale = true; mat.albedo_texture = CastFx.puff_texture(); mat.vertex_color_use_as_albedo = true; mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX; mat.roughness = 1.0; q.material = mat; mm.mesh = q; mm.instance_count = 230; m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3.ONE * -2500.0, Vector3.ONE * 5000.0); add_child(m); s.nodes.append(m); s.m = m; return ""
 func _run_whale(s: Dictionary, _d: float, _t: Array) -> bool:
 	var up := Vector3.UP; var rise := smoothstep(0.0, 30.0, s.t) * smoothstep(float(s.e.t1), float(s.e.t1) - 30.0, ctx.now)
 	for i in 230:

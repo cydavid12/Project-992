@@ -5,7 +5,7 @@ const SHELL := 90
 const COLOURS := [Color(1.0, 0.55, 0.16), Color(1.0, 0.12, 0.06), Color(0.20, 0.85, 0.30), Color(0.25, 0.45, 1.0), Color(0.95, 0.85, 0.70), Color(0.85, 0.20, 0.75)]
 
 func start(s: Dictionary, dir: Vector3, c: Dictionary) -> void:
-	kind = s.f; out = Vector3(c.fwd.x, 0, c.fwd.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
+	kind = s.f; var ahead: Vector2 = c.get("look", c.fwd); out = Vector3(ahead.x, 0, ahead.y).rotated(Vector3.UP, -clampf(float(s.e.bearing), -0.6, 0.6) * 0.22);      # in the slot of sky above the street
 	if dir == Vector3.ZERO: return
 	rng.seed = int(s.e.seed); big = s.get("big", false); many = s.get("many", false); var r = float(s.e.distance)
 	match kind:
