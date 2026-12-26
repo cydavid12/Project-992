@@ -49,7 +49,8 @@ var _data := {}
 var _tiles := {}                      # tile of a plant field -> [[x, y, z, twelve numbers, own, kind, metre, seed, top], ...]
 var _base := Vector3.INF              # rows are metres from here; the node goes with the app's moving origin
 var _at := Vector3.INF; var _ahead := Vector3.ZERO
-var _check := 0.0; var _on := 0.0; var _told := []; var _stale := true
+var _check := 0.0; var _on := 0.0; var _snap := true      # at the start the lights are simply there; a set that begins at midnight comes on in six seconds
+var _told := []; var _stale := true
 const CELL := 32.0
 
 func _init() -> void: name = "Holiday"
@@ -105,10 +106,11 @@ func step(delta: float) -> void:
 	var o := Vector3(main.origin[0], main.origin[1], main.origin[2]); var cam: Camera3D = main.cam; var eye := cam.global_position + o; var look := -cam.global_basis.z
 	if _base == Vector3.INF or eye.distance_to(_base) > 3000.0: _base = Vector3(snappedf(eye.x, 256.0), 0.0, snappedf(eye.z, 256.0)); _stale = true
 	position = _base - o
-	_gather()
+	_gather(); var up := _raised()
+	if up != _open: _open = up; _stale = true      # a leaf moves: the lamps on its rails go with it
 	if _stale or eye.distance_to(_at) > STEP or look.dot(_ahead) < 0.985: _choose(eye, look)
 	var h: float = main.rig.sun_dir.y; var want := 1.0 - smoothstep(-0.02, 0.07, h)      # from a quarter of an hour before sunset, one string after the other
-	_on = want if _told.is_empty() else move_toward(_on, want, delta / 6.0); _light()
+	_on = want if _snap else move_toward(_on, want, delta / 6.0); _snap = false; _light()
 
 func _light() -> void:
 	var rig: Object = main.rig; var level: float = rig.kcd_to_picture() / 1000.0 if rig.has_method("kcd_to_picture") else 0.05; var w: Dictionary = main.weather_fixed if not main.weather_fixed.is_empty() else main.director.weather()
@@ -181,6 +183,7 @@ func _choose(eye: Vector3, look: Vector3) -> void:
 		fronts.append([l, i])
 	fronts.sort()      # the nearest first: when a list is full, the far ones stay dark
 	for q: Array in fronts: _front(_data.fronts[q[1]], q[1], q[0], strands, swag, tree, rows)
+	_bridges(eye, strands)
 	drawn = Vector4i(_put(palms, rows), _put(lines, strands), _put(swags, swag) if swags else 0, _put(trees, tree) if trees else 0)
 
 ## What one hotel put up: always the same for the same house.
@@ -189,7 +192,7 @@ func _front(f: Dictionary, i: int, l: float, strands: PackedFloat32Array, swag: 
 	var here := Transform3D(Basis(Vector3.UP, f.yaw), Vector3(f.at[0], f.at[1], f.at[2]) - _base); var up := Vector3.UP; var out3 := here.basis.z
 	if r.call(1) < share or party and r.call(1) < 0.9:
 		for q: Array in f.roof:
-			var a := here * Vector3(q[0], q[1], q[2]); var b := here * Vector3(q[3], q[1], q[2]); _row(strands, Basis(b - a, up, out3), a, [0.03, r.call(2), 0.24, 2.4])
+			var a := here * Vector3(q[0], q[1], q[2]); var b := here * Vector3(q[3], q[1], q[2]); _row(strands, Basis(b - a, up, out3), a, [0.03, r.call(2), 0.24, 2.4 if r.call(7) > 0.18 else -2.0])      # every sixth house likes them coloured
 	if green == null: 
 		if r.call(3) < share: for q: Array in f.swag: var a := here * Vector3(q[0], q[1], q[2]); var b := here * Vector3(minf(q[3], q[0] + 60.0), q[1], q[2]); _row(strands, Basis(b - a, up, out3), a, [0.04, r.call(4), 0.20, 1.6])
 		return
@@ -205,6 +208,24 @@ func _front(f: Dictionary, i: int, l: float, strands: PackedFloat32Array, swag: 
 		var s: float = f.tree[3] / 2.4 * (0.82 + 0.12 * r.call(21)); var t := here * Vector3(f.tree[0], f.tree[2], f.tree[1]); var turn := Basis(up, r.call(22) * TAU).scaled(Vector3.ONE * s)
 		_row(tree, turn, t, [0.0, r.call(23), 0.0, 0.0]); _row(rows, turn, t, [16.0, r.call(23), r.call(24), 99.0])
 	if r.call(25) < 0.6: for q: Array in f.wreath: _row(tree, here.basis, here * Vector3(q[0], q[1], q[2] + 0.06), [1.0, r.call(26), 0.0, 0.0])
+
+## Coloured lamps along the outer rails of the two drawbridges; they rise with the leaves.
+const RAILS := [[-13.95, 12.4], [-14.9, 14.9]]; const RAIL_UP := 1.22      # metres left and right of the bridge's axis and above its deck, measured on the tiles
+var _open := []
+func _raised() -> Array:
+	var core: Variant = main.director.get("core"); var b: Object = core.get("bascule") if core else null
+	return b.shown().map(func(r: Dictionary) -> float: return snappedf(r.open, 0.05)) if b else []
+func _bridges(eye: Vector3, strands: PackedFloat32Array) -> void:
+	if not now.get("green", false) or _open.is_empty(): return
+	var list: Array = main.director.core.bascule.list
+	for i in mini(mini(list.size(), RAILS.size()), _open.size()):
+		var b: Dictionary = list[i]; var mid := Vector3(b.at.x, b.deck + RAIL_UP, b.at.y)
+		if mid.distance_to(eye) > REACH: continue
+		var along3 := Vector3(b.axis.x, 0, b.axis.y); var across := Vector3(b.axis.y, 0, -b.axis.x)
+		for end in 2:
+			var p := Vector3(b.pivots[end][0], b.pivots[end][1], b.pivots[end][2]); var t := BridgeShow.leaf(p, b.axis, end, _open[i]); var l: float = (p - mid).dot(along3)
+			for c: float in RAILS[i]:
+				var from := t * (mid + across * c + along3 * l) - _base; var to := t * (mid + across * c) - _base; _row(strands, Basis(to - from, Vector3.UP, across), from, [0.0, 0.31 + 0.2 * end, 0.30, -2.6])
 
 ## New Year's Eve: a string from palm to palm along the pavement, 3.6 m up.
 func _festoons(pick: Array, strands: PackedFloat32Array) -> void:
@@ -227,7 +248,9 @@ func _trunk(p: Array, up: float) -> Vector3:
 static func _row(to: PackedFloat32Array, b: Basis, o: Vector3, c: Array) -> void:
 	to.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, c[0], c[1], c[2], c[3]])
 func _put(n: MultiMeshInstance3D, rows: PackedFloat32Array) -> int:
-	var most := n.multimesh.instance_count; var k := mini(rows.size() / 16, most); rows.resize(most * 16); n.multimesh.buffer = rows; n.multimesh.visible_instance_count = k; n.visible = k > 0; return k
+	var most := n.multimesh.instance_count; var k := mini(rows.size() / 16, most); rows.resize(most * 16)
+	if n.material_override == green: n.multimesh.instance_count = 0; n.multimesh.instance_count = most      # a new buffer: rows change owner, and the engine would take the last owner's place for a movement (nature's FLASH.md)
+	n.multimesh.buffer = rows; n.multimesh.visible_instance_count = k; n.visible = k > 0; return k
 
 func triangles() -> int:
 	var sum := 0

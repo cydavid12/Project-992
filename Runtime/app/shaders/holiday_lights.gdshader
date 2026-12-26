@@ -42,6 +42,7 @@ void vertex() {
 	if (give.x <= .004 && give.y <= .004) v = vec4(0.0, 0.0, -1e-3, 1.0);
 	VERTEX = v.xyz; NORMAL = n;
 }
+const vec3 OLD[4] = { vec3(1.0, .05, .02), vec3(.05, .80, .10), vec3(1.0, .42, .06), vec3(.08, .22, 1.0) };      // the old coloured kind
 vec3 hue(float id, float y) { return order == 1 ? pal[int(mod(floor(y / .56), 4.0))] : pal[int(h1(id * 1.7 + 3.1) * 3.999)]; }
 void fragment() {
 	float pm = -VERTEX.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); vec3 light = vec3(0.0); float dark = 0.0;
@@ -56,13 +57,13 @@ void fragment() {
 		} else {
 			f = give.z; float s = at.x / who.z; id = floor(s); cu = who.z * f; cv = 0.0; dv = at.y; dark = 1.0 - smoothstep(.0015, .0015 + max(pm, .002), abs(dv)); dark *= .0035 / max(pm, .0035); du = (fract(s) - .5) * cu; dv += .02;
 		}
-		float re = max(.010, .8 * pm), d2 = du * du + dv * dv, one = cd * who.w * (.7 + .6 * h1(id + who.x * 3.0)); if (who.y < .5) one = cd * (.7 + .6 * h1(id + who.x * 3.0));
+		float re = max(.010, .8 * pm), d2 = du * du + dv * dv, one = cd * abs(who.w) * (.7 + .6 * h1(id + who.x * 3.0)); if (who.y < .5) one = cd * (.7 + .6 * h1(id + who.x * 3.0));
 		float point = exp(-d2 / (re * re)) / (3.1416 * re * re) + .22 * exp(-sqrt(d2) / .022) / (6.2832 * .022 * .022);      // the lamp, and its halo in lens and air
 		float q; float mean;
 		if (who.y < .5) { q = .025; point += .06 * q / pow(q * q + d2, 1.5); mean = 1.6 / (cu * cv); }      // light on the bark
 		else mean = 1.2 / cu * exp(-dv * dv / (re * re)) / (1.7725 * re);
-		float apart = smoothstep(1.6, 3.2, (cv > 0.0 ? min(cu, cv) : cu) / re); vec3 many = (pal[0] + pal[1] + pal[2] + pal[3]) * .25;
-		light = mix(many * mean * (who.y < .5 ? cd : cd * who.w), hue(id, y) * one * point, apart) * give.x; if (order == 1) light = mix(hue(id, y) * mean * cd, hue(id, y) * one * point, apart) * give.x;
+		float apart = smoothstep(1.6, 3.2, (cv > 0.0 ? min(cu, cv) : cu) / re); bool old = who.y > 1.5 && who.w < 0.0; vec3 many = old ? vec3(.55, .37, .29) : (pal[0] + pal[1] + pal[2] + pal[3]) * .25; vec3 mine = old ? OLD[int(mod(id, 4.0))] : hue(id, y);
+		light = mix(many * mean * (who.y < .5 ? cd : cd * abs(who.w)), mine * one * point, apart) * give.x; if (order == 1) light = mix(hue(id, y) * mean * cd, hue(id, y) * one * point, apart) * give.x;
 		dark = dark * .55 * give.y;
 	}
 	// The colour is already what is added (premultiplied); ALPHA is only the wire in front of the bark, and stays small: it also tells the upscaler to forget the past.

@@ -8,7 +8,13 @@ func ok(yes: bool, what: String) -> void:
 class Rig extends Node:
 	var sun_dir := Vector3(0, -0.4, 0.9)
 	func kcd_to_picture() -> float: return 60.0
+class Leaves extends RefCounted:
+	var up := 0.0; var list := [{"id": 0, "at": Vector2(-2833.1, 752.0), "deck": 9.61, "axis": Vector2(0.042, 0.99912), "pivots": [[-2833.898, 8.492, 733.017], [-2832.302, 8.511, 770.983]]}]
+	func shown() -> Array: return [{"id": 0, "open": up, "gate": 0.0, "lamps": false}]
+class Core extends RefCounted:
+	var bascule := Leaves.new()
 class Drive extends Node:
+	var core := Core.new()
 	func weather() -> Dictionary: return {}
 class Field extends Node3D:
 	var _base := Vector3(3072, 0, -256); var tiles := {}
@@ -35,6 +41,11 @@ func _run() -> void:
 	if ResourceLoader.exists("res://nature/shaders/nature.gdshaderinc"): _drive(j)
 	else: print("no plants here: the calendar only")
 	print("P992 holiday: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
+
+func highest(h: Holiday) -> float:
+	var y := -1e9; var b := h.lines.multimesh.buffer
+	for r in h.lines.multimesh.visible_instance_count: y = maxf(y, maxf(b[r * 16 + 7], b[r * 16 + 7] + b[r * 16 + 4]))
+	return y
 
 ## A street of palms along the real way of Ocean Drive, km .2 to 1.2, in tiles of the plant field, and a night drive through it.
 func _drive(j: Dictionary) -> void:
@@ -73,6 +84,9 @@ func _drive(j: Dictionary) -> void:
 	var was := h.palms; app.unix = at("2026-12-31T23:59:58"); h._process(1.1); for i in 4: h._process(0.03)
 	var strings := h.drawn.y; ok(h.party and h.palms == was, "New Year's Eve: more strings, the same palms"); app.unix = at("2027-01-01T00:00:01"); h._process(1.1); h._process(0.03); ok(h.party and h.palms == was and h.drawn.y == strings and h._on == 1.0, "midnight changes nothing on the street")
 	app.unix = at("2027-01-01T03:00:01"); h._process(1.1); h._process(0.03); ok(not h.party and h.palms == was, "after three only the season's own lights")
+	# the lamps on a drawbridge rise with its leaves
+	app.origin = PackedFloat64Array([-2816.0, 0.0, 768.0]); app.cam.position = Vector3(-20, 11, -90); app.cam.look_at(Vector3(-17, 11, 0)); h._process(0.03); var flat := highest(h); app.director.core.bascule.up = 34.0; h._process(0.03)
+	ok(h.lines.multimesh.visible_instance_count == 4 and absf(flat - 10.83) < 0.05 and highest(h) > flat + 8.0, "strings on the rails of the drawbridge: %.2f m, raised %.2f m" % [flat, highest(h)])
 	f.tiles.clear(); h._process(0.03); ok(h._tiles.is_empty(), "tiles that are gone are forgotten")
 	# the season ends while driving: they go out, then everything is gone
 	app.unix = at("2027-01-07T00:00:01"); h._process(1.1); ok(h.palms != null and h._on < 1.0 and h._on > 0.0, "the last night ends by going out, not in one picture"); for i in 200: h._process(1.0 / 30.0)

@@ -2,7 +2,7 @@
 garlands on porch and balcony edges, places for a tree and wreaths beside the door. Everything is measured on the finished fronts by looking at them straight from the street
 (a depth picture of 4 cm), so a light always has a wall, a rail or a floor behind it.
   python3 Runtime/facades/holiday.py <cache of the build> [rings.json]      -> Runtime/app/core/holiday.json      again after a new facade build; nothing else is built anew
-rings.json: rings of the finest trunk meshes, written by Runtime/facades/godot/holiday_rings.gd."""
+rings.json, only after new palm models: rings of the finest trunk meshes, written by Runtime/facades/godot/holiday_rings.gd."""
 import glob, json, math, os, struct, sys
 import numba
 import numpy as np
@@ -118,7 +118,8 @@ def main(cache, rings):
         st = [q["street"] for q in S if q["from_m"] <= m * 5][-1]; reach = {"Ocean Drive": 14.5, "Collins Avenue": 14, "Brickell Avenue": 14, "15th Street": 14, "6th Street": 12}.get(st, 0)
         if math.hypot(p[0] - LINCOLN[0], p[2] - LINCOLN[1]) < 40: reach = 38      # the corner of Lincoln Road: its first palms as well
         if reach: out["way"].append([round(p[0], 1), round(p[2], 1), m * 5, reach])
-    R = json.load(open(rings)); K = 12
+    R = json.load(open(rings)) if rings else {}; K = 12
+    if not R: out["trunks"] = json.load(open(OUT))["trunks"]      # the palms are the same
     for k, rows in R.items():      # 12 rings from .25 m to just below the crown; .7 of the last metre is boots and dead leaves
         a = np.array(rows)[:, :4]; a = a[a[:, 3] < 1.8 * np.median(a[:, 3])]; y = np.linspace(.25, a[-1, 0] - .35, K); out["trunks"][k] = [[round(float(np.interp(q, a[:, 0], a[:, c])), 3) if c else round(float(q), 3) for c in (1, 0, 2, 3)] for q in y]      # x, y, z, radius
     n = 0
@@ -132,4 +133,4 @@ def main(cache, rings):
     json.dump(out, open(OUT, "w"), separators=(",", ":")); print(n, "fronts,", os.path.getsize(OUT), "bytes")
 
 
-if __name__ == "__main__": main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "rings.json"))
+if __name__ == "__main__": main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "")
