@@ -83,6 +83,9 @@ func _night() -> void:
 	ok(flat == 0, "in lamp light everything above 36 cm throws a shadow, at every filter and map size")
 	var planes := [Plane(Vector3(0, 0, 1), -1.0), Plane(Vector3(0, 0, -1), 1000.0), Plane(Vector3(-1, 0, 0), 5.0), Plane(Vector3(1, 0, 0), 5.0)]
 	ok(L.reaches(planes, Vector3(0, 4, 20), 30.0) and not L.reaches(planes, Vector3(0, 4, 40), 30.0) and L.reaches(planes, Vector3(0, 4, -900), 30.0) and not L.reaches(planes, Vector3(60, 4, -50), 30.0), "a lamp counts only where its light can reach the picture")
+	if ResourceLoader.exists("res://light/light_rig.gd"):
+		var R: GDScript = load("res://light/light_rig.gd"); var g: Vector3 = R.white_gains(3900.0); var was: Vector3 = Vector3(0.95, 0.93, 0.86) * g; var moon: Vector3 = R.unlit(Vector3(0.95, 0.93, 0.86), g, 0.78); var now: Vector3 = moon * g
+		ok(1.0 - now.x / now.z < 0.45 * (1.0 - was.x / was.z) and now.z > now.x and absf(moon.dot(R.LUMA) - Vector3(0.95, 0.93, 0.86).dot(R.LUMA)) < 1e-4, "moonlight on a grey road: a hint of blue, not cobalt, as bright as before %.2f %.2f" % [1.0 - was.x / was.z, 1.0 - now.x / now.z])
 	if ResourceLoader.exists("res://light/neon.gd"):
 		var N: Node3D = load("res://light/neon.gd").new(); var tile := Node3D.new()
 		for lod in 2:

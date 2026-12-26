@@ -14,7 +14,7 @@ const KIND := {   # lumens, kelvin, cone half angle, height the pool is drawn fo
 	"led_cool": {"lm": 10000.0, "k": 5000.0, "cone": 72.0, "flat": 2.4, "height": 9.0, "reach": 34.0, "head": Vector2(0.24, 0.55)},
 	"sodium_soft": {"lm": 7000.0, "k": 2200.0, "cone": 72.0, "flat": 2.4, "height": 8.0, "reach": 30.0, "head": Vector2(0.26, 0.45)},
 	"sodium": {"lm": 14000.0, "k": 2050.0, "cone": 70.0, "flat": 2.4, "height": 9.5, "reach": 34.0, "head": Vector2(0.28, 0.6)},
-	"post_top": {"lm": 4500.0, "k": 3000.0, "cone": 82.0, "flat": 8.0, "height": 3.75, "reach": 24.0, "head": Vector2(0.3, 0.3)},   # 45 W LED globe of a town street, about 100 lm/W
+	"post_top": {"lm": 6500.0, "k": 3000.0, "cone": 82.0, "flat": 8.0, "height": 3.75, "reach": 24.0, "head": Vector2(0.3, 0.3)},   # 65 W LED globe of a town street, about 100 lm/W
 	"path": {"lm": 1300.0, "k": 3000.0, "cone": 80.0, "flat": 4.0, "height": 4.5, "reach": 17.0, "head": Vector2(0.3, 0.3)},
 }
 @export var real_lights := 28          ## spot lights in use at most

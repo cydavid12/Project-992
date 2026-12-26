@@ -167,6 +167,7 @@ func _tile_in(tile: Node) -> void:
 	neon.adopt(tile)
 	var announced := false
 	for c in tile.get_children(): announced = announced or c.is_in_group("p992_lamps")
+	_poll = mini(_poll, 1)   # its lamps are lit with the next picture. Up to 45 pictures later before: at the start, and behind each tile that changed its level, the street lay black under lit globes
 	for n: MultiMeshInstance3D in tile.find_children("*lamp_*", "MultiMeshInstance3D", true, false):
 		n.layers = LAYER_EYE
 		var kind := _kind(String(n.name).trim_prefix("st_").trim_prefix("f_").rstrip("0123456789_-"))
