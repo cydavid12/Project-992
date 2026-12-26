@@ -572,3 +572,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - `World/geo_fetch.py`: when Overture's index site cannot be reached, the files are listed from its own public bucket (same release, tried on Miami).
 - Mac round 3: rebuild finished (c245b66); speed, drive and pictures start when the charger is in.
 - The 3-hourly task now also restarts work after a usage limit.
+
+### 26 Dec 2026, 03:30 UTC
+- Merged **fin/sharp** (6f3eaf5): the Porsche's smear had one cause, freed nodes while the city streams; cured in `core/steady_motion.gd`; new camera from the left rear quarter; lens cheaper. Tested merged and plugged in: 156 checks, 0 failed. **To check on the Mac:** km 6.5, 15.6 and 24.6 while driving, time of the post pass, camera beside walls and lorries.
+- To judge tests of merged code before the city build is plugged in here, use a worktree with the light parts plugged in (`wt/sharp`); the main folder shows 8 parse failures until `plug_in.sh` has run.
+- City build goes on (`/tmp/x/build2.sh`, bake limit 2700 s, higher priority). Map data ready.
