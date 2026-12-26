@@ -44,13 +44,13 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 	// paint: sun and salt take the colour out of it, more towards the top, in broad uneven fields; blotches of dust
 	float grey = dot(t, vec3(0.3, 0.55, 0.15)), pale = worn * (0.10 + 0.30 * dirt.g) * (base != 0.0 ? mix(0.55, 1.0, smoothstep(0.0, 9.0, foot)) : 0.8);
 	t = mix(t, vec3(grey) * 1.03 + 0.012, pale);
-	t *= 1.0 + (dirt.g - 0.5) * (0.05 + 0.09 * worn);
-	t *= mix(vec3(1.0), vec3(0.79, 0.765, 0.71), clamp((dirt.r - 0.52) * 2.6, 0.0, 1.0) * (0.10 + 0.65 * worn));
-	// water: only where a ledge sheds it. Below a sill the marks are short, below the coping long
-	float drop = edge.y < 2.2 ? edge.y / 2.2 : (top > 0.01 ? dtop / 5.5 : 1.0), wet = 0.0;
+	t *= 1.0 + (dirt.g - 0.5) * (0.06 + 0.13 * worn) + (dirt.a - 0.5) * 0.05;
+	t *= mix(vec3(1.0), vec3(0.79, 0.765, 0.71), clamp((dirt.r - 0.45) * 2.4, 0.0, 1.0) * (0.12 + 0.85 * worn));
+	// water: only where a ledge sheds it. Below a sill the marks are short, below the coping (0.3 m of it are mouldings) long
+	float drop = edge.y < 2.2 ? edge.y / 2.2 : (top > 0.01 ? max(dtop - 0.30, 0.0) / 6.0 : 1.0), wet = 0.0;
 	if (drop < 1.0 && leak > 0.02 && vert > 0.5) {
 		vec2 run = textureLod(run_t, vec2(p.x / 12.0 + house * 0.173, 0.002 + drop * 0.99), log2(max(px * 170.0, 1.0))).rg;
-		wet = clamp(run.r * (0.25 + 1.5 * leak) * (edge.y < 2.2 ? 0.7 : 1.0), 0.0, 0.85);
+		wet = clamp(run.r * (0.35 + 1.9 * leak) * (edge.y < 2.2 ? 0.75 : 1.0), 0.0, 0.88);
 		t *= mix(vec3(1.0), vec3(0.36, 0.345, 0.30), wet);
 		t *= mix(vec3(1.0), vec3(0.72, 0.43, 0.24), clamp(run.g * leak * 1.5, 0.0, 0.7));
 	}
@@ -71,8 +71,8 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 }
 // Plaster is never flat: waves of a few millimetres, which only raking light shows. The slope adds to that of the grain, so both need one tangent frame. Grain scale is per house; the tangent stays in metres.
 vec2 wall_slope(vec2 p, float px, float age, vec4 m, float grain) {
-	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.04, 0.16, px)) * (0.6 + 0.8 * age);
-	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.066, -0.12, 0.12);
+	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.05, 0.18, px)) * (1.0 + 0.9 * age);
+	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.085, -0.14, 0.14);
 	return e;
 }
 // Edges take the knocks: paint chipped to pale render. d: metres to the nearest edge that wears (coping, corner, sill). Everywhere else nothing is read.

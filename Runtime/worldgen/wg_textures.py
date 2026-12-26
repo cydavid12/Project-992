@@ -107,8 +107,8 @@ def noise():
 
 # Walls of ordinary houses: one array texture, one reading a pixel. rg slope, b brightness (square root of 0.4 times the mean), a roughness. The hue is always the wall's paint.
 #        scan, metres it shows, large-scale colour kept, contrast of the brightness, strength of the relief, depth of the hollows (its own shade, seen also without sun)
-WALLS = [("white_stucco", 2.0, .0, 1.5, 1.9, .9), ("white_stucco_02", 1.8, .25, .55, 1.3, .7), ("painted_plaster_wall", 2.0, .15, .8, 1.3, .5), ("plastered_wall", 2.0, .1, 1.3, 1.7, .8),
-         ("white_stucco_02", 2.0, .0, .4, .6, .6), ("painted_worn_brick", 1.8, .1, .5, 1.1, .8), ("concrete_wall_008", 2.71, .3, .7, .8, .4), ("clay_roof_tiles_02", 2.0, .8, 1.0, 1.4, .0)]
+WALLS = [("white_stucco", 2.0, .0, 2.6, 3.0, 1.3), ("white_stucco_02", 1.8, .25, .8, 1.5, 1.1), ("painted_plaster_wall", 2.0, .2, 1.2, 2.4, .9), ("plastered_wall", 2.0, .1, 1.7, 2.2, 1.2),
+         ("white_stucco_02", 2.0, .0, .5, .7, .8), ("painted_worn_brick", 1.8, .1, .65, 1.6, 1.1), ("concrete_wall_008", 2.71, .35, 1.0, 1.6, .7), ("clay_roof_tiles_02", 2.0, .8, 1.0, 1.4, .0)]
 WALL_PX = 1024
 BLOCK = 4                                                                          # this layer is painted concrete block: the grain of the scan, joints of 40 x 20 cm by us
 

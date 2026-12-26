@@ -10,6 +10,11 @@ palm_tree_bark,https://polyhaven.com/a/palm_tree_bark,"Dimitrios Savva, Rico Cil
 rectangular_paving,https://polyhaven.com/a/rectangular_paving,Dimitrios Savva,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
 sparse_grass,https://polyhaven.com/a/sparse_grass,Amal Kumar,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
 tarred_gravel,https://polyhaven.com/a/tarred_gravel,Dimitrios Savva,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
+white_stucco,https://polyhaven.com/a/white_stucco,Amal Kumar,CC0-1.0,none needed,"one layer of the wall array: slope, brightness, roughness; BC7",1024,-,-,1.4,worldgen
+white_stucco_02,https://polyhaven.com/a/white_stucco_02,Dimitrios Savva,CC0-1.0,none needed,"one layer of the wall array: slope, brightness, roughness; BC7",1024,-,-,1.4,worldgen
+plastered_wall,https://polyhaven.com/a/plastered_wall,Amal Kumar,CC0-1.0,none needed,"one layer of the wall array: slope, brightness, roughness; BC7",1024,-,-,1.4,worldgen
+painted_worn_brick,https://polyhaven.com/a/painted_worn_brick,Dimitrios Savva,CC0-1.0,none needed,"one layer of the wall array: slope, brightness, roughness; BC7",1024,-,-,1.4,worldgen
+plaster_grey_04,https://polyhaven.com/a/plaster_grey_04,Rob Tuytel,CC0-1.0,none needed,"only its blotches, in the dirt map of the house walls",1024,-,-,1.4,worldgen
 white_plaster_02,https://polyhaven.com/a/white_plaster_02,Rob Tuytel,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen
 coral_stone_wall,https://polyhaven.com/a/coral_stone_wall,Dimitrios Savva,CC0-1.0,none needed,divided by its own average colour; roughness in alpha; BC7 and BC1/BC5,1024,-,-,2,worldgen (keystone)
 OpenStreetMap extract,https://www.openstreetmap.org/copyright,OpenStreetMap contributors,ODbL 1.0,© OpenStreetMap contributors,converted to local geometry,-,-,-,-,worldgen
