@@ -98,7 +98,7 @@ def marks(font=None):
     """marks.png: plate letters, eight invented emblems and names. R ink. noise.png: R mottle, G streaks, B, A slope of the slight waves in every painted panel."""
     import cv2
     from PIL import Image, ImageDraw, ImageFont
-    A = np.zeros((1024, 1024), np.float32)
+    font = font or _bold(); A = np.zeros((1024, 1024), np.float32)
     def text(t, w, h, fill=.86, k=4):
         im = Image.new("L", (w * k * 3, h * k * 2)); f = ImageFont.truetype(font, h * k); d = ImageDraw.Draw(im); d.text((w * k, h * k // 3), t, 255, f); a = np.asarray(im); ys, xs = np.nonzero(a > 40); a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         nw, nh = int(w * fill), int(h * fill); a = cv2.resize(a, (nw, nh), interpolation=cv2.INTER_AREA); o = np.zeros((h, w), np.float32); o[(h - nh) // 2:(h - nh) // 2 + nh, (w - nw) // 2:(w - nw) // 2 + nw] = a / 255.; return o
