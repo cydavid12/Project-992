@@ -13,7 +13,7 @@ func _text(n: String, lod: int) -> String:
 	var k := s.find("shader_type spatial;") + 20; return s.substr(0, k) + "\n#define P992_LOD %d\n#define P992_KIND -1\n" % lod + s.substr(k)
 func _swap(m: Material) -> Material:
 	if not m is ShaderMaterial or (m as ShaderMaterial).shader == null: return plain
-	if seen.has(m): return seen[m]
+	if seen.has(m.resource_path): return seen[m.resource_path]
 	var p := (m as ShaderMaterial).shader.resource_path.get_file()
 	if not shaders.has(p):
 		var row: Array[Shader] = []; var n := p.trim_suffix("_shader.res"); var lod := 0
@@ -25,15 +25,15 @@ func _swap(m: Material) -> Material:
 				if n in CITY: row.append(Shader.new()); row[-1].code = _text(n, lod)
 		if row: print("shader ", p, " uniforms ", row[-1].get_shader_uniform_list().size())
 		shaders[p] = row
-	seen[m] = m if shaders[p] else plain
+	seen[m.resource_path] = m if shaders[p] else plain
 	if shaders[p]: put[m] = shaders[p]
-	return seen[m]
+	return seen[m.resource_path]
 func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var dir := a[0]; trees = a[1].split(","); var wide := int(a[4]) if a.size() > 4 else 1280
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json"))); var ts := float(info.tile_size)
-	var world := Node3D.new(); root.add_child(world); var tiles := {}; plain.albedo_color = Color(0.72, 0.70, 0.66); plain.roughness = 0.9; plain.vertex_color_use_as_albedo = true
+	var world := Node3D.new(); root.add_child(world); var tiles := {}; var spare := []; plain.albedo_color = Color(0.72, 0.70, 0.66); plain.roughness = 0.9; plain.vertex_color_use_as_albedo = true
 	var cam := Camera3D.new(); root.add_child(cam); cam.current = true; var eye_ := CameraAttributesPhysical.new(); eye_.exposure_aperture = 4.0; eye_.exposure_shutter_speed = 60.0; eye_.frustum_far = 9000.0; cam.attributes = eye_; cam.near = 0.15; cam.far = 9000.0; cam.keep_aspect = Camera3D.KEEP_WIDTH
-	root.size = Vector2i(wide, wide * 9 / 16); root.use_hdr_2d = true; root.msaa_3d = Viewport.MSAA_2X
+	root.size = Vector2i(wide, wide * 9 / 16); root.use_hdr_2d = true; root.msaa_3d = Viewport.MSAA_DISABLED; root.positional_shadow_atlas_size = 0
 	var env := Environment.new(); var we := WorldEnvironment.new(); we.environment = env; root.add_child(we); env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); var sk := ProceduralSkyMaterial.new(); env.sky.sky_material = sk; env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; sk.sun_angle_max = 0.0
 	var sun := DirectionalLight3D.new(); root.add_child(sun); sun.rotation_degrees = Vector3(-41, 200, 0); sun.light_color = Color(1, 0.95, 0.87); sun.shadow_enabled = false
@@ -51,10 +51,14 @@ func _run() -> void:
 			if f != "" and not tiles.has(c):
 				var n: Node3D = (ResourceLoader.load(dir.path_join(f)) as PackedScene).instantiate(); n.position = Vector3(x, 0, z); world.add_child(n); tiles[c] = [f, n]
 				for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
-					if not g is MeshInstance3D: g.visible = false; continue
+					if not g is MeshInstance3D or String(g.name).ends_with("_far") or g.global_position.distance_to(eye) > float(s.get("cut", 1e9)): g.visible = false; continue
 					if s.has("level"): g.visibility_range_begin = 0.0; g.visibility_range_end = 0.0
 					if g.material_override: g.material_override = _swap(g.material_override); continue
-					for i in g.mesh.get_surface_count(): g.set_surface_override_material(i, _swap(g.get_active_material(i)))
+					for i in g.mesh.get_surface_count():
+						var m := _swap(g.get_active_material(i)); g.set_surface_override_material(i, m)
+						if m == plain: spare.append([g.mesh, i])
+				for q: Array in spare: q[0].surface_set_material(q[1], plain)      # lets go of the textures nobody shows here
+				spare.clear()
 		cam.fov = s.get("fov", 54.0); cam.look_at_from_position(eye, to)
 		var h: Array = HOUR[s.time]; var night: float = h[3]
 		for kv: Array in [["p992_lit_home", h[0]], ["p992_lit_office", h[1]], ["p992_lit_shop", h[2]], ["p992_night", night], ["p992_once", 1.0], ["p992_time", 40.0]]: RenderingServer.global_shader_parameter_set(kv[0], kv[1])

@@ -11,3 +11,20 @@ READY @@
 - Rooms behind it (kept from the unfinished commit): two depths, curtains drawn, thin or thick, blinds, lamps, kitchen, sofa, somebody in one room of ten; offices are one hall behind all panes. Thrown away: the invented houses opposite as a mirror picture (probes do that), bay and wall numbers in the tiles.
 - By day the room is a few hundredths of the street, the curtain is what one sees.
 - `window`, `tower_face`, `tower_rail`, `vitrine`, `wyn_glass`, shop panes of the city: colours and strength put right.
+- Evening share of lit homes in `places/miami/light.json`: 20 h 0.55 to 0.44, 22 h 0.42 to 0.36. Rooms 16 cd/m2 instead of 36, shops 48 instead of 130 (`room_nits`, `shop_nits`).
+
+**Into the finished city:** no new tiles, no new textures, no pack of the geometry. The materials have to be written again: `pack.gd` with `--mats` for the city and the facades pack (`Runtime/facades/godot/pack.gd`) for `s_window`, `s_tower_face`, `s_tower_rail`, `s_vitrine`; a full build does both.
+
+**Cost:** texture reads as before in every changed shader (pane 1 + mirror 1, shop 1 more; facade 2; window 3; tower_face 10; vitrine 1; wyn_glass 3), no draw call, no triangle, no light.
+Operations: being counted, follows.
+
+**Tests:** `worldgen/tools/test_lamps.py` (new: the shader's own text run in numpy, 300,000 rooms): share right within 7 points from 0.10 to 0.72, brightness of the lit rooms 9.8 times apart, 81 % warm, 14 % cooler, 5 % television, neighbours alike no more than 0.20, far mean equals near mean within a third, a point 6 cm away gives another answer in 3.5 % of rooms. `test_shaders.gd` 108 of 108 compile (4 levels), all kits compile, `all_scripts.sh` 177 of 177, `tests/run.gd` 260 checks 0 failed, `test_deco`, `test_collins` 0 failed, `test_wynwood` 2,896 of 2,896, `check_assets` passed.
+Pictures `Handoff/renders/rooms`: km 1.2 from the real packed tile (houses only, one plain sky, no street lamps, no mirrors, exposure as measured in the app at night), and bench walls with the city's panes.
+
+**Not checked:** the whole city, the app's own light and tone curve on these windows, the Mac (time, Metal), Wynwood and the vitrines of 41st Street in a picture (compiled only), the change of level at 170 m in motion. Curtains and furniture of a city window still change at 170 m as before; its light does not.
+
+**Still fake:** people stand like cut paper; the shelves of the brick house's shops are drawn boxes; no light of the rooms falls on balconies or the pavement.
+
+**Off:** `git revert` of the shader files; there is no switch at run time. New tools: `tools/lamps_sync.py` (copies the block into the kits, `--check`), `tools/rooms_bench` (`strip.gd`, `city.gd`: real windows before and after in 2 GB).
+
+**Files of others:** `facades/godot/shaders/window, tower_face, tower_rail, vitrine`, `places/miami/shaders/wyn_glass`, `places/miami/light.json` (two numbers), `worldgen/tools/shader_cost.py` (two names).
