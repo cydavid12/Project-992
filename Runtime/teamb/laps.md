@@ -1,5 +1,5 @@
 # laps (fin/laps)
-READY COMMIT0
+READY 2f74ed8
 
 **Faults of the 12:48 run, cured at the cause**
 | fault | cause | cure |
@@ -19,7 +19,15 @@ READY COMMIT0
 - Every picture over 0.1 s lost time; after 5 s of it all cars within sight vanished at once. Now caught up unseen (`follow()`).
 - The sky over Miami was an hour ahead of the clock from March to November (`main.gd` `_clock()`): summer pictures at a given `--time` change.
 
-**Tests:** TESTS0
+**Tests** (graph of 07:25, no renderer)
+- `lap.gd`, 12:48 run: 0 of 5 parts good. Final code: turn 0 day and rain 2 of 2. Same code but for the last hop of a lane change: dusk, night good. Built city against the eye: good, 0 places.
+- Earlier code of this branch: turn 1 4 of 4, turn 2 4 of 4, turn 3 2 of 4, twice (day and night good; dusk and rain the narrow lanes under Open). So every quarter was driven at every hour, but **turns 1 to 3 not again with the final code**.
+- Lamps: `lamps.gd` 1500 approaches, 0 on red; in the drives 0 to 9 stops a quarter, 10 to 28 lamps, every one passed on green or yellow.
+- New `Runtime/director/tests/near.gd`, 40 minutes, main against this branch: long vehicles through others 3 pairs, deepest 1.42 m, to 0; nearest one behind us 4.91 to 5.75 m. `_long_ones()` never had to act in that run, so it is **not proved** to be the cause.
+- New `slow.gd`: slow Mac 0 cuts, short roads 98 of 98 in the right lane; lane change sideways 8.1 to 1.3 m/s, off its heading 50.9 to 0.2 degrees (measured before the last change; the last two runs were killed, the machine had no memory left).
+- `run.gd` 278, `steady.gd` 100, `all_scripts.sh` 180: 0 failed. `events_play.gd`: only 4 of 61 moments, all pass, before `_slip()` had its last form.
+
+**Not checked:** a drive through the built city (stopped: it needs 0.8 GB and swap was full; `lap.gd -- worlds=<repo>/cache/worlds jobs=1`), any picture, Metal, seeds 1 and 3.
 
 **Open**
 - Two lanes run only 2.27 m apart where turns 16940 and 16942 enter road 5426 (km 5.8), and another pair at km 19.94: lorry and van side by side there still overlap by 0.05 to 0.11 m, 23 to 90 m from the Porsche. `lap.gd` turn=3 names it, rightly. Cure: the lanes in `build_graph.py`.
