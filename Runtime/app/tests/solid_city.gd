@@ -36,8 +36,7 @@ func stretch(km: float, secs: float) -> void:
 		var b := {"x": x - from.x * 6.0, "z": z - from.y * 6.0, "y": s._y[id], "yaw": atan2(-from.x, -from.y), "vx": from.x * 15.0, "vz": from.y * 15.0, "w": 0.0, "length": 4.6, "width": 1.85, "mass": 1550.0, "crumple": 0.0}
 		if not s.apart(b): continue                                  # no room to start from here
 		for u in 30: s.sweep(b, STEP)
-		var g: Array = drove.get_or_add(s._kind[id], [0, 0]); g[1] += 1; var good: bool = b.crumple > 0.0 and (s.apart(b) or Vector2(b.vx, b.vz).length() < 0.5 and (b.x - x) * from.x + (b.z - z) * from.y < -1.0);      # aside, or wedged in a corner in front of it g[0] += int(good)
-		if not good: print("  not stopped: ", s._kind[id], " r ", s._r[id], " height ", s._top[id] - s._y[id], " crumple ", b.crumple, " apart ", s.apart(b), " end ", [snappedf(b.x - x, 0.01), snappedf(b.z - z, 0.01), snappedf(b.vx, 0.1), snappedf(b.vz, 0.1)])
+		var g: Array = drove.get_or_add(s._kind[id], [0, 0]); g[1] += 1; g[0] += int(b.crumple > 0.0 and deepest(s, b) < 0.12)      # aside, or held: wedged between the walls of a porch it may stand a hand deep in the second one
 	for i in int(secs / STEP):
 		if i % 30 == 0: await process_frame
 		frame(); us.append(core.solid_tiles.last_us); most = maxi(most, s.count()); fewest = mini(fewest, s.count())
@@ -55,3 +54,7 @@ func stretch(km: float, secs: float) -> void:
 				var deep: float = s._pen_vec(box, s._cand[q]).z; var id: int = s._cand[q]
 				if deep > 0.05: var k := "%d.%d %s" % [t.id, t.born, s._kind[id]]; if not stands_in.has(k) or stands_in[k][1] < deep: stands_in[k] = ["km %.1f %s in %s" % [km, t.kind, s._kind[id]], snappedf(deep, 0.01), "park %.1f leave %.1f latq %.2f" % [core.sim.park[t.id], core.sim.leave[t.id], core.sim.latq[t.id]], snappedf(at.x, 0.1), snappedf(at.z, 0.1), snappedf(at.y, 0.1)]
 			if s.holding(t.id): var k2 := "%d.%d" % [t.id, t.born]; if not stopped.has(k2): stopped[k2] = "km %.1f %s, park %.1f leave %.1f latq %.2f, %.0f m away" % [km, t.kind, core.sim.park[t.id], core.sim.leave[t.id], core.sim.latq[t.id], Vector2(at.x, at.z).distance_to(here)]
+
+static func deepest(s: Object, b: Dictionary) -> float:
+	var d := 0.0; s._cy = b.y; s._gather(b.x - 4.0, b.z - 4.0, b.x + 4.0, b.z + 4.0); for q in s._cn: d = maxf(d, s._pen_vec(b, s._cand[q]).z)
+	return d

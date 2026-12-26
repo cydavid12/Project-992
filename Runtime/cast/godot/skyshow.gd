@@ -77,7 +77,7 @@ static func write(lines: PackedStringArray, col: int, wide := 150.0) -> Array:
 static func _party(n: int, named: String) -> Array:
 	match n % (4 if named != "" else 3):
 		1: return write(["HAPPY", "BIRTHDAY"], 0)
-		2: if named != "": return write([named], 5)
+		2: if named != "": return write([named], 5, 150.0 if named.length() < 8 else 200.0)
 	var out := [[4, Vector2(-44, -40), Vector2(44, -40), Vector2(44, -8), Vector2(-44, -8), Vector2(-44, -40)], [5, Vector2(-26, -8), Vector2(-26, 16), Vector2(26, 16), Vector2(26, -8)], [3, Vector2(0, 16), Vector2(0, 36)], [0, Vector2(0, 40), Vector2(5, 48), Vector2(0, 60), Vector2(-5, 48), Vector2(0, 40)]]
 	var icing := [5]; out.append(icing); for u in 23: icing.append(Vector2(-44.0 + u * 4.0, -18.0 + 4.0 * cos(u * PI * 0.5)))
 	return out

@@ -74,8 +74,8 @@ func _birthday() -> void:
 	ok(not show.is_empty(), "the drones rise for it"); await frames(3); var sky: GDScript = load("res://cast/skyshow.gd"); ok(sky.wish == "ANA", "with the name")
 	core.events.active.clear(); await frames(20); ok(party._owed == false and not party.step(main._clock(), main.weather_fixed, -0.5), "once, not twice"); main.weather_fixed = {}
 	for k: String in ["ANA", "MAXIMILIAN", "HAPPY"]:
-		var l: Array = sky.write(PackedStringArray([k]), 0); var box := Rect2(l[0][1], Vector2.ZERO); for q: Array in l: for i in range(1, q.size()): box = box.expand(q[i])
-		ok(l.size() >= k.length() and box.size.x < 160.0 and absf(box.get_center().x) < 12.0 and box.size.y > 20.0, "%s is written, %.0f by %.0f m" % [k, box.size.x, box.size.y])
+		var l: Array = sky._party(2, k) if k != "HAPPY" else sky._party(1, ""); var box := Rect2(l[0][1], Vector2.ZERO); for q: Array in l: for i in range(1, q.size()): box = box.expand(q[i])
+		ok(l.size() >= k.length() and box.size.x < 205.0 and absf(box.get_center().x) < 12.0 and box.size.y > 20.0, "%s is written, %.0f by %.0f m" % [k, box.size.x, box.size.y])
 
 ## What macOS says without being asked for a permission (core/mac.gd), put into the words of core/reactions.gd by core/wallpaper.gd.
 func _mac() -> void:

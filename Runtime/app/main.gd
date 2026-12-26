@@ -304,7 +304,7 @@ var still_body := false        # the Mac asks for less motion
 var wink := 0.0                # 1: the Porsche flashes its headlamps now
 static func alive_on(e: Dictionary, t: float, engine: float, still: bool, flash: float) -> void:
 	e.shake = Vector3.ZERO if still or engine < 1.0 else StartShow.idle_shake(t, float(e.get("rpm", 800.0)), float(e.speed))
-	if flash > 0.0: var l: Dictionary = e.get("lamps", {}).duplicate(); l.head = 2.5 * flash; e.lamps = l
+	if flash > 0.0: var l: Dictionary = e.lamps.duplicate() if e.get("lamps") is Dictionary else {}; l.head = 2.5 * flash; e.lamps = l
 
 ## What the weather does to the Porsche. Wing and dirt it works out itself from speed, brakes, kilometres and rain (vehicle/habits.gd).
 static func weather_on(e: Dictionary, w: Dictionary) -> void:
