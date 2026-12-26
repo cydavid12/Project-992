@@ -566,3 +566,9 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Owner's new texts: `Runtime/ART.md` (look, and why no game files are used), `PROGRESS.md`, `ASSET_MANIFEST.md`. Three named faults first: km 2.2 white houses, km 6.5 box skyline, km 8.0 walls through the car.
 - Ten at work: ship, speed, sharp, look, plants, asphalt, fronts, skyline, bridges, porsche. Paused, saved, unfinished: governor, traffic, soak, lap. Folders of 23 jobs never started were removed for disk space (`git worktree add /home/user/wt/<job> fin/<job>` brings one back).
 - City build here goes on at "nature" (`/tmp/x/build2.sh`, logs in `cache/log`).
+
+### 26 Dec 2026, 03:10 UTC
+- Owner asked again to use leaked and ripped game files: **declined, stays declined** (not licensed; public repository). Everything else goes on until the app is ready for the Mac.
+- `World/geo_fetch.py`: when Overture's index site cannot be reached, the files are listed from its own public bucket (same release, tried on Miami).
+- Mac round 3: rebuild finished (c245b66); speed, drive and pictures start when the charger is in.
+- The 3-hourly task now also restarts work after a usage limit.
