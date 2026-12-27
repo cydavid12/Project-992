@@ -1026,11 +1026,15 @@
  },
  {
   "id": "r6_km15_60",
-  "ok": false,
-  "seconds": 121.1,
+  "ok": true,
+  "seconds": 12.7,
   "errors": 0,
-  "tries": 1,
-  "code": "24571bdf"
+  "size": [
+   2560,
+   1440
+  ],
+  "tries": 2,
+  "code": "62c201bf"
  },
  {
   "id": "r6_km18_20",
@@ -1058,11 +1062,15 @@
  },
  {
   "id": "r6_km22_80",
-  "ok": false,
-  "seconds": 120.7,
+  "ok": true,
+  "seconds": 11.4,
   "errors": 0,
-  "tries": 1,
-  "code": "24571bdf"
+  "size": [
+   2560,
+   1440
+  ],
+  "tries": 2,
+  "code": "62c201bf"
  },
  {
   "id": "r6_km24_60",
@@ -1294,11 +1302,15 @@
  },
  {
   "id": "r6_sv_km00_75",
-  "ok": false,
-  "seconds": 120.7,
+  "ok": true,
+  "seconds": 8.8,
   "errors": 0,
-  "tries": 1,
-  "code": "38c94de1"
+  "size": [
+   1920,
+   1080
+  ],
+  "tries": 2,
+  "code": "62c201bf"
  },
  {
   "id": "r6_sv_km01_75",
