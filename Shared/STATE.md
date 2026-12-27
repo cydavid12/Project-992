@@ -826,3 +826,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 00:15 UTC
 - **The veil is found**: PROJECTION_MATRIX[1][1] is NEGATIVE in the engine (measured); my guard `max(.., 0.01)` in tube.gdshader made every neon tube some 200 m wide, and without the guard the tubes were not visible at all. abs() there and in bulb, holiday_green, holiday_lights, skyline facade; all_scripts.sh refuses it from now on. run 300, all others 0 failed.
 - **surface** saved on its own branch at the owner`s word (yes in chat); being proven with real tiles. Not in main.
+
+### 27 Dec 2026, 00:42 UTC: ROUND 6 GIVEN TO THE OWNER
+- Veil gone and neon tubes seen (u_ocean_night). Merged **ground** part 2 (0b27eee: feet of all hotel fronts on the sloping street, up to 0.89 m in the air before; side walls with doors, windows, fire stairs). All 440 fronts built once here: rc 0. Seen in the new city: km 1.2 day, night, rain, 1.28, 9.7: good. Known and not in: surface (proof runs), lanes part 2 (speed by hour), Collins houses, porch columns of two hotels, 4 hotels with bare sides, fine light line beside the number plate, brown lawns.
