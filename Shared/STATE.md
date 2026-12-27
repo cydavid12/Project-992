@@ -865,3 +865,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Mac, step 4: installed 00:23**, but 18 to 21 pictures a second at the LOWEST preset and 0.58 size, goal 30; short memory (8.4 GB of swap in use by everything). That was still without the size repair. Next: step 6 numbers, then a speed job if needed.
 - Running: downtown, events, lanes (car drawn twice, seen by the owner), freeze (pipelines made while driving: stops of 3 to 12 s).
 - To look at: white tower at km 7.5 left, grainy facade.
+
+### 27 Dec 2026, 05:45 UTC
+- Owner on the new downtown pictures: "the buildings still look a little fake we are getting there but work is needed". Next building job, started from pictures of the NEW city (build7, running since 05:36), for the whole route and not per district: deeper window reveals with shade in the corners, panes that differ from each other, curtains and lit rooms with depth, garages not evenly lit, worn edges, no two houses of one colour side by side, upper office floors, streaks that differ, roofs. Not more triangles or texture reads: the Mac is at 18 to 21 pictures a second.
