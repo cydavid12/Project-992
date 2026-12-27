@@ -1,5 +1,5 @@
 READY 6778269
-# design: the drive goes through the Miami Design District (branch fin/design; fin/lanes part 2 and fin/next merged)
+# design: the drive goes through the Miami Design District (branch fin/design; fin/lanes part 2 and fin/next of 03:37 merged)
 **Route: 30.64 km, 995 m longer** (73 signals for 69, 130 tiles for 127), real streets: NE 36th Street, left at the signal onto North Miami Avenue (km 19.40), under I-195, right into NE 40th Street (19.71), right onto NE 2nd Avenue (20.10), right at the signal into NE 39th Street (20.18), left onto NE 1st Avenue (20.37), past the parking house, under I-195, left at the signal onto NE 36th Street (20.61). Up to km 19.3 the drive is the old one, after 20.61 it is the old one 0.995 km further on.
 - No road twice, no U-turn, no lane change without room, tightest bend 9.7 m. The railway is crossed at the same place, straight on (now km 20.81).
 - Two right turns were missing in the graph: the map says "none" (no arrow) for the kerb lane and netconvert reads that as straight only; OpenStreetMap has no turn ban there. New list `right_turns` in points.json. I did not see the street signs themselves.
@@ -17,14 +17,15 @@ READY 6778269
 **Tests**
 - test_design.py (new) 0 failed; test_wynwood 3342 checks, test_deco, test_collins, test_lines: 0 failed. run.gd 300, steady.gd 117, street_life.gd 660: 0 failed. all_scripts 210 and 146 shaders, 0 bad. check_assets passed. rail.gd 47, 0 failed. wg_rail check: no fault.
 - **stands.gd**, km 18.9 to 21.4, three hours and seeds: 4 or 5 stands each, longest 63 s, never left the drive, no red light.
-- **lap.gd**, quarter with the district, three drives: ALL THREE count as FAULT. All have one script error in traffic.gd (`layers`); I take it for the older vehicle files on this worktree, not proved. The night drive also touched a car of the cast at km 18.81, before the new part. No other traffic fault.
-- **exotics.gd**: 4 of 245 failed, scenes of the rare cars are not installed here. **miami_show.gd** fails, on main as well (sea life is switched off there).
+- **lap.gd**, four drives of 8 km, all through the district except dusk: dusk and rain good. Night: a car of the cast touches the Porsche at km 18.81. Day: a standing sedan 0.03 m from the camera at km 20.95. Both lie outside the new part; both kinds are open in lanes.md.
+- exotics.gd 245, 0 failed. **miami_show.gd** fails, on main as well (sea life is switched off there).
+- **Way clear, measured on the built tiles, km 19.3 to 20.74:** no house outline within 4 m of the middle of the drive, nothing drawn within 2.6 m to either side up to 4.2 m high except the I-195 deck over NE 1st Avenue, 4.17 m above the road. Both wheel tracks lie on the carriageway for every metre. This check found a house corner 1.96 m from the drive at the turn into 40th Street; it is cut back. The parasols of the valets stay off the road.
 - Tiles of km 19.3 to 20.75: rays 0 holes; six small "open walls", those I looked at are valets' parasols. Feet: 0 in the district, 163 m at older houses round it, partly for want of neighbouring tiles. wg_clear: 2 bins on the path, moved by its normal run, then 0. Bare walls (preview data): 310 m.
 
 **Open**
-- **Road and drive differ by up to 19 cm at km 19.48 to 19.52** (hump under I-195): wheels sink there until the tilt file is made anew; other cars go on sinking.
+- **Road and drive differ by up to 19 cm at km 19.48 to 19.52** (the street leans there, under I-195): the Porsche is set right by the new tilt file (step 3), which is a must; other cars may sink on one side.
 - tight.py: two lane pairs beside North Miami Avenue only 1.97 and 2.09 m apart (km 19.44, 19.59); long vehicles may overlap there.
-- NOT checked: full build, visibility list, palms and hedges (never placed or drawn; the pictures have none, the beds are empty), people, parked cars, rain, Metal, frame time. The last change of the brass tone is not in the pictures.
+- NOT checked: full build, visibility list, palms and hedges (never placed or drawn; the pictures have none, the beds are empty), people, parked cars, rain, Metal, frame time. The last changes (brass tone, house corner, parasols) are not in the pictures.
 - Still fake: large shop rooms look alike; the lots beside 1st Avenue are bare floors with palms.
 
 **To rebuild, in this order**

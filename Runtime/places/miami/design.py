@@ -685,7 +685,8 @@ def things(city):
             else:
                 continue
             j = len(out)
-            if r.random() < .3 and valets < 5 and (last is None or np.hypot(*(p - last)) > 130) and free(p, .5):
+            if r.random() < .3 and valets < 5 and (last is None or np.hypot(*(p - last)) > 130) and free(p + n * .55, 1.3, .1, .3):
+                p = p + n * .55                                     # its parasol stays off the carriageway
                 valets, last = valets + 1, p
                 add("valet", p, .8, math.atan2(t[1], t[0]), j)
             elif free(p, .62, .3, 1.9):
