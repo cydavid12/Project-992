@@ -115,7 +115,7 @@ func _slides() -> void:
 	m.preset_name = "battery"; q.glide(0); switches.clear(); walk.call(30.0)
 	ok(switches.size() >= 5 and switches.all(func(s: Array) -> bool: return s[1] == 1) and switches[1][0] - switches[0][0] >= 1.9 and q.settled() and m.rig.q == "low" and m.rig.far == 120.0, "a preset: one switch at a time, two seconds apart %s" % [switches])
 	m.preset_name = "balanced"; q.glide(g); switches.clear(); walk.call(20.0); ok(switches.is_empty() and q.waiting(), "richer: waits for a hidden moment"); q.hidden = true; walk.call(0.05); ok(q.settled() and m.rig.q == "medium" and m.rig.far == 220.0, "and then does all at once")
-	q.resize(0.8, false); walk.call(300.0); ok(q.waiting(), "a richer render size never comes while the picture is seen")
+	q.resize(0.8, false); walk.call(40.0); ok(q.waiting(), "a richer render size does not come at once while the picture is seen"); walk.call(10.0); ok(not q.waiting() and is_equal_approx(q.view.scaling_3d_scale, 0.8), "but it comes after 45 s, not never"); q.resize(0.7, true); q.hidden = true; q.step(0.0); q.resize(0.8, false)
 	q.hidden = true; q.step(0.0); ok(is_equal_approx(q.view.scaling_3d_scale, 0.8), "but in a hidden moment"); q.resize(0.7, true); walk.call(3.7); ok(is_equal_approx(q.view.scaling_3d_scale, 0.8), "a smaller one waits some seconds for such a moment"); walk.call(0.5); ok(is_equal_approx(q.view.scaling_3d_scale, 0.7), "and then comes anyway")
 	q.resize(0.8, false); q.hidden = true; q.step(0.0); for i in 5: q.resize(0.7, true); walk.call(1.0)
 	ok(is_equal_approx(q.view.scaling_3d_scale, 0.7), "asked for again and again a smaller size still comes")

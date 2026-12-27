@@ -917,3 +917,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 14:25 UTC: SAVING MODE
 - Owner: 22 percent of the week LEFT (not used). No workers, no picture schedule (paused), no Fable. Only: what the Mac reports in Round 7 and faults the owner names. Evening: final version = Round 7 plus those repairs, scripts only if possible (no second full build). Mac Round 6 night: 4 h 22 min, 156 km, 30.0 fps, no crash, 18 stops; Round 7 building since 14:03 UTC.
 - Not to be started unasked: single windows, night roads, crash places, walls at km 8.75.
+
+### 27 Dec 2026, 16:20 UTC
+- **Round 7 on the Mac: installed 10:26 local, crash test passed; no hitch over 124 ms in 15 minutes, programs ready after 21 s (second start 2 s), balanced 0.67: day 26.6, night 30.4, rain 33.0, causeway 22.1, Brickell 27.5 ms; 30.0 fps.** It drove on battery power and short of memory, so at the lowest preset and 0.58.
+- Repair on fin/next, not on main: a larger render size comes back after 45 s with time to spare (`quality.gd LARGER_S`), before only in a hidden moment, so 0.58 stayed for a whole night. The test in steady.gd that demanded the old behaviour was changed with it.
+- Next: collect the faults the owner names, one small round (scripts only), no city build.

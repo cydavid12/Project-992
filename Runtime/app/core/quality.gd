@@ -2,19 +2,20 @@ class_name Quality extends RefCounted
 ## Carries the picture from one preset or rung (core/presets.gd) to another without a step anybody sees. Three kinds of settings:
 ##   sliding   STEPS of the ladder: a little per second
 ##   switched  change in one go: one every GAP_S seconds, so that no frame has to build two new things; all at once in a hidden moment (start, wake, uncovered, jump)
-##   size      a new render size makes every buffer and the upscaler's memory anew, the picture is rough for some frames: a larger one only in a hidden moment; a smaller one is asked for when
+##   size      a new render size makes every buffer and the upscaler's memory anew, the picture is rough for some frames: a larger one in a hidden moment, or after LARGER_S seconds with time to spare (27 December: a whole night at 0.58, because no moment was hidden); a smaller one is asked for when
 ##             nothing else is left to give and pictures still come late: it waits a few seconds for such a moment and then comes. One soft moment is better than a minute of jerks
 const RATE := {"lod": 0.1, "sun": 8.0, "radius": 25.0, "ssr": 3.0, "leaves": 0.015, "crowd": 0.02, "bare": 0.15}      # per second
 const GRAIN := {"lod": 0.05, "sun": 4.0, "radius": 25.0, "ssr": 1.0, "leaves": 0.02, "crowd": 0.05, "bare": 0.05}      # smallest change worth writing: each costs the owner of the setting a refit
 const SWITCHED := ["atlas", "ssao", "contact", "fall", "soft", "light", "cover"]
 const HURRY := 3.0                   # while pictures come late the slides down go so much faster: still seconds each, but the ladder has to arrive
 const RUSH := 6.0                    # while they come far too late: 30 instead of 45 ms is seen at once, a shadow edge 200 m away that draws in at 1.6 m a picture is not
-const GAP_S := 2.0; const RUSH_GAP_S := 0.4; const RUSH_SIZE_S := 2.0; const DOWN_S := 4.0; const UP_S := 60.0; const SIZE_S := 4.0
+const GAP_S := 2.0; const RUSH_GAP_S := 0.4; const RUSH_SIZE_S := 2.0; const DOWN_S := 4.0; const UP_S := 60.0; const SIZE_S := 4.0; const LARGER_S := 45.0
 var main: Node3D
 var view: Viewport                   # whose picture it is
 var goal := {}                       # sliding values asked for
 var now := {}                        # as they are, written or not
 var size_goal := 0.0                 # 0: leave the render size alone
+var _larger := false                 # the size asked for is a larger one
 var _wish := 0.0                     # the share last asked for, before the floor in pixels of core/presets.gd least()
 var _wide := 0.0                     # and the width of the picture it was worked out for
 var hidden := false                  # the next step cannot be seen
@@ -33,7 +34,7 @@ func jump(name: String, upscale := "auto") -> void:
 func glide(rung: int) -> void:
 	var name: String = Presets.ORDER[Presets.tier_of(rung)]; var richer := Presets.ORDER.find(name) > Presets.ORDER.find(_is.get("light", name)); var was := _queue.size()
 	_aim(name, Presets.values(rung))
-	if late and _size_in == INF: size_goal = 0.0      # a larger picture asked for in better times is off
+	if late and _larger: size_goal = 0.0; _larger = false      # a larger picture asked for in better times is off
 	if not richer: _gap = clampf(_gap, 0.0, RUSH_GAP_S if rush else DOWN_S)
 	elif _queue.size() > was: _gap = UP_S
 
@@ -44,8 +45,9 @@ func renew() -> void: _set.clear()
 func set_leaf_share(s: float) -> void: _share = s; _set.erase("leaves")
 
 func resize(scale: float, smaller: bool) -> void:
-	if smaller and rush: _size_in = minf(_size_in, RUSH_SIZE_S) if size_goal > 0.0 else RUSH_SIZE_S; size_goal = scale; return
-	_size_in = minf(_size_in, SIZE_S) if smaller and size_goal > 0.0 else SIZE_S if smaller else INF      # asked again: the minute goes on, it does not begin anew
+	if smaller and rush: _size_in = minf(_size_in, RUSH_SIZE_S) if size_goal > 0.0 else RUSH_SIZE_S; size_goal = scale; _larger = false; return
+	var was := size_goal > 0.0 and _larger != smaller      # the same wish as before
+	_size_in = minf(_size_in, SIZE_S if smaller else LARGER_S) if was else SIZE_S if smaller else LARGER_S; _larger = not smaller      # asked again: the minute goes on, it does not begin anew
 	size_goal = scale
 ## Somebody set the render size by hand: a new window size leaves it alone.
 func keep() -> void: _wish = 0.0
