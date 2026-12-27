@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+P992 streamer: 91 tiles at once, spread over 7 frames, at most 50 MB in one
+P992 at km 0.72 Ocean Drive, x 3119.2 y 1.86 z -388.3, car over road 0.01 m
+P992 at km 0.72 Ocean Drive, x 3119.1 y 1.85 z -388.1, car over road 0.01 m
+P992 at km 0.72 Ocean Drive, x 3119.1 y 1.85 z -387.9, car over road 0.01 m
+P992 streamer: 107 tiles at once, spread over 11 frames, at most 18 MB in one
+P992 at km 5.51 MacArthur Causeway, x 138.0 y 1.59 z 61.4, car over road 0.01 m
+P992 streamer: 96 tiles at once, spread over 11 frames, at most 51 MB in one
+P992 at km 11.61 Brickell Avenue, x -2943.9 y 2.30 z 1311.2, car over road -0.04 m
+P992 profile written in 43.3 s, complete: true
+P992 hitch 133 ms at km 11.61 (43 s): scripts 5, drawing 23, waiting 105 | gpu 25 | nothing of ours changed, 0 tiles loading
+WARNING: 5 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)

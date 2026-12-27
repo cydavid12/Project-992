@@ -14,6 +14,7 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
 ## Round 7, 27 December (in progress)
 - **Step 1:** Round 6 closed, `origin/main` merged without a conflict.
 - **Step 2, build:** BUILD READY, 57 minutes; tests 335 + 121 + 45, 0 failed; 220 scripts and 151 shaders load. City check (`round_7/validation.json`), 770 tiles, walls on the set path 0: houses overlap 3, steep road 5, road ends 26, inside out 8, double ground 1, hole in the ground 3, low deck 3, path off the surface 2, gap in a parapet 1, wall in the road 48, object on the road 44, object in a house 2.
+- **Step 3, crash test: PASSED** (`round_7/jump.log`), 43 s, `complete: true`, all error counts 0. Frame ms at scale 0.67 (Round 6): ocean-day 26.6, ocean-night 30.4, ocean-rain 33.0 (33.0), causeway 22.1 (23.6), Brickell 27.5 (28.1). Six earlier starts ended with `no picture is being drawn`: the test window lives on one desktop (Space), and it was not the one in view; no crash.
 
 ## Round 6, 26 December, evening, to 27 December, 08:10 (done)
 **The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.

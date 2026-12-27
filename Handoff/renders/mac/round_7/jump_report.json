@@ -1,0 +1,1215 @@
+{
+  "app": "0.1.0",
+  "complete": true,
+  "cores": 10,
+  "cpu": "Apple M5",
+  "driver": "metal",
+  "engine": "4.8-stable (official)",
+  "gpu": "Apple M5 (Apple9)",
+  "limit_s": 330.0,
+  "memory_mb": 16384,
+  "os": "macOS 27.2.1",
+  "picture": [
+    2940.0,
+    1912.0
+  ],
+  "preset": "balanced",
+  "scale": 0.67,
+  "schema": "p992.profile/1",
+  "seconds": 43.3,
+  "seed": 992,
+  "software_renderer": false,
+  "speed_cuts": [
+    "no_dof",
+    "light_finish",
+    "plain_glow",
+    "no_contact",
+    "dry_ssr",
+    "fewer_lamps",
+    "far_plain",
+    "once",
+    "one_split",
+    "slow_clouds",
+    "thin_sun",
+    "dark_plain",
+    "dark_leaves",
+    "no_ao"
+  ],
+  "spots": [
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 3.56,
+          "frame": 26.63,
+          "frame_spread": 0.05,
+          "frames": 30,
+          "gpu": 24.77,
+          "shadow": {
+            "draws": 482,
+            "objects": 490,
+            "triangles": 705415
+          },
+          "spread": 0.03,
+          "visible": {
+            "draws": 1121,
+            "objects": 1166,
+            "triangles": 1692808
+          }
+        }
+      ],
+      "camera": [
+        3120.55,
+        3.46,
+        -395.46
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 26.63,
+      "gpu_ms": 24.77,
+      "id": "ocean-day",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2573.9,
+        "buffers": 350.2,
+        "cast": {
+          "only_here": 122.7,
+          "used": 122.7
+        },
+        "city": {
+          "only_here": 302.9,
+          "used": 324.1
+        },
+        "driver_extra": 887.0,
+        "engine_own": 809.8,
+        "facade_parts": {
+          "only_here": 10.9,
+          "used": 22.8
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            24.0,
+            "city",
+            "t_signs.res 4096 x 6144"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "shared",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "city",
+            "t_tower_rows.res 64 x 5471"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 2.3,
+          "used": 61.7
+        },
+        "plants": {
+          "only_here": 201.0,
+          "used": 209.0
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1336.7,
+        "tiles_may_use": 972.0,
+        "traffic": {
+          "only_here": 3.7,
+          "used": 63.1
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.48,
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 79,
+        "people": 331,
+        "probes": 7,
+        "sky_klux": 9.98,
+        "sun_klux": 71.7,
+        "sun_or_moon": true,
+        "tiles": 88,
+        "traffic": 72
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.72,
+        "street": "Ocean Drive",
+        "x": 3119.2,
+        "y": 1.86,
+        "z": -388.3
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 3.62,
+          "frame": 30.35,
+          "frame_spread": 0.04,
+          "frames": 30,
+          "gpu": 28.93,
+          "shadow": {
+            "draws": 246,
+            "objects": 253,
+            "triangles": 589506
+          },
+          "spread": 0.04,
+          "visible": {
+            "draws": 1155,
+            "objects": 1200,
+            "triangles": 1595475
+          }
+        }
+      ],
+      "camera": [
+        3120.51,
+        3.45,
+        -395.25
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 30.35,
+      "gpu_ms": 28.93,
+      "id": "ocean-night",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2573.9,
+        "buffers": 351.9,
+        "cast": {
+          "only_here": 122.3,
+          "used": 122.3
+        },
+        "city": {
+          "only_here": 302.9,
+          "used": 324.1
+        },
+        "driver_extra": 867.1,
+        "engine_own": 807.2,
+        "facade_parts": {
+          "only_here": 10.9,
+          "used": 22.8
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            24.0,
+            "city",
+            "t_signs.res 4096 x 6144"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "shared",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "city",
+            "t_tower_rows.res 64 x 5471"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 2.4,
+          "used": 58.6
+        },
+        "plants": {
+          "only_here": 223.6,
+          "used": 231.6
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1354.9,
+        "tiles_may_use": 965.6,
+        "traffic": {
+          "only_here": 7.1,
+          "used": 63.3
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 3.37,
+        "lamps_lit": 20,
+        "lamps_with_shadow": 3,
+        "parked": 80,
+        "people": 349,
+        "probes": 7,
+        "sky_klux": 0.01,
+        "sun_klux": 0.0,
+        "sun_or_moon": true,
+        "tiles": 88,
+        "traffic": 70
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -45.3,
+      "time": "21:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.72,
+        "street": "Ocean Drive",
+        "x": 3119.1,
+        "y": 1.85,
+        "z": -388.1
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.33,
+          "frame": 33.01,
+          "frame_spread": 0.06,
+          "frames": 30,
+          "gpu": 29.99,
+          "shadow": {
+            "draws": 239,
+            "objects": 253,
+            "triangles": 641907
+          },
+          "spread": 0.03,
+          "visible": {
+            "draws": 1155,
+            "objects": 1198,
+            "triangles": 1605493
+          }
+        }
+      ],
+      "camera": [
+        3120.47,
+        3.45,
+        -395.03
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 33.01,
+      "gpu_ms": 29.99,
+      "id": "ocean-rain",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2589.9,
+        "buffers": 352.7,
+        "cast": {
+          "only_here": 123.1,
+          "used": 123.1
+        },
+        "city": {
+          "only_here": 302.9,
+          "used": 324.1
+        },
+        "driver_extra": 858.9,
+        "engine_own": 833.6,
+        "facade_parts": {
+          "only_here": 10.9,
+          "used": 22.8
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            24.0,
+            "city",
+            "t_signs.res 4096 x 6144"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "shared",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "city",
+            "t_tower_rows.res 64 x 5471"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 2.4,
+          "used": 57.9
+        },
+        "plants": {
+          "only_here": 223.6,
+          "used": 231.6
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1378.3,
+        "tiles_may_use": 941.3,
+        "traffic": {
+          "only_here": 4.8,
+          "used": 60.3
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 0.0,
+        "enclosed": 0.0,
+        "ev": 3.95,
+        "lamps_lit": 21,
+        "lamps_with_shadow": 3,
+        "parked": 76,
+        "people": 205,
+        "probes": 7,
+        "sky_klux": 0.02,
+        "sun_klux": 0.0,
+        "sun_or_moon": false,
+        "tiles": 88,
+        "traffic": 76
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -25.5,
+      "time": "19:30",
+      "weather": "rain",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.72,
+        "street": "Ocean Drive",
+        "x": 3119.1,
+        "y": 1.85,
+        "z": -387.9
+      }
+    },
+    {
+      "asked_km": 5.5,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 3.69,
+          "frame": 22.05,
+          "frame_spread": 0.05,
+          "frames": 30,
+          "gpu": 19.95,
+          "shadow": {
+            "draws": 247,
+            "objects": 251,
+            "triangles": 408818
+          },
+          "spread": 0.03,
+          "visible": {
+            "draws": 558,
+            "objects": 616,
+            "triangles": 1470077
+          }
+        }
+      ],
+      "camera": [
+        144.52,
+        3.19,
+        64.49
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 22.05,
+      "gpu_ms": 19.95,
+      "id": "causeway",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2589.9,
+        "buffers": 322.4,
+        "cast": {
+          "only_here": 122.9,
+          "used": 122.9
+        },
+        "city": {
+          "only_here": 277.8,
+          "used": 283.2
+        },
+        "driver_extra": 927.7,
+        "engine_own": 817.8,
+        "facade_parts": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "traffic",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "city",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "city",
+            "t_tower_rows.res 64 x 5471"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ],
+          [
+            4.1,
+            "porsche",
+            "car_L2.glb::ArrayMesh_fl1mr "
+          ],
+          [
+            4.0,
+            "city",
+            "ImageTexture 1024 x 1024"
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 0.0,
+          "used": 0.0
+        },
+        "plants": {
+          "only_here": 224.7,
+          "used": 228.7
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 19.1,
+          "used": 20.4
+        },
+        "textures": 1339.8,
+        "tiles_may_use": 977.9,
+        "traffic": {
+          "only_here": 62.6,
+          "used": 62.6
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.76,
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 0,
+        "people": 0,
+        "probes": 7,
+        "sky_klux": 9.98,
+        "sun_klux": 71.6,
+        "sun_or_moon": true,
+        "tiles": 111,
+        "traffic": 91
+      },
+      "street_expected": "MacArthur Causeway",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 5.51,
+        "street": "MacArthur Causeway",
+        "x": 138.0,
+        "y": 1.59,
+        "z": 61.4
+      }
+    },
+    {
+      "asked_km": 11.6,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 3.75,
+          "frame": 27.51,
+          "frame_spread": 0.05,
+          "frames": 30,
+          "gpu": 25.38,
+          "shadow": {
+            "draws": 336,
+            "objects": 338,
+            "triangles": 831693
+          },
+          "spread": 0.03,
+          "visible": {
+            "draws": 770,
+            "objects": 790,
+            "triangles": 1656977
+          }
+        }
+      ],
+      "camera": [
+        -2942.22,
+        3.9,
+        1304.12
+      ],
+      "drift_gpu_ms": 0.0,
+      "frame_ms": 27.51,
+      "gpu_ms": 25.38,
+      "id": "brickell",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2718.9,
+        "buffers": 371.2,
+        "cast": {
+          "only_here": 122.4,
+          "used": 122.4
+        },
+        "city": {
+          "only_here": 367.3,
+          "used": 387.6
+        },
+        "driver_extra": 928.8,
+        "engine_own": 837.1,
+        "facade_parts": {
+          "only_here": 0.1,
+          "used": 11.1
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            42.2,
+            "city",
+            "murals_a.res 4128 x 10724"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            24.0,
+            "city",
+            "t_signs.res 4096 x 6144"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "shared",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "city",
+            "t_tower_rows.res 64 x 5471"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 1.2,
+          "used": 57.3
+        },
+        "plants": {
+          "only_here": 224.6,
+          "used": 232.6
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 21.3,
+          "used": 22.6
+        },
+        "textures": 1418.9,
+        "tiles_may_use": 919.2,
+        "traffic": {
+          "only_here": 7.6,
+          "used": 63.8
+        }
+      },
+      "right_place": true,
+      "rows": [],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.49,
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 87,
+        "people": 114,
+        "probes": 7,
+        "sky_klux": 9.97,
+        "sun_klux": 71.4,
+        "sun_or_moon": true,
+        "tiles": 96,
+        "traffic": 54
+      },
+      "street_expected": "Brickell Avenue",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": -0.04,
+        "km": 11.61,
+        "street": "Brickell Avenue",
+        "x": -2943.9,
+        "y": 2.3,
+        "z": 1311.2
+      }
+    }
+  ],
+  "stand_ins": [],
+  "start_s": 4.2,
+  "time_marks": false,
+  "upscaler": 4,
+  "world": "miami"
+}
