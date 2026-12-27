@@ -41,6 +41,7 @@ var _calm := 0
 var _seen := -1
 var _wait := 0.0
 var _tick := 0
+var _go := false             # this start drives although Pause was left on: the self test, or --run; the setting stays as the person left it
 var _test: Node              # core/selftest.gd, only with --selftest
 var _mem := 0                # memory pressure, held for a minute so that the picture does not jump back and forth
 var _mem_t := 0.0
@@ -52,7 +53,7 @@ func _ready() -> void:
 	if main.venue: main.venue.settings = settings
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	desktop = FirstPicture.is_desktop(main.opt)
-	var test: bool = main.opt.has("selftest")
+	var test: bool = main.opt.has("selftest"); _go = test or main.opt.has("run")
 	if desktop:
 		var boot := {"safe": false, "version_changed": false} if test else boot_begin(DIR, app_version())
 		_boot_on = not test
@@ -71,7 +72,7 @@ func _ready() -> void:
 		_own = PanelWindow.beat(DIR, _wall)
 		if not _own: get_tree().quit()      # another copy took over while this one was loading
 	_displays(); _follow_clock(); _signals()
-	if desktop and not settings.values.paused: _start_show(false)
+	if desktop and not held(): _start_show(false)
 	if _safe and not main.opt.has("preset"): main.set_quality("battery"); main.governor.ceiling = 0; main.quality.hidden = true # light at once, not by slow slides; do not climb back to balanced after two crashes
 	if test: _test = load("res://core/selftest.gd").new(); _test.main = main; _test.wall = self; add_child(_test)
 
@@ -205,7 +206,7 @@ func _signals(delta := 0.0) -> void:
 	if rank >= _mem: _mem = rank; _mem_t = 0.0
 	elif _mem_t > 60.0: _mem = rank; _mem_t = 0.0
 	var d := PowerPolicy.decide({"visible": _hidden_for < 2.0, "asleep": Mac.ask(Mac.DISPLAY_ASLEEP) == 1.0, "locked": Mac.ask(Mac.SCREEN_LOCKED) == 1.0,
-		"user_paused": settings.values.paused and revealed, "on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "low_power": Mac.ask(Mac.LOW_POWER) == 1.0,
+		"user_paused": held() and revealed, "on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "low_power": Mac.ask(Mac.LOW_POWER) == 1.0,
 		"thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "pause_on_battery": settings.values.pause_on_battery})
 	var pm := pressure_mode(d.mode, _mem)
 	if pm != d.mode:
@@ -364,7 +365,10 @@ func _exit_tree() -> void:
 	elif _boot_on and _booted_ok: boot_settle(DIR, app_version())
 	if _own: PanelWindow.release(DIR)
 
+func held() -> bool: return settings.values.paused and not _go
+
 func _choose(k: String, v: Variant) -> void:
+	if k == "paused" and _go: v = settings.values.paused or v; _go = false      # the first press on the button of a start like that pauses
 	settings.values[k] = v; save()
 	if k == "audio": _hush(mode == PowerPolicy.Mode.PAUSED)
 	if k == "paused": _signals()
