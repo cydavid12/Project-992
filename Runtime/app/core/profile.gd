@@ -44,8 +44,9 @@ const RESERVE := 6.0             # seconds kept for the last writing
 ## The clouds' share of the sky machine left out: it still makes air and sky.
 class Cloudless extends P992AtmoGPU:
 	var real: P992AtmoGPU
-	func _init(r: P992AtmoGPU) -> void: real = r; ready = r.ready; map_size = r.map_size; cloud_tex = r.cloud_tex; sky_tex = r.sky_tex; trans_tex = r.trans_tex; shadow_tex = r.shadow_tex; aerial_tex = r.aerial_tex; shade_at_camera = r.shade_at_camera
+	func _init(r: P992AtmoGPU) -> void: real = r; ready = r.ready; map_size = r.map_size; map_sizes = r.map_sizes; cloud_tex = r.cloud_tex; sky_tex = r.sky_tex; trans_tex = r.trans_tex; shadow_tex = r.shadow_tex; aerial_tex = r.aerial_tex; shade_at_camera = r.shade_at_camera
 	func frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, _target: int) -> void: real.frame(params, air, sky, shadow, -1)
+	func resize_map(_i: int) -> void: pass      # no cloud map is written here, and this one has none
 
 ## The engine marks no time between our own lens pass and its MetalFX upscaler: "Process Post Transparent Compositor Effects" held both. This empty effect
 ## comes last and sets the missing mark, only when time marks are being taken (--gpu-profile).
