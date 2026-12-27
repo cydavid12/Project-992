@@ -7,7 +7,7 @@ var us: Array = []; var tick_us: Array = []; var stopped := {}; var stands_in :=
 
 func run() -> void:
 	var a := {}; for q in OS.get_cmdline_user_args(): a[q.trim_prefix("--").get_slice("=", 0)] = q.get_slice("=", 1)
-	trace = a.has("trace"); var kms: Array = Array(String(a.get("km", "0.4,1.8,3.0,5.8,9.4,10.9,12.6,16.0,19.9,22.0,25.0,28.0")).split(","))
+	trace = a.has("trace"); var kms: Array = Array(String(a.get("km", "0.4,1.8,3.0,5.8,9.4,10.9,12.6,16.0,19.9,20.3,23.0,26.0,29.0")).split(","))
 	for f in ResourceLoader.list_directory("res://vehicle/assets/traffic"): if f.ends_with(".glb"): TrafficCar.prepare(f.get_basename())
 	m = Stage.new(); root.add_child(m); m.add_child(m.cam); m.add_child(m.car); m.cam.current = true
 	var src := WorldSource.new(); src.dir = ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami"); m.tiles.source = src

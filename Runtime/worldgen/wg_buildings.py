@@ -122,6 +122,9 @@ class City:
         P = ground.P
         seed = self.D["seed"]
         raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
+        if "open_ground" in self.D:                                  # places kept free of houses: those with their middle in there are left out
+            q = [Polygon(p) for p in self.D["open_ground"]]
+            raw = [b for b in raw if not any(p.contains(Polygon(b["rings"][0]).centroid) for p in q)]
         if "skyline" in self.D:                                      # [metres from the detail box, height]: farther away only what rises above the roofs is kept
             q, x = self.D["skyline"], self.D["detail_box"]
             raw = [b for b in raw if b["height"] >= q[1] or max(x[0] - b["rings"][0][0][0], b["rings"][0][0][0] - x[2], x[1] - b["rings"][0][0][1], b["rings"][0][0][1] - x[3]) < q[0]]

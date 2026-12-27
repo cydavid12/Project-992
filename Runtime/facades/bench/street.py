@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.dirname(HERE); RO
 import build
 from places import collins, miami
 
-LINE = np.array(json.load(open(ROOT + "/Runtime/director/paths/miami.json"))["line"]); L = LINE[:, [0, 2]] * [1, -1]      # 5 m apart, x east, y north
+LINE = np.array(json.load(open(ROOT + "/Runtime/director/paths/miami.json"))["line"]); L = LINE[-5928:, [0, 2]] * [1, -1]      # 5 m apart, x east, y north. Kilometres in this file count on a drive of 29.64 km: the end stays, whatever is built into the drive before it
 SEEN = json.load(open(collins.SEEN))["houses"]; ROOF = json.load(gzip.open(ROOT + "/Runtime/data/lidar/roofs_miami.json.gz"))["houses"]
 
 

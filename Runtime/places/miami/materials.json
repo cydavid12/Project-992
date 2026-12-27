@@ -4,6 +4,7 @@
     "mural": {"shader": "mural", "tex": "houses", "maps": {"mural_t": "murals_a"}, "params": {"bumpiness": 0.6}},
     "wyn_glass": {"shader": "wyn_glass", "maps": {"mural_t": "murals_a", "shops_t": "shops_a"}},
     "wyn_bits": {"shader": "wyn_bits"},
+    "dd_skin": {"shader": "dd_skin"},
     "wyn_mesh": {"shader": "wyn_mesh"},
     "wyn_wire": {"shader": "wyn_wire"},
     "keystone": {"shader": "keystone", "tex": "keystone", "params": {"size": 2.0}},
