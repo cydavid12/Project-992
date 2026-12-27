@@ -2,7 +2,7 @@
 """bare.py for the houses that Runtime/facades builds (hotels, Collins, downtown towers): python3 Runtime/facades/bench/bare_fronts.py km0 km1 [--list 20] [--max 60] [--tris] [--noflank]
 Needs only cache/worldgen/miami/{buildings,network}.json of a city build (a link will do). The houses are really built by their kits; the same rule as bare.py is laid on every wall of 12 m and longer that the drive sees from
 nearer than 90 m: openings are windows, doors, shops, louvres, pierced blocks, painted walls. Upper volumes count as walls of their own.
-Bare metres = stretches of 6 m or more of a storey (3.6 m) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
+Bare metres = stretches of 6 m or more of a storey (3.6 m, one metre of parapet taken off) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
 import collections, json, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(F)); sys.path[:0] = [F, HERE]
@@ -59,7 +59,7 @@ def measure(vols, Q, seen, way):
             if c.L < 12 or not sh or max(s[0] for s in sh) < 10: continue
             P = np.stack([c.p[:, 0], -c.p[:, 1]], 1); mid = np.array([np.interp(c.L * t, c.s, P[:, i]) for t in (0, .5, 1) for i in (0, 1)]).reshape(3, 2); d = np.linalg.norm(way[None] - mid[:, None], axis=2); i = int(np.argmin(d.min(0))); near = float(d.min())
             if near > 90: continue
-            n = max(1, int(round(H / 3.6))); cover = [[] for _ in range(n)]
+            n = max(1, int(round((H - 1.0) / 3.6))); cover = [[] for _ in range(n)]
             for k in range(len(c.l)):
                 a = P[k]; t = (P[k + 1] - a) / c.l[k]; nn = np.array([t[1], -t[0]]); d_ = (Q[:, :, :2] - a) @ nn; U = (Q[:, :, :2] - a) @ t; q = (abs(d_.mean(1)) < 2.4) & (np.ptp(d_, axis=1) < 1.0) & (U.max(1) > 0) & (U.min(1) < c.l[k]); V = Q[q][:, :, 2] - b["base"]
                 for u0, u1, y0, y1 in zip(U[q].min(1), U[q].max(1), V.min(1), V.max(1)):
@@ -101,6 +101,7 @@ def main():
     from scipy.spatial import cKDTree
     tree = cKDTree(way)
     for pre, sp in S.items():
+        if "num" in sp: continue      # known towers have a plan of their own (places/known_near.py) and glass from foot to top: not measured
         for q in sp.get("members", [sp]):
             i = q["b"]["id"] if "b" in q else next(i for i in B if i.startswith(pre)); b = B[i]
             if tree.query(np.asarray(b["footprint"])[:, :2])[0].min() > 100: continue

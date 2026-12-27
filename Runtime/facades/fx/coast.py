@@ -5,7 +5,7 @@ Used by places/collins.py; one dictionary of choices per house."""
 import math
 import numpy as np
 from .mesh import Plan, lin, mixc
-from .parts import Front, coping, roof, rnd, dark
+from .parts import Front, coping, roof, rnd, dark, service
 from .parts import wall as sheet
 from .neon import lettering, tube, TUBE, ACRYLIC
 from . import street as st
@@ -94,6 +94,7 @@ class House:
             if ground: ground(F0, e)
             if face != "none" and storeys: getattr(self, face)(F0, e)
             if ground and e.street and e.L > 6 and P.get("crest"): q = len(m.parts); self.crest(F0, e, P["crest"]); self.keep(q, 2)
+            if P.get("stair") and e.street and e.L > 18 and self.n > 2 and ground and e is E[0] and face in ("balcony", "cells", "ribbon"): self.stair(F0, e)
             z = self.zone; H0 = h0 + (LOW if ground else 0.0); m.lod = (0, 3)
             def paint(s, h):
                 for a, b, lo, hi, c in reversed(self.paints):
@@ -110,6 +111,12 @@ class House:
             else: self._sheet(F0, e.a, e.b, H0, par, paint, cs, ch, join)
         m.lod = (0, 3); coping(m, plan, MAT, E[0].a, E[0].a + plan.per, par, self.trim, th=0.08, back=0.24, out=0.05)
         m.strip(plan, MAT, (E[0].a, top, -0.24), (E[0].a + plan.per, top, -0.24), (E[0].a, par, -0.24), (E[0].a + plan.per, par, -0.24), dark(self.body, 0.75), (0, 0, -1)); roof(m, plan, top + 0.02, lin("#8a867d"))
+    def stair(self, F, e):
+        """The stairs behind one tall field of pierced blocks in a thick frame, from the first floor to over the roof, in the closed end of a hotel."""
+        P, m = self.P, self.m; a = e.a + 0.45 if not P.get("pylon_left") else e.b - 2.85; b = a + 2.4; lo, hi = self.first + 0.3, self.top + 0.3; keep = m.lod
+        self.paints.insert(0, (a, b, lo, hi, dark(self.body, 0.3))); self.rail(a, b, lo, hi - lo, 0.16, "blocks", self.trim, (0, 3))
+        for s0, s1, h0, h1 in ((a - 0.18, a, lo - 0.18, hi + 0.18), (b, b + 0.18, lo - 0.18, hi + 0.18), (a, b, lo - 0.18, lo), (a, b, hi, hi + 0.18)): self.slab(F, s0, s1, h0, h1, 0.0, 0.3, self.acc if P.get("stair") == "paint" else self.trim, "ftbe", lod=(0, 2))
+        m.lod = keep
     def _sheet(self, F, a, b, lo, hi, paint, cs, ch, join):
         hs = [o for o in F.holes if o["b"] > a and o["a"] < b and o["hi"] > lo and o["lo"] < hi]; n0 = len(self.m.parts)
         sheet(self.m, self.plan, F.mat, a, b, lo, hi, hs, paint, F.drips + [(a, b, self.par)], cs, ch, F.d, None, join)
@@ -132,7 +139,7 @@ class House:
         P, m, r = self.P, self.m, self.r; dep, pier = pier_of(P, "cells" if cells else "balcony", e.L); z0, z1, nb, bw, B = self._loggia(F, e, dep, pier, P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
         for i, h in self.floors():
             for j in range(nb):
-                c = z0 + (j + 0.5) * bw; w = min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + min(2.35, self.fh - 0.45), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, kind=0.15, open_=False)
+                c = z0 + (j + 0.5) * bw; w = bw - 0.24 if P.get("glassy") else min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + (self.fh - 0.3 if P.get("glassy") else min(2.35, self.fh - 0.45)), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, kind=0.15, open_=False)
             self.slab(F, z0, z1, h - 0.2, h, -dep, out, self.trim, "ft", drip=False); self.slab(F, z0, z1, h - 0.2, h, -dep, out, dark(self.trim, 0.55), "b")
             if out > 0.05: self.slab(F, z0, z1, h - 0.2, h, 0.0, out, self.trim, "e")
             d = out - 0.06
@@ -177,6 +184,11 @@ class House:
                 F.win(c - w / 2, c + w / 2, lo, hi, cols=1 if w < 1.0 else 2, bars=P.get("jalousie", 0), rev=0.15, ac=w >= ww and r.random() < P.get("ac", 0.22), open_=False, simple=far and j > 1)
                 if P.get("brows") == "each" and not far: self.slab(F, c - w / 2 - 0.15, c + w / 2 + 0.15, hi + 0.08, hi + 0.16, 0.0, 0.45, self.trim, "ftbe", drip=True)
             if P.get("brows") == "ring" and e.share > 60: self.ring(F, e, hi + 0.08, hi + 0.17, 0.5, self.trim)
+        if P.get("tie") and self.n > 1 and e.share > 60:      # the windows of one bay stand in one upright field of the second colour
+            for j in range(nb): c = z0 + (j + 0.5) * bw; w = ww * (0.55 if (j * 7 + nb) % 5 == 3 else 1.0); self.paints.append((c - w / 2 - 0.12, c + w / 2 + 0.12, self.first + 0.5, self.top - 0.12, self.acc2))
+        elif P.get("course") and self.n and nb > 1:      # or: the windows of one storey lie in one long field between two thin mouldings, as if they were a ribbon
+            for i, h in self.floors():
+                hi = min(h + 2.3, h + self.fh - 0.3); a, b = z0 + 0.35, z1 - 0.35; self.paints.append((a, b, h + 0.88, hi, self.acc2)); [self.slab(F, a, b, q, q + 0.06, 0.0, 0.07, self.trim, "ft", lod=(0, 1)) for q in (h + 0.82, *(() if P.get("brows") == "ring" else (hi,)))]
         if P.get("stripe") and e.street: self.paints.append((e.a, e.b, self.first + 0.75, self.first + 0.9, self.acc)); self.paints.append((e.a, e.b, self.first + 0.45, self.first + 0.6, self.acc))
         if e.share > 200: F.pipe(e.a + 0.35 if r.random() < 0.5 else e.b - 0.35, self.h0 if self.h0 else 0.0, self.par - 0.25)
     def framed(self, F, e):
@@ -252,12 +264,16 @@ class House:
         P, m, r, p = self.P, self.m, self.r, self.plan; g = self.first
         if not e.seen: return
         if not (e.street or e.share > 900) or e.L < 4.0:
-            if e.L > 6 and e.share > 300: F.door(e.b - 2.2, e.b - 1.2, 2.15, 1, base=0.0, col=lin("#6d706e"), rev=0.12, glass=False); F.ac(e.a + 2.0, 2.7)
+            if e.L > 3:
+                service(F, e.a + 0.4, e.b - 0.4, g, (self.S.key, "side"), lamps=e.share > 200)
+                if self.n == 0 and self.par > 5.6 and e.share > 60: k_ = max(1, round(e.L / 4.6)); [F.win(e.a + (j + 0.5) * e.L / k_ - 0.95, e.a + (j + 0.5) * e.L / k_ + 0.95, self.par - 1.75, self.par - 0.8, cols=2, bars=0, rev=0.12, simple=True) for j in range(k_)]      # the upper half of a high hall
+                for q in range(1, int(e.L / 9.0) + 1 if e.share > 200 else 0): x = e.a + q * e.L / (int(e.L / 9.0) + 1); self.slab(F, x - 0.16, x + 0.16, LOW, self.par - 0.1, 0.0, 0.07, self.body, "fe", lod=(0, 1))      # piers of the block wall under the plaster
+            self.paints.append((e.a, e.b, LOW, 0.45, dark(self.body, 0.72)))
             return
         name = P["shops"]; manner = P.get("manner", "canopy"); sign_h = P.get("sign_band", 0.95); hh = min(P.get("head", 3.0), g - sign_h - 0.15); z0, z1 = e.a + 0.35, e.b - 0.35; ws = []; s = z0
         while z1 - s > 0.5:      # bays of different width, as leased
             w = r.uniform(*P.get("widths", (5.0, 9.5))); w = z1 - s if z1 - s < w + 4.2 else w; ws.append((s, s + w)); s += w
-        fascia = []; cw = P.get("canopy", 1.7); cw = min(cw, self.kerb - 0.9)
+        self.high = rnd(self.S.key, "high").choice(["blocks", "windows", "blocks"]); fascia = []; cw = P.get("canopy", 1.7); cw = min(cw, self.kerb - 0.9)
         for j, (a, b) in enumerate(ws):
             sp = name(); a += 0.17; b -= 0.17; dw = 0.98 * (2 if b - a > 7.5 and r.random() < 0.5 else 1); left = r.random() < 0.5; mid = b - a > 6.5 and r.random() < 0.45; da = (a + b - dw) / 2 if mid else a + 0.12 if left else b - 0.12 - dw; db = da + dw; bulk = r.choice([0.3, 0.42, 0.42, 0.6]); c = [r.random(), 0, sp["trade"], 1.0]
             for x0, x1 in ((a, da - 0.1), (db + 0.1, b)):
@@ -281,10 +297,18 @@ class House:
         for a, b, sp in fascia:
             w = b - a; base = cy + 0.24 if manner == "canopy" else hh + 0.42 if manner == "awnings" else hh + 0.12; room = min(self.par if self.n == 0 else g + 0.75, base + 1.3) - base - 0.1; cap = min(sp["cap"], room * 0.62); mid = base + room / 2; col = sp["ink"]; lt = sp["kind"]
             if cap < 0.16: continue
+            back = 0.0
+            if lt != "box" and manner != "tiles" and w > 3 and room > 0.55 and rnd(self.S.key, "panel", round(a, 1)).random() < 0.5:      # the tenant's own board of enamelled sheet or timber over the full width of the shop
+                back = 0.06; pc = sp["plate"]; dk = sum(pc[:3]) < 0.6; self.slab(F, a - 0.08, b + 0.08, base, base + room, 0.0, back, pc, "ftbe", mat="metal", lod=(0, 2))
+                if dk != (sum(col[:3]) > 1.2) and lt == "plain": col = lin("#f3f1ea") if dk else lin("#22262a")
             if lt == "box":      # lit cabinet
                 hb = min(room, cap * 1.75); W = min(w - 0.4, max(1.8, len(sp["name"]) * cap * 0.62 + 0.6)); c = (a + b) / 2; self.slab(F, c - W / 2, c + W / 2, mid - hb / 2, mid + hb / 2, 0.0, 0.16, sp["plate"], "ftbe", mat="metal", lod=(0, 2)); m.lod = (0, 2)
                 m.quad("glow", [p.P(x, y, 0.17) for x, y in ((c - W / 2, mid - hb / 2), (c + W / 2, mid - hb / 2), (c + W / 2, mid + hb / 2), (c - W / 2, mid + hb / 2))], sp["plate"], ((-0.4, -0.2), (0.4, -0.2), (0.4, 0.2), (-0.4, 0.2)), uv2=(2.6, 1)); self.letters(sp["name"], c, mid, 0.17, cap, col, sp["font"], neon=False, back=False, wmax=W - 0.3)
-            else: self.letters(sp["name"], (a + b) / 2 if sp["mid"] else a + min(w * 0.5, 0.35 + len(sp["name"]) * cap * 0.36), mid, 0.02, cap, col, sp["font"], neon=lt == "lit", wmax=w - 0.5, glow=lt == "lit")
+            else: self.letters(sp["name"], (a + b) / 2 if sp["mid"] else a + min(w * 0.5, 0.35 + len(sp["name"]) * cap * 0.36), mid, 0.02 + back, cap, col, sp["font"], neon=lt == "lit", wmax=w - 0.5, glow=lt == "lit")
+            y0, y1 = base + room + 0.12, self.par - 0.42      # a tall front of one storey: over the names pierced blocks before the vents, or a row of high windows
+            if self.n == 0 and y1 - y0 > 0.55 and w > 3:
+                if self.high == "blocks": self.rail(a, b, y0, y1 - y0, 0.07, "blocks", self.trim, (0, 3)); self.paints.insert(0, (a, b, y0, y1, dark(self.body, 0.32))); self.slab(F, a - 0.1, b + 0.1, y0 - 0.1, y0, 0.0, 0.16, self.trim, "ftbe", lod=(0, 1)); self.slab(F, a - 0.1, b + 0.1, y1, y1 + 0.1, 0.0, 0.16, self.trim, "ftbe", lod=(0, 1))
+                else: k_ = max(1, round(w / 2.2)); [F.win(a + i * w / k_ + 0.12, a + (i + 1) * w / k_ - 0.12, y0, y1, cols=2, bars=0, rev=0.12, simple=True) for i in range(k_)]
             if sp["blade"] and cw > 1.0 and manner != "awnings":      # small sign hung across the pavement, read by people on foot
                 x = a + 0.7; y = cy - 0.36; m.lod = (0, 1); m.slab(p, "metal", x - 0.03, x + 0.03, y - 0.17, y + 0.17, cw * 0.25, cw * 0.25 + 1.0, sp["plate"], "ftbe")
                 for sg in (-1, 1): self.letters(sp["name"], x, y, 0, 0.13, col, sp["font"], neon=False, back=False, wmax=0.86, at=p.P(x + sg * 0.035, y, cw * 0.25 + 0.5) - p.V(x, (sg, 0, 0)) * 0.06, right=p.V(x, (0, 0, -sg)))
@@ -304,7 +328,7 @@ class House:
             if e.L > 5 and e.share > 250: self.louvres(F, e.a + 1.0, e.b - 1.0, 0.9, g - 1.0)
             return
         cx = e.a + e.L * P.get("door_at", 0.5); hw = min(5.5, e.L * 0.3); top = min(g - 0.55, 4.2); c = [r.random(), 0, 0.9, 1]
-        n = max(2, round(2 * hw / 1.5)); self.pane(F, cx - hw, cx - 1.25, 0.05, top, [c[0], (n // 2) / 16, 0.3, 1.0], 0.3); self.pane(F, cx + 1.25, cx + hw, 0.05, top, [c[0] * 0.7, (n // 2) / 16, 0.3, 1.0], 0.3); self.pane(F, cx - 1.1, cx + 1.1, 0.02, top, [c[0], 2 / 16, 0.3, 0.0], 0.3, True)
+        n = max(2, round(2 * hw / 1.5)); self.pane(F, cx - hw, cx - 1.25, 0.05, top, [c[0], (n // 2) / 16, 1.0, 1.0], 0.3); self.pane(F, cx + 1.25, cx + hw, 0.05, top, [c[0] * 0.7, (n // 2) / 16, 1.0, 1.0], 0.3); self.pane(F, cx - 1.1, cx + 1.1, 0.02, top, [c[0], 2 / 16, 1.0, 0.0], 0.3, True)
         m.lod = (0, 0)
         for x in (cx - 0.1, cx + 0.1): m.tube("chrome", [p.P(x, 0.7, -0.2), p.P(x, 1.6, -0.2)], 0.018, ALU, 5)
         self.paints.append((cx - hw - 0.5, cx + hw + 0.5, LOW, g - 0.1, self.acc2 if P.get("stone") is None else lin(P["stone"])))
@@ -313,28 +337,48 @@ class House:
             q = P.get("wings", "glass")
             if q == "louvres": self.louvres(F, a, b, 0.7, g - 0.7)
             elif q == "blocks": F.holes.append(dict(a=a, b=b, lo=0.6, hi=g - 0.7, rev=0.3, door=True)); self.rail(a, b, 0.6, g - 1.3, -0.12, "blocks", self.trim, (0, 3)); m.lod = (0, 3); m.strip(p, "solid_matt", (a, 0.6, -0.3), (b, 0.6, -0.3), (a, g - 0.7, -0.3), (b, g - 0.7, -0.3), lin("#17181a"), (0, 0, 1))
-            else: self.pane(F, a, b, 0.5, min(g - 0.8, 3.3), [r.random(), max(1, round((b - a) / 1.7)) / 16, 0.86, 1.0], 0.2)
+            else: self.pane(F, a, b, 0.5, min(g - 0.8, 3.3), [r.random(), max(1, round((b - a) / 1.7)) / 16, 1.0, 1.0], 0.2)
         dep = min(P.get("canopy", 5.0), self.kerb - 1.0); ch = min(3.5, g - 0.4)
         if dep > 1.2:
             m.lod = (0, 3); x0, x1 = cx - hw * 0.8, cx + hw * 0.8; k = P.get("canopy_shape", "flat")
-            if k == "folded":      # thin folded plate, a favourite of the coast in 1957
+            up = 0.0
+            if k in ("arch", "wing"):      # a thin shell of concrete: one flat arch over the drive, or a wing that rises towards the street
+                nf = 10 if k == "arch" else 1; rise = 1.05 if k == "arch" else 0.0; lift = 0.75 if k == "wing" else 0.0; up = rise * 0.72 + lift; th = 0.16; cc, dc = self.trim, dark(self.trim, 0.55); q0 = len(m.parts)
+                z = [(x0 + (x1 - x0) * i / nf, ch - 0.35 * (rise > 0) + rise * (1 - (2 * i / nf - 1) ** 2)) for i in range(nf + 1)]
+                for (sa, ha), (sb, hb) in zip(z[:-1], z[1:]):
+                    f = np.array([-(hb - ha) / (sb - sa), 1.0, -lift / dep]); m.strip(p, MAT, (sa, ha + th, 0.0), (sb, hb + th, 0.0), (sa, ha + th + lift, dep), (sb, hb + th + lift, dep), cc, tuple(f)); m.strip(p, MAT, (sa, ha, 0.0), (sb, hb, 0.0), (sa, ha + lift, dep), (sb, hb + lift, dep), dc, tuple(-f)); m.strip(p, MAT, (sa, ha + lift, dep), (sb, hb + lift, dep), (sa, ha + th + lift, dep), (sb, hb + th + lift, dep), cc, (0, 0, 1))
+                for (sa, ha), sg in ((z[0], -1), (z[-1], 1)): m.strip(p, MAT, (sa, ha, 0.0), (sa, ha + lift, dep), (sa, ha + th, 0.0), (sa, ha + th + lift, dep), cc, (sg, 0, 0))
+                self.keep(q0, 2)
+            elif k == "folded":      # thin folded plate, a favourite of the coast in 1957
                 nf = max(3, round((x1 - x0) / 1.6)); z = [(x0 + (x1 - x0) * i / (2 * nf), ch + (0.42 if i % 2 else 0.0)) for i in range(2 * nf + 1)]
                 for (sa, ha), (sb, hb) in zip(z[:-1], z[1:]):
                     f = (-(hb - ha) / (sb - sa), 1.0, 0.0); m.strip(p, MAT, (sa, ha + 0.1, 0.0), (sb, hb + 0.1, 0.0), (sa, ha + 0.1, dep), (sb, hb + 0.1, dep), self.trim, f); m.strip(p, MAT, (sa, ha, 0.0), (sb, hb, 0.0), (sa, ha, dep), (sb, hb, dep), dark(self.trim, 0.55), (-f[0], -1.0, 0.0)); m.strip(p, MAT, (sa, ha, dep), (sb, hb, dep), (sa, ha + 0.1, dep), (sb, hb + 0.1, dep), self.trim, (0, 0, 1))
             else:
                 q = len(m.parts); self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, self.trim, "fte"); self.slab(F, x0, x1, ch, ch + 0.32, 0.0, dep, dark(self.trim, 0.5), "b"); self.keep(q, 1); m.lod = (0, 2); m.tube("lamp", [p.P(x0, ch - 0.01, dep - 0.12), p.P(x1, ch - 0.01, dep - 0.12)], 0.02, lin("#ffe2b0"), 4, uv2=(0.35, 0))
             m.lod = (0, 2)
-            for x in (x0 + 0.5, x1 - 0.5): m.cyl(MAT, p.P(x, GROUND - 0.3, dep - 0.5), p.P(x, ch, dep - 0.5), 0.13, 0.13, self.trim, 10, (0, 0))
+            for x in (x0 + 0.5, x1 - 0.5): m.cyl(MAT, p.P(x, GROUND - 0.3, dep - 0.5), p.P(x, ch + (0.65 if k == "wing" else 0.1), dep - 0.5), 0.13, 0.13, self.trim, 10, (0, 0))
             m.lod = (0, 1)
             for i in range(3):
-                for q in (0.35, 0.72): c = p.P(x0 + (x1 - x0) * (i + 0.5) / 3, ch, dep * q); m.cyl("lamp", c - (0, 0.02, 0), c, 0.1, 0.1, lin("#fff0d2"), 8, (1, 0), uv2=(0.7, 0))
+                for q in (0.35, 0.72): c = p.P(x0 + (x1 - x0) * (i + 0.5) / 3, ch + {"wing": 0.75 * q, "arch": -0.35 + 1.05 * (1 - (2 * (i + 0.5) / 3 - 1) ** 2)}.get(k, 0.0), dep * q); m.cyl("lamp", c - (0, 0.02, 0), c, 0.1, 0.1, lin("#fff0d2"), 8, (1, 0), uv2=(0.7, 0))
             st.shade(m, p.P(cx, GROUND, dep * 0.5), hw * 0.8, dep * 0.6, 0.3, p.yaw(cx), True); m.lod = (0, 3)
         for sg in (-1, 1): st.planter(m, p.P(cx + sg * 2.1, GROUND, 0.55), 1.4, 0.5, 0.6, dark(self.trim, 0.9), 0.8, p.yaw(cx), (self.S.key, sg))
         if P.get("name"):
-            cap = P.get("name_cap", 0.5); y = min(ch + 0.42 + cap * 0.7, g + 0.25)
+            cap = P.get("name_cap", 0.5); y = min(ch + 0.42 + (up if dep > 1.2 else 0.0) + cap * 0.7, g + 0.25 + (up if dep > 1.2 else 0.0))
             if P.get("sign", "canopy") == "canopy" and dep > 1.2: self.letters(P["name"], cx, y, dep - 0.15, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=hw * 1.5)
             elif P.get("sign") == "wall": self.letters(P["name"], e.a + e.L * 0.2, g - 0.9, 0.02, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=e.L * 0.33, glow=True)
+        if dep > 1.2 and P.get("name"): self.valet(cx, hw, dep)
         self.lit(cx - hw, cx + hw, 0.7); self.forecourt(e, cx, max(3.2, hw * 0.75), P.get("hedge", True))
+    def valet(self, cx, hw, dep):
+        """What makes a hotel's door look open: a paved drive from the kerb, the valet's desk under its umbrella, brass posts with a rope, a luggage cart."""
+        m, p, r = self.m, self.plan, self.r; y = GROUND; x = cx + hw * 0.8 * r.choice([-1, 1]); s1 = 1 if x > cx else -1; yaw = p.yaw(cx); wood = lin(r.choice(["#4a3322", "#2b2d2f", "#6b4a32"])); brass = lin("#a8874a"); cloth = lin(r.choice(["#1f2c44", "#e9e4d6", "#5b1f22", "#2f6f6a"]))
+        m.lod = (0, 1); m.slab(p, MAT, cx - hw * 0.85, cx + hw * 0.85, y - 0.2, y + 0.035, 0.0, max(self.kerb - 0.25, 1.0), lin(r.choice(["#b7a58d", "#a89c8b", "#c2b6a4", "#9a8f86"])), "fte")
+        d = min(dep + 0.5, self.kerb - 1.2); c = p.P(x, 0, d); m.lod = (0, 0); m.box("metal", c + (0, y + 0.55, 0), (0.62, 1.1, 0.46), wood, yaw); m.box("metal", c + (0, y + 1.13, 0), (0.72, 0.05, 0.56), lin("#e8e4da"), yaw); m.box("metal", c + np.array([0, y + 0.7, 0]) + p.V(x, (0, 0, 1)) * 0.24, (0.4, 0.4, 0.02), cloth, yaw)
+        if self.kerb > 4: m.lod = (0, 1); st.umbrella(m, p.P(x + s1 * 0.7, y, d), 1.15, 2.35, cloth, (self.S.key, "valet"), lamp=False)
+        m.lod = (0, 0); q = [p.P(cx + sg * 1.35, y, u) for sg in (-1, 1) for u in (0.9, min(2.4, dep))]
+        for v in q: m.cyl("chrome", v, v + (0, 0.95, 0), 0.025, 0.025, brass, 7, (0, 1)); m.cyl("chrome", v, v + (0, 0.03, 0), 0.16, 0.14, brass, 10, (0, 1))
+        for u, v in ((q[0], q[1]), (q[2], q[3])): m.tube("cloth", [u + (v - u) * t + (0, 0.88 - 0.22 * (1 - (2 * t - 1) ** 2), 0) for t in (0, 0.25, 0.5, 0.75, 1)], 0.018, lin("#6b1f24"), 5)
+        if r.random() < 0.6 and hw > 3: v = p.P(cx - s1 * hw * 0.62, y, 1.0); m.box("metal", v + (0, 0.22, 0), (1.05, 0.05, 0.55), lin("#5b1f22"), yaw); e_ = p.V(cx, (1, 0, 0)) * 0.5; m.tube("chrome", [v - e_ + (0, 0.22, 0), v - e_ + (0, 1.5, 0), v + (0, 1.78, 0), v + e_ + (0, 1.5, 0), v + e_ + (0, 0.22, 0)], 0.018, brass, 6); m.box("cloth", v + (0, 0.45, 0), (0.6, 0.42, 0.3), lin("#3b3f46"), yaw + 0.1)
+        m.lod = (0, 3)
     def forecourt(self, e, cx, gate, hedge=True):
         """Between the house and the pavement: clipped hedge on a low wall with openings for the drive, beds and palms behind it."""
         m, p, r = self.m, self.plan, self.r; line = self.kerb - 3.2      # three metres of pavement stay free
@@ -441,7 +485,7 @@ def far(H, S, P):
                 f = e.face; pier = {**dict.fromkeys(("balcony", "cells", "gallery"), pier_of(P, f, L)[1]), "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
                 w = {"gallery": 4.4, "ribbon": 3.4, "framed": 3.2, "screen": 3.6, "blades": 3.4, "curtain": 3.0}.get(f, 4.2); w = P.get("bay_side", 4.4) if f == "punched" else P.get("bay", w); nb = max(1, round((L - 2 * pier) / w)); bw = (L - 2 * pier) / nb; g = lambda h: min(h, fh - 0.3); com = dict(F=F, frame=fr, rough=0.06)
                 kind = {"bars": 3, "glass": 1, "solid": 2, "half": 2, "panels": 2}.get(P.get("rail", "bars"), 3)
-                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
+                if f in ("balcony", "cells"): gl = P.get("glassy"); ww = bw - 0.24 if gl else min(bw - 0.7, 3.1); q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=fh - 0.3 if gl else min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
                 elif f == "gallery": q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
                 elif f == "ribbon": q = dict(rec=0.2, a=0.06 / bw, b=1 - 0.06 / bw, lo=0.95, hi=g(2.35), n=max(2, round(bw / 1.2)), second=H.acc2, mode=0.5, ledge=P.get("ledge", 0.55))
                 elif f == "framed": q = dict(rec=0.3, a=0.05 / bw, b=1 - 0.05 / bw, lo=1.0, hi=g(2.4), n=max(2, round(bw / 1.3)), second=H.acc2, mode=0.5)

@@ -223,6 +223,18 @@ class Front:
         self.m.lod = (1, keep[1]); wall(self.m, self.plan, self.mat, s0, s1, h0, h1, hs, paint, self.drips, self.cs, self.ch, self.d, inside, lambda s: True); self.m.lod = keep
 
 
+def service(F, a, b, g, key, every=4.4, foot=0.0, lamps=True):
+    """Ground floor of a side or rear wall that people do not look at but a passing car sees: high windows, steel doors with a lamp, a grille, a cooler, meters. a..b along the wall, g height of the floor."""
+    L = b - a; n = max(1, int(round(L / every))) if L > 2.6 else 0; r = rnd(key, "service", round(a, 1)); m, p = F.m, F.plan; grey = lin(r.choice(["#6d706e", "#8a8f8c", "#5b6a66", "#b9b6aa"])); hi = min(g - 0.55, 2.75)
+    for j in range(n):
+        c = a + (j + 0.5) * L / n; w = min(L / n * 0.62, 2.6); q = r.random()
+        if q < 0.22 and hi > 2.0: F.door(c - 0.5, c + 0.5, min(2.12, hi), 1, base=foot, col=grey, glass=False, rev=0.12); w = 0; lamp = lamps
+        elif q < 0.36: F.win(c - w / 2, c + w / 2, foot + 0.35, hi, cols=2, bars=0, kind=0.9, simple=True); lamp = False
+        else: F.win(c - w / 2, c + w / 2, max(hi - 0.95, 1.2), hi, cols=2, bars=0, kind=1.0 if q < 0.7 else 0.0, simple=True, ac=q > 0.86); lamp = False
+        if lamp: keep = m.lod; m.lod = (0, 1); m.box("lamp", p.P(c, min(hi, 2.12) + 0.28, F.d + 0.1), (0.24, 0.12, 0.16), lin("#ffe0ae"), p.yaw(c), uv2=(0.5, 0)); m.lod = keep
+    if L > 7: keep = m.lod; m.lod = (0, 1); c = a + L / max(n, 1); m.slab(p, "metal", c - 0.45, c + 0.05, foot + 0.9, foot + 1.6, F.d, F.d + 0.16, lin("#a9aba6"), "ftbe"); m.lod = keep
+
+
 def railing(m, plan, a, b, h, d, col, height=1.0, rails=3, r=0.02):
     """Ship's rail of steel tube: posts and horizontal rails, following the outline."""
     keep = m.lod; m.lod = (0, 0); ss = plan.breaks(a, b)
