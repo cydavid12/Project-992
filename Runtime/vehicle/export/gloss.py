@@ -15,13 +15,13 @@ class Truth:
         self.A = Z[k + "V"][Z[k + "T"][ok]].astype(np.float32); self.N = Z[k + "N"][ok]; self.M = Z[k + "M"][ok]; self.near = near
         self.tree = cKDTree(self.A.mean(1)); self.size = np.linalg.norm(self.A - self.A.mean(1)[:, None], axis=2).max(1)
 
-    def __call__(self, P, N, turn=30.0):
-        """Normals at P; where nothing within 3 mm looks the way of N (creases, cut edges), N stays."""
+    def __call__(self, P, N, turn=30.0, close=.003):
+        """Normals at P; where nothing within `close` metres looks the way of N (creases, cut edges), N stays."""
         out = N.copy(); lim = np.cos(np.radians(turn))
         for s in range(0, len(P), 20000):
             p, n = P[s:s + 20000], N[s:s + 20000]; _, j = self.tree.query(p, k=self.near, workers=-1); A = self.A[j].astype(float); a, b, c = A[:, :, 0], A[:, :, 1], A[:, :, 2]; q = p[:, None]
             w = _bary(q, a, b, c); at = (w[..., None] * A).sum(2); m = (w[..., None] * self.N[j]).sum(2); m /= np.maximum(np.linalg.norm(m, axis=2), 1e-9)[..., None]
-            e = np.linalg.norm(at - q, axis=2) + 1.0 * ((m * n[:, None]).sum(2) < lim); i = e.argmin(1); r = np.arange(len(p)); good = e[r, i] < .003; out[s:s + 20000][good] = m[r, i][good]
+            e = np.linalg.norm(at - q, axis=2) + 1.0 * ((m * n[:, None]).sum(2) < lim); i = e.argmin(1); r = np.arange(len(p)); good = e[r, i] < close; out[s:s + 20000][good] = m[r, i][good]
         return out
 
 
@@ -41,18 +41,18 @@ def _bary(p, a, b, c):
     return np.stack([u, v, w], -1)
 
 
-def refine(P, N, I, M, U, truth, tol=.15, shift=.005, short=.005, rounds=5, where=None):
+def refine(P, N, I, M, U, truth, tol=.15, shift=.005, short=.005, rounds=5, where=None, turn=30.0, close=.003):
     """Same surface, true normals, more corners where the normal bends: where a mirrored edge would stand more than `shift` metres beside its place (in a tight bend even two degrees do not move it a millimetre).
     where(P, N): which points deserve it (None: all)."""
-    P, N, U, I = P.astype(float), N.astype(float), U.astype(float), I.astype(int); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; N = truth(P, N)
+    P, N, U, I = P.astype(float), N.astype(float), U.astype(float), I.astype(int); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; ask = truth; truth = lambda p, n: ask(p, n, turn, close); N = truth(P, N)
     for _ in range(rounds):
         _, w = np.unique(np.rint(P * 1e6).astype(np.int64), axis=0, return_inverse=True); w = w.ravel()          # both sides of a seam in the texture must split alike, or a crack opens
         E = np.sort(np.stack([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]], 1).reshape(-1, 2), 1); E = np.unique(E, axis=0); a, b = E.T; mid = (P[a] + P[b]) / 2; h = N[a] + N[b]; h /= np.maximum(np.linalg.norm(h, axis=1), 1e-9)[:, None]
         far = np.linalg.norm(P[a] - P[b], axis=1) > 2 * short
         if where is not None:
             far &= where(mid, h)
-        t = h.copy(); t[far] = truth(mid[far], h[far]); turn = lambda x, y: np.degrees(np.arccos(np.clip((x * y).sum(1), -1, 1))); e = turn(t, h)
-        bad = far & (e > tol) & (e * np.linalg.norm(P[a] - P[b], axis=1) > shift * np.maximum(turn(N[a], N[b]), 1e-3))
+        t = h.copy(); t[far] = truth(mid[far], h[far]); angle = lambda x, y: np.degrees(np.arccos(np.clip((x * y).sum(1), -1, 1))); e = angle(t, h)
+        bad = far & (e > tol) & (e * np.linalg.norm(P[a] - P[b], axis=1) > shift * np.maximum(angle(N[a], N[b]), 1e-3))
         if not bad.any():
             break
         place = np.sort(w[E], 1); key = place[:, 0] * (w.max() + 1) + place[:, 1]; bad = np.isin(key, key[bad]); E, mid, t = E[bad], mid[bad], t[bad]; n = len(P)

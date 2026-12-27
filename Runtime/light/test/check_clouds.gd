@@ -27,4 +27,10 @@ func _init():
 		if m % 1440 == 960: seen["%.2f %.2f %.2f %.2f" % [l.size, l.deep, l.ice, l.puffs]] = true; towers += 1 if l.towers > 0.15 else 0
 	ok(same and seen.size() == 30 and step < 0.02, "30 days, %d different skies, largest change in a minute %.3f; %d of them with towers in the west at 16:00" % [seen.size(), step, towers])
 	ok(at_night == 0.0 and towers > 3 and towers < 27, "heaps and towers grow by day only, and not on every day")
+	# The map is laid round where the road will lead: 40 m on to the north, then east, at 15 m/s the map is shown 38 to 90 m on.
+	var way := PackedVector3Array(); for i in 5: way.append(Vector3(0, 0, -10.0 * i - 10.0))
+	for i in 20: way.append(Vector3(10.0 * i + 10.0, 0, -50.0))
+	rig._phase = 0; for i in 60: rig._road_soon(Vector3(0, 0, -0.5 * i), way, 1.0 / 30.0)
+	var h: float = rad_to_deg(rig._road_soon(Vector3(0, 0, -30.0), way, 1.0 / 30.0)); ok(h > 60.0 and h <= 90.0, "behind a corner to the right the clouds' map lies %.0f degrees to the right" % h)
+	rig._pace = 0.0; h = rad_to_deg(rig._road_soon(Vector3(0, 0, -30.0), way, 0.0)); ok(absf(h) < 0.1, "standing at the lamp it lies straight ahead: %.1f" % h); ok(is_nan(rig._road_soon(Vector3.ZERO, PackedVector3Array(), 0.03)), "no road known: the camera's heading counts")
 	quit(bad)
