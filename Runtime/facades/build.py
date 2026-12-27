@@ -9,7 +9,7 @@ from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
 from fx import neon
 from fx import ground
-from fx.roads import ROADS, WIDE      # carriageways with 1.5 m beside them, filled by main()
+from fx.roads import ROADS, WIDE, GROUND, HOUSES      # carriageways with 1.5 m beside them, filled by main()
 
 
 def _ring(q): q = np.array(q, float); return q[:-1] if np.allclose(q[0], q[-1]) else q
@@ -57,7 +57,7 @@ class Site:
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
-HOUSES = []        # outlines of the whole district, filled by main()
+# HOUSES: outlines of the whole district, filled by main()
 
 
 def free_sides(s):
@@ -105,7 +105,7 @@ class Roads:
         return float(shapely.distance(self.edge, p[::max(1, len(p) // 4000)]).max()) if len(p) >= 60 else 0.0
 
 
-GROUND = []        # the district's ground, filled by main(); without it a front stands on a level pavement
+# GROUND: the district's ground, filled by main(); without it a front stands on a level pavement
 
 
 def levels(s, spec):

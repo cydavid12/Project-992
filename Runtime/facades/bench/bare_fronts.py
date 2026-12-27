@@ -34,8 +34,8 @@ def openings(m, org, yaw):
         elif mat == "metal" and np.ptp(V[:, 1]) > 1.9 and len(I) == 2: P = V[I][:, [0, 1, 2, 0]]      # steel doors
         elif mat == "tower_face":
             P = []; C = np.broadcast_to(C, (len(V), 4))
-            for f in I.reshape(-1, 6):
-                k = [f[0], f[1], f[2], f[5]]; r = T.ROWS[int(np.floor(U2[k[0], 0] + 256 * round(C[k[0], 3] * 255)))]; a, b, lo_, hi_ = r[4:8]
+            for j0 in range(0, len(V), 4):      # four corners a sheet; the triangles of a wall that bends come first halves first, so their order says nothing
+                k = [j0, j0 + 1, j0 + 2, j0 + 3]; r = T.ROWS[int(np.floor(U2[k[0], 0] + 256 * round(C[k[0], 3] * 255)))]; a, b, lo_, hi_ = r[4:8]
                 if b - a < .05 or hi_ - lo_ < .1 or r[-1] % 2 == 1.0: continue
                 u0, u1 = UV[k[0], 0], UV[k[1], 0]; A, B, D = V[k[0]], V[k[1]], V[k[3]]
                 if abs(u1 - u0) < 1e-4: continue
