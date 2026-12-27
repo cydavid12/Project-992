@@ -48,7 +48,7 @@ void fragment() {
 	vec4 W = texture(wear_tex, p / 13.); float gum = W.a; if (near) gum = max(gum, .8 * texture(wear_tex, p.yx / 5.3 + .4).a);
 	vec3 mac = texture(macro_ah, vec3(p / 23., 0.)).rgb / .18; mac = mix(vec3(dot(mac, vec3(.333))), mac, .25);      // the blotches of the aerial scan, not its brown
 
-	vec3 base = kerb_albedo, m = vec3(0.); float joint = 0., clean = 1., moss = 0., rough = mix(.82, S.r, .5), ao = mix(1., S.ao, .6), spec = .45, porous = .85, keepn = 1.; vec2 tilt = vec2(0.);
+	vec3 base = kerb_albedo, m = vec3(0.); float joint = 0., clean = 1., moss = 0., rough = clamp(mix(.82, S.r, .85) + .18 * (.5 - S.h), .3, 1.), ao = mix(1., S.ao, .85), spec = .45, porous = .85, keepn = 1.; vec2 tilt = vec2(0.);
 	if (cast_) {
 		vec2 o_ = p - ts.xz * l.x - tx.xz * l.y - tint_line.xy, ab = tint_line.zw - tint_line.xy; float off = length(o_ - ab * clamp(dot(o_, ab) / max(dot(ab, ab), 1.), 0., 1.));      // from the middle of the slab: the colour changes at a joint
 		float again = step(h, .07) * detail, plain = max(step(tint_reach, off), again), pour = h11(floor(id.x / panel_every) + SEED * 13. + floor(id.y / 3.) * 3.1 + KIND * 5.);           // one slab in fourteen was cast again: paler, cleaner

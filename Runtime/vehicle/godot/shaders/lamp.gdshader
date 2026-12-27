@@ -5,6 +5,7 @@ render_mode cull_back, specular_schlick_ggx;
 uniform vec4 glow[96];                 // rgb colour, a radiance now
 uniform float gain = 1.0;
 uniform float clear_[96];               // share of light a lens lets through instead of scattering: unlit, it looks dark
+uniform int line_id = -1; uniform int line_out_id = -1;      // the light bar
 varying flat float v_first;
 void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95); v_first = before_picture(VIEWPORT_SIZE.x); }
 void fragment() {
@@ -16,6 +17,8 @@ void fragment() {
 	weather(s, vec4(0.0, 0.0, 0.05, COLOR.a), v_pos, n, px);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0); NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * s.lean);
 	ALBEDO = s.color; ROUGHNESS = s.rough; CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = s.coat_rough;
+	// The bar: a rod of light behind prisms, hot along its middle, deep red at its rims. Its middle sinks towards the sides with the shape of the tail.
+	if (id == line_id || id == line_out_id) { float x2 = v_pos.x * v_pos.x, v = (v_pos.y - 0.781 + 0.012 * x2 + 0.060 * x2 * x2) / 0.0036; g.a *= mix(mix(0.42, 1.45, exp(-v * v)), 0.85, smoothstep(0.005, 0.012, px)); }
 	EMISSION = g.rgb * g.a * gain * mix(0.40, 1.0, facing) * mix(1.0, mix(0.75, 1.25, cell.y), on) * mix(0.35, 1.0, s.dry);
 }
 }

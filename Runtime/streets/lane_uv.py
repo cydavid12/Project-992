@@ -5,7 +5,7 @@ import math, zlib
 import numpy as np, shapely
 from shapely.geometry import LineString
 from shapely.strtree import STRtree
-LANE, SLAB = 3.6, 6.0          # the shader (driven.gdshaderinc) uses the same two numbers
+LANE, SLAB = 3.6, 5.0          # the shader (driven.gdshaderinc) uses the same two numbers
 
 def borders(prof):
     """Lane borders of one profile in metres right of the link, left to right, and the number of the one nearest the middle: it stays number 0 when lanes join or leave."""
