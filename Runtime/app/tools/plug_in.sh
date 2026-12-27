@@ -24,4 +24,6 @@ have world "$(ls -d "$R"/cache/worlds/*/world.json 2>/dev/null | head -1)" "Runt
   cp "$g.p9g" "$w/director.p9g"; cp "$g.ambient.json" "$w/director.ambient.json" 2>/dev/null || true
   for x in "" .winter; do [ ! -f "$g$x.path.json" ] || cp "$g$x.path.json" "$w/director$x.path.json"; done; done     # the set drive was made for exactly this graph
 [ "${ONLY:-}" = status ] || timeout 300 godot --headless --path . --import 2>&1 | grep -E -A2 'SCRIPT ERROR|SHADER ERROR|Parse Error|Failed' | head -40 || true
+# where along the drive the special moments have room: goes stale with every new path
+[ "${ONLY:-}" = status ] || ! [ -f cast/events.gd ] || ! [ -f director/graphs/miami.p9g ] || timeout 300 godot --headless --path . -s tests/events_play.gd -- --scan-if-stale="$PWD/cast/spots/miami.json" 2>&1 | grep 'places of the events' || echo "places of the events NOT checked"
 echo "$missing parts missing"

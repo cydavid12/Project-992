@@ -31,8 +31,9 @@ A new actor: one line in `export/actors.py` (`capture.py` plays the library's ow
 Close look: `res://cast/view.tscn -- --out=/abs/a.png --people=summer` or `--sheet=dragon:9:90:5:5:1.4:-60,...`.
 
 ## Where and when events play
-`spots/<place>.json` (made by `run.tscn -- --scan=<file>`, again after each new path): stretches of the set path by kind: `lane` traffic towards us, `two` two such lanes, `road` a lane beside ours, `spin` 96 m as straight as a ruler with one, `cross`, `tall` houses of 16 m on both sides, `sea`, `water`.
-`NEEDS` in `events.gd` says which kind a scene wants, `SPOTS` names exact metres. An announced event waits for its stretch (up to 43 minutes, because a Miami lap is about 31), otherwise it is dropped with the reason in `missed`.
+`spots/<place>.json`: stretches of the set path by kind: `lane` traffic towards us, `two` two such lanes, `road` a lane beside ours, `spin` 96 m as straight as a ruler with one, `cross`, `tall` houses of 16 m on both sides, `sea`, `water`, `wreck` room for an accident of other cars, and the kinds of street (`ocean`, `collins`, `wynwood`, `avenue`, `brickell_side`, `causeway`, `town`). It carries the number of the drive it was made for. `tools/plug_in.sh` makes it anew when the drive has changed; by hand: `tests/events_play.gd -- --scan=<file>` (10 s). With a file of another drive every scene looks for its place by itself.
+`NEEDS` in `events.gd` says which kind of place a scene wants, `WHERE` which kind of street; no kilometres anywhere. The scheduler asks `can` before it announces; an announced event waits 40 to 130 s for its place (an accident five minutes), otherwise it goes back with the reason in `missed`.
+Tests: `tests/events_play.gd` each one by hand, `tests/events_lap.gd` whole laps as they come by themselves, `director/tests/events_rate.gd` how often, `tests/crash_city.gd` accidents, `tests/pairs.gd` people who stand in each other.
 Crashes report the real position and angle of each wreck to `director.guests()`; people and parked cars keep out of the area. `--headless --trial=<id>:<seconds> --from=<metre> --seed=N` measures the smallest gap to the Porsche.
 `--reel=<id>:<distance>@<seconds>,... --from=<metre>` photographs scenes; the time between is simulated without drawing. On this renderer the app needs 9 to 14 GB: add swap, one run at a time.
 

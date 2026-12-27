@@ -44,8 +44,9 @@ const RESERVE := 6.0             # seconds kept for the last writing
 ## The clouds' share of the sky machine left out: it still makes air and sky.
 class Cloudless extends P992AtmoGPU:
 	var real: P992AtmoGPU
-	func _init(r: P992AtmoGPU) -> void: real = r; ready = r.ready; map_size = r.map_size; cloud_tex = r.cloud_tex; sky_tex = r.sky_tex; trans_tex = r.trans_tex; shadow_tex = r.shadow_tex; aerial_tex = r.aerial_tex; shade_at_camera = r.shade_at_camera
+	func _init(r: P992AtmoGPU) -> void: real = r; ready = r.ready; map_size = r.map_size; map_sizes = r.map_sizes; cloud_tex = r.cloud_tex; sky_tex = r.sky_tex; trans_tex = r.trans_tex; shadow_tex = r.shadow_tex; aerial_tex = r.aerial_tex; shade_at_camera = r.shade_at_camera
 	func frame(params: PackedFloat32Array, air: bool, sky: bool, shadow: bool, _target: int) -> void: real.frame(params, air, sky, shadow, -1)
+	func resize_map(_i: int) -> void: pass      # no cloud map is written here, and this one has none
 
 ## The engine marks no time between our own lens pass and its MetalFX upscaler: "Process Post Transparent Compositor Effects" held both. This empty effect
 ## comes last and sets the missing mark, only when time marks are being taken (--gpu-profile).
@@ -96,13 +97,15 @@ func _process(_d: float) -> void:
 
 func _run() -> void:
 	limit = main.opt.num("limit", limit); var mac := OS.get_name() == "macOS"
-	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position(); get_window().always_on_top = true      # macOS draws no covered window
+	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position(); get_window().always_on_top = true; Mac.keep_shown(get_window())      # macOS draws no covered window
 	Mac.ask(Mac.ACTIVITY_BEGIN); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; main.automatic = false
 	dir = main.opt.text("out", OS.get_user_data_dir().path_join("benchmarks/profile-" + Time.get_datetime_string_from_system().replace(":", "").replace("T", "-"))); DirAccess.make_dir_recursive_absolute(dir)
 	var comp: Compositor = main.rig.world_env.compositor
 	if comp: comp.compositor_effects = comp.compositor_effects + [Mark.new()]
 	for i in 3: await RenderingServer.frame_post_draw
 	var vp := get_viewport(); var spots := chosen(main.opt)
+	# The preset was set while the window was still small, where no fewer than 1700 pixels across means full size. Once more, for the size that is measured.
+	if not main.opt.has("scale"): vp.scaling_3d_scale = Presets.clamped(Presets.TABLE[main.preset_name].scale, vp.scaling_3d_mode, vp.get_visible_rect().size.x)
 	report = {"schema": "p992.profile/1", "complete": false, "app": ProjectSettings.get_setting("application/config/version"), "engine": Engine.get_version_info().string, "os": OS.get_name() + " " + OS.get_version(),
 		"cpu": OS.get_processor_name(), "cores": OS.get_processor_count(), "memory_mb": roundi(OS.get_memory_info().physical / 1048576.0), "gpu": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"software_renderer": RenderingServer.get_video_adapter_name().contains("llvmpipe"), "preset": main.preset_name, "picture": [vp.get_visible_rect().size.x, vp.get_visible_rect().size.y], "scale": snappedf(vp.scaling_3d_scale, 0.001), "upscaler": vp.scaling_3d_mode,

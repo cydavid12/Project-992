@@ -121,7 +121,7 @@ func _ready() -> void:
 		if opt.has("world"): helper.settings.values.place = slug
 		AudioServer.set_bus_mute(0, not helper.settings.values.audio)
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
-		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
+		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); _placed = ""; resume_after_gap()      # --km and --at win over the place kept from the last time
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
 	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one
@@ -344,7 +344,7 @@ func _frame(delta: float, eager: bool) -> void:
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
 	e.night = rig.night; weather_on(e, w)
-	car.transform = pose(e)
+	car.transform = pose(e); if "eye" in car: car.eye = rig.kcd_to_picture() / 1000.0
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.look_round(self, delta)
@@ -439,7 +439,7 @@ func set_quality(n: String) -> void:
 	quality.jump(n, opt.text("upscaler", "auto"))
 	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
-	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
+	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale"); quality.keep()
 
 func _climb(rung: int) -> void:
 	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)

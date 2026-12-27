@@ -68,6 +68,16 @@ static double session_flag(const char *name) {
 	void *d = copy(); if (!d) return -1; void *k = cfstr(name); const void *b = k ? value(d, k) : 0; double r = b && truth(b) ? 1 : 0; cfrelease(k); cfrelease(d); return r;
 }
 
+// How see-through macOS really shows the window; the window's own alphaValue says 1 while macOS is still fading it in. -1: unknown.
+static double seen_alpha(id w) {
+	void *(*list)(uint32_t, uint32_t) = lib(CG, "CGWindowListCopyWindowInfo"); long (*count)(void *) = lib(CF, "CFArrayGetCount"); void *(*at)(void *, long) = lib(CF, "CFArrayGetValueAtIndex");
+	const void *(*value)(void *, const void *) = lib(CF, "CFDictionaryGetValue"); unsigned char (*number)(const void *, long, void *) = lib(CF, "CFNumberGetValue");
+	int64_t n = MSG(int64_t)(w, sel("windowNumber")); if (n <= 0 || !list || !count || !at || !value || !number) return -1;
+	void *all = list(8u /* only this window */, (uint32_t)n), *key = cfstr("kCGWindowAlpha"); double r = -1;
+	const void *v = all && key && count(all) > 0 ? value(at(all, 0), key) : 0; if (v) number(v, 13 /* double */, &r);
+	cfrelease(key); cfrelease(all); return r;
+}
+
 static double desktop_window(id w, int64_t screen) {
 	int32_t (*level_for)(int32_t) = lib(CG, "CGWindowLevelForKey"); if (!w || !level_for) return -1;
 	int64_t level = level_for(2); /* kCGDesktopWindowLevelKey: above the picture, below the icons */
@@ -75,7 +85,15 @@ static double desktop_window(id w, int64_t screen) {
 	if ((uint64_t)screen >= n) return -1;
 	Rect f = MSG(Rect)(MSG(id, uint64_t)(screens, sel("objectAtIndex:"), (uint64_t)screen), sel("frame")), g = MSG(Rect)(w, sel("frame"));
 	int moved = f.x != g.x || f.y != g.y || f.w != g.w || f.h != g.h;
-	if (!moved && MSG(int64_t)(w, sel("level")) == level && MSG(unsigned char)(w, sel("isVisible"))) return 0;
+	if (!moved && MSG(int64_t)(w, sel("level")) == level && MSG(unsigned char)(w, sel("isVisible"))) {
+		// The fade-in of a new window can stop at its beginning (27 December: 314 s at alpha 0.0002). Such a window counts as covered, a covered
+		// window is not drawn, and nothing ever moves it on. Taken down and put up again without the fade, it is there.
+		if ((MSG(uint64_t)(w, sel("occlusionState")) & 2u) || MSG(double)(w, sel("alphaValue")) < 1.0) return 0;
+		double seen = seen_alpha(w); if (seen < 0 || seen > 0.99) return 0;
+		MSG(void, int64_t)(w, sel("setAnimationBehavior:"), 2); MSG(void, id)(w, sel("orderOut:"), 0);
+		MSG(void, double)(w, sel("setAlphaValue:"), 0.99); MSG(void, double)(w, sel("setAlphaValue:"), 1.0); MSG(void)(w, sel("orderFrontRegardless")); return 1;
+	}
+	MSG(void, int64_t)(w, sel("setAnimationBehavior:"), 2); /* none: it does not fade or grow in */
 	MSG(void, uint64_t)(w, sel("setCollectionBehavior:"), 1u | 16u | 64u | 512u); /* all Spaces, stationary, not in the window cycle, no full screen */
 	MSG(void, unsigned char)(w, sel("setIgnoresMouseEvents:"), 1);
 	MSG(void, unsigned char)(w, sel("setHasShadow:"), 0);
@@ -92,7 +110,8 @@ static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void,
 
 // Only for the self test after a build: is the window on the desktop level (0: exactly there), and, when other windows cover it, put it in front for the test.
 static double level_off(id w) { int32_t (*level_for)(int32_t) = lib(CG, "CGWindowLevelForKey"); return w && level_for ? (double)(MSG(int64_t)(w, sel("level")) - level_for(2)) : -1; }
-static double window_front(id w) { if (!w) return -1; MSG(void, int64_t)(w, sel("setLevel:"), 3); MSG(void)(w, sel("orderFrontRegardless")); return 1; }
+// Godot lets a frameless window as large as the screen hide as soon as another app has the focus; nothing is drawn from then on.
+static double window_front(id w) { if (!w) return -1; MSG(void, unsigned char)(w, sel("setHidesOnDeactivate:"), 0); MSG(void, int64_t)(w, sel("setLevel:"), 3); MSG(void)(w, sel("orderFrontRegardless")); return 1; }
 
 // Focus is readable only after the person allows it. Anything else stays unknown: a wallpaper must not guess, and must not ask (that would put a dialog on the desktop).
 static double focus_on(void) {

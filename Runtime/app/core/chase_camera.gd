@@ -128,7 +128,7 @@ func follow(car: Transform3D, speed: float, accel: float, delta: float) -> void:
 	var lens := snappedf(LENS + 6.0 * _fast, 0.01); if absf(fov - _lens) < 0.02: fov = lens; _lens = lens      # a picture taken with another lens keeps it
 	var f := -car.basis.z; var yaw := atan2(-f.x, -f.z)
 	if _fresh: _yaw = yaw; _pull = 0.0; _fresh = false; _cut = true
-	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-delta * 3.2))
+	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-delta * 3.2)) if absf(angle_difference(_yaw, yaw)) < 0.4 or _cut else _yaw + clampf(angle_difference(_yaw, yaw) * (1.0 - exp(-delta * 3.2)), -1.35 * delta, 1.35 * delta)      # never faster than 77 degrees a second round a tight corner
 	_pull = lerpf(_pull, clampf(accel * 0.07, -0.5, 0.5), 1.0 - exp(-delta * 1.8))
 	var b := Basis(Vector3.UP, _yaw)
 	var eye := car.origin + b * Vector3(_at if make_room else side, height, (_reach if make_room else distance) + _pull * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0) + 0.35 * _fast * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0))

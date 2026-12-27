@@ -8,4 +8,6 @@ enum { VERSION, ACCESSORY, DESKTOP_WINDOW, WINDOW_VISIBLE, THERMAL, LOW_POWER, O
 static func present() -> bool: return ClassDB.class_exists("P992Native")
 static func ask(op: int, a := 0, b := 0) -> float:
 	return ClassDB.class_call_static("P992Native", "query", op, a, b) if present() else -1.0
+## A test window as large as the screen: in front, and it stays when another app takes the focus.
+static func keep_shown(w: Window) -> void: ask(WINDOW_FRONT, window_handle(w.get_window_id()))
 static func window_handle(id: int) -> int: return DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE, id)

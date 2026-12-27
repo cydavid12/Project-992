@@ -9,6 +9,7 @@ global uniform float nature_lod;      // distance factor: > 1 keeps detail farth
 global uniform float nature_reach;    // the same for grass; NatureCover moves it slowly when the preset changes
 global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
+const float N_SOFT = .3;          // mip step of cut-out leaves on top of the engine's own for the render size (log2 of it, about -.8 at .58). It was -1: leaves so sharp that a quarter of a far crown's pixels changed from picture to picture, coarse grain after the upscaler
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }
@@ -37,8 +38,8 @@ float n_fade(vec3 root, vec3 cam, vec2 range, float q, vec2 least) {
 float n_sink(vec3 root, vec3 cam, float far, float q) { return 1. - smoothstep(.8, 1., distance(root, cam) / (far * (q > 0. ? q : nature_lod))); }
 float n_dither(vec2 frag) { return fract(52.9829189 * fract(dot(floor(frag), vec2(.06711056, .00583715)))); }
 bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0. ? t > -fade : t < 1. - fade; }
-// Lawns in a hot, salty town are olive and dull, not green paint. Ground and blades take the same step, everything that is not green stays as it is
-vec3 n_turf(vec3 c) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, mix(vec3(l), c, .82) * vec3(.97, .80, .60), clamp((c.g - c.r) / max(c.g, .001) * 4., 0., 1.)); }
+// Mown St Augustine grass seen as a surface reflects about .076 .110 .043 (linear), shade between the blades included: a dull middle green. The scan has .114 .202 .037 and shone like paint. Ground and blades take the same step, everything that is not green stays as it is
+vec3 n_turf(vec3 c) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, mix(vec3(l), c, .60) * vec3(.57, .60, .50), clamp((c.g - c.r) / max(c.g, .001) * 4., 0., 1.)); }
 // Where a lawn is worn through (0 healthy .. 1 bare). Ground and blades call the same function, so no grass stands on bare soil. edge = metres to the nearest hard edge
 float n_bare(vec2 w, float edge) { float a = n_noise(w / 5.3) * .55 + n_noise(w / 1.7 + 9.) * .30 + n_noise(w / .43 + 3.) * .15; return smoothstep(.67, .81, a + .22 * exp(-edge / .22) + .06 * exp(-edge / 1.2)); }
 float n_dry(vec2 w) { return smoothstep(.35, .75, n_noise(w / 13. + 40.) * .55 + n_noise(w / 3.1 + 21.) * .3 + n_noise(w / .8) * .15); }

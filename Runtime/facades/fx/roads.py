@@ -1,5 +1,7 @@
 """Carriageways of the driven roads with 1.5 m beside them, filled by build.py: no podium, step, canopy post or terrace of any kit may stand on them."""
 import numpy as np
+GROUND = []       # the district's ground (fx/ground.py: Ground), filled by build.py; empty without a state.pkl
+HOUSES = []       # outlines of the whole district: [STRtree, ids], filled by build.py
 ROADS = []        # lanes and 1.5 m: [polygons, their STRtree]
 WIDE = []         # the same from the built carriageway (parking lanes, mouths of junctions), where there is a state.pkl
 

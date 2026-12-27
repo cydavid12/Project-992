@@ -33,7 +33,7 @@ func _process(_d: float) -> void:
 	if main == null or main.get("director") == null: return
 	var delta: float = 0.0 if _elapsed < 0.0 else clampf(main.elapsed - _elapsed, 0.0, 0.25); _elapsed = main.elapsed
 	var src: Object = main.tiles.source; var dir: String = src.dir if src is WorldSource else ""; var cut := false
-	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); street.parked = parked; street.people = people; people.extra = street.add_people; street.open(dir, _slug, int(main.opt.num("seed", 992))); heavens.clear(); cut = true
+	if dir != _world or main.slug != _slug: _world = dir; _slug = main.slug; people.open(dir, int(main.opt.num("seed", 992))); parked.open(dir); events.open(dir); movers.clear(); life.clear(); street.parked = parked; street.people = people; street.events = events; events.street = street; people.extra = street.add_people; street.open(dir, _slug, int(main.opt.num("seed", 992))); heavens.clear(); cut = true
 	var e: Dictionary = main.director.ego(); var w: Dictionary = main.weather_fixed if not main.weather_fixed.is_empty() else main.director.weather(); var c: Dictionary = main._clock()
 	ctx = {"slug": _slug, "x": e.x, "y": e.y, "z": e.z, "yaw": e.yaw, "speed": e.speed, "fwd": Vector2(-sin(e.yaw), -cos(e.yaw)), "origin": main.origin, "eye": main.cam.global_position, "hour": float(c.second_of_day) / 3600.0, "rain": float(w.get("rain", 0.0)), "umbrellas": main.fall.umbrellas if main.get("fall") is Fall else (1.0 if float(w.get("rain", 0.0)) > 0.12 else 0.0), "state": String(w.get("state", "")), "wetness": float(w.get("wetness", 0.0)),
 		"night": float(c.night), "temperature": float(w.get("temperature", 22.0)), "cut": cut, "crossings": main.director.people() if main.director.has_method("people") else [],
@@ -55,6 +55,9 @@ func _process(_d: float) -> void:
 	people.dress(ctx.temperature); street.step(delta, ctx, events._ahead); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
+	if "handed" in main.director and not main.director.handed.is_empty():      # or a car that a scene took over is drawn twice for one picture
+		for id: Variant in main.director.handed: if main._traffic.has(id): (main._traffic[id] as Node3D).hide()
+		main.director.handed.clear()
 	if "wink" in main: main.wink = events.wink
 	if not quiet: life.step(delta, ctx, events, people, people.density)
 	heavens.main = main; heavens.visible = not main.opt.has("no-skyshow"); if heavens.visible: heavens.step(delta, ctx)

@@ -461,7 +461,7 @@ class Ground:
         self.lay = {"pool": U([p for p in tag(("leisure", "swimming_pool")) if p.area < 3000]), "sand": U([self.beach, self.surf, *tag(("natural", "sand"), ("golf", "bunker"))]),
                     "dune": U(tag(("natural", "heath"), ("natural", "dune"), ("landuse", "dune"))), "pitch": U(tag(("leisure", "pitch"))), "playground": U(tag(("leisure", "playground"))),
                     "parking": U(tag(("amenity", "parking"))), "grass": U(tag(("landuse", "grass"), ("leisure", "park"), ("leisure", "garden"), ("natural", "scrub"), ("natural", "wood"), ("leisure", "golf_course"), ("landuse", "recreation_ground"))),
-                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square"))), "ballast": U(tag(("landuse", "railway")))}
+                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square")) + [Polygon(q) for q in self.D.get("plazas", [])]), "ballast": U(tag(("landuse", "railway")))}
         self.paths = [(LineString(r["xy"]), r["width"] or (2.4 if r["kind"] in ("cycleway", "pedestrian") else 1.9)) for r in P.roads if r["kind"] in ("footway", "cycleway", "pedestrian", "path") and not r["tunnel"] and not r["bridge"] and len(r["xy"]) > 1]
         self.ptree = STRtree([p[0] for p in self.paths])
         self.paved = U([Polygon(q) for q in self.D.get("paved_zones", [])])
@@ -662,7 +662,7 @@ class Ground:
                     uv, uv2 = lane_uv.ground(self, xy)
                     m.add(self.MAT[k], np.c_[xy, z], np.arange(len(xy)).reshape(-1, 3), n=n, uv=uv, uv2=uv2)
                     continue
-                m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv)
+                m.add(self.MAT[k], np.c_[xy, z], f, n=self.normal(xy), uv=uv, col=self.fine(xy) if k == "plaza" else None)
         if "road" in cl:
             self.kerbs(m, cl, B, lod)
         self.steps(m, cl, B)
@@ -785,7 +785,17 @@ class Ground:
         s = s[:, :1] - np.floor(s[:, :1] / STONES) * STONES + ds
         uv = np.where(band[:, None, None], np.stack([s, d], -1), g)
         uv2 = np.where(band[:, None, None], np.stack([d, np.ones_like(d)], -1), [9., 0.])
-        m.add(self.MAT["pave"], np.c_[t.reshape(-1, 2), z.ravel()], np.arange(3 * len(f)).reshape(-1, 3), n=n.reshape(-1, 3), uv=uv.reshape(-1, 2), uv2=uv2.reshape(-1, 2))
+        m.add(self.MAT["pave"], np.c_[t.reshape(-1, 2), z.ravel()], np.arange(3 * len(f)).reshape(-1, 3), n=n.reshape(-1, 3), uv=uv.reshape(-1, 2), uv2=uv2.reshape(-1, 2), col=self.fine(t.mean(1), 3))
+
+    def fine(self, xy, each=1):
+        """Vertex colour of paving: no green where the district file asks for pale, clean slabs ("plazas"). None where there are none near."""
+        q = self.D.get("plazas")
+        if not q:
+            return None
+        k = np.any([shapely.contains_xy(Polygon(p), xy[:, 0], xy[:, 1]) for p in q], 0)
+        if not k.any():
+            return None
+        return np.repeat(np.where(k[:, None], [1.0, .0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0]), each, 0)
 
     def tactile(self, m, cl, B):
         """Warning plate with studs on every kerb ramp: 1.5 by 0.61 m, just behind the kerb stone. In the kerb's material: it lies over the pavement and is no ground of its own."""

@@ -1,0 +1,27 @@
+diff --git a/Runtime/worldgen/districts/miami.json b/Runtime/worldgen/districts/miami.json
+index e3b7938..0e77d23 100644
+--- a/Runtime/worldgen/districts/miami.json
++++ b/Runtime/worldgen/districts/miami.json
+@@ -81,6 +81,7 @@
+  ],
+  "default_height": 7.0,
+  "tile": 256,
++ "kerb_zones": [[[2060, -900], [2380, -900], [2380, -280], [2150, -290], [2060, -290]]],
+  "urban": [
+   [
+    [
+diff --git a/Runtime/worldgen/wg_ground.py b/Runtime/worldgen/wg_ground.py
+index 7b714c0..63c323c 100644
+--- a/Runtime/worldgen/wg_ground.py
++++ b/Runtime/worldgen/wg_ground.py
+@@ -548,6 +548,10 @@ class Ground:
+             main = main.difference(unary_union([l.poly.buffer(.5) for l in self.links if l.kind.startswith("motorway") and l.poly.intersects(M)] or [EMPTY])).buffer(-.3).buffer(.3)
+         ring = main.buffer(self.D.get("pavement", 4.3), join_style=1, quad_segs=4).intersection(self.urban) if not main.is_empty else EMPTY
+         com = cut(self.commercial)
++        # shops pave the ground in front of their doors, not all of the 34 m beside a shopping street: where no house stands near, the leftover land was one pale slab without verge, walk or anything on it (Alton Road at 2nd Street).
++        # It is what the district names as "rest" now (Miami: grass), so a mapped walk lies between a verge and a lawn as it does there. Strips under 2 m stay paved
++        front = unary_union([p.buffer(4.5, join_style=2) for p in near] + [p.buffer(12, join_style=2).intersection(self.urban) for p in near]) if near else EMPTY
++        com = com.difference(robust(shapely.difference, com, front).difference(out["median"]).buffer(-1.0).buffer(1.0, join_style=2))
+         beach_side = cut(unary_union([self.lay["grass"], self.lay["sand"], self.lay["dune"]]))
+         strip = ring.difference(beach_side.buffer(-1.2))
+         foot = [self.paths[i][0].intersection(M).buffer(self.paths[i][1] / 2, cap_style=2) for i in self.ptree.query(M)]

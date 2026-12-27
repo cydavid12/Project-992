@@ -12,7 +12,7 @@
   {"key": "limestone", "src": "ph:asphalt_02",          "size": 3.0, "heal": 1, "grey": 0.92, "flat": 0.85, "keep": 0.06}
  ],
  "pave": [
-  {"key": "broom",     "src": "ph:scuffed_cement",      "size": 1.6, "grey": 0.75, "flat": 0.6},
+  {"key": "broom",     "src": "ph:concrete_floor_03",   "size": 1.6, "grey": 0.75, "flat": 0.6},
   {"key": "slabs",     "src": "ph:concrete_pavement",   "size": 1.8},
   {"key": "slabs_sq",  "src": "ph:concrete_pavement_02","size": 1.8},
   {"key": "granite",   "src": "ph:granite_tile_04",     "size": 2.0},
