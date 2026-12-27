@@ -15,8 +15,8 @@ void fragment() {
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (s.coat_lean + wave));
 	float through = dot(pass_, vec3(0.2126, 0.7152, 0.0722)) * (1.0 - 0.04 - 0.96 * pow(1.0 - facing, 5.0));
 	// Coloured covers (reflectors) glow in their colour in daylight: the prisms behind them throw it back.
-	float top = max(t.r, max(t.g, t.b)); vec3 own = t.rgb / max(top, 1e-3) * smoothstep(0.35, 0.8, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 1e-3)) * 0.06;
+	float top = max(t.r, max(t.g, t.b)); vec3 own = t.rgb / max(top, 1e-3) * smoothstep(0.35, 0.8, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 1e-3)) * (v_id == tail_id ? 0.022 : 0.06);
 	ALBEDO = mix(own, s.color, cover); ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
-	EMISSION = vec3(0.0); if (v_id == tail_id) { float x2 = v_pos.x * v_pos.x, v = abs(v_pos.y - 0.781 + 0.012 * x2 + 0.060 * x2 * x2); EMISSION = vec3(1.0, 0.006, 0.012) * tail_glow * (22.0 * exp(-v / 0.006) + 3.0 * exp(-v / 0.03)) * (1.0 - cover); }
+	EMISSION = vec3(0.0); if (v_id == tail_id) { float x2 = v_pos.x * v_pos.x, v = abs(v_pos.y - 0.781 + 0.012 * x2 + 0.060 * x2 * x2); EMISSION = vec3(1.0, 0.006, 0.012) * tail_glow * (20.0 * exp(-v / 0.005) + 0.9 * exp(-v / 0.03)) * (1.0 - cover); }
 	ALPHA = clamp(1.0 - through * (1.0 - cover), 0.0, 1.0); PREMUL_ALPHA_FACTOR = 1.0;
 }

@@ -54,7 +54,7 @@ void fragment() {
 		// a reflector on every fourth piece
 		if (mod(id, 4.0) < 0.5) { vec2 q = abs(vec2(x - 2.5, up - UV2.x * 0.80)); float plate = (1.0 - smoothstep(0.050, 0.050 + px, q.x)) * (1.0 - smoothstep(0.040, 0.040 + px, q.y)) * face; c = mix(c, vec3(0.80, 0.42, 0.05), plate); r = mix(r, 0.25, plate); }
 		// the foot: damp, dirty, with sand and old leaves in the corner
-		float grit = smoothstep(0.045 + 0.05 * broad.r, 0.0, up) * step(-0.02, up) * face; c *= 1.0 - (0.42 * exp(-max(up, 0.0) * 7.0) + 0.10) * (0.55 + 0.7 * broad.r) * (1.0 - 0.4 * fresh); c = mix(c, mix(vec3(0.25, 0.21, 0.15), vec3(0.11, 0.075, 0.04), step(0.6, hh)), 0.8 * grit);
+		float grit = smoothstep(0.045 + 0.05 * broad.r, 0.0, up) * step(-0.02, up) * face; c *= 1.0 - (0.42 * exp(-max(up, 0.0) * 7.0) + 0.10) * (0.55 + 0.7 * broad.r) * (1.0 - 0.4 * fresh); c = mix(c, mix(vec3(0.25, 0.21, 0.15), vec3(0.11, 0.075, 0.04), smoothstep(0.45, 0.65, drawn.b)), 0.8 * grit);
 		open = 1.0 - 0.45 * exp(-max(up, 0.0) * 9.0) * face; r = mix(r, 0.6, 0.5 * rub);
 	} else {
 		float foot = max(w.y - base, 0.0) * step(0.001, abs(base)); c *= 1.0 - 0.30 * exp(-foot * 1.6) * step(0.001, abs(base)) * (0.5 + 0.7 * broad.r) * face;

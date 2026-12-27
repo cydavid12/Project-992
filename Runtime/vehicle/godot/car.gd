@@ -168,8 +168,8 @@ func _lights() -> void:
 	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	_patch = Headlamps.patch(3.02 - WB / 2, CAR); add_child(_patch)
 	for d: Array in [["tail", Vector3(0, 0.74, 2.42), Color(1, 0.03, 0.02), 2.6], ["indicator_l", Vector3(-0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["indicator_r", Vector3(0.80, 0.70, 2.05), Color(1, 0.42, 0.03), 3.0], ["plate", Vector3(0, 0.52, 2.30), Color(1, 0.89, 0.76), 0.5]]:
-		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] == "plate" else 0.3;       # a plate lamp mirrored as one dot gives itself away; the bar mirrors as something 0.7 m wide
-		if d[0] == "tail": o.light_size = 0.7; o.light_specular = 0.6; o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
+		var o := OmniLight3D.new(); o.position = d[1] - (_rest["body"] as Transform3D).origin; o.light_color = d[2]; o.omni_range = d[3]; o.omni_attenuation = 1.6; o.light_specular = 0.0 if d[0] in ["tail", "plate"] else 0.3;       # a lamp strip and a plate lamp mirrored as one dot give themselves away
+		if d[0] == "tail": o.light_cull_mask = 0xFFFFFFFF & ~CAR           # the bar lies flush and shines backwards: it reddens the road, not its own panels
 		body.add_child(o); _small[d[0]] = o
 
 func _shadow() -> void:
@@ -273,8 +273,8 @@ func _push(night := 0.0) -> void:
 		if m.glow:
 			var lv := float(channels.get(m.channel, 0.0)) * float(m.power) * (dim if m.channel == "running" else lerpf(1.0, 0.6, night))
 			match String(m.name).trim_prefix("P992_Lamp_"):
-				"Line": lv = _red(lv, run, 0.42, 0.62 + 0.75 * stop)
-				"LineOut": lv = _red(lv, run, 0.42, 0.70 + 0.85 * stop)
+				"Line": lv = _red(lv, run, 0.42, lerpf(0.62, 0.80, night) + 0.75 * stop)
+				"LineOut": lv = _red(lv, run, 0.42, lerpf(0.70, 0.90, night) + 0.85 * stop)
 				"LineGlow": lv = _red(lv, run, 0.05, 0.16 + 0.3 * stop)
 				"LineBrake": lv = maxf(_red(lv, stop, 1.2, 2.6), _red(1.0, run, 0.03, 0.05))
 				"Brake": lv = maxf(_red(lv, stop, 0.9, 1.9), _red(dim, run, 0.04, 0.13))          # the blocks of the outer lamps: a dark ember while driving, bright when braking
@@ -283,7 +283,7 @@ func _push(night := 0.0) -> void:
 			_glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv)
 		i += 1
 	if _new("glow", _glow): for l in _lamp: l.set_shader_parameter("glow", _glow)
-	var bar := _red(0.95 * dim * run, run, 0.42, 0.62 + 0.75 * stop); var web := snappedf(0.55 * bar * lamp_gain * unit, 0.001)
+	var bar := _red(0.95 * dim * run, run, 0.42, lerpf(0.62, 0.80, night) + 0.75 * stop); var web := snappedf(0.55 * bar * lamp_gain * unit, 0.001)
 	if _new("side_glow", web): for s in _mats: s.set_shader_parameter("side_glow", web)
 	var shed := snappedf((bar * lerpf(1.0, 2.0, night) + _red(3.0 * stop, stop, 1.2, 2.6)) * lamp_gain * unit * 0.0076, 0.0001)      # bar 12 mm high: 2 / pi x height x its brightness
 	if _new("tail_glow", shed): for s in _mats: s.set_shader_parameter("tail_glow", shed)

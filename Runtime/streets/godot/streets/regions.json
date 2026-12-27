@@ -47,7 +47,7 @@
     0.55,
     0.09
    ],
-   "streaks": 0.7,
+   "streaks": 0.3,
    "relief": 1.4,
    "night_grain": 0.5,
    "night_tint": [
@@ -62,6 +62,7 @@
    "skids": 0.1
   },
   "concrete": {
+    "streaks": 0.3,
    "albedo": [0.565, 0.572, 0.560],
    "layer_a": 7,
    "layer_size": [

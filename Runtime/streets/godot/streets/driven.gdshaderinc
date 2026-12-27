@@ -87,7 +87,7 @@ Road driven(vec2 uv, vec2 uv2, vec4 m, vec2 p, float viewd) {
 	c *= stone;
 	// what traffic leaves
 	c *= 1. - lane_tone * on * (.65 + .7 * slow); c *= mix(vec3(1.), vec3(1.10, 1.075, 1.03), (1. - on) * .8 * (1. - rise));     // parking and shoulders bleach and gather dust
-	c *= 1. + min(tr, 1.2) * polish * (polish > 0. ? .28 : .42) * (1. - .4 * rise); R.rough -= tr * abs(polish) * .20;
+	c *= 1. + min(tr, 1.2) * polish * (polish > 0. ? .28 : .36) * (1. - .4 * rise); R.rough -= tr * abs(polish) * .20;
 	c *= max(.35, 1. - oil * oil_line * .50); R.rough -= oil * oil_line * .12;
 	c *= 1. + .10 * k * on * smoothstep(1.15, 1.7, abs(xl)) * (1. - rise);                                                    // between the lanes nobody drives
 	float j = floor(s / 55.); vec2 o = h22(vec2(i, j) + 63.); if (viewd < 80. && k > 0. && o.x < skids + .5 * wait) { float l0 = 5. + 13. * o.y, t = (s - (j + .1 + .5 * o.y) * 55.) / l0, side = abs(xl + (o.y - .5) * .5) - .78;
