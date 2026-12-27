@@ -1,4 +1,23 @@
-READY 8507a3a
+READY @@
+# Hollow crowns and grain (second hand-in, on origin/fin/next)
+**New built files are needed** (meshes only, no far picture baked again, planting unchanged). In the main checkout after the merge, then `plug_in.sh`:
+```
+rsync -a --exclude src --exclude trees /home/user/wt/greens/cache/nature/ cache/nature/
+```
+**The Mac** without these files: `Runtime/nature/build_all.sh`, then `plug_in.sh`. It makes the plant meshes again; far pictures only where its own stamps do not fit (in the cloud those of the four palms do not fit, for an older reason: 3 to 27 min each here).
+**1 Hollow.** The sabal palm's fourth level, 23 to 66 m at the lowest preset, 38 to 66 m at "balanced": it had no stalks and seven needles for each fan, so a bare trunk with spikes in the air round it. Exactly the picture of km 3.46. Now a closed folded blade with four points and its stalk, the same seven triangles (337 a palm). It was not the leaf cut, the mesh threshold 4.0 (these meshes have no engine levels), nor a gap: 40302 looks at 12 to 50 m/s, 18 pictures a second and all detail factors, always one whole model.
+**Other levels** covered 75 to 90 % of level 0 (young sea grape and royal palm least). Leaves of the middle and far levels are up to 28 % larger (royal palm, fourth level 1.86 instead of 1 times as wide), no triangle more. Far pictures of palms lost thin fronds from about 100 m (royal at 400 m: .66), their cut now goes down with distance.
+Covered share now at least .85 of level 0, nearly everywhere over .9; the lowest are young royal palms at 68 to 94 m (.85) and hedges.
+**2 Grain, trees only.** Leaf cut-outs were sharpened one mip step on top of the engine's own step for the render size. At .58 and 75 m .27 of an oak's crown pixels changed from picture to picture; with +.3 instead of -1 about .20 (12 jittered pictures, processor model, not MetalFX). Far pictures .8 instead of .6 of the gradient. Smaller mips are read, so not dearer.
+**Houses:** not measured and not touched; the rule and the numbers went to job `real`.
+**Cost.** Test street 0.019 M triangles and 43 draws before and after; no texture read more. Larger leaves fill a few more pixels (not measured).
+**Tests.** `cover_test.py` (new, 5 to 15 min here): 388 views of 8 kinds, 0 below .85 after its hedge range was corrected (the other kinds were not run again after that). `no_gap.gd` (new) 0 gaps. run.gd 300, steady.gd 121, all_scripts 213 scripts and 146 shaders, 0 failed; calm_test, check_assets good.
+**Picture** `Handoff/renders/greens/hollow_palms_058_before_after.jpg`: size .58, detail .6, FSR 2.
+**Not checked:** the Mac, MetalFX, frame time, the city, night. The crown at km 11.6 was not looked at by itself.
+**Still fake:** the fourth level of the sabal is a little coarse and dark seen at 25 m.
+**Off:** revert the merge and put `cache/nature/built/mesh` back.
+
+# First hand-in (8507a3a), merged
 # Greens: leaves, lawn, planting beside the causeways (branch fin/greens, on origin/fin/next)
 **New built files are needed; code alone changes only the lawn.** In the main checkout, after the merge:
 ```

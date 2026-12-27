@@ -77,6 +77,7 @@ def spans(k):
     for q in QS:
         e = [r[0] * q, r[1] * q] + ([J["mid"] * q] if J.get("mid") else []) + [max(r[2] * q, J.get("least", 0))]; L = [0, 1, 2] + ([4] if J.get("mid") else []) + last; e += [400.] if last else []
         for i, l in enumerate(L): a, b = .95 * e[i - 1] if i else 2., e[i]; o = out.setdefault(l, [1e9, 0]); o[0], o[1] = min(o[0], a), max(o[1], b)
+    if not last: out[max(out)][1] *= .8          # sinks into the ground over the last fifth, meant
     return out
 if __name__ == "__main__":
     kinds = [a for a in sys.argv[1:] if a[0] != "-"] or "liveoak seagrape bougainvillea maquis hedge palm_coconut palm_royal palm_sabal".split(); bad = n = 0
