@@ -461,7 +461,7 @@ class Ground:
         self.lay = {"pool": U([p for p in tag(("leisure", "swimming_pool")) if p.area < 3000]), "sand": U([self.beach, self.surf, *tag(("natural", "sand"), ("golf", "bunker"))]),
                     "dune": U(tag(("natural", "heath"), ("natural", "dune"), ("landuse", "dune"))), "pitch": U(tag(("leisure", "pitch"))), "playground": U(tag(("leisure", "playground"))),
                     "parking": U(tag(("amenity", "parking"))), "grass": U(tag(("landuse", "grass"), ("leisure", "park"), ("leisure", "garden"), ("natural", "scrub"), ("natural", "wood"), ("leisure", "golf_course"), ("landuse", "recreation_ground"))),
-                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square"))), "ballast": U(tag(("landuse", "railway")))}
+                    "plaza": U(tag(("highway", "pedestrian"), ("place", "square")) + [Polygon(q) for q in self.D.get("plazas", [])]), "ballast": U(tag(("landuse", "railway")))}
         self.paths = [(LineString(r["xy"]), r["width"] or (2.4 if r["kind"] in ("cycleway", "pedestrian") else 1.9)) for r in P.roads if r["kind"] in ("footway", "cycleway", "pedestrian", "path") and not r["tunnel"] and not r["bridge"] and len(r["xy"]) > 1]
         self.ptree = STRtree([p[0] for p in self.paths])
         self.paved = U([Polygon(q) for q in self.D.get("paved_zones", [])])

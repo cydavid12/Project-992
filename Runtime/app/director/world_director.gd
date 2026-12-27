@@ -848,7 +848,7 @@ func _events() -> void:
 		if f & int(graph.meta.flags[k]):
 			road.append(k)
 	var x = events.step({"place": place, "now": local, "hour": sky.hour, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": Weather.STATES[weather.state], "wind": weather.wind, "wet": weather.wet, "rain": weather.rain, "cloud": weather.cloud,
-		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": INF if fixed_place != "" and host.is_empty() else _left(), "km": _km()})
+		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": INF if fixed_place != "" and host.is_empty() else _left(), "km": _km(), "loop": _from_m[_from_m.size() - 1] if _from_m.size() > 1 else 0.0})
 	if x != null:
 		news.append({"what": "event", "event": x})
 

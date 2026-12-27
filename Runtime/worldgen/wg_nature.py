@@ -165,6 +165,15 @@ def place(slug):
                 continue
             grid.setdefault(c, []).append(p)
             put("seagrape", p, r, np.clip(r.normal(.62, .16), .35, 1) if covered(p) else np.clip(r.normal(.95, .25), .5, 1.6))      # what the scan does not list as a tree is low
+    import wg_buildings
+    style = wg_buildings.own(slug)
+    if hasattr(style, "greens"):                                           # palms and shrubs in beds the place itself builds (Runtime/places/<slug>/style.py)
+        mine = style.greens(K)
+        if mine:                                                           # wild plants give way to them
+            t = cKDTree([p for _, p, _ in mine])
+            R = [q for q in R if t.query(q[1:3])[0] > (2.6 if q[0].split("|")[0] in TALL else .8)]
+        for sp, p, scale in mine:
+            put(sp, p, C.rng(G.seed, "own green", round(float(p[0]), 1), round(float(p[1]), 1)), scale)
     print("added:", palms, "palms in medians (%d places left as scanned)," % known, len(new) - palms, "sea grape beside the causeways")
     R += new
     json.dump(R, open(C.out(slug, "plants.json"), "w"))

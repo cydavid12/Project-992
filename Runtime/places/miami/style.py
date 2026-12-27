@@ -1,4 +1,4 @@
-"""Miami's own houses for Runtime/worldgen/wg_buildings.py: South Beach, km 0 to 3.5 (beach.py), and Midtown and Wynwood, km 14 to 21 (wynwood.py). The tenants of ordinary shops everywhere: Runtime/venue/fronts.py.
+"""Miami's own houses for Runtime/worldgen/wg_buildings.py: South Beach, km 0 to 3.5 (beach.py), Midtown and Wynwood (wynwood.py), and the Design District (design.py). The tenants of ordinary shops everywhere: Runtime/venue/fronts.py.
 
 This file only shares out the hooks. Both parts are loaded once, when somebody first asks for a rule; the city is pickled, so a style must stay plain numbers and words.
 """
@@ -34,8 +34,12 @@ def wynwood():
     return part("wynwood")
 
 
+def design():
+    return part("design")
+
+
 def classify(city, h):
-    return beach().classify(city, h) or wynwood().classify(city, h)
+    return beach().classify(city, h) or design().classify(city, h) or wynwood().classify(city, h)
 
 
 def faces(city, h, w):
@@ -44,11 +48,12 @@ def faces(city, h, w):
 
 def finish(city, h):
     beach().finish(city, h)
+    design().finish(city, h)
     wynwood().finish(city, h)
 
 
 def facade(city, m, h, w, lod, top, foot, seed):
-    return wynwood().facade(city, m, h, w, lod, top, foot, seed)
+    return design().facade(city, m, h, w, lod, top, foot, seed) or wynwood().facade(city, m, h, w, lod, top, foot, seed)
 
 
 def dress(city, m, h, w, rows, lod, rk, wc, top):
@@ -60,11 +65,18 @@ def roof(city, m, h, deck, lod):
 
 
 def built(city, m, h, lod):
+    design().built(city, m, h, lod)
     wynwood().built(city, m, h, lod)
 
 
 def tile(city, m, i, j, lod):
     wynwood().tile(city, m, i, j, lod)
+    design().tile(city, m, i, j, lod)
+
+
+def greens(city):
+    """Plants in beds that the place builds itself: [(species, (x, y), scale)]."""
+    return design().plants(city)
 
 
 def props(G, K, PR):

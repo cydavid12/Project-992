@@ -17,7 +17,8 @@ import wg_common as C
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = C.srgb
-KM, KM_CORE, KM_WIRE = (14.0, 21.0), (16.5, 19.7), (16.3, 19.0)      # the whole piece; the streets of the painted warehouses; wooden poles
+KM, KM_CORE, KM_WIRE = (14.0, 21.0), (16.5, 19.7), (16.3, 19.0)      # the whole piece; the streets of the painted warehouses; wooden poles. path() pulls the ends after km 19 to their places: where the drive reaches the bay, and the railway
+BAY, NORTH = -1760.0, -2985.0                                              # x east: shore at the Julia Tuttle Causeway; 36th Street just before the railway
 MASONRY = dict(plaster=0.0, block=.3, brick=.6, panel=.8)
 
 STYLES = {
@@ -45,9 +46,12 @@ _line = None
 
 def path():
     """(points x east y north, km) every 5 m between km 14 and 21."""
-    global _line
+    global _line, KM, KM_CORE
     if _line is None:
         L = json.load(open(os.path.join(C.ROOT, "Runtime", "director", "paths", "miami.json")))["line"]
+        x, z = np.array(L)[3600:, 0], np.array(L)[3600:, 2]        # after km 18
+        at = lambda e: 18.0 + float(np.argmax((x > e) & (z > -3850) & (z < -3600))) / 200
+        KM, KM_CORE = (KM[0], at(BAY)), (KM_CORE[0], at(NORTH))
         i = np.arange(int(KM[0] * 200), int(KM[1] * 200) + 1)
         _line = np.array([(L[k][0], -L[k][2]) for k in i]), i / 200.0
     return _line

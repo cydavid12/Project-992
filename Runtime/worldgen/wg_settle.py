@@ -25,7 +25,7 @@ def surface(slug, i, j):
     f = C.out(slug, "tiles", "tile_%d_%d_lod0.glb" % (i, j))
     if not os.path.exists(f):
         return None
-    V = [v[t] for (n, m), (v, t, *_) in read(f)[0].items() if n in ("ground", "bridges") and m not in ("paint", "grime", "rail_glass")]
+    V = [v[t] for (n, m), (v, t, *_) in read(f)[0].items() if n in ("ground", "bridges") and m not in ("paint", "grime", "rail_glass") or (n, m) == ("houses", "dd_skin")]      # the last: stone beds of the Design District, their palms and hedges stand in them
     if not V:
         return None
     V = np.concatenate(V).astype(float)

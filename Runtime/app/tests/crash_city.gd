@@ -52,10 +52,15 @@ func brake(far_: float) -> void:
 	var good := passed < 9.5 and hard > -5.0; if not good: bad += 1
 	print("%s from 41.5 m/s, wreck %.0f m ahead: %.1f m/s when it gets there, never braked harder than %.1f m/s2" % ["PASS" if good else "FAIL", far_, passed, -hard])
 
+## A place on the Julia Tuttle Causeway, wherever on the drive it lies.
+func _tuttle(r: RandomNumberGenerator) -> float:
+	for q: Dictionary in SetPath.of(m.director.core).streets: if String(q.street).contains("Julia Tuttle"): return r.randf_range(float(q.from_m) + 90.0, float(q.from_m) + 4190.0) / 1000.0
+	return 5.5
+
 func crash(id: String, k: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4000 + k; var why := {}
 	for go in 4:
-		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), r.randf_range(20.9, 25.0)][k % 2]      # the causeways first: that is where it has room
+		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), _tuttle(r)][k % 2]      # the causeways first: that is where it has room
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)

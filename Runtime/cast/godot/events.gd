@@ -60,9 +60,9 @@ var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and 
 var at_m := -1.0
 ## Seconds an event may look for its place. The director only announces what `can` says fits here, so a longer wait would only play it somewhere it was not meant for; after that it hears `failed`.
 const PATIENCE := {"car": 60.0, "pass": 60.0, "crash": 130.0, "folk": 90.0, "sea": 60.0, "boat": 45.0, "ride": 60.0, "cross": 60.0, "ledge": 120.0, "meet": 60.0}
-## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it.
+## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it. Below zero: metres before its end, so that they stay in place when the drive grows in the middle.
 const SPOTS := {
-	"miami": {"neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [26500, 29916]]},
+	"miami": {"neon_wave": [[0, 1240], [-3140, 0]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [-3140, 0]]},
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
@@ -226,7 +226,7 @@ func _spot_at(id: String, m: float) -> bool:
 		for k: String in String(NEEDS[id]).split("|"): if _found.stretches.get(k, []).any(func(q: Array) -> bool: return m >= q[0] and m <= q[1]): fits = true
 		if not fits: return false
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
-	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return m >= q[0] and m <= q[1])
+	var end := _line.size() * 5.0; return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: var o := end if q[0] < 0 else 0.0; return m >= q[0] + o and m <= q[1] + o)
 
 func _offer(e: Dictionary, first := false) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
@@ -766,7 +766,7 @@ func _run_petals(s: Dictionary, _d: float, _t: Array) -> bool: var q := way(24.0
 ## Lights of the season on the fronts along the way ahead: a hanging string under the edge of each roof (or at the second floor), warm on most houses, coloured on some. All of them one draw.
 const HOMES := 34; const BULBS := 18
 func _open_strings(s: Dictionary) -> String:
-	if ctx.slug == "miami" and at_m >= 0.0 and (at_m < 2300.0 or at_m > 28000.0): return "core/holiday.gd has dressed these fronts"      # the hotels of Ocean Drive and Collins Avenue
+	if ctx.slug == "miami" and at_m >= 0.0 and (at_m < 2300.0 or at_m > _line.size() * 5.0 - 1640.0): return "core/holiday.gd has dressed these fronts"      # the hotels of Ocean Drive and Collins Avenue
 	s.homes = {}; s.next = 0.0; s.free = range(HOMES); s.pts = CastFx.Points.new(HOMES * BULBS); add_child(s.pts); s.nodes.append(s.pts); s.at = 1e12; for i in HOMES * BULBS: s.pts.put(i, Vector3(0, -999, 0), 0.001, Color.BLACK)
 	return ""
 func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:
