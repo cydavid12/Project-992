@@ -1,0 +1,32 @@
+P992 streamer: 108 tiles at once, spread over 9 frames, at most 17 MB in one
+P992 endurance t=0.6 s frame_avg=300.00 ms p95=300.00 p99=300.00 worst=300.00 ms video=1418.1 MB objects=7315 nodes=2210 tiles=108 resident=2187.4 MB
+P992 endurance t=10.6 s frame_avg=33.90 ms p95=33.33 p99=33.33 worst=233.33 ms video=1975.1 MB objects=8143 nodes=2663 tiles=108 resident=3134.3 MB
+P992 endurance t=20.7 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8046 nodes=2662 tiles=108 resident=3138.9 MB
+P992 endurance t=30.7 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=7955 nodes=2664 tiles=103 resident=3150.3 MB
+P992 endurance t=40.7 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8174 nodes=2755 tiles=102 resident=3154.9 MB
+P992 endurance t=50.7 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8162 nodes=2814 tiles=111 resident=3164.4 MB
+P992 endurance t=60.7 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8223 nodes=2853 tiles=107 resident=3157.2 MB
+P992 endurance t=70.8 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8271 nodes=2896 tiles=107 resident=3151.2 MB
+P992 endurance t=80.8 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8305 nodes=2930 tiles=107 resident=3151.2 MB
+P992 endurance t=90.8 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8331 nodes=2956 tiles=107 resident=3151.5 MB
+P992 endurance t=100.8 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8344 nodes=2969 tiles=107 resident=3151.6 MB
+P992 endurance t=110.9 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8385 nodes=3010 tiles=107 resident=3151.8 MB
+P992 endurance t=120.9 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8462 nodes=3041 tiles=114 resident=3161.5 MB
+P992 endurance t=130.9 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8483 nodes=3099 tiles=112 resident=3153.7 MB
+P992 endurance t=141.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8767 nodes=3221 tiles=121 resident=3161.7 MB
+P992 endurance t=151.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8719 nodes=3229 tiles=118 resident=3161.5 MB
+P992 endurance t=161.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8664 nodes=3244 tiles=116 resident=3161.9 MB
+P992 endurance t=171.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=8839 nodes=3313 tiles=116 resident=3197.0 MB
+P992 endurance t=181.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=9217 nodes=3483 tiles=113 resident=3258.4 MB
+P992 endurance t=191.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=9277 nodes=3565 tiles=113 resident=3260.5 MB
+P992 endurance t=201.0 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=9525 nodes=3672 tiles=109 resident=3271.7 MB
+P992 endurance t=211.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=9701 nodes=3786 tiles=113 resident=3271.4 MB
+P992 endurance t=221.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=1975.1 MB objects=9525 nodes=3709 tiles=104 resident=3271.4 MB
+P992 endurance t=231.1 s frame_avg=33.39 ms p95=33.33 p99=33.33 worst=91.44 ms video=1975.1 MB objects=9431 nodes=3601 tiles=106 resident=3285.6 MB
+P992 endurance t=241.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2231.1 MB objects=9689 nodes=3764 tiles=113 resident=3608.6 MB
+P992 endurance t=251.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2263.1 MB objects=11381 nodes=4511 tiles=114 resident=3676.6 MB
+P992 endurance t=261.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2263.1 MB objects=15459 nodes=6914 tiles=114 resident=3704.0 MB
+P992 endurance t=271.1 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2263.1 MB objects=16921 nodes=7778 tiles=118 resident=3710.7 MB
+P992 endurance t=281.2 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2263.1 MB objects=16921 nodes=7780 tiles=118 resident=3710.6 MB
+P992 endurance t=291.2 s frame_avg=33.33 ms p95=33.33 p99=33.33 worst=33.33 ms video=2263.1 MB objects=17074 nodes=7877 tiles=118 resident=3712.4 MB
+P992 endurance report: growth 0.0 MB/h stalls50=3 stalls250=1 nodes_growing=true pass_ok=false
