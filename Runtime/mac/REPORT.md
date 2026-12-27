@@ -2,7 +2,7 @@
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
-**ROUND 5 STATUS: stopped in step 3 (the session's usage limit was reached). The app is NOT installed. Steps 4 to 7 are not started.**
+**ROUND 5 STATUS: in step 3. The app is NOT installed yet. Waiting for the charger and an unlocked screen to repeat the crash test.**
 
 ## Round 5, 26 December (in progress)
 - **Step 1, merge:** `origin/main` ce2e02d9 merged without a conflict. The five files the last build wrote were put back first. About 188 GB free. scipy, pillow, numba and embreex were already in the build's own Python (`cache/venv`). No worker and no copy of the app was running.
@@ -12,7 +12,9 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
 
 - **Step 3, crash test: NOT passed, no crash seen.** Logs: `Handoff/renders/mac/round_5/jump.log`, `lap.log`.
   - Jump run: exit 3 before the first spot was measured: `no picture is being drawn`, 308 s. macOS did not draw the window (covered, or display off; which one was not found out). So it says nothing about the causeway. The run with `GODOT_MTL_SYNC_MODE=none` was not due, because that line was there. Run it again with the screen on and the window in view.
-  - Lap: exit 0 after my limit of 1100 s, 4.84 km driven, no crash, but **it never reached km 9 or the causeway**: the car was back near the start (x 3126, z -424) several times, see the `DRIVE jump` lines. Cause not looked into. The drive was held for long stretches (one wait of 70 s, position unchanged from 444 to 534 s and from 594 to 775 s), which fits a window that was not drawn.
+  - Lap: exit 0 after my limit of 1100 s, 4.84 km driven, no crash, but it never reached km 9 or the causeway. The car went back to km 0.7 twice, by 746 m and 1401 m (at 553 and 1080 s). Both moments are the seconds in which macOS changed between charger and battery (11:48:19 and 11:57:08 in its power log).
+  - **Cause of the jumps, from the code:** after a gap `resume_after_gap()` called `_start_inside()`, which put the car at `--km` again. The normal wallpaper has no `--km` and stays where it is; `stutter.sh` uses `--km` and would have jumped too. **Repair** in `Runtime/app/main.gd`: a drive is put at `--km`/`--at` once per opened world; `--profile`, `--shot` and `--bench` still go to their place each time. `run.gd`: 278 checks, 0 failed. Not yet seen in a drawn drive.
+  - The drive was also held for 70 s and 373 s without a picture. When I looked at 11:58 the screen was locked, which is the likely reason; not proven for the earlier minutes.
   - Counts: `Updating buffers is forbidden` 0 in both; `P992 hitch` 0 and 22; SCRIPT ERROR 0 in both; `waiting for fence` 0 in both. Longest hitches with the time in drawing: 10.2 s, 5.7 s, 3.0 s.
 - **To go on:** `bash cache/r5_crash.sh` on this Mac (its lap uses `cache/mac/drive5.gd`), then step 4. The build of step 2 is complete and need not be repeated.
 
