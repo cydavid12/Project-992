@@ -84,7 +84,7 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 	}
 	t *= 1.0 - 0.45 * worn * max(wn.y, 0.0) * smoothstep(0.25, 0.8, dirt.a);
 	if (edge.x < 2.0) t *= 1.0 - clamp(exp(-edge.x * 5.0) * vert * worn * (0.1 + 0.5 * dirt.b), 0.0, 0.4);
-	float grain = m.b * m.b * 2.5; c = (grain + (grain - 1.0) * 0.15) * t;
+	float grain = m.b * m.b * 2.5; c = grain * t;
 	c *= mix(1.0, 0.90, smoothstep(0.50, 0.95, max(col.r, max(col.g, col.b))));      // white paint is 0.75 to 0.8, not 1: the tone curve needs room for the grain
 	// gloss is never even: rubbed, washed and dusty fields of a hand's breadth to metres
 	r = clamp(m.a + 0.34 * (dirt.a - 0.5) + 0.22 * (dirt.g - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.16), 0.30, 1.0);

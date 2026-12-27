@@ -54,8 +54,8 @@ void fragment() {
 	float kind = cu.y, k0 = floor(kind + 0.001);
 	bool tower = k0 == 5.0, open = k0 == 4.0, shop = k0 == 2.0;
 	vec2 lo = vec2(0.5 - UV2.x * 0.5, cu.x), hi = vec2(0.5 + UV2.x * 0.5, cu.x + UV2.y);
-	vec2 in2 = smoothstep(lo - aa * 0.5, lo + aa * 0.5, f) * (1.0 - smoothstep(hi - aa * 0.5, hi + aa * 0.5, f));
-	vec2 fa = smoothstep(vec2(0.22), vec2(0.55), aa); in2 = mix(in2, UV2, fa);      // each way by itself: under four pixels a window the grid melts into its mean, the Mac draws at 0.58 of its size
+	vec2 in2 = smoothstep(lo - aa * 0.75, lo + aa * 0.75, f) * (1.0 - smoothstep(hi - aa * 0.75, hi + aa * 0.75, f));
+	vec2 fa = smoothstep(vec2(0.17), vec2(0.38), aa); in2 = mix(in2, UV2, fa);      // each way by itself: under three pixels a window the grid melts into its mean, the Mac draws at 0.58 of its size
 	float m = in2.x * in2.y, far = max(fa.x, fa.y);
 	vec3 c = vec3(0.0); float r = 1.0;
 	vec2 wp = UV * cell; float ppm = max(aa.x * cw, aa.y * fh), near = 1.0 - smoothstep(0.05, 0.25, ppm);
@@ -147,7 +147,7 @@ void fragment() {
 #if P992_LOD >= 1
 	// from 170 m: what floors and roof do to a wall. Shade below every slab of a tall house, a dark line under the coping, a darker street floor. Shares of the pixel, so nothing flickers
 	float top_ = CUSTOM0_v.z; c *= 1.0 - 0.30 * smoothstep(4.0, 0.0, max(wp.y, 0.0)); if (top_ > 0.0) c *= 1.0 - 0.34 * exp(-max(top_ - wp.y, 0.0) * 0.8);
-	if (top_ > 18.0) { float s = max(aa.y, 0.02); c *= 1.0 - 0.30 * mix(smoothstep(0.62, 1.0, f.y), 0.19, smoothstep(0.3, 0.8, s)); }
+	if (top_ > 18.0) { float s = max(aa.y, 0.02); c *= 1.0 - 0.30 * mix(smoothstep(0.62, 1.0, f.y), 0.19, smoothstep(0.2, 0.45, s)); }
 #endif
 	ALBEDO = mix(c, hole, m);
 #if P992_LOD < 3

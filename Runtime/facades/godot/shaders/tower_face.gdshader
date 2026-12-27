@@ -47,8 +47,8 @@ vec4 lamps(vec3 at, bool office, float share, float blur) {
 // END LAMPS
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b) - clamp(x - w * 0.5, a, b)) / w; }      // share of a pixel w wide that lies in a..b
-float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.25, 0.55, w)); }      // the same for a pattern that repeats
-float lines(float x, float n, float half_, float w) { float t = fract(x * n + 0.5) - 0.5; w *= n; float h = half_ * n; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.25, 0.55, w)); }
+float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.2, 0.42, w)); }      // the same for a pattern that repeats
+float lines(float x, float n, float half_, float w) { float t = fract(x * n + 0.5) - 0.5; w *= n; float h = half_ * n; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.2, 0.42, w)); }
 void fragment() {
 	float mode = mod(r7.w, 2.0), led = floor(r7.w * 0.5 + 0.01) * 0.1; vec2 bay = r0.xy; float D = r0.z, rec = r0.w; vec2 f = fract(UV), id = floor(UV);
 	vec2 fw = vec2(length(vec2(dFdx(UV.x), dFdy(UV.x))), length(vec2(dFdx(UV.y), dFdy(UV.y)))) + 1e-4;
@@ -57,7 +57,7 @@ void fragment() {
 	// the opening on the wall, then the same opening rec metres deeper: what is left between both is the reveal
 	vec2 op = vec2(r1.y - r1.x, r1.w - r1.z); bool wide = op.x > 0.995, tall = op.y > 0.995;
 	float open = (wide ? 1.0 : part(f.x, r1.x, r1.y, fw.x)) * (tall ? 1.0 : part(f.y, r1.z, r1.w, fw.y));
-	vec2 qf = f + slope * rec; vec2 big = smoothstep(vec2(0.22), vec2(0.55), fw);
+	vec2 qf = f + slope * rec; vec2 big = smoothstep(vec2(0.2), vec2(0.42), fw);
 	float ix = wide ? 1.0 : mix(cut(qf.x, r1.x, r1.y, fw.x), clamp(1.0 - abs(slope.x) * rec / max(op.x, 0.01), 0.0, 1.0), big.x);
 	float iy = tall ? 1.0 : mix(cut(qf.y, r1.z, r1.w, fw.y), clamp(1.0 - abs(slope.y) * rec / max(op.y, 0.01), 0.0, 1.0), big.y);
 	float glass = open * ix * iy; float reveal = open - glass;
