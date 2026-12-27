@@ -10,7 +10,7 @@ varying vec3 v_w;
 void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; }
 void fragment() {
 	vec2 w = mod(v_w.xz + p992_origin.xz, 4096.); vec4 m = has_mask ? texture(mask, (v_w.xz + p992_origin.xz - tile_rect.xy) / tile_rect.zw) : vec4(1., 1., 0., .3); float d = length(VERTEX); float edge = mix(1.5, m.g * 4., smoothstep(0., .25, m.r + m.b));          // verges and islands the mask does not know are lawn too: read as "0 m from the kerb" they lay there as bare brown soil from end to end
-	float bare = n_bare(w, edge) * wear, dry = n_dry(w) * wear; Lay a = g_layer(base, w / tiles.x, 0.); if (dry > .01) { Lay e = g_layer(worn, w / tiles.y, 3.); if (base == 0) e.c *= vec3(.42, .50, .62); a = g_mix(a, e, dry * .55); }          // dry grass in a lawn is dull straw: the scan of a withered meadow is bright and glowed as yellow patches
+	float bare = n_bare(w, edge) * wear, dry = n_dry(w) * wear; Lay a = g_layer(base, w / tiles.x, 0.); if (dry > .01) { Lay e = g_layer(worn, w / tiles.y, 3.); if (base == 0) e.c *= vec3(.33, .43, .74); a = g_mix(a, e, dry * .55); }          // dry grass in a lawn is dull straw: the scan of a withered meadow is bright and glowed as yellow patches
 	 if (bare > .01) a = g_mix(a, g_layer(soil, w / tiles.z, 7.), bare);
 	vec3 c = a.c; float big = n_noise(w / 31.) * .5 + n_noise(w / 9.7 + 4.) * .3 + n_noise(w / 2.6 + 8.) * .2; c *= mix(.80, 1.14, smoothstep(.2, .8, big)); c = mix(c, c * vec3(1.32, 1.08, .72), smoothstep(.45, .8, n_noise(w / 6.1 + 90.) * .6 + n_noise(w / 1.3 + 33.) * .4) * .2 * wear);          // a watered lawn: even, a little dull, finely mottled
 	 c *= mix(vec3(1.06, 1., .90), vec3(.94, 1., 1.02), n_noise(w / 17. + 60.));

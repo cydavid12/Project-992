@@ -17,7 +17,7 @@ if sys.argv[1:2] == ["far"]:       # textures.py imp, for some kinds only
     json.dump(J, open(p, "w")); print(len(sys.argv) - 2, "far pictures"); sys.exit()
 def ramp(old, mid, new, **p): return dict(shader="leaf", p=dict(card=False, col_old="#" + old, col_mid="#" + mid, col_new="#" + new, **p))
 TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .22, "seagrape_far": .22, "liveoak": .22, "ficus": .2, "olive": .25, "maquis": .2, "bougain": .4}          # Miami's own: a thick waxed leaf lets a fifth through, .25 to .7 glowed yellow
-ROUGH = {"ficus": .42, "lemon": .48, "liveoak": .48, "seagrape": .42, "seagrape_far": .45, "maquis": .5, "bougain": .75}
+ROUGH = {"ficus": .42, "lemon": .48, "liveoak": .48, "seagrape": .5, "seagrape_far": .52, "maquis": .5, "bougain": .75}
 M = {f"twig.{t}": dict(shader="leaf", t=dict(tex_a=f"twig_{t}_a", tex_n=f"twig_{t}_n"), p=dict(card=True, through=TW.get(t, .55), rough=ROUGH.get(t, .62))) for t in json.load(open(f"{C}/twigs/twigs.json"))}
 M.update({f"bark.{k}": dict(shader="bark", t=dict(tex_a=f"bark_{k}", tex_n=f"bark_{k}_n"), p=dict(tile=v, moss={"oak": .5, "spruce": .3}.get(k, 0.), ring={"palm_ring": .34, "palm_royal": .22}.get(k, 0.))) for k, v in json.load(open(f"{C}/tex/bark_scale.json")).items()})
 plain = lambda c: dict(shader="bark", p=dict(plain=True, tint="#" + c))

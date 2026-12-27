@@ -65,7 +65,7 @@ def disc(s):
         g = np.random.default_rng(70 + k); a = np.arctan2(x, y - .92); r = np.hypot(x, y - .92)
         R_ = .90 + .025 * np.sin(2 * a + k) + .018 * np.sin(5 * a + 2 * k) - .20 * np.exp(-((np.pi - abs(a)) / .28) ** 2) + g.uniform(-.03, .03) * np.cos(a); m = cv2.GaussianBlur((r < R_).astype(np.float32), (0, 0), 1.); m = np.maximum(m, ((abs(x) < .035) & (y < .3) & (y > -.14)).astype(np.float32))
         w = np.clip((y - .20) - .62 * abs(x) - .10 * x * x, -.3, 1.6); f = w / .27 + .25 * np.sign(x) * (k % 2 - .5); v = abs(f - np.round(f)) * .27; on = (w > -.05) & (r < R_ - .03); side = np.exp(-(v / (.013 + .012 * np.clip(1 - abs(x), 0, 1))) ** 2) * on; mid = np.exp(-(x / (.030 * np.clip(1.25 - y * .5, .2, 1.2))) ** 2) * (r < R_)
-        z = .055 * np.sqrt(v / .135 + .02) * on - .05 * mid + .10 * abs(x) - .10 * r * r; z = cv2.GaussianBlur(z.astype(np.float32), (0, 0), 2.); gy, gx = np.gradient(z, 2.1 / h); n = np.dstack([-gx, gy]) * .8
+        z = .030 * np.sqrt(v / .135 + .02) * on - .05 * mid + .10 * abs(x) - .10 * r * r; z = cv2.GaussianBlur(z.astype(np.float32), (0, 0), 2.); gy, gx = np.gradient(z, 2.1 / h); n = np.dstack([-gx, gy]) * .8
         net = cv2.GaussianBlur(g.normal(0, 1, (h, h)).astype(np.float32), (0, 0), 2.5); net /= net.std(); c = (1 + .05 * net)[..., None] * np.ones(3); c = c * (1 - .12 * np.clip(r / R_ - .85, 0, 1) / .15)[..., None]
         for q, t in ((side * .55, (1.75, 1.45, 1.35)), (mid * .8, (2.7, 1.35, 1.5))): c = c * (1 - q[..., None]) + q[..., None] * np.array(t)
         out.append((c.astype(np.float32), m.astype(np.float32), n.astype(np.float32)))
