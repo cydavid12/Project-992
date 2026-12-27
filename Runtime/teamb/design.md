@@ -1,4 +1,4 @@
-READY HASH
+READY 6778269
 # design: the drive goes through the Miami Design District (branch fin/design; fin/lanes part 2 and fin/next merged)
 **Route: 30.64 km, 995 m longer** (73 signals for 69, 130 tiles for 127), real streets: NE 36th Street, left at the signal onto North Miami Avenue (km 19.40), under I-195, right into NE 40th Street (19.71), right onto NE 2nd Avenue (20.10), right at the signal into NE 39th Street (20.18), left onto NE 1st Avenue (20.37), past the parking house, under I-195, left at the signal onto NE 36th Street (20.61). Up to km 19.3 the drive is the old one, after 20.61 it is the old one 0.995 km further on.
 - No road twice, no U-turn, no lane change without room, tightest bend 9.7 m. The railway is crossed at the same place, straight on (now km 20.81).
@@ -28,7 +28,7 @@ READY HASH
 - Still fake: large shop rooms look alike; the lots beside 1st Avenue are bare floors with palms.
 
 **To rebuild, in this order**
-1. `Runtime/facades/install.sh` inputs stay. Delete `cache/worldgen/miami/plants.json`, then `SEEN=1 P992_MATS=1 Runtime/worldgen/build.sh miami all`: state (7 minutes here), visibility list, plants, ALL tiles, fronts, pack, graph. The new materials `dd_skin`, `shopglass` and the paving shader need P992_MATS=1.
+1. Delete `cache/worldgen/miami/plants.json`, then `SEEN=1 P992_MATS=1 Runtime/worldgen/build.sh miami all`: state (7 minutes here), visibility list, plants, ALL tiles, fronts, pack, graph. The new materials `dd_skin`, `shopglass` and the paving shader need P992_MATS=1.
 2. `cd Runtime/director && python3 bays.py miami && python3 make_path.py miami` (after the graph; the drive must come out unchanged).
 3. `python3 Runtime/director/tests/wheels_on_road.py miami write=1`: the old tilt file belongs to the old graph and is ignored.
 4. `Runtime/cast/install.sh miami` (walkers' ways), `events_play.gd -- --scan` (spots/miami.json), `python3 Runtime/facades/holiday.py cache`, then `Runtime/app/tools/plug_in.sh`.
