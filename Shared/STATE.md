@@ -908,3 +908,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 10:25 UTC (fin/next)
 - Merged **dusk** (11babb4): clouds lit from below, warm low sun, exposure for the street with a graduated filter for the sky, evenings by date (27 and 28 December glorious), car lamps from sunset. All jobs of the night are in. Open: night roads between lamps, single windows, crashes by crash_city.gd, no Mac number of any of it.
+
+### 27 Dec 2026, 11:35 UTC: ROUND 7 TO main
+- All jobs of the night in: design, bcollins, downtown, surface, real, greens, look, lanes, freeze, events, dusk. Finished city here (build9), pictures z_* looked at: Design District day and night, Brickell, Collins, Ocean Drive dusk and rain, causeway dusk. Lead: burning clouds no longer paint the street pink (sky.gdshader, light on things only).
+- crash_city 24 tries: 11 played, 13 found no place (the Porsche is faster now), 2 FAIL (blow seen 1.5 and 0.0 s of 2.5), never nearer than 1.32 m.
+- Not proven: everything on the Mac with this version; tiles at 170 km/h; start time with the programs; night roads between lamps still dark; single windows; 73 m of open wall feet.
