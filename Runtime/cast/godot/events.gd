@@ -963,7 +963,7 @@ func _open_cross(s: Dictionary) -> String:
 	if s.has("car") and Vector2(q[0].x - ctx.x, q[0].z - ctx.z).length() < 40.0 + ctx.speed * 7.0: return "wait"      # it is over the crossing (5 s) long before we are there
 	if s.has("car") and parked:
 		if ctx.now < float(s.get("bays_t", 0.0)): return "wait"
-		for m in range(-64, 65, 4): if parked.on_bay(q[0] + (q[1] as Vector3) * m): s.bays_t = ctx.now + 1.0; return "wait"
+		for m in range(-98, 113, 4): if parked.on_bay(q[0] + (q[1] as Vector3) * m, 2.5): s.bays_t = ctx.now + 1.0; return "wait"
 	s.p = q[0]; s.d = q[1] * float(s.e.side)
 	if s.has("a"): s.actor = _actor(s, q[0], yaw_of((q[1] as Vector3).cross(Vector3.UP)))
 	else: s.car = _car(s.car, int(s.e.seed)); s.nodes.append(s.car)
@@ -979,6 +979,8 @@ func _run_cross(s: Dictionary, _d: float, traffic: Array) -> bool:
 		s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
 	var u_: float = s.get_or_add("u", float(s.v)); var at_: Vector3 = s.p + s.d * float(s.get_or_add("x", -95.0)); var yaw_ := yaw_of(s.d)
 	var shut := _to_others(at_ + s.d * (1.5 + u_ * u_ / 14.0), yaw_, 4.9, 1.95, traffic, [], {}) < 0.5 or _to_others(at_ + s.d * 2.0, yaw_, 4.9, 1.95, traffic, [], {}) < 0.4      # somebody stands or drives there: it brakes, then goes on
+	if shut and float(s.x) <= -95.0: s.car.visible = false; return s.t < 20.0      # not set down in others: it comes when the place is free, or not at all
+	s.car.visible = true
 	s.u = move_toward(u_, 0.0 if shut else float(s.v), (9.0 if shut else 4.0) * _d); s.x = float(s.x) + float(s.u) * _d
 	var x: float = s.x; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.u, "night": ctx.night, "wetness": ctx.wetness}, _d); if s.has("paint"): n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
 	else:
