@@ -391,7 +391,7 @@ func _update(dt: float) -> void:
 	var look := hour_look(alt) if grade_on else PackedFloat32Array([0, 1, 1, 1])
 	e -= look[0] * (1.0 - 0.5 * closed)
 	var seen := lerpf(look[1], 1.0, 0.7 * closed); var rose := smoothstep(-8.0, -3.0, alt) * smoothstep(14.0, 5.0, alt) * (1.0 - closed) if grade_on else 0.0
-	sky_mat.set_shader_parameter("show_filter", Vector3(1.0 + 0.05 * rose, 1.0 - 0.07 * rose, 1.0 + 0.01 * rose) * seen)
+	sky_mat.set_shader_parameter("show_filter", Vector3(1.0 + 0.07 * rose, 1.0 - 0.11 * rose, 1.0 + 0.06 * rose) * seen)
 	sky_mat.set_shader_parameter("show", Vector4(0.35 * rose, lerpf(1.0, look[2], lerpf(1.0, 0.4, closed) * evening), look[3], smoothstep(0.5, -3.5, alt) * smoothstep(-13.0, -8.0, alt) * (1.0 - closed) * minf(evening, 1.0) if grade_on else 0.0)); air.seen = seen
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	_ev_open = ev_target if dt <= 0.0 or jumped else ev_target + (_ev_open - ev_target) * exp(-dt / (0.7 if ev_target > _ev_open else 1.6))

@@ -79,7 +79,7 @@ static func evening_of(days: float) -> float:
 ## A sky burns when high thin cloud covers much of it and the way to the sun is free: heaps give way a little, ice spreads. On a quiet evening the ice is thin and the heaps stay as they are.
 func _dusk(look: Dictionary, glory: float, alt: float) -> void:
 	var cloud: float = look.get("cloud", 0.3)
-	var dry := smoothstep(0.80, 0.55, cloud) * smoothstep(0.1, 0.0, float(look.get("rain", 0.0)) + float(look.get("snowfall", 0.0)))   # a storm stays a storm
+	var dry := smoothstep(0.97, 0.80, cloud) * smoothstep(0.1, 0.0, float(look.get("rain", 0.0)) + float(look.get("snowfall", 0.0)))   # a storm stays a storm
 	var k := smoothstep(16.0, 6.0, alt) * smoothstep(-16.0, -9.0, alt) * dry
 	look.ice = lerpf(look.ice, lerpf(look.ice * 0.7, 2.3, glory), k)
 	look.veil = lerpf(0.28, lerpf(0.22, 0.42, glory), k)
