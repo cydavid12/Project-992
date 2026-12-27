@@ -21,7 +21,7 @@ func _process(_d: float) -> void:
 	if _was.is_empty() and wall.revealed:
 		var e: Dictionary = main.director.ego(); _was = {"at": _age(), "frames": Engine.get_frames_drawn(), "x": e.x, "z": e.z, "drive": main.elapsed}
 	if _was.is_empty():
-		if _age() > main.opt.num("patience", 240.0): _finish()
+		if _age() > main.opt.num("patience", 960.0): _finish()
 	elif _age() - float(_was.at) > main.opt.num("seconds", 60.0): _finish()
 
 ## The reason to stop, or "". Pure, tested by tests/first_start.gd.

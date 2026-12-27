@@ -87,7 +87,8 @@ func apply() -> void:
 		if no_dof: rs.camera_attributes_set_dof_blur(rig.attributes.get_rid(), false, 10.0, -1.0, false, 10.0, -1.0, 0.0)
 	var plain: bool = light_finish and (rig.lamp_level <= 0.0 or bare >= 1.0)      # on the last rung also at night: grain and the care for dark specks before lit windows go
 	var corner: Variant = rig.finish.get_shader_parameter("vignette"); rig.lens.vignette = (0.17 if corner == null else float(corner)) if plain else 0.0
-	if _new("finish", plain): rig.overlay.visible = not plain
+	var gone: bool = plain and _n > FIRST      # in the first pictures always: programs of flat things are never built ahead by the engine, so the first dusk would wait for this one
+	if _new("finish", gone): rig.overlay.visible = not gone
 	if _new("glow", plain_glow): rs.environment_glow_set_use_bicubic_upscale(not plain_glow)
 	var contact: bool = main.preset.contact and not no_contact
 	if _new("contact", contact): rig.sun.shadow_contact_shadows_allow = contact; rig.moon.shadow_contact_shadows_allow = contact

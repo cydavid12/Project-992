@@ -55,6 +55,7 @@ var neon: Node                 # light of the signs; absent with --no-neon-light
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var hitches: Node = preload("res://core/hitches.gd").new()        # what was going on in a picture that came too late
+var warm: Node                 # core/warm.gd: programs of the graphics chip, built behind the first picture; absent in pictures and measurements
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
@@ -127,7 +128,7 @@ func _ready() -> void:
 	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one
 	if not opt.has("no-holiday"): var days := Holiday.new(); days.main = self; add_child(days)      # the season's lights, by the date
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
-	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
+	if not capture or opt.has("endurance"): warm = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 func _exit_tree() -> void: Loads.leave()
