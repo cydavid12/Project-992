@@ -37,7 +37,7 @@ void vertex() {
 	kind = vec4(layer, CUSTOM0.w, seed, layer < 1.5 || (layer > 5.5 && layer < 7.5) ? 1.0 : 0.0);
 	int code = int(COLOR.a * 255.0 + 0.5), mood = code % 16; bool young = code > 127; coat = COATS[(code % 128) / 16];
 	if (young) gone = held.g; paint = COLOR.rgb * 1.5; lit = vec4(0.0); crown = vec4(0.0); open_sky = vec2(1.0); card = UV; over = VERTEX.y - 1.4;
-	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = length(at), pixel = 2.0 * d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = length(at), pixel = 2.0 * d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	if (layer > 13.5) {        // light or mast: a card toward the eye, never thinner than a pixel, so it neither flickers nor crawls
 		vec3 side = normalize(cross(at, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), rise = normalize(cross(side, at));
 		if (layer < 14.5) {

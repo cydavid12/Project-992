@@ -6,7 +6,7 @@ render_mode cull_disabled, shadows_disabled, vertex_lighting;
 uniform float on = 0.0; uniform vec3 warm = vec3(1.0, .50, .165); uniform vec3 bow : source_color = vec3(.55, .02, .025);
 varying flat float kind; varying flat float seed; varying vec2 at; varying flat float px1;
 void vertex() {
-	kind = UV2.x; seed = INSTANCE_CUSTOM.y; at = UV; px1 = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	kind = UV2.x; seed = INSTANCE_CUSTOM.y; at = UV; px1 = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	if (kind < 1.5) {
 		float len = length(MODEL_MATRIX[0].xyz), t = VERTEX.x, y = kind < .5 ? VERTEX.y : 0.0; vec3 out3 = MODEL_MATRIX[2].xyz;
 		vec3 w = MODEL_MATRIX[3].xyz + MODEL_MATRIX[0].xyz * t; w.y -= INSTANCE_CUSTOM.x * 4.0 * t * (1.0 - t); w += MODEL_MATRIX[1].xyz * (kind < .5 ? VERTEX.y * .125 : VERTEX.y * .20 - .04) + out3 * (kind < .5 ? VERTEX.z * .09 : .11);

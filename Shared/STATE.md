@@ -822,3 +822,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 23:14 UTC
 - Merged **bcollins** part 1 (6a23f23): five kit houses and all others stay off the roads (build.py ends with an error if one is left), listed open walls closed. Python tests 0 failed; needs a full build with a new state. Seen in the new city: km 1.2 day and night (very good, neon works), but a **see-through grey sheet at the upper left, same place day and night**: hunted by hiding part after part.
+
+### 27 Dec 2026, 00:15 UTC
+- **The veil is found**: PROJECTION_MATRIX[1][1] is NEGATIVE in the engine (measured); my guard `max(.., 0.01)` in tube.gdshader made every neon tube some 200 m wide, and without the guard the tubes were not visible at all. abs() there and in bulb, holiday_green, holiday_lights, skyline facade; all_scripts.sh refuses it from now on. run 300, all others 0 failed.
+- **surface** saved on its own branch at the owner`s word (yes in chat); being proven with real tiles. Not in main.
