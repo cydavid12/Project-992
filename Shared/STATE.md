@@ -837,3 +837,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 01:45 UTC
 - Merged **lanes** part 2 (0b43fd7): speed by hour (lap 38 min at 3 h, 56 in the rush, 59 in rain; top 94 to 148 km/h), longest stand 66 s in the last laps, every lap its own plan, sky over a restart. run 300, all others 0 failed; slow.gd not finished in 60 s here. Open: visitors of the cast touch the Porsche at km 1.49, 2.64, 12.69; avenues` median 34 to 56 instead of 60 to 80. **surface**: glass better by day, white dots at night: not in tonight`s round.
 - Survey: km 28.2 and 13.4 seen, both good.
+
+### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
+- Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
