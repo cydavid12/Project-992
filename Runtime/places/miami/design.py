@@ -234,7 +234,7 @@ def facade(city, m, h, w, lod, top, foot, seed):
     if y is None or lod > 2:
         return False
     up, L = h.dd["upper"], w.L
-    lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
+    lo = max(foot, min(w.hide - 2.5, top - .2)) if w.hide > 0 else foot
     street = facing(w)
     k, idn = y["skin"], y["id"]
     wall = y["ground"]

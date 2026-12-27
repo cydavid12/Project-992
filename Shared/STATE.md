@@ -901,3 +901,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 09:20 UTC (fin/next)
 - Merged **freeze** (af43baf): programs for the graphics chip built behind the still picture at the start (132 listed pairs, 2 to 5 minutes the first time, ESTIMATE; lead: at most 6 minutes, not 15); late programs in its test 287 to 16, not 0. After build9: `programs_list.gd -- files`, `-- drive`, `programs_events.gd` on the finished city. The Mac has to measure `ready after` at the first and second start, hitches, processor time. Off: P992_NO_WARM=1.
+
+### 27 Dec 2026, 10:10 UTC (fin/next)
+- build9 done 09:54, rc 0. **wg_feet.py gives false alarms** for Wynwood walls: the ray starts in the plane of the strip below the edge. Checked against the built triangles: 120 of 130 reported walls reach 2 m into the ground, 10 (73 m, the longest 24 m at km 18.36, 16 m at km 20.94) are open; walls beside lower neighbours now go 2.5 m further down (w.hide - 2.5), which the next build shows. The entry of 08:55 about floating houses was mostly this false alarm.
+- After the build: /tmp/x/build9b.sh (tilt, cast, solids, holiday, scan, programs lists) is running. Then pictures, dusk, main.

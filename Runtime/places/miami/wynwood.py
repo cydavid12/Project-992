@@ -494,7 +494,7 @@ def low(city, m, h, w, lod, top, foot, seed):
     if y["kit"] == "metal" and lod < 2:
         return metal_shed(city, m, h, w, lod, top, foot, seed, r, street)
     zones = [(q[0], q[1], q[2], q[3], None, q[4], q[5]) for q in plan(city).get((h.id, int(w.k)), [])]
-    lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
+    lo = max(foot, min(w.hide - 2.5, top - .2)) if w.hide > 0 else foot
     ops = low_ops(city, h, w, r, top, street) if w.hide <= 0 and lod < 2 else []
     bent = w.L <= 5.4 and not corner(h, w) and not ops
     if w.hide <= 0 and lod < 2 and (bent or not y.get("upper")):
@@ -729,7 +729,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
     rh = C.rng(city.D["seed"], h.id, "flatside")                   # the same on all sides
     gh = h.gh if h.gh > 0 else 0.0
     A, B = S(y["acc"]), S(y["acc2"])
-    lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
+    lo = max(foot, min(w.hide - 2.5, top - .2)) if w.hide > 0 else foot
     paint = [(q[0], q[1], q[2], q[3], None, q[4], q[5]) for q in plan(city).get((h.id, int(w.k)), [])]
     zones, ops = list(paint), []
     n = max(1, int(round((L - .9) / y["bay"]))) if L > 3.4 else 0
