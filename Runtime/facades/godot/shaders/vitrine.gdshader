@@ -2,6 +2,7 @@
 // UV = 0..1 over the whole front of one shop, UV2 = its size in metres, COLOR = (seed, panes / 16, trade 0..1, 1 front / 0 door leaf).
 // One texture read. Opening hours come from p992_lit_shop (share of shops open now): a closed shop keeps one weak lamp or has its shutter down.
 shader_type spatial;
+render_mode specular_occlusion_disabled;      // see window.gdshader
 global uniform float p992_night; global uniform float p992_lit_shop;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 varying vec3 vt;
@@ -64,7 +65,7 @@ void fragment() {
 	float opaque = max(sc, bar); vec3 alb = mix(inside * (1.0 - dirt * 0.4) + dirt * 0.03, stick, sc); alb = mix(alb, bc, bar); alb = mix(alb, vec3(0.45, 0.46, 0.46) * rib, shut); opaque = max(opaque, shut);
 	float tilt = (h11(floor(g.x / pw) + seed) - 0.5) * 0.02;      // each pane hangs a little differently
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, tilt, 0.0, 0.0)).xyz + (VIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz * tilt);
-	ALBEDO = alb; ROUGHNESS = mix(0.04 + dirt * 0.4, 0.55, opaque); SPECULAR = mix(0.5, 0.4, opaque); METALLIC = 0.0;
+	ALBEDO = alb; ROUGHNESS = mix(0.035 + dirt * 0.4, 0.55, opaque); SPECULAR = mix(0.707, 0.4, opaque); METALLIC = 0.0;
 	float power = open * (6.0 + 9.0 * b.y) + (1.0 - open) * step(0.4, a.x) * 0.5;
 	EMISSION = glow * power * (1.0 - opaque) * p992_night * (1.0 - dirt * 0.3) + mix(vec3(0.0), stick * 1.2, sc * (1.0 - bar)) * p992_night * open;
 }

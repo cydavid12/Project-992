@@ -33,6 +33,22 @@ vec4 wall_kind(float house, float seeded, float age) {
 }
 vec4 wall_read(vec2 p) { return texture(p_t, vec3(p * wall_look.y, wall_look.x)); }
 
+// How much of the sky a place on the wall still sees, 0 to 1: under a coping or a sill, in a corner, at the foot. No reading. It dims ambient light and reflections (AO), and a part of the sun's bounce.
+// The engine's own ambient occlusion reaches 1.15 m, is off after dark and dims nothing a lamp lights.
+float wall_open(float below_top, vec3 edge, float foot, float based) {
+	edge = max(edge, vec3(0.0)); float o = 1.0 - 0.46 * exp(-below_top * 4.0) - 0.14 * exp(-below_top * 0.9);
+	o *= 1.0 - 0.50 * exp(-edge.y * 7.0);
+	o *= 1.0 - 0.30 * exp(-edge.x * 4.0);
+	return o * (1.0 - based * (0.42 * exp(-foot * 3.2) + 0.16 * exp(-foot * 0.55)));
+}
+// Control joints: plaster is laid in fields of about a storey by four to six metres with a groove between them, on most houses. x: how much groove this pixel holds, yz: its slope across. No reading
+vec3 wall_joint(vec2 p, float px) {
+	float h = hash(vec2(wall_house(), 21.3)); if (wall_vary() < 0.5 || h < 0.35 || wall_look.x > 3.5 || px > 0.10) return vec3(0.0);
+	vec2 field = vec2(mix(3.8, 6.4, fract(h * 7.0)), mix(3.05, 3.5, fract(h * 13.0))), q = (fract(p / field + vec2(0.37 * h, 0.06)) - 0.5) * field;
+	const float HALF = 0.011; float soft = max(px * 0.75, HALF);
+	vec2 k = (1.0 - smoothstep(vec2(HALF), vec2(HALF + soft), abs(q))) * (HALF / soft + 0.15);
+	return vec3(clamp(max(k.x, k.y), 0.0, 1.0), clamp(sign(q) * k, -1.0, 1.0) * 0.55) * (1.0 - smoothstep(0.05, 0.10, px));
+}
 // m: the surface at this place (wall_read). px: metres per pixel. edge: metres to the house corner, metres below a sill, metres to a downpipe. 1e4 means the mesh did not say.
 // What goes into r is read again in the engine's pre-pass (normals and roughness), what goes only into c is not: water marks stay out of r.
 void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3 edge, out vec3 c, out float r) {
@@ -67,12 +83,14 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 		t *= mix(vec3(1.0), vec3(0.46, 0.43, 0.38), clamp(band * 0.8, 0.0, 0.5));   // the drip under a downpipe; gone once it is thinner than a pixel
 	}
 	c = m.b * m.b * 2.5 * t;
-	r = clamp(m.a + 0.10 * (dirt.a - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.10), 0.34, 1.0);
+	c *= mix(1.0, 0.90, smoothstep(0.50, 0.95, max(col.r, max(col.g, col.b))));      // white paint is 0.75 to 0.8, not 1: the tone curve needs room for the grain
+	// gloss is never even: rubbed, washed and dusty fields of a hand's breadth to metres
+	r = clamp(m.a + 0.34 * (dirt.a - 0.5) + 0.22 * (dirt.g - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.16), 0.30, 1.0);
 }
 // Plaster is never flat: waves of a few millimetres, which only raking light shows. The slope adds to that of the grain, so both need one tangent frame. Grain scale is per house; the tangent stays in metres.
 vec2 wall_slope(vec2 p, float px, float age, vec4 m, float grain) {
-	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.05, 0.18, px)) * (1.0 + 0.9 * age);
-	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.085, -0.14, 0.14);
+	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.08, 0.30, px)) * (1.0 + 0.9 * age);
+	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.15, -0.16, 0.16);
 	return e;
 }
 // Edges take the knocks: paint chipped to pale render. d: metres to the nearest edge that wears (coping, corner, sill). Everywhere else nothing is read.

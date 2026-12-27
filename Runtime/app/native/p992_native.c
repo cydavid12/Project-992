@@ -92,7 +92,8 @@ static double window_alpha(id w, int64_t percent) { if (!w) return -1; MSG(void,
 
 // Only for the self test after a build: is the window on the desktop level (0: exactly there), and, when other windows cover it, put it in front for the test.
 static double level_off(id w) { int32_t (*level_for)(int32_t) = lib(CG, "CGWindowLevelForKey"); return w && level_for ? (double)(MSG(int64_t)(w, sel("level")) - level_for(2)) : -1; }
-static double window_front(id w) { if (!w) return -1; MSG(void, int64_t)(w, sel("setLevel:"), 3); MSG(void)(w, sel("orderFrontRegardless")); return 1; }
+// Godot lets a frameless window as large as the screen hide as soon as another app has the focus; nothing is drawn from then on.
+static double window_front(id w) { if (!w) return -1; MSG(void, unsigned char)(w, sel("setHidesOnDeactivate:"), 0); MSG(void, int64_t)(w, sel("setLevel:"), 3); MSG(void)(w, sel("orderFrontRegardless")); return 1; }
 
 // Focus is readable only after the person allows it. Anything else stays unknown: a wallpaper must not guess, and must not ask (that would put a dialog on the desktop).
 static double focus_on(void) {

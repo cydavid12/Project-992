@@ -36,7 +36,7 @@ func _bench() -> void:
 	var length: float = main.opt.num("bench", 1.0); if length <= 1.0: length = 20.0
 	var mac := OS.get_name() == "macOS"; var stamp := Time.get_datetime_string_from_system().replace(":", "").replace("T", "-")
 	var dir: String = main.opt.text("out", OS.get_user_data_dir().path_join("benchmarks/" + stamp)); DirAccess.make_dir_recursive_absolute(dir)
-	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position()
+	if mac: get_window().size = DisplayServer.screen_get_size(); get_window().position = DisplayServer.screen_get_position(); Mac.keep_shown(get_window())
 	Mac.ask(Mac.ACTIVITY_BEGIN); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var csv := FileAccess.open(dir.path_join("frames.csv"), FileAccess.WRITE); csv.store_line(COLUMNS)
 	var report := {"app": ProjectSettings.get_setting("application/config/version"), "engine": Engine.get_version_info().string, "os": OS.get_name() + " " + OS.get_version(),

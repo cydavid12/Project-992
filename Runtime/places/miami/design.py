@@ -65,6 +65,13 @@ def classify(city, h):
         return ("masonry", "flagship") if o is not None and getattr(o, "dd", None) else None
     if not AREA.contains(Point(h.c)) or h.H > 32 or h.area < 55:
         return None
+    way = LineString(path())
+    if way.distance(h.poly) < 4.2:                                 # a corner of the map's outline that reaches to the lane of a turn: cut back, so that a pavement runs round it
+        import wg_buildings as B
+        q = max(B.polys(h.poly.difference(way.buffer(4.4, quad_segs=2))), key=lambda p: p.area, default=None)
+        q = B.clean(list(q.exterior.coords)) if q is not None else None
+        if q is not None and q.area > .7 * h.poly.area:
+            h.poly, h.area = q, q.area
     if h.H < 6.2:                                                  # single-storey sheds of the old quarter: rebuilt as shops of two storeys, as most of them have been. One body, without the steps the scan saw on their roofs
         r = C.rng(city.D["seed"], h.id, "dd high")
         v = [q["z"] - h.base for q in (h.scan or {}).get("vol", [])[1:]]
@@ -678,7 +685,8 @@ def things(city):
             else:
                 continue
             j = len(out)
-            if r.random() < .3 and valets < 5 and (last is None or np.hypot(*(p - last)) > 130) and free(p, .5):
+            if r.random() < .3 and valets < 5 and (last is None or np.hypot(*(p - last)) > 130) and free(p + n * .55, 1.3, .1, .3):
+                p = p + n * .55                                     # its parasol stays off the carriageway
                 valets, last = valets + 1, p
                 add("valet", p, .8, math.atan2(t[1], t[0]), j)
             elif free(p, .62, .3, 1.9):

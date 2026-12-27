@@ -2,7 +2,7 @@
 #ifndef P992_LOD
 #define P992_LOD 0
 #endif
-render_mode diffuse_burley;
+render_mode diffuse_burley, specular_occlusion_disabled;      // see pane.gdshader
 // Far walls and sides nobody comes near. UV window cells (bays, floors), UV2 window size as a share of the cell, CUSTOM0 (sill share, kind, seed, cell width + 100 * storey height * 10)
 // P992_LOD, set by pack.gd: see wall.gdshader. The recess shadow, chips and cracks exist in level 0 only: from 170 m on they are thinner than a pixel.
 uniform float room_nits = 16.0;
@@ -83,7 +83,7 @@ void fragment() {
 #endif
 	}
 #if P992_LOD == 0
-	if (m < 0.98) wall_marks(wp, COLOR.a, ppm, c);
+	vec3 joint = vec3(0.0); if (m < 0.98) { wall_marks(wp, COLOR.a, ppm, c); joint = wall_joint(wp, ppm); c *= 1.0 - 0.45 * joint.x; }
 #endif
 #endif
 	float seed = floor(cu.z) * 13.0 + id.x * 3.0 + id.y * 57.0 + fract(cu.z) * 100.0;
@@ -105,10 +105,10 @@ void fragment() {
 		else if (shop) { float nb = mod(id.x, 3.0); vec3 q = shop_room(vec2(pin.x + nb * cw + 0.2, pin.y + cu.x * fh), d, cw * 3.0, int(hash(vec2(floor(id.x / 3.0), floor(cu.z))) * 11.0), px); g = q * 0.36; glow = q * shop_lamp(floor(id.x / 3.0) + floor(cu.z)) * mix(0.06, 1.0, step(hash(vec2(floor(id.x / 3.0), floor(cu.z) + 5.0)), p992_lit_shop)); }
 		else g = behind(pin + vec2(side, cu.x * fh), d, vec3(ws.x + 2.0 * side, fh - 0.3, tower ? 8.0 : 4.2), side, side + ws.x, vec3(row0.x + T.x * (id.x + 0.5) * cw, w.y - f.y * storey, row0.z + T.z * (id.x + 0.5) * cw), T, seed, tower ? 4.0 : 1.0, tower ? p992_lit_office : p992_lit_home, px, far, glow);
 		if (tower) { float q = floor(fract(kind) * 10.0 + 0.5); vec3 coat = q < 0.5 ? vec3(0.55, 0.78, 0.80) : q < 1.5 ? vec3(0.52, 0.68, 0.86) : vec3(0.62); g *= coat; glow *= mix(coat, vec3(0.9), 0.6); }
-		sky = mirror(reflect(v, n), w);
+		sky = mirror_at(reflect(v, n), w, length(VERTEX));
 		float day = 1.0 - evening;
 		vec3 skycol = mix(vec3(0.38, 0.48, 0.58), vec3(0.74, 0.80, 0.86), sky);
-		if (fancy) g = mix(g * (shop ? mix(1.0, 0.42, day) : 1.0), skycol, day * sky * 0.34);   // dark by day, still enough curtain to read; night stays the room
+		if (fancy) g = mix(g * (shop ? mix(1.0, 0.42, day) : 1.0), skycol, day * sky * 0.12);   // dark by day, still enough curtain to read; night stays the room
 		float fw = tower ? 0.045 : 0.062;
 		if (fancy && rd > 0.01) {
 			float ein = min(min(pin.x, ws.x - pin.x), min(pin.y, ws.y - pin.y));
@@ -142,17 +142,21 @@ void fragment() {
 	hole_px = px;
 #endif
 	ALBEDO = mix(c, hole, m);
+#if P992_LOD < 3
+	float bs = (lo.y - f.y) * fh; if (bs < 0.0 || abs(f.x - 0.5) > UV2.x * 0.5 + 0.02) bs = 1e3;
+	AO = mix(wall_open(CUSTOM0_v.z > 0.0 ? max(CUSTOM0_v.z - wp.y, 0.0) : 1e3, vec3(1e3, bs, 1e3), max(wp.y, 0.0), 1.0), 1.0, m); AO_LIGHT_AFFECT = 0.28;
+#endif
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
-	ROUGHNESS = mix(r, 0.05, glass);
-	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? 1.0 : 0.85) * sky, glass);
+	ROUGHNESS = mix(r, 0.012, glass);
+	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? GLASS_COATED : GLASS) * sky, glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
 	vec3 view_hole = normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz);
 #if P992_LOD < 2
 	if (m < 0.99) {
 		vec3 sm = normalize(NORMAL);
 #if P992_LOD == 0
-		vec2 e = wall_slope(wp, ppm, COLOR.a, pm, 0.7 * near);
+		vec2 e = wall_slope(wp, ppm, COLOR.a, pm, 0.7 * near) + joint.yz;
 #else
 		vec2 e = (pm.xy * 2.0 - 1.0) * 0.7 * near;
 #endif
