@@ -14,7 +14,7 @@ uniform int mirror_id = -1;            // numbers of the few materials that need
 uniform int latch_id = -1;
 uniform int script_id = -1;
 uniform int side_id = -1;
-uniform int lip_id = -1;
+uniform int black_id = -1; uniform int lip_id = -1;
 uniform float side_glow = 0.0;
 uniform vec3 paint_color = vec3(0.585, 0.665, 0.730);      // linear, measured from the baked Cycles paint
 uniform float contact_y = -10.0;       // height of the road in the hub's space; a loaded tyre flattens there
@@ -106,6 +106,7 @@ void fragment() {
 	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = kind == 1 ? max(s.coat_rough, coat_soft) : s.coat_rough;
 	// The dark webs between the rows of the light bar are thinner than a pixel from the chase camera: lit red like their surroundings, or the bar breaks into dashes.
 	if (kind == 0 && v_id == side_id) EMISSION = vec3(1.0, 0.012, 0.010) * side_glow * smoothstep(0.0004, 0.0012, px);
+	if (kind == 0 && v_id == black_id && tail_glow > 0.0 && v_pos.z > 0.55) { float x2 = v_pos.x * v_pos.x, v = abs(v_pos.y - 0.781 + 0.012 * x2 + 0.060 * x2 * x2); EMISSION += vec3(1.0, 0.006, 0.012) * tail_glow * (20.0 * exp(-v / 0.005) + 2.5 * exp(-v / 0.02)); }      // the dark panel round the bar is a lens too: the light fades out in it
 	if (tail_glow > 0.0 && kind < 2 && v_pos.z > 0.55) {          // the tail bar as a line of light: the bumper that stands out below it catches some of it
 		vec3 to = vec3(clamp(v_pos.x, -0.69, 0.69), 0.776, 0.93) - v_pos; to.z -= 0.64 * min(v_pos.x * v_pos.x, 0.48); float d = max(length(to), 0.015); to /= d;
 		EMISSION += vec3(1.0, 0.008, 0.02) * tail_glow * s.color * s.ao * 0.3 * pow(max(dot(n, to), 0.0) * max(-to.z, 0.0), 1.5) / (d + 0.03);

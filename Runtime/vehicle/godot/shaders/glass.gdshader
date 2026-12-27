@@ -2,6 +2,7 @@ shader_type spatial;
 // Thin glass and lamp covers: what is behind is dimmed by the tint, the reflection lies on top at full strength. Tint per material number.
 render_mode blend_premul_alpha, depth_draw_never, cull_back, specular_schlick_ggx;
 #include "surface.gdshaderinc"
+uniform int tail_id = -1; uniform float tail_glow = 0.0;      // the rear lens scatters some light of the bar inside it
 uniform vec4 tints[96];                // rgb what passes straight through, a roughness
 void vertex() { v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95); }
 void fragment() {
@@ -16,5 +17,6 @@ void fragment() {
 	// Coloured covers (reflectors) glow in their colour in daylight: the prisms behind them throw it back.
 	float top = max(t.r, max(t.g, t.b)); vec3 own = t.rgb / max(top, 1e-3) * smoothstep(0.35, 0.8, 1.0 - min(t.r, min(t.g, t.b)) / max(top, 1e-3)) * 0.06;
 	ALBEDO = mix(own, s.color, cover); ROUGHNESS = mix(max(t.a, 0.02), 0.8, cover); METALLIC = 0.0; SPECULAR = 0.5;
-	EMISSION = vec3(0.0); ALPHA = clamp(1.0 - through * (1.0 - cover), 0.0, 1.0); PREMUL_ALPHA_FACTOR = 1.0;
+	EMISSION = vec3(0.0); if (v_id == tail_id) { float x2 = v_pos.x * v_pos.x, v = abs(v_pos.y - 0.781 + 0.012 * x2 + 0.060 * x2 * x2); EMISSION = vec3(1.0, 0.006, 0.012) * tail_glow * (22.0 * exp(-v / 0.006) + 3.0 * exp(-v / 0.03)) * (1.0 - cover); }
+	ALPHA = clamp(1.0 - through * (1.0 - cover), 0.0, 1.0); PREMUL_ALPHA_FACTOR = 1.0;
 }

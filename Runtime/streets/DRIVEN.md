@@ -1,6 +1,6 @@
 # The driven road
 Roads and bridge decks of the city tiles, judged by colour and wear at 0.2 to 5 m from 2 m up. No parallax.
-- **Road coordinates in the mesh** (`lane_uv.py`): every lane border lies on a multiple of 3.6, slabs are 6 m. So seams, joints, tyre paths, oil and patches need no texture. In junctions trust is 0 and only the wear map counts.
+- **Road coordinates in the mesh** (`lane_uv.py`): every lane border lies on a multiple of 3.6, slabs are 5 m. So seams, joints, tyre paths, oil and patches need no texture. In junctions trust is 0 and only the wear map counts.
 - **Asphalt**: strips per lane in different greys, wavering seam (open or tarred), cross cracks, rectangular patches and trenches, dark polished tyre paths, oil in the middle and more of it before lights, skid marks, pale parking, dirt, sand and leaves at the kerb.
 - **Concrete**: slabs with their own tone, open joints, dirt beside them, few asphalt fillings; decks have joints only every 30 m.
 - **Water**: pores darken first, then a film shines, then puddles in ruts, hollows and at the kerb. Drying: tyre paths first, cracks and hollows last.

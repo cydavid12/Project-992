@@ -70,11 +70,12 @@ void streak(uint id, bool far) {
 	vec3 off = vec3(u.ahead.x, 0.12, u.ahead.z) * box.x * (far ? 0.42 : 0.40); vec3 p = mod(from - vec3(u.eye.xyz) - off + box * 0.5, box) - box * 0.5 + off;
 	if (snow > 0.5) p += vec3(sin(u.eye.w * 1.7 + a.x * 40.0), 0.0, cos(u.eye.w * 1.3 + a.y * 40.0)) * 0.12;
 	vec2 eddy = vec2(sin(from.x * 0.7 + from.z * 0.31 + u.eye.w * 0.9), sin(from.z * 0.61 - from.x * 0.4 + u.eye.w * 0.7)) * (0.35 + 0.5 * u.ahead.w) * (b.w * 0.6 + 0.4);
-	v.xz += eddy; vec3 rel = v - u.cam_v.xyz; float shut = u.size.z * mix(1.0, 0.6, snow); vec3 q = p - rel * shut;
+	// rain is seen as with 1/100 s: short fine lines, not rods
+	v.xz += eddy; vec3 rel = v - u.cam_v.xyz; float shut = u.size.z; vec3 q = p - rel * shut;
 	vec4 A = u.view * vec4(p, 1.0), B = u.view * vec4(q, 1.0); float near = 0.35; if (-A.z < near || -B.z < near) { hide(); return; }
 	float d = length(p); vec4 ca = u.proj * A, cb = u.proj * B; vec2 sa = ca.xy / ca.w * u.size.xy * 0.5, sb = cb.xy / cb.w * u.size.xy * 0.5, line = sb - sa; float len = max(length(line), 1e-3); vec2 along = line / len, across = vec2(-along.y, along.x);
 	if (min(ca.x / ca.w, cb.x / cb.w) > 1.02 || max(ca.x / ca.w, cb.x / cb.w) < -1.02 || min(ca.y / ca.w, cb.y / cb.w) > 1.02 || max(ca.y / ca.w, cb.y / cb.w) < -1.02) { hide(); return; }      // most of the box lies beside the picture: no lamp is asked for it
-	float f = abs(u.proj[1][1]) * u.size.y * 0.5; float px = mix(mm, 5.0 + 6.0 * b.x, snow) * 0.001 * f / -A.z; float wide = clamp(px, 1.15, snow > 0.5 ? 40.0 : 2.4);      // never thinner than the picture can hold: thinner lines break into dots, so they get fainter instead
+	float f = abs(u.proj[1][1]) * u.size.y * 0.5; float px = mix(mm, 5.0 + 6.0 * b.x, snow) * 0.001 * f / -A.z; float wide = clamp(px, 1.0, snow > 0.5 ? 40.0 : 1.7);      // never thinner than the picture can hold: thinner lines break into dots, so they get fainter instead
 	float bundle = far ? 9.0 : 1.35; float cover_ = snow > 0.5 ? 0.85 : clamp(6.0 * mm * 0.001 / max(length(rel) * shut, 0.02), 0.05, 0.42); float alpha = cover_ * min(px / wide, 1.0) * bundle * (snow > 0.5 ? 1.0 : 1.8);
 	alpha *= far ? smoothstep(24.0, 15.0, d) * smoothstep(5.0, 9.0, d) : smoothstep(7.5, 4.5, d) * smoothstep(0.9, 2.8, d); alpha = min(alpha, far ? 0.22 : snow > 0.5 ? 0.9 : 0.30);      // a drop right before the lens is far out of focus: no line at all
 	if (snow > 0.5) { along = vec2(1.0, 0.0); across = vec2(0.0, 1.0); sb = sa; len = 0.0; }
@@ -104,22 +105,24 @@ void splash(uint id) {
 	tone = vec4(film(lit), (dust ? 0.085 : min((on_car ? 1.0 : 0.6) * thin * glint, 0.8)) * smoothstep(17.0, 9.0, d) * smoothstep(0.02, 0.3, u.cam_v.w)); put(vec4(at, 0.0, 1.0));
 }
 
-// Water a tyre throws up: heavy drops fall back at once, the fine rest hangs in the slipstream, is lit by the tail lamps and drifts off with the wind.
+// Water torn up by a moving car. Most of it is mist: a low grey-white sheet from the rear tyres and the diffuser, wider than high, that hangs in the slipstream, spreads and drifts off. Close to the
+// tyres fly fine drops, drawn as short threads along their way. A card is only as strong as one breath of mist; the many together make the cloud, so no card shows as a ball.
 void spray(uint id) {
 	int cars = int(u.light_n.y); int per = k.count / max(cars, 1); int ci = min(int(id) / max(per, 1), cars - 1); Car c = u.car[ci]; vec4 s = rnd(id, 5u); float power = c.vel.w; if (power < 0.02 || cars == 0) { hide(); return; }
-	float speed = c.fwd.w, life = mix(0.35, 1.25, s.w), t = u.eye.w / life + s.z * 61.0, n = floor(t), age = t - n, a = age * life; vec4 r = rnd(id, uint(int(n) & 65535) + 300u);
-	bool fine = s.w > 0.38; vec3 f = c.fwd.xyz, side = normalize(cross(f, vec3(0, 1, 0))); float lr = s.x < 0.5 ? -1.0 : 1.0; bool front = s.y < 0.25;
-	vec3 at = c.at.xyz - f * (front ? -c.size.y * 0.95 : c.size.y + 0.30) + side * lr * (c.size.x - 0.14 + (r.x - 0.5) * 0.24) + vec3(0.0, 0.05 + 0.10 * r.y, 0.0); at -= c.vel.xyz * a;      // where the wheel was when it threw this
-	float keep = (1.0 - exp(-2.6 * a)) / 2.6; at += c.vel.xyz * (0.22 + 0.32 * r.z) * keep; float lift = (front ? 0.5 : 1.0) * min(speed, 30.0) * (fine ? 0.055 + 0.065 * r.w : 0.09 + 0.08 * r.w); at.y += lift * keep - (fine ? 0.25 : 3.2) * a * a; at += side * lr * (r.y - 0.25) * 1.1 * keep * (front ? 1.8 : 1.0);
-	at += vec3(u.wind.x, 0.0, u.wind.z) * a * a / (a + 0.7) * 0.7 + vec3(sin(a * 5.0 + r.x * 6.3), 0.4 * sin(a * 6.0 + r.w * 6.3), cos(a * 4.3 + r.y * 6.3)) * 0.10 * a;
+	bool fine = s.x > 0.30; float speed = c.fwd.w, life = fine ? mix(0.18, 1.25, s.w * s.w) : mix(0.10, 0.26, s.w), way = speed * life, far = ci == 0 ? 8.0 : 30.0; if (way > far * 1.6) { hide(); return; }      // slow cards serve at low speed, quick ones at high speed: behind the Porsche the rest would only pass the camera
+	float t = u.eye.w / life + s.z * 61.0, n = floor(t), age = t - n, a = age * life; vec4 r = rnd(id, uint(int(n) & 65535) + 300u);
+	vec3 f = c.fwd.xyz, side = normalize(cross(f, vec3(0, 1, 0))); float lr = fract(s.x * 57.0) < 0.5 ? -1.0 : 1.0; bool front = s.y < 0.16, middle = fine && s.y > 0.62;      // middle: what the diffuser draws up under the whole width
+	vec3 at = c.at.xyz - f * (front ? -c.size.y * 0.95 : middle ? c.size.z * 0.48 : c.size.y + 0.32) + side * (middle ? (r.x - 0.5) * 1.5 * c.size.x : lr * (c.size.x - 0.16 + (r.x - 0.5) * 0.26)) + vec3(0.0, middle ? 0.16 + 0.08 * r.y : 0.04 + 0.12 * r.y, 0.0); at -= c.vel.xyz * a;      // where the car was when it threw this
+	float keep = (1.0 - exp(-2.6 * a)) / 2.6; at += c.vel.xyz * (fine ? 0.30 + 0.34 * r.z : 0.12 + 0.35 * r.z) * keep; float v = min(speed, 34.0), lift = (front ? 0.5 : 1.0) * v * (fine ? 0.020 + 0.055 * r.w * r.w : 0.03 + 0.10 * r.w); at.y += lift * keep - (fine ? 0.10 : 3.5) * a * a; at += side * lr * (r.y - 0.2) * (fine ? 1.3 : 0.8) * keep * (front ? 1.8 : 1.0);
+	at += vec3(u.wind.x, 0.0, u.wind.z) * a * a / (a + 0.7) * 0.7 + vec3(sin(a * 5.0 + r.x * 6.3), 0.3 * sin(a * 6.0 + r.w * 6.3), cos(a * 4.3 + r.y * 6.3)) * 0.10 * a;
 	float d = length(at); vec4 V = u.view * vec4(at, 1.0); if (-V.z < 0.8) { hide(); return; }
-	float rad = fine ? 0.14 + (0.42 + 0.25 * r.z) * sqrt(age) * min(speed / 14.0, 1.3) : 0.07 + 0.16 * age; vec2 q = CORNER[gl_VertexIndex] * 2.0 - 1.0;
-	// The puff is stretched along its way over the picture: streaky close to the tyre, round once it hangs.
-	vec3 pull = mat3(u.view) * (c.vel.xyz * (1.0 - age) - u.cam_v.xyz * 0.0); vec2 ax = normalize(pull.xy + vec2(1e-3, 0.0)); float longer = 1.0 + (1.0 - age) * 0.7; vec2 o = (ax * q.x * longer + vec2(-ax.y, ax.x) * q.y) * rad; V.xy += o;
-	put(u.proj * V); uv = q; more = vec4(s.z * 37.0 + float(int(n) & 255), age, -V.z, fine ? 1.0 : 0.0);
-	float alpha = power * smoothstep(0.0, 0.10, age) * (1.0 - age) * (1.0 - age * 0.4) * (fine ? 0.30 : 0.26) * smoothstep(1.8, 4.6, d) * smoothstep(75.0, 40.0, d) * (front ? 0.7 : 1.0);
-	vec3 lit = u.amb.rgb * mix(0.55, 0.85, smoothstep(0.1, 1.0, at.y - c.at.y)) + lamps(at, 0.8) * 0.8; vec3 back_ = at - (c.at.xyz - f * c.size.z * 0.5 + vec3(0.0, 0.75, 0.0)); float behind = dot(back_, -f);
-	float wide_ = max(abs(dot(back_, side)) - c.size.x * 0.8, 0.0), r2 = behind * behind + wide_ * wide_ + back_.y * back_.y + 0.10; if (behind > -0.05) lit += vec3(1.0, 0.05, 0.03) * 0.5 * c.size.w / r2 * (0.4 + 0.6 * clamp(behind / sqrt(r2), 0.0, 1.0)) / 3.14159;
+	vec2 q = CORNER[gl_VertexIndex] * 2.0 - 1.0, o, half_; more.x = s.z * 37.0 + float(int(n) & 255);
+	if (fine) { float rad = 0.16 + (0.46 + 0.26 * r.z) * sqrt(age) * min(speed / 14.0, 1.25); half_ = vec2(1.55, 0.62) * rad; o = q * half_; }      // wider than high
+	else { vec3 go = c.vel.xyz * (0.12 + 0.35 * r.z) * exp(-2.6 * a) + vec3(0.0, lift - 7.0 * a, 0.0) - u.cam_v.xyz; vec3 w = mat3(u.view) * go; vec2 ax = normalize(w.xy - V.xy / V.z * w.z + vec2(1e-3, 0.0)); half_ = vec2(0.17 + 0.10 * r.y, 0.085); o = ax * q.x * half_.x + vec2(-ax.y, ax.x) * q.y * half_.y; }
+	V.xy += o; put(u.proj * V); uv = q; more.yzw = vec3(age, -V.z, fine ? 1.0 : -1.0);
+	float high = at.y - c.at.y, alpha = power * smoothstep(0.0, 0.14, age) * (1.0 - age) * smoothstep(1.6, 4.2, d) * smoothstep(75.0, 40.0, d) * (front ? 0.7 : 1.0) * (fine ? 0.11 + 0.04 * min(speed / 30.0, 1.0) : 0.26) * smoothstep(far * 1.6, far, way); if (ci == 0) alpha *= smoothstep(1.05, 0.45, high);      // the car itself stays clear of it
+	vec3 lit = u.amb.rgb * mix(0.55, 0.88, smoothstep(0.05, 0.8, high)) + lamps(at, 0.8) * 0.8; vec3 back_ = at - (c.at.xyz - f * c.size.z * 0.5 + vec3(0.0, 0.72, 0.0)); float behind = dot(back_, -f);
+	float wide_ = max(abs(dot(back_, side)) - c.size.x * 0.8, 0.0), r2 = behind * behind + wide_ * wide_ + back_.y * back_.y + 0.16; if (behind > -0.05) { float red = 0.045 * c.size.w * exp(-behind * 1.1) / r2 * (0.4 + 0.6 * clamp(behind / sqrt(r2), 0.0, 1.0)); lit += vec3(1.0, 0.02, 0.015) * red / (1.0 + 7.0 * red); }      // mist throws back a few hundredths of the light, and only close to the lamp: braking made two red balls of it
 	tone = vec4(film(lit), alpha);
 }
 // A card of rain farther off. It falls and drifts like the drops, so it has the depth of its place, and it is lit where it hangs: bright under a lamp, dark between two.
@@ -189,7 +192,8 @@ void main() {
 			a = 0.0; float soft = 0.9 / more.w; for (int i = 0; i < 7; i++) { float q = float(i) * 0.898 + s * 6.28, sp = 0.65 + 0.35 * fract(s * 91.0 + float(i) * 0.618); vec2 c = vec2(cos(q) * (0.16 + 0.80 * t * sp), max((3.4 * t - 3.3 * t * t) * sp * 0.9 + sin(q) * 0.05, 0.0)); vec2 e = uv - c; float r = 0.10 * (1.1 - 0.7 * t) + soft * 0.4; a += smoothstep(r + soft, r - soft * 0.5, length(e * vec2(1.0, 0.72))) * 0.85; }
 			a += smoothstep(0.24 + 0.5 * t, 0.0, abs(uv.x)) * smoothstep(0.26, 0.0, abs(uv.y - 0.03)) * (1.0 - t); a = min(a, 1.0) * (1.0 - t * t); }
 	} else {
-		float r = length(uv); if (r > 1.0) discard; float n = noise(uv * vec2(1.6, 2.6) + more.x) * 0.6 + noise(uv * vec2(4.0, 8.0) + more.x * 1.7 + vec2(0.0, more.y * 3.0)) * 0.4; a = smoothstep(1.0, 0.15, r + (n - 0.5) * 1.1);
-		if (more.w < 0.5) a *= 0.55 + 0.9 * noise(uv * vec2(5.0, 15.0) + more.x); a *= smoothstep(0.0, 0.35, gap); }
+		float r = 1.0 - dot(uv, uv); if (r <= 0.0) discard;
+		if (more.w > 0.0) { float n = noise(uv * vec2(2.2, 1.7) + more.x) * 0.6 + noise(uv * vec2(6.0, 4.6) + more.x * 1.7 + vec2(0.0, more.y * 2.0)) * 0.4; a = r * r * (0.12 + 2.0 * n * n) * smoothstep(0.0, 0.45, gap); }      // falls off to nothing long before the edge of the card
+		else a = r * smoothstep(0.66, 0.95, noise(vec2(uv.x * 2.0 + more.x, uv.y * 15.0 + more.x * 3.0))) * smoothstep(0.0, 0.10, gap); }      // threads of single drops
 	a = clamp(a * tone.a, 0.0, 1.0); frag = vec4(tone.rgb * a, a);
 }
