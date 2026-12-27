@@ -44,7 +44,7 @@ func setup(e: CastEvents, s: Dictionary) -> void: ev = e; stories = String(s.sto
 
 func _exit_tree() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	if ev and ev.people: ev.people.still = ev.people.still.filter(func(q: Dictionary) -> bool: return not String(q.key).begins_with("crash"))
+	if ev and ev.people: ev.people.still = ev.people.still.filter(func(q: Dictionary) -> bool: return not str(q.key).begins_with("crash"))
 
 ## False when it is over or finds no place in five minutes: then the turn goes back and is offered again on the next stretch with room.
 func run(delta: float, traffic: Array) -> bool:

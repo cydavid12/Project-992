@@ -55,6 +55,9 @@ func _process(_d: float) -> void:
 	people.dress(ctx.temperature); street.step(delta, ctx, events._ahead); if not quiet: people.step(delta, ctx); parked.step(delta, ctx)
 	ctx.traffic = main.director.traffic(); events.parked = parked; events.people = people; ctx.movers = movers
 	events.step(delta, ctx, main.director if forced.is_empty() else self, ctx.traffic)
+	if "handed" in main.director and not main.director.handed.is_empty():      # or a car that a scene took over is drawn twice for one picture
+		for id: Variant in main.director.handed: if main._traffic.has(id): (main._traffic[id] as Node3D).hide()
+		main.director.handed.clear()
 	if "wink" in main: main.wink = events.wink
 	if not quiet: life.step(delta, ctx, events, people, people.density)
 	heavens.main = main; heavens.visible = not main.opt.has("no-skyshow"); if heavens.visible: heavens.step(delta, ctx)

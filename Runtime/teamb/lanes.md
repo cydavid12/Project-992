@@ -1,3 +1,33 @@
+READY c12c359
+
+# lanes, part 4: cars in each other, more speed (new path, 30.64 km)
+
+`lap.gd` now has the check `drawn`: every car shown by anybody (traffic, parked, visitors, scenes) against every other, over 0.2 m, with street and kilometre. Wrecks against the recovery lorry that loads them are left out.
+
+Pairs, step 0.09 s (11 pictures a second), real parked bays, 8 km parts:
+- Before (build eefa71e, seed 1): day part 14, one of them the same car twice (4th Street 4, Alton Road 3, Washington Avenue 4, MacArthur Causeway 2, Ocean Drive 1); dusk part 84 (Southeast 2nd Street, Brickell Plaza 14, South Miami Avenue, Southwest 3rd Street).
+- After: seed 1, day 0; other quarter: dusk 0, rain 0, day 1 (parked vans, cured since by their true sizes). Seed 3: day 0/1/0 (three quarters), night 0/0/0/0, rain 1/0/0, dusk 2/0. The same car twice: 0 everywhere. Step 0.033 s, seed 2: day 1, night 0. Not finished at that step: rain, dusk (disk full).
+- Still there: km 27.90, 15 m side road, 120 m away, 0.81 m, 1.3 s; km 30.43, 15th Street, 126 m, 0.51 m; km 14.06, side-street visitor and a parked car, 137 m, 1.05 m, 0.6 s (rule widened since, dusk not driven again); km 13.66, 253 m, 0.38 m; km 1.34, 116 m, 0.33 m, 21 s.
+
+Causes: two painted bays showed one space of the director; bays in the way of long turns; visitors through traffic and parked cars; a scene took a car over one picture before the app hid it. Any two vehicles within 330 m are now kept apart whatever their lanes.
+
+Speed (speed.gd, one lap each; 0 reds by the Porsche, 0 contacts, no other car seen on red):
+| hour | median | a tenth over | top | bursts over 100 | MacArthur / Julia Tuttle median | longest stand |
+|---|---|---|---|---|---|---|
+| 2 | 41 | 105 | 167 | 14 | | 21 s |
+| 3 | 41 | 96 | 167 | 15 | | 33 s |
+| 8 | 39 | 72 | 120 | 5 | 66 / 66 | 62 s |
+| 13 | 42 | 89 | 131 | 13 | 80 / 90 | 51 s |
+| 17:30 | 38 | 68 | 127 | 6 | 56 / 68 | 66 s |
+| 22 | 41 | 87 | 173 | 10 (16 before the last change of the night) | | 25 s |
+| 13, rain | 34 | 67 | 103 | 1 | 64 / 74 | 105 s (test says FAULT over 100 s) |
+
+These laps were driven before the last merge of fin/next. The night aim of 15 bursts is met at 3 h only. Hard braking up to 8.5 m/s2 at night (9 and 3 emergency brakings), when somebody pulls in. over.gd calm; run.gd 300 checks, 0 failed.
+
+Not proven: tiles at 180 km/h (the route is asked for 45 s ahead, but no picture was drawn); the same on the Mac. lap.gd at 0.09 and 0.033 s says FAULT in most parts for a hop at the very start (km 0.00).
+
+---
+
 # lanes, part 3 (fin/lanes, on top of fin/next)
 READY 4b25139
 

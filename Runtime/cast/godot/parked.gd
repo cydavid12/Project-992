@@ -7,7 +7,7 @@ const REACH := 230.0                   # beyond it a car is 20 points wide on th
 const SIGHT := 200.0                   # nearer than this and inside the lens nothing appears by itself
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van"]
 const EXTRA := ["exotic_gt", "exotic_mid", "exotic_open", "classic", "offroad", "scooter", "motorcycle", "delivery_van"]
-const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(2.0, 4.8), "exotic_mid": Vector2(2.0, 4.6), "exotic_open": Vector2(2.0, 5.45), "classic": Vector2(2.0, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
+const BOX := {"compact": Vector2(1.8, 4.1), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.4), "van": Vector2(2.05, 6.0), "exotic_gt": Vector2(2.15, 4.8), "exotic_mid": Vector2(2.2, 4.6), "exotic_open": Vector2(2.25, 5.45), "classic": Vector2(2.1, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
 const TWO := ["scooter", "motorcycle"]; const LEAN := 0.16          # nobody sits on a parked bike: it leans on its side stand (vehicles.py LEAN is the same angle), the bar turned to the left
 var fill := 0.78                       # bays the director does not know: car parks, courts
 var most := 84                         # bays in use at once, the nearest win; far cars are one coarse mesh each
@@ -26,7 +26,7 @@ func _ready() -> void:
 
 func open(dir: String) -> void:
 	for i: int in _on.keys(): _drop(i)
-	_skip = {}; _nudge = {}; _key = {}; _look = {}
+	_skip = {}; _nudge = {}; _key = {}; _look = {}; _owner = {}; _room = {}
 	var d := CastStore.read(dir.path_join("cast.p9ca")); _cells = {}; _p = []; _wait = 0.0
 	if not d.is_empty(): bays(CastStore.vec3(d.bay_p), d.bay_yaw, d.get("bay_tilt", PackedFloat32Array()))
 
@@ -80,18 +80,53 @@ func _blocked(i: int) -> bool:
 ## The director's space that is this painted bay, found once: [road, space], [-1, -1] for a bay beside no driven road.
 func _space(i: int, sim) -> Array:
 	if _key.has(i): return _key[i]
-	var best := 3.4; var out := [-1, -1]; var g = sim.g
+	var best := 3.4; var out := [-1, -1]; var g = sim.g; var room := 9.0; var here := Vector2(_p[i].x, _p[i].z)
 	for e: int in g.edges_near(_p[i].x, _p[i].z, 14.0):
 		var l: int = g.edge_lane0[e]
+		for k in range(l, l + g.edge_lanes[e]):                 # how near the traffic passes
+			for u in g.lane_pn[k] - 1:
+				var a: int = g.lane_p0[k] + u
+				if absf(g.py[a] - _p[i].y) < 2.5: room = minf(room, here.distance_to(Geometry2D.get_closest_point_to_segment(here, Vector2(g.px[a], g.pz[a]), Vector2(g.px[a + 1], g.pz[a + 1]))))
 		for n: int in sim.spaces(e):
 			var s: float = clampf(sim.space_s(e, n) - 2.4, 0.0, g.lane_len[l]); var q: Vector3 = g.pos(l, s); var t: Vector2 = g.dir(l, s); q += Vector3(-t.y, 0.0, t.x) * sim.kerb_off(e, n) * (-1.0 if g.left else 1.0)
 			var far := Vector2(q.x - _p[i].x, q.z - _p[i].z).length()
 			if far < best and absf(q.y - _p[i].y) < 2.5: best = far; out = [e, n]
+	for e: int in g.edges_near(_p[i].x, _p[i].z, 120.0):       # and in the turns, some of them a hundred metres long; the tail of a bus swings out there by half a metre
+		for k in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+			for c in range(g.lane_conn0[k], g.lane_conn0[k + 1]):
+				var a: int = g.lane_p0[g.nl + c]; var z: int = a + g.lane_pn[g.nl + c] - 1
+				if here.distance_to(Vector2(g.px[a], g.pz[a])) + here.distance_to(Vector2(g.px[z], g.pz[z])) > g.lane_len[g.nl + c] + 8.0: continue
+				for u in range(a, z):
+					if absf(g.py[u] - _p[i].y) < 2.5: room = minf(room, here.distance_to(Geometry2D.get_closest_point_to_segment(here, Vector2(g.px[u], g.pz[u]), Vector2(g.px[u + 1], g.pz[u + 1]))) - 0.4)
+	_room[i] = room
+	if out[0] >= 0:                                            # one space of the director, one bay: two bays beside it both showed its car, the same one twice and half in each other
+		var k := int(out[0]) * 256 + int(out[1])
+		if _owner.has(k) and _owner[k][0] != i:
+			if _owner[k][1] <= best: out = [-2, -2]
+			else: _key[_owner[k][0]] = [-2, -2]; _owner[k] = [i, best]
+		else: _owner[k] = [i, best]
 	_key[i] = out; return out
+var _owner := {}                       # the director's space -> [bay, metres between the two]
+var _room := {}                        # bay -> metres from its middle to the nearest lane
+const PASS := 1.35                     # half a bus and a hand's breadth
+
+## Is there room for this car in bay i beside the traffic and the cars that stand already? Bays of two streets overlap at corners.
+func _fits(i: int, kind: String, seed_: int, left: bool) -> bool:
+	var box: Vector2 = Vector2(2.2, 1.6) if kind == "scooter" else Vector2(0.9, 2.2) if kind in TWO else BOX.get(kind, Vector2(1.85, 4.8))
+	if _room.get(i, 9.0) < box.x * 0.5 + PASS: return false
+	var t := stand(i, seed_, box.x * 0.5, left); var a := Vector2(t.origin.x, t.origin.z); var h := Vector2(-t.basis.z.x, -t.basis.z.z).normalized(); var c := Vector2i(floori(_p[i].x / 64.0), floori(_p[i].z / 64.0))
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for k: int in _cells.get(c + Vector2i(x, y), []):
+				if k == i or not _on.has(k) or _p[k].distance_squared_to(_p[i]) > 60.0: continue
+				var o: Transform3D = (_on[k] as Node3D).transform; var kk := String(_on[k].get_meta("kind")); var b: Vector2 = Vector2(2.2, 1.6 * (1 + _more.get(k, []).size())) if kk == "scooter" else Vector2(0.9, 2.2) if kk in TWO else BOX.get(kk, Vector2(1.85, 4.8))
+				if CastEvents.apart(a, h, box.y, box.x, Vector2(o.origin.x + _placed.x, o.origin.z + _placed.z), Vector2(-o.basis.z.x, -o.basis.z.z).normalized(), b.y, b.x) < -0.05: return false
+	return true
 
 ## Who should stand in bay i: [kind, seed, a driver did it just now], or [] when it is free.
 func _want(i: int, ctx: Dictionary, sim) -> Array:
 	var k: Array = _space(i, sim) if sim else [-1, -1]; var slot := int(ctx.hour / 3.0)
+	if k[0] == -2: return []
 	if k[0] < 0:
 		var h := hash([i, slot, 992]) & 0x7fffffff
 		if (h % 1000) * 0.001 <= fill: return [Busy.pick_kind(((h >> 10) % 1000) * 0.001) if Busy.life else KINDS[(h >> 10) % KINDS.size()], h, false]
@@ -108,6 +143,13 @@ func _want(i: int, ctx: Dictionary, sim) -> Array:
 	sim.kerb[int(k[0]) * 256 + n] = [true, kind, h, sim.now, -1]       # the neighbours must know, or one pulls out through it
 	return [kind, h, false]
 
+## Does a car whose middle goes over p drive through the bays?
+func on_bay(p: Vector3, r := 2.0) -> bool:
+	for x in range(floori((p.x - r) / 64.0), floori((p.x + r) / 64.0) + 1):
+		for y in range(floori((p.z - r) / 64.0), floori((p.z + r) / 64.0) + 1):
+			for i: int in _cells.get(Vector2i(x, y), []): if absf(_p[i].x - p.x) < r and absf(_p[i].z - p.z) < r and absf(_p[i].y - p.y) < 2.5: return true
+	return false
+
 func _town(ctx: Dictionary) -> bool: return ctx.get("slug", "miami") == "miami"
 
 func _take(kind: String, made: Array, cut: bool) -> Node3D:
@@ -123,6 +165,8 @@ func step(_delta: float, ctx: Dictionary) -> void:
 	if o != _placed:
 		_placed = o
 		for i: int in _on: _pose(i, ctx)
+	var sim_ = ctx.core.sim if ctx.get("core") != null else null
+	if sim_ != null and int(sim_.stat.left_parking) + int(sim_.stat.parked) != _went: _went = int(sim_.stat.left_parking) + int(sim_.stat.parked); _wait = 0.0      # one pulled out or in: at once, not up to 0.4 s later, or it stands there and drives off at the same time
 	if _wait <= 0.0 or cut: _wait = 0.4; _renew(car, ctx, cut)
 
 func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
@@ -146,7 +190,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		if who.is_empty() or who[0] == "": continue
 		if q[2] and not driver and not cut and not _new: continue                    # and none appears in view
 		var kind: String = who[0] if _scenes.has(who[0]) else "sedan"
-		if not _scenes.has(kind): continue
+		if not _scenes.has(kind) or not _fits(i, kind, int(who[1]), ctx.get("left_hand", false)): continue
 		var n := _take(kind, made, cut)
 		if n == null: _wait = 0.05; continue
 		keep[i] = true; used += 1; _on[i] = n; _look[i] = [who[0], who[1]]
@@ -164,6 +208,7 @@ func _renew(car: Vector3, ctx: Dictionary, cut: bool) -> void:
 		_pose(i, ctx)
 	for i: int in _on.keys(): if not keep.has(i): _drop(i)
 	_new = false
+var _went := 0
 var _new := true                       # the first look after a start: the street is already full
 
 func _pose(i: int, ctx: Dictionary) -> void:

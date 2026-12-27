@@ -89,7 +89,7 @@ func _init() -> void:
 	var av := []
 	for k in order: if D._stretch.size() > 0 and ["Biscayne Boulevard", "Alton Road", "41st Street", "Indian Creek Drive", "Collins Avenue", "Northeast 36th Street", "Northwest 36th Street"].has(k): av.append_array(by[k])
 	av.sort()
-	if av.size() > 20: print("   the avenues together: median %.0f, a tenth over %.0f, top %.0f km/h; others that ran a red %d" % [av[av.size() / 2], av[av.size() * 9 / 10], av[-1], S.stat.red_npc])
+	if av.size() > 20: print("   the avenues together: median %.0f, a tenth over %.0f, top %.0f km/h; others that ran a red %d, in sight %d %s" % [av[av.size() / 2], av[av.size() * 9 / 10], av[-1], S.stat.red_npc, S.stat.get("red_seen", 0), S.red_log])
 	if A.out != "": var f := FileAccess.open(A.out, FileAccess.WRITE); f.store_string(JSON.stringify({"args": A, "curve": curve})); f.close()
 	var bad: bool = S.stat.red_ego > 0 or contacts > 0 or longest > 100.0 or near > 0.25 or (float(A.length) == 0.0 and bursts.size() < 3 and int(A.sky) < 2)
 	print("P992 speed: ", "FAULT" if bad else "good")

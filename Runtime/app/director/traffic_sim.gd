@@ -105,6 +105,7 @@ var _near_w := PackedFloat32Array()
 var _near_at := Vector2(1e9, 1e9)
 var perf := PackedInt64Array([0, 0, 0, 0, 0])   # microseconds: tables, people, drive, move, populate
 var seen_as := []                        # gap, speed ahead, line, wanted speed, for the tests
+var red_log := []                        # those seen on red, for the tests
 var why := []                            # last reason a turn was refused, for the tests
 var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0, "held_at_line_ego": 0, "held_at_line_npc": 0}
 
@@ -372,6 +373,9 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 		if s == Graph.YELLOW and d > v[i] * v[i] / (6.0 * mu):
 			if wait[i] < 10.0: why[i] = "yellow" + str([c, depth])
 			return false
+	if not guests.is_empty() and far[i] == 0 and slow_grant(i) and _guest_comes(i, L, d):
+		why[i] = "guest" + str([c, depth])
+		return false
 	var slow_wait := maxf(wait[i], still[i])
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
 		var f := g.foe[q]
@@ -487,7 +491,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				for w in range(0, o.size(), 3):
 					var j: int = o[w]
 					if j != i:
-						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0) - (VIEW if j == 0 else 0.0))
+						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 9.0 if j > 0 and a[j] > 0.2 and seen_as[j].x > 14.0 and seen_as[j].z > 30.0 else 0.0) - (VIEW if j == 0 else 0.0))
 			for w in range(g.lane_len[l] < 60.0 and 1 or 0):
 				for j in range(CAP):                             # room promised to others who are still turning
 					if j != i and on[j] == 1 and not held[j].is_empty() and v[j] < 4.0:
@@ -501,6 +505,29 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				return stuck or acc >= need_len
 		m += 1
 	return true
+
+
+## Does something the cast drives come across this turn while this vehicle would be on it? The reservations know only the traffic's own cars.
+func slow_grant(i: int) -> bool: return still[i] < 25.0
+
+func _guest_comes(i: int, turn: int, d: float) -> bool:
+	for k in mini(guests.size(), GUESTS):
+		var q: Dictionary = guests[k]
+		var at := Vector2(q.x, q.z)
+		var gv: float = v[CAP + k]
+		if q.get("hazard", false) or at.distance_squared_to(Vector2(g.pos(turn, 0.0).x, g.pos(turn, 0.0).z)) > pow(gv * 7.0 + 45.0, 2.0):
+			continue
+		var h := Vector2(-sin(q.yaw), -cos(q.yaw))
+		for n in 6:
+			var s := g.lane_len[turn] * n / 5.0
+			var p := g.pos(turn, s)
+			if absf(p.y - float(q.get("y", p.y))) > 3.0:
+				continue
+			var to := Vector2(p.x, p.z) - at
+			var along := to.dot(h)
+			if along > -4.0 and along < gv * (1.5 + (d + s) / clampf(v[i], 4.0, 12.0)) + 4.0 and absf(to.cross(h)) < 1.4 + wd[i] * 0.5:
+				return true
+	return false
 
 
 # ------------------------------------------------------------------ one tick
@@ -622,7 +649,7 @@ func _drive(i: int, dt: float) -> void:
 	var firm := lerpf(am, 8.0 * mu, verve) if ego else am        # what it counts on when it brakes (_wall: about the root of twice this)
 	var grip := sqrt(mu) * (lerpf(1.06, 1.34, verve) if ego else minf(fast[i], 1.08))
 	var own_e := g.lane_edge[l] if l < g.nl else g.lane_edge[g.conn_to[l - g.nl]]
-	var limit := minf(g.lane_speed[l] * fast[i] * others * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 42.0)
+	var limit := minf(g.lane_speed[l] * fast[i] * others * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 50.0)
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
 	if ego and strict and must_change and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
 		vt = minf(vt, 6.5)
@@ -873,6 +900,7 @@ var dash := 0.0                          # m/s it wants right now although the r
 var dash_top := PackedFloat32Array()     # road -> the most of it that road allows, m/s
 var others := 1.0                        # what everybody else drives by the hour, share of their usual speed
 var verve := 0.0                         # 0 a calm driver .. 1 late and firm on the brakes, quick through bends
+var thin := 0.0                          # share of the cars that would be set down ahead on its own side and are left out, so that it has room to run
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
 var room := {}                           # lane of the set drive -> metres it can stay in it
 var must_change := false
@@ -963,33 +991,61 @@ func _never_touch() -> void:
 		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
 
 
+## Every pair of vehicles near the Porsche, whatever lanes they are in: where two lanes lie closer than a car is wide, merge without a rule or cross, they count as one.
+## (The owner, 27 December: "cars go inside of each other on one street".)
 ## Buses and lorries near the Porsche swing wide in a turn, and two lanes that turn side by side run together there: a van stood 0.2 m inside a bus. The step that would bring
 ## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same when that one waits for it in turn.
+var _off_eye := PackedFloat32Array()      # metres from the Porsche, a few times a second
 func _long_ones() -> void:
-	var at := {}                                              # their boxes, worked out at most once
+	if _off_eye.size() < CAP:
+		_off_eye.resize(CAP)
+	var at := {}                                              # their boxes
+	var cells := {}                                           # who is in which 14 m square: only neighbours are compared
 	for i in range(1, CAP):
-		if on[i] == 0 or far[i] == 1 or ln[i] < 6.5:
+		if on[i] == 0 or _off_eye[i] > 330.0:
 			continue
-		for j in range(1, CAP):
-			if on[j] == 0 or far[j] == 1 or j == i or (j < i and ln[j] >= 6.5) or v[i] + v[j] < 0.01:
-				continue
-			for k in [i, j]:
-				if not at.has(k):
-					at[k] = _box(k, odo[k])
-			var a: Array = at[i]
-			var b: Array = at[j]
-			if (a[0] - b[0]).length_squared() > pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) or not _meet(a, ln[i], wd[i], b, ln[j], wd[j]):
-				continue
-			if _meet(_stood(i), ln[i], wd[i], _stood(j), ln[j], wd[j]):      # they were together before: only moving on takes them apart
-				continue
-			var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
-			if v[k] < 0.01 and v0[k] < 0.01:                  # it stands: then it is the other one that drives into it
-				k = i + j - k
-			if still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
-				continue
-			_undo(k)
-			at[k] = _box(k, odo[k])
-			stat["kept_apart"] = stat.get("kept_apart", 0) + 1
+		var b := _box(i, odo[i])
+		at[i] = b
+		cells.get_or_add(Vector2i(floori(b[0].x / 14.0), floori(b[0].y / 14.0)), []).append(i)
+	for i: int in at:
+		var c := Vector2i(floori(at[i][0].x / 14.0), floori(at[i][0].y / 14.0))
+		for n in 9:
+			for j: int in cells.get(c + Vector2i(n % 3 - 1, n / 3 - 1), []):
+				if j > i and on[i] == 1 and on[j] == 1 and at[i][0].distance_squared_to(at[j][0]) < pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) and _meet(at[i], ln[i], wd[i], at[j], ln[j], wd[j]):
+					_part(i, j, at)
+	for k in mini(guests.size(), GUESTS):                     # and nobody drives into what the cast has standing or driving there
+		var q: Dictionary = guests[k]
+		var c := Vector2i(floori(q.x / 14.0), floori(q.z / 14.0))
+		var b := [Vector2(q.x, q.z), Vector2(-sin(q.yaw), -cos(q.yaw)), float(q.get("y", 1e9))]
+		for n in 9:
+			for j: int in cells.get(c + Vector2i(n % 3 - 1, n / 3 - 1), []):
+				if on[j] == 1 and b[2] < 1e8 and _meet(at[j], ln[j], wd[j], b, float(q.get("length", 4.6)), float(q.get("width", 1.9))):
+					if _meet(_stood(j), ln[j], wd[j], b, float(q.get("length", 4.6)), float(q.get("width", 1.9))):      # it was there first: a scene far ahead was set up over it
+						if _off_eye[j] > 250.0 or _off_eye[j] > 60.0 and not visible_from(at[j][0], ego_xy(), g.dir(lane_of(0), s_of(0)), false):
+							remove(j)
+							stat["taken_off"] = stat.get("taken_off", 0) + 1
+						continue
+					_undo(j)
+					at[j] = _box(j, odo[j])
+
+
+func _part(i: int, j: int, at: Dictionary) -> void:
+	var a: Array = at[i]
+	var b: Array = at[j]
+	var before := _meet(_stood(i), ln[i], wd[i], _stood(j), ln[j], wd[j])      # they were together before: only moving on takes them apart
+	var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
+	if v[k] < 0.01 and v0[k] < 0.01:                          # it stands: then it is the other one that drives into it
+		k = i + j - k
+	if before or still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
+		var h: Vector2 = g.dir(lane_of(0), s_of(0))
+		var out := i if _off_eye[i] > _off_eye[j] else j      # nobody sees it: the one further off is taken away
+		if _off_eye[out] > 60.0 and not visible_from(at[out][0], ego_xy(), h, false):
+			remove(out)
+			stat["taken_off"] = stat.get("taken_off", 0) + 1
+		return
+	_undo(k)
+	at[k] = _box(k, odo[k])
+	stat["kept_apart"] = stat.get("kept_apart", 0) + 1
 
 
 ## Its box one tick ago, also sideways.
@@ -1192,6 +1248,11 @@ func _advance(i: int) -> void:
 				return
 			if g.signal_of(c, now) == Graph.RED:
 				stat["red_ego" if i == 0 else "red_npc"] += 1
+				if i > 0:                                          # and could it be seen? (speed.gd)
+					var there := g.pos(l, 0.0)
+					if visible_from(Vector2(there.x, there.z), ego_xy(), g.dir(lane_of(0), s_of(0)), false) and Vector2(there.x, there.z).distance_to(ego_xy()) < 260.0:
+						stat["red_seen"] = stat.get("red_seen", 0) + 1
+						red_log.append([snappedf(now, 0.1), l, i, snappedf(v[i], 0.1), snappedf(ln[i], 0.1)])
 		else:
 			lc_wait[i] = 0.0
 			if i == 0:
@@ -1316,7 +1377,7 @@ func _think_lane(i: int) -> void:
 			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf((g.lane_speed[l] * fast[i] if i > 0 else own_speed(e, g.lane_speed[l])) * pace, g.comfort(l, s)) - 2.0:
 				for q in ([1, -1] if rem > 320.0 or n < 0 or i == 0 else []):
 					var t: int = l + q
-					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < maxf(640.0, v[0] * 28.0)):
+					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < (maxf(520.0, v[0] * 24.5) if dash > 0.0 else maxf(640.0, v[0] * 28.0))):
 						continue
 					var there := _ahead(t, maxf(g.beside(l, s, t), 0.0), i)
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):
@@ -1455,7 +1516,7 @@ func _seat_guests() -> void:
 				var half := (ln[i] * sqrt(maxf(1.0 - c * c, 0.0)) + wd[i] * c) * 0.5
 				var along := (ln[i] * c + wd[i] * sqrt(maxf(1.0 - c * c, 0.0))) * 0.5
 				var hz: bool = q.get("hazard", false)
-				if absf(r.cross(t)) > half + (1.15 if hz else 0.7) or (not hz and h.dot(t) < 0.5):
+				if absf(r.cross(t)) > half + (1.15 if hz else 0.95) or (not hz and h.dot(t) < 0.5):
 					continue
 				if not occ.has(l):
 					occ[l] = []
@@ -1830,6 +1891,7 @@ func _populate() -> void:
 		var xy := Vector2(q.x, q.z)
 		var r := xy.distance_to(at)
 		far[i] = 1 if r > 140.0 else 0
+		if i < _off_eye.size(): _off_eye[i] = r
 		if still[0] > 180.0 and still[i] > 150.0 and lane_of(i) >= g.nl:      # last resort against a knot nobody gets out of: longer than any red light, and it stands in the junction. Better one car gone in sight than a street shut for good
 			stat["cleared"] = stat.get("cleared", 0) + 1
 			remove(i)
@@ -1864,6 +1926,8 @@ func _populate() -> void:
 		var e := _near[mini(_near_w.bsearch(rng.randf() * _near_w[_near.size() - 1]), _near.size() - 1)]
 		var l := g.edge_lane0[e] + rng.randi() % g.edge_lanes[e]
 		if g.lane_len[l] < 12.0:
+			continue
+		if thin > 0.0 and route.find(e, ridx) >= 0 and rng.randf() < thin:
 			continue
 		var s := rng.randf_range(8.5, g.lane_len[l] - 2.0)
 		var q := g.pos(l, s)
