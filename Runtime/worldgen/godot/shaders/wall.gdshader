@@ -43,16 +43,13 @@ void fragment() {
 #if P992_LOD == 0
 	if (UV2.x > 0.01) wall_wear(min(UV2.x > p.y ? UV2.x - p.y : 1e3, min(edge.x, edge.y)), p, wall_look.z, px, c, r);
 	wall_marks(p, COLOR.a, px, c);
-	vec3 joint = wall_joint(p, px); c *= 1.0 - 0.45 * joint.x;
-	NORMAL = lean(normalize(NORMAL), VERTEX, p, wall_slope(p, px, COLOR.a, m, bumpiness) + joint.yz);
+	NORMAL = lean(normalize(NORMAL), VERTEX, p, wall_slope(p, px, COLOR.a, m, bumpiness));
 #elif P992_LOD == 1
 	NORMAL = lean(normalize(NORMAL), VERTEX, p, (m.xy * 2.0 - 1.0) * bumpiness);
 #endif
-	float open = wall_open(UV2.x > 0.01 ? max(UV2.x - p.y, 0.0) : 1e3, edge, max(w.y - CUSTOM0_v.y, 0.0), CUSTOM0_v.y != 0.0 && abs(wn.y) < 0.5 ? 1.0 : 0.0);
-	AO = open; AO_LIGHT_AFFECT = 0.28;
 	ALBEDO = c;
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
-	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary()) * smoothstep(0.0, 0.25, dot(NORMAL, VIEW));      // a normal bent away from the eye would mirror the whole sky   // 0.5 keeps barriers and sills on the old dielectric
+	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary());   // 0.5 keeps barriers and sills on the old dielectric
 #endif
 }
 #include bounce

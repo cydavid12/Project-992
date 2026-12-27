@@ -83,7 +83,7 @@ void fragment() {
 #endif
 	}
 #if P992_LOD == 0
-	vec3 joint = vec3(0.0); if (m < 0.98) { wall_marks(wp, COLOR.a, ppm, c); joint = wall_joint(wp, ppm); c *= 1.0 - 0.45 * joint.x; }
+	if (m < 0.98) wall_marks(wp, COLOR.a, ppm, c);
 #endif
 #endif
 	float seed = floor(cu.z) * 13.0 + id.x * 3.0 + id.y * 57.0 + fract(cu.z) * 100.0;
@@ -142,10 +142,6 @@ void fragment() {
 	hole_px = px;
 #endif
 	ALBEDO = mix(c, hole, m);
-#if P992_LOD < 3
-	float bs = (lo.y - f.y) * fh; if (bs < 0.0 || abs(f.x - 0.5) > UV2.x * 0.5 + 0.02) bs = 1e3;
-	AO = mix(wall_open(CUSTOM0_v.z > 0.0 ? max(CUSTOM0_v.z - wp.y, 0.0) : 1e3, vec3(1e3, bs, 1e3), max(wp.y, 0.0), 1.0), 1.0, m); AO_LIGHT_AFFECT = 0.28;
-#endif
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 	ROUGHNESS = mix(r, 0.012, glass);
@@ -156,7 +152,7 @@ void fragment() {
 	if (m < 0.99) {
 		vec3 sm = normalize(NORMAL);
 #if P992_LOD == 0
-		vec2 e = wall_slope(wp, ppm, COLOR.a, pm, 0.7 * near) + joint.yz;
+		vec2 e = wall_slope(wp, ppm, COLOR.a, pm, 0.7 * near);
 #else
 		vec2 e = (pm.xy * 2.0 - 1.0) * 0.7 * near;
 #endif
