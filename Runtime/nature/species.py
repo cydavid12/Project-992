@@ -8,7 +8,7 @@ if sys.argv[1:2] == ["key"]:       # what the far pictures of one kind are made 
     import hashlib
     h = hashlib.sha256(); k = sys.argv[2]; H_ = os.path.dirname(os.path.abspath(__file__)); J = json.load(open(f"{C}/built/species.json")); names = set()
     for v in range(4): b = open(f"{C}/mesh/{k}_{v}_0.bin", "rb").read(); h.update(b); names |= {p["mat"] for p in json.loads(b[4:4 + int.from_bytes(b[:4], "little")])["parts"]}
-    h.update(json.dumps([J["_views"][k], {n: J["_materials"].get(n) for n in sorted(names)}], sort_keys=True).encode()); [h.update(open(f"{C}/tex/{t}.rgba", "rb").read()) for n in sorted(names) for t in J["_materials"].get(n, {}).get("t", {}).values() if os.path.exists(f"{C}/tex/{t}.rgba")]; [h.update(open(f"{H_}/{f}", "rb").read()) for f in ("test/bake.gd", "godot/shaders/leaf_body.gdshaderinc", "godot/shaders/bark_body.gdshaderinc")]; print(h.hexdigest()); sys.exit()
+    h.update(json.dumps([J["_views"][k], {n: J["_materials"].get(n) for n in sorted(names)}], sort_keys=True).encode()); [h.update(open(f"{C}/tex/{t}.rgba", "rb").read()) for n in sorted(names) for t in J["_materials"].get(n, {}).get("t", {}).values() if os.path.exists(f"{C}/tex/{t}.rgba")]; [h.update(open(f"{H_}/{f}", "rb").read().replace(b"bake > 0 ? -1. : N_SOFT", b"-1.")) for f in ("test/bake.gd", "godot/shaders/leaf_body.gdshaderinc", "godot/shaders/bark_body.gdshaderinc")]; print(h.hexdigest()); sys.exit()
 if sys.argv[1:2] == ["far"]:       # textures.py imp, for some kinds only
     import textures
     p = f"{C}/imp/imp.json"; J = json.load(open(p))
