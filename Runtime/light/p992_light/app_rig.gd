@@ -202,6 +202,7 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
 	var up := get_parent(); var tiles_: Variant = up.get("tiles") if up else null; var sea: Variant = up.get("ocean") if up else null
+	heading_soon = _road_soon(car, way, dt)
 	probes.later = dt > 0.0 and (tiles_ is Object and not (tiles_.get("_entry") as Dictionary if tiles_.get("_entry") is Dictionary else {}).is_empty() or sea is Object and sea.get("_mtaken") == true)
 	probes.update(car, way, dt)
 	_poll -= 1
@@ -239,6 +240,18 @@ func _lit_air() -> void:
 			if cd <= 0.0: continue
 			out.append_array([p.x, p.y, p.z, cos(deg_to_rad(g.kind.cone)) if g.kind.flat < 6.0 else -1.0, g.color.r * cd, g.color.g * cd, g.color.b * cd, 7.0 if g.kind.flat < 6.0 else 4.0])
 	air.lamps = out
+
+## A cloud map is written over `_phases` pictures, fades in over as many and out again: the mean direction of the road over that time, at the speed of now.
+var _car_was := Vector3.INF
+var _pace := 0.0
+func _road_soon(car: Vector3, way: PackedVector3Array, dt: float) -> float:
+	var step := (car - _car_was).length() if _car_was != Vector3.INF else 0.0; _car_was = car
+	if dt > 0.0 and step < 60.0 * dt: _pace = lerpf(_pace, step / dt, minf(dt * 4.0, 1.0))      # a longer step is a jump or a new origin
+	if way.size() < 3 or (_phase > 0 and _phase < _phases - 1): return heading_soon if way.size() >= 3 else NAN
+	var sum := Vector2.ZERO; var take := _phases / 30.0
+	for k: float in [1.2, 1.6, 2.0, 2.4, 2.8]:
+		var i := clampi(int(_pace * take * k / 10.0), 0, way.size() - 2); var d := way[i + 1] - way[i]; sum += Vector2(d.x, d.z).normalized()
+	return atan2(sum.x, -sum.y) if sum.length() > 0.5 else NAN
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:

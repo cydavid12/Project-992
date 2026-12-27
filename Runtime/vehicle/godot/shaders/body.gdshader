@@ -21,12 +21,14 @@ uniform float contact_y = -10.0;       // height of the road in the hub's space;
 uniform float disc_heat = 0.0;
 uniform float nits = 1.0;
 uniform float tail_glow = 0.0;         // light of the tail bar on the panels beside it, cd/m2 on white
+uniform float own_body = 1.0;          // how much of the car's own body stands in the way of reflections that point into it (0: none, as before)
 varying flat float v_first;
+varying vec3 v_free;                    // towards the free side of this corner's sky, along the surface (export/pack.py lean())
 varying vec3 v_nc; varying vec3 v_nd;      // light of the signs at this corner (neon_light.gdshaderinc)
 
 void vertex() {
 	v_pos = VERTEX; v_nrm = NORMAL; v_id = clamp(int(COLOR.r * 255.0 + 0.5), 0, 95);
-	v_first = before_picture(VIEWPORT_SIZE.x); vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_nc = nc; v_nd = nd;
+	v_first = before_picture(VIEWPORT_SIZE.x); vec3 nc, nd; p992_neon_near((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin, nc, nd); v_nc = nc; v_nd = nd; v_free = TANGENT * UV2.x + BINORMAL * UV2.y;
 	if (kind == 3) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float low = contact_y + 0.0005 - w.y;
 		if (low > 0.0 && low < 0.05) { w.y += low; float side = sign(VERTEX.x); vec3 ax = normalize(MODEL_MATRIX[0].xyz); w += ax * side * low * 0.35 * smoothstep(0.06, 0.13, abs(VERTEX.x)); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz; }
@@ -97,6 +99,8 @@ void fragment() {
 	float soft = smoothstep(0.08, 0.20, s.coat_rough) * s.coat; s.rough = mix(s.rough, min(s.rough, max(s.coat_rough, 0.22)), soft * 0.6); s.coat *= 1.0 - smoothstep(0.08, 0.20, s.coat_rough);
 	// The engine dims only soft light by occlusion. Reflections in arches, ducts and behind spokes must go dark too, more so when rough.
 	float open_ = clamp(pow(facing + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao, 0.0, 1.0); open_ = mix(kind == 2 ? 0.30 : 0.04, 1.0, smoothstep(0.0, 0.55, open_));
+	// A reflection that points at the car itself (walls of the plate's recess, arches, ducts) meets dark plastic, not the bright horizon beyond the car.
+	open_ *= 1.0 - own_body * (kind == 1 ? 0.6 : 0.75) * smoothstep(kind == 1 ? 0.2 : 0.06, kind == 1 ? 0.5 : 0.36, -dot(reflect(-view, n), v_free));
 	s.color *= mix(1.0, open_, s.metal); spec *= open_; s.coat *= open_;
 	ALBEDO = s.color; ROUGHNESS = clamp(s.rough, 0.03, 1.0); METALLIC = s.metal; SPECULAR = spec; AO = s.ao; AO_LIGHT_AFFECT = 0.15;
 	CLEARCOAT = s.coat; CLEARCOAT_ROUGHNESS = kind == 1 ? max(s.coat_rough, coat_soft) : s.coat_rough;

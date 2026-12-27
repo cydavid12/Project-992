@@ -56,6 +56,10 @@ func _init() -> void:
 						if d.dot(me[1]) > 2.0 and d.dot(me[1]) < 12.0 and absf(d.cross(me[1])) < 1.4 and b[1].dot(me[1]) > 0.8 and d.length() < at: at = d.length(); best = q
 					if best < 0 or S.v[best] > 0.6: break
 					j = best
+				if S.must_change and int(S.still[0]) % 40 < 1:
+					var nb := []
+					for q3 in range(1, S.CAP): if S.on[q3] == 1 and (S._box(q3, S.odo[q3])[0] - S._box(0, S.odo[0])[0]).length() < 30.0: nb.append("%s lane %d s %.0f v %.1f %s" % [S.kind[q3], S.lane_of(q3), S.s_of(q3), S.v[q3], S.why[q3]])
+					print("   waits for its lane at km %.2f: lane %d s %.0f of %.0f, wants %d, check %d; %s" % [D._km() / 1000.0, S.lane_of(0), S.s_of(0), G.lane_len[S.lane_of(0)], S.lc_dir[0], S.lc_why, nb])
 				var w := "%s: %s" % ["itself" if j == 0 else "head of the queue", "red" if S.why[j].begins_with("red") or red and j == 0 else S.why[j] if S.why[j] != "" else "?"]
 				now.why[w] = now.why.get(w, 0) + 5
 		elif not now.is_empty() and S.v[0] > 1.0:

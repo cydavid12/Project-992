@@ -40,7 +40,7 @@ bool n_hidden(float fade, vec2 frag) { float t = n_dither(frag); return fade < 0
 // Lawns in a hot, salty town are olive and dull, not green paint. Ground and blades take the same step, everything that is not green stays as it is
 vec3 n_turf(vec3 c) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, mix(vec3(l), c, .82) * vec3(.97, .80, .60), clamp((c.g - c.r) / max(c.g, .001) * 4., 0., 1.)); }
 // Where a lawn is worn through (0 healthy .. 1 bare). Ground and blades call the same function, so no grass stands on bare soil. edge = metres to the nearest hard edge
-float n_bare(vec2 w, float edge) { float a = n_noise(w / 5.3) * .55 + n_noise(w / 1.7 + 9.) * .30 + n_noise(w / .43 + 3.) * .15; return smoothstep(.60, .74, a + .22 * exp(-edge / .22) + .06 * exp(-edge / 1.2)); }
+float n_bare(vec2 w, float edge) { float a = n_noise(w / 5.3) * .55 + n_noise(w / 1.7 + 9.) * .30 + n_noise(w / .43 + 3.) * .15; return smoothstep(.67, .81, a + .22 * exp(-edge / .22) + .06 * exp(-edge / 1.2)); }
 float n_dry(vec2 w) { return smoothstep(.35, .75, n_noise(w / 13. + 40.) * .55 + n_noise(w / 3.1 + 21.) * .3 + n_noise(w / .8) * .15); }
 
 // ---- edges without steps. No noise per pixel: FSR 2 turns it into a fixed screen-door pattern. The camera's jitter smooths a hard edge, and geometry that is wide enough stays whole.

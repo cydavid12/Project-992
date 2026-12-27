@@ -829,3 +829,18 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 00:42 UTC: ROUND 6 GIVEN TO THE OWNER
 - Veil gone and neon tubes seen (u_ocean_night). Merged **ground** part 2 (0b27eee: feet of all hotel fronts on the sloping street, up to 0.89 m in the air before; side walls with doors, windows, fire stairs). All 440 fronts built once here: rc 0. Seen in the new city: km 1.2 day, night, rain, 1.28, 9.7: good. Known and not in: surface (proof runs), lanes part 2 (speed by hour), Collins houses, porch columns of two hotels, 4 hotels with bare sides, fine light line beside the number plate, brown lawns.
+
+### 27 Dec 2026, 01:25 UTC
+- Owner: "keep going until the whole route is photorealistic", and Brickell, the Design District and the bridge between Miami and Miami Beach shall be in. Brickell (km 10.9 to 14.2) and both causeways (MacArthur into the skyline km 3.5 to 8.8, Julia Tuttle back km 20.8 to 25.4) are; the **Design District** gets a piece of route and its own houses: job **design** (fin/design), for the round of 27 December. Survey of 13 more places of the new city is being drawn (city/w_*.png). Job **carfix** runs (line on the bumper, sparks on the lid, smeared clouds, lawn).
+- The Mac starts Round 6 at about 02:15 UTC.
+
+### 27 Dec 2026, 01:45 UTC
+- Merged **lanes** part 2 (0b43fd7): speed by hour (lap 38 min at 3 h, 56 in the rush, 59 in rain; top 94 to 148 km/h), longest stand 66 s in the last laps, every lap its own plan, sky over a restart. run 300, all others 0 failed; slow.gd not finished in 60 s here. Open: visitors of the cast touch the Porsche at km 1.49, 2.64, 12.69; avenues` median 34 to 56 instead of 60 to 80. **surface**: glass better by day, white dots at night: not in tonight`s round.
+- Survey: km 28.2 and 13.4 seen, both good.
+
+### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
+- Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
+
+### 27 Dec 2026, 03:08 UTC: one repair in main for Round 6
+- `wg_tiles.py`: in the 12 tiles whose place adds fences and wires (x -15, y -15 to -5, and -14,-15; Wynwood and beside it) the houses were replaced by the additions at level 1, only their shadows stayed; at level 0 the additions were drawn twice. Found by job design (42db302). One line. Proof: tiles built in a copy: -15,-5 level 1 houses 896 (= the fence) to 3,959, -15,-6 1,436 to 9,832, four tiles without additions the same as before. Level 1 of those tiles costs more triangles now, as intended. Not seen in a picture yet.
+- A Mac build already begun from an earlier commit: finish it, then `python3 Runtime/worldgen/wg_tiles.py` is part of the next round.

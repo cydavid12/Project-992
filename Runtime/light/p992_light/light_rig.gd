@@ -86,6 +86,9 @@ var _meta := [{}, {}, {}]
 var _low_wind := Vector2.ZERO
 var _high_wind := Vector2.ZERO
 var _snap := 3
+## Where the road will lead while the map begun now is shown (radians, NAN: unknown, the camera's own heading counts). The map is fine round one heading and coarse beside it: behind a corner the clouds
+## stood smeared sideways for some four seconds, until the next map had been made.
+var heading_soon := NAN
 var _cw := {}                        # the weather of the cloud map being written: one map, one weather, or its interleaved pixels show a comb while the weather turns
 var _age := -1.0                     # growth of the clouds, in feature sizes
 var _clock_was := 0.0
@@ -300,6 +303,7 @@ func _update(dt: float) -> void:
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
+	if is_finite(heading_soon): heading = heading_soon
 	var jumped := _snap > 0      # before the burst below spends it: a jump of the clock takes the new exposure at once
 	var burst := _snap > 0 and gpu.ready
 	if burst and _high_wind.length() > 1e6:   # Vector2 holds 32 bits: after some days of wind a frame's step is lost in the rounding and the clouds stand. All maps are new here anyway.
