@@ -1,5 +1,7 @@
 # Mac session report (rt/mac)
 
+**Round 7 is installed since 27 December, 10:26.**
+
 **For the owner, 27 December, 08:10**
 1. **Installed and running.** Project 992 is in Applications and drove as the wallpaper all night. Your Pause is still saved: after the next start, open its window and press Resume.
 2. **Frame rate:** 30.0 per second through the night, on every part of the drive, at the lowest quality step. At normal quality in a short test: Ocean Drive in rain 30, causeway 42, Brickell 36.
@@ -15,6 +17,8 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
 - **Step 1:** Round 6 closed, `origin/main` merged without a conflict.
 - **Step 2, build:** BUILD READY, 57 minutes; tests 335 + 121 + 45, 0 failed; 220 scripts and 151 shaders load. City check (`round_7/validation.json`), 770 tiles, walls on the set path 0: houses overlap 3, steep road 5, road ends 26, inside out 8, double ground 1, hole in the ground 3, low deck 3, path off the surface 2, gap in a parapet 1, wall in the road 48, object on the road 44, object in a house 2.
 - **Step 3, crash test: PASSED** (`round_7/jump.log`), 43 s, `complete: true`, all error counts 0. Frame ms at scale 0.67 (Round 6): ocean-day 26.6, ocean-night 30.4, ocean-rain 33.0 (33.0), causeway 22.1 (23.6), Brickell 27.5 (28.1). Six earlier starts ended with `no picture is being drawn`: the test window lives on one desktop (Space), and it was not the one in view; no crash.
+- **Step 4, install:** READY, installed 27 December, 10:26. Self test 30.0 pictures per second (preset battery, scale 0.67), 406 m, 4.7 GB, 0 engine messages; its picture came after 151 s, for the self test is the very first start and builds the programs.
+- **Step 5, first start of the installed app:** `P992 programs: 137 pairs of shader and mesh ready after 21 s`; then 28.6 pictures per second over 5 minutes at scale 0.58, 2 long frames of 0.13 s. Second start: not measured yet, the screen locked itself. (An app opened within seconds of a killed one closes again: the lock of the old copy is still fresh. Quit in the panel takes the lock away.)
 
 ## Round 6, 26 December, evening, to 27 December, 08:10 (done)
 **The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.
