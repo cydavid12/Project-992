@@ -23,6 +23,7 @@ func run() -> void:
 	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; police came after %d of %d" % [all.played, list.size(), all.stories, all.near, all.police, all.calls])
 	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)
 	for k: String in ["look", "ready", "begin", "play"]: print("  milliseconds of one picture, %-5s: %s" % [k, share(all[k])])
+	print("  a course is worked out in milliseconds (this machine, shared): ", share(Array(thought)))
 	print("crash_city: ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)
 
 ## This machine is shared: the middle and the 95th of a hundred say more than the worst.
@@ -31,6 +32,7 @@ func share(l: Array) -> String:
 	l.sort(); return "middle %.2f, 95 of 100 under %.2f, worst %.2f, of %d" % [l[l.size() / 2], l[int(l.size() * 0.95)], l[-1], l.size()]
 
 func roll(dt: float) -> void:
+	plans()
 	if fast and "_act" in m.director.core: var c: Object = m.director.core; c._act = "dash"; c._act_t = 99.0; c._dash = 41.5; c._hard = 1.0      # one long burst, as fast as the road allows
 	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
 	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt); cast.parked.step(dt, cast.ctx)

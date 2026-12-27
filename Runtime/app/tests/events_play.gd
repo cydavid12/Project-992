@@ -64,9 +64,17 @@ func start(id: String, km: float) -> void:
 	var e: Dictionary = m.director.ego(); m.origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)]); m.cam.cut(); cast._world = "?"
 
 func frame(dt := STEP) -> void:
-	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
+	plans(); m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
 	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); var t := Time.get_ticks_usec(); cast._process(dt); worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
 	if ears: listen()
+
+## An accident is worked out on a worker thread while everybody drives on for 0.8 s. Here time does not run by the clock, and this machine is shared: the picture waits for the thread. How long it took: `thought`.
+var thought := PackedInt32Array()
+func plans() -> void:
+	for s: Dictionary in cast.events._on.values():
+		if s.do != "wreck" or not is_instance_valid(s.scene) or s.scene.state != "plan" or s.scene._job < 0: continue
+		var t := Time.get_ticks_msec(); while not WorkerThreadPool.is_task_completed(s.scene._job): OS.delay_msec(1)
+		thought.append(Time.get_ticks_msec() - t)
 
 ## Kilometres where this kind of scene has its place, spread over the drive.
 func spots(id: String) -> Array:

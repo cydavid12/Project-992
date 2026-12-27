@@ -224,7 +224,7 @@ func scan(slug: String) -> Dictionary:
 			if not l.is_empty() and q[0] - l[-1][1] <= (300 if k == "wreck" else 140): l[-1][1] = q[1]
 			else: l.append(q)
 		out[k] = l if k != "wreck" else l.filter(func(q: Array) -> bool: return q[1] - q[0] >= 300)      # finding the cars takes a while
-	var short := {"road": 80, "lane": 60, "cross": 60, "two": 60, "water": 40, "sea": 40}
+	var short := {"road": 80, "lane": 60, "cross": 60, "two": 60, "water": 40, "sea": 40, "ocean": 200}
 	for k: String in short: var least: int = short[k]; out[k] = out[k].filter(func(q: Array) -> bool: return q[1] - q[0] >= least)      # past before anything can begin there
 	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
 
