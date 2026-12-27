@@ -1,4 +1,4 @@
-READY b3fd3c2
+READY c12c359
 
 # lanes, part 4: cars in each other, more speed (new path, 30.64 km)
 
@@ -14,12 +14,12 @@ Causes: two painted bays showed one space of the director; bays in the way of lo
 Speed (speed.gd, one lap each; 0 reds by the Porsche, 0 contacts, no other car seen on red):
 | hour | median | a tenth over | top | bursts over 100 | MacArthur / Julia Tuttle median | longest stand |
 |---|---|---|---|---|---|---|
-| 2 | | | 167 | 14 | | 21 s |
-| 3 | | | 167 | 15 | | 33 s |
+| 2 | 41 | 105 | 167 | 14 | | 21 s |
+| 3 | 41 | 96 | 167 | 15 | | 33 s |
 | 8 | 39 | 72 | 120 | 5 | 66 / 66 | 62 s |
 | 13 | 42 | 89 | 131 | 13 | 80 / 90 | 51 s |
 | 17:30 | 38 | 68 | 127 | 6 | 56 / 68 | 66 s |
-| 22 | | | 173 | 10 (16 before the last change of the night) | | 25 s |
+| 22 | 41 | 87 | 173 | 10 (16 before the last change of the night) | | 25 s |
 | 13, rain | 34 | 67 | 103 | 1 | 64 / 74 | 105 s (test says FAULT over 100 s) |
 
 These laps were driven before the last merge of fin/next. The night aim of 15 bursts is met at 3 h only. Hard braking up to 8.5 m/s2 at night (9 and 3 emergency brakings), when somebody pulls in. over.gd calm; run.gd 300 checks, 0 failed.
