@@ -341,6 +341,7 @@ func _judge() -> void:
 ## The first blow, from where the lens will be by then: well inside the picture and no house before it. gap: metres ahead of us.
 func _in_view(s: float, gap: float, hit: PackedFloat32Array) -> bool:
 	var me := line.along(maxf(s - gap - 7.0, 0.0)); var at: Vector3 = line.world(hit[0], hit[1])[0]; var v := at - (me[0] as Vector3); var turn := absf(wrapf(atan2(-v.x, -v.z) - float(me[1]), -PI, PI))
+	if (gap + 7.0 - absf(hit[0]) / 0.47) / maxf(ev.ctx.speed, 1.0) < 3.0: return false      # so far beside us that it leaves the lens before anybody has understood
 	return turn < 0.38 and ev.clear_between(me[0], at)
 
 ## When each car that only drove by goes back to the traffic: once it has left the wreck behind, before the next junction, or at the end.
@@ -431,7 +432,7 @@ func _play(delta: float) -> bool:
 		if f > -45.0 and (car.role != "by" or _until[i] == INF or f < 160.0): ahead = true
 		if car.role != "by": main_ahead = minf(main_ahead, absf(f))
 		if car.role != "by" and line.dirn > 0.0 and f > 0.0 and f < 40.0 and absf(ev.lateral(p)) < 2.6: block = true
-		if n.visible and f < 420.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > plan.t0 + 0.4})
+		if n.visible and f < 420.0: ev.guests.append({"id": "wreck%d" % i, "x": p.x, "y": p.y, "z": p.z, "yaw": yaw, "speed": q[3], "length": car.hl * 2.0, "width": car.hw * 2.0, "hazard": q[11] > 0.5 and not goes, "ahead_m": f, "look": car.role != "by" and t > minf(plan.t0 + 0.4, plan.first - 2.5 if plan.first > 0.0 else 1e9)})
 		if _off_we_go > 0.0 and _until[i] == INF and line.mid - q[1] > _zone.y: _until[i] = t
 		if t >= _until[i] and _give(car, q, p, yaw): _gone[i] = 1
 	# It stands in the lane we have to use and nobody lets us by: after a while they drive on, dented as they are.
@@ -467,7 +468,7 @@ func _effects(_delta: float, c: Dictionary) -> void:
 
 # ---------------------------------------------------------------- long after
 func _seek_after(traffic: Array) -> String:
-	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and q.s > (370.0 if _sense < 0.0 else 310.0) and q.s < (500.0 if _sense < 0.0 else 440.0)): return "traffic stands there"
+	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and absf(q.side - (_found[-1] as Vector2).x) < 2.4 and q.s > (370.0 if _sense < 0.0 else 310.0) and q.s < (500.0 if _sense < 0.0 else 440.0)): return "traffic stands there"
 	var r := RandomNumberGenerator.new(); r.seed = seed_; var kinds := ["sedan", "suv", "hatch", "suv_large", "compact"]; var l: Vector2 = _found[-1]; var list := []; _d = {"ids": [], "own": []}; line.dirn = _sense; line.mid = 400.0; line.lift = PackedVector2Array(_found.map(func(q: Vector2) -> Vector2: return Vector2(absf(q.x), q.y)))
 	for k in 2: var kind: String = kinds[r.randi() % 5]; var id := r.randi() & 0x7fffffff; list.append({"id": id, "seed": id, "kind": kind, "role": ["a", "b"][k], "x": l.x * _sense, "z": [22.0, 0.0][k], "speed": 13.0, "length": KINDS[kind][0], "width": KINDS[kind][1]}); _d.own.append(true)
 	return _send("rear", list, _found, 0.0)
