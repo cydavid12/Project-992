@@ -1,10 +1,10 @@
 """Clouds without a renderer: compiles the real shaders as C++ (clang) and draws what the driver sees, or counts the work. Seconds instead of minutes, no drawing slot.
 python3 cloud_desk.py out=PREFIX size=640x360 q=medium shots=name:cloud/rain[/towers[/deep=.5/size=..]]:sun_alt:sun_az:yaw:pitch,...        weather by the app's numbers or a name of weather.json
 python3 cloud_desk.py count=1 shots=...                 texture reads, steps, light rays per ray over the whole map (as cloud_cost.sh, which runs in the engine)
-map=1 reads the finished map as the sky does (texels, grain).  light=DIR takes another copy of p992_light, clock= seconds, set=top:3000,cover:.4 overrides. Exposure and tone curve are copies of light_rig.gd and AgX, close but not the engine: judge shapes here, prove in Godot."""
+map=1 reads the finished map as the sky does (texels, grain).  turn=DEGREES: the car has turned that far since the map was begun.  light=DIR takes another copy of p992_light, clock= seconds, set=top:3000,cover:.4 overrides. Exposure and tone curve are copies of light_rig.gd and AgX, close but not the engine: judge shapes here, prove in Godot."""
 import sys, os, re, json, subprocess, tempfile, hashlib, numpy as np
 from PIL import Image
-here = os.path.dirname(os.path.abspath(__file__)); a = dict(out="desk", size="640x360", q="medium", light=os.path.join(here, "../p992_light"), clock="0", fov="50", eye="4", count="0", map="0", set="", shots="broken:.5/0:41:180:270:9", wind="0,0")
+here = os.path.dirname(os.path.abspath(__file__)); a = dict(out="desk", size="640x360", q="medium", light=os.path.join(here, "../p992_light"), clock="0", fov="50", eye="4", count="0", map="0", turn="0", set="", shots="broken:.5/0:41:180:270:9", wind="0,0")
 a.update(x.split("=", 1) for x in sys.argv[1:]); sh = os.path.join(a["light"], "shaders"); L709 = np.array([.2126, .7152, .0722]); PI = np.pi
 work = os.path.join(tempfile.gettempdir(), "p992_desk"); os.makedirs(work, exist_ok=True)
 
@@ -61,7 +61,7 @@ def job(w, al, az):
     moon = .00096 if al < -6 else 0.; city = 0.; crgb = np.array([1e-6, .74e-6, .5e-6])
     for q in PL["glow"]: k = q[2] * (1 + 2.6 * w["cover"]) * ss(-al, -1, 5) * .022; city += k * 2; crgb = crgb + k * np.array(q[3])
     m = {"test": (576, 448, 28), "low": (1152, 896, 32), "medium": (1728, 1344, 40), "high": (2304, 1792, 48), "photo": (3456, 2688, 72)}[a["q"]]; gr = PL["albedo"]; eye = float(a["eye"]); clk = float(a["clock"]); wx, wz = map(float, a["wind"].split(","))
-    P = [*sd, 128. if al > -18.5 else 0, *md, moon, 0, eye, 0, np.radians(270), *msca, mh, ext, g, fog, fh, *deck, under, w["base"], w["top"], w["cover"], w["ext"], w["scale"], w["layered"], wx, wz, w["ci_cover"], w["ci_od"], w["ci_scale"], 9000, wx, wz, city * .25, crgb[1] / crgb[0], 0, 1, np.radians(float(yaw)) if 'yaw' in globals() else 0, 0, m[0], m[1], m[2], 8000, *gr, crgb[2] / crgb[0], 0, eye, 0, clk, wx, wz, wx, wz]; P[43] = w.get('heap', 1.)
+    P = [*sd, 128. if al > -18.5 else 0, *md, moon, 0, eye, 0, np.radians(270), *msca, mh, ext, g, fog, fh, *deck, under, w["base"], w["top"], w["cover"], w["ext"], w["scale"], w["layered"], wx, wz, w["ci_cover"], w["ci_od"], w["ci_scale"], 9000, wx, wz, city * .25, crgb[1] / crgb[0], 0, 1, np.radians(float(yaw) + float(a['turn'])) if 'yaw' in globals() else 0, 0, m[0], m[1], m[2], 8000, *gr, crgb[2] / crgb[0], 0, eye, 0, clk, wx, wz, wx, wz]; P[43] = w.get('heap', 1.)
     es = ts * 128; lum = clear * mix(1, w["trans"], closed); st = mix(np.array([.94, 1, 1.22]), tone, closed); sky = st / (st @ L709) * max(lum - es @ L709 * max(mu, 0) * (1 - closed), .12 * lum) + city * 2; shade = .75 * (1 - ss(closed, .75, 1) * (1 - w["direct"])); sun = es * shade
     lev = (sky @ L709 + sun @ L709 * max(mu, 0)) * 1000; e = np.log2(max(lev + .3 * (sun @ L709) * 1000 * (1 - max(mu, 0)), 1e-6) / 2.5); e += .1 * max(0, 12 - e); ne = PL["night_ev"]; e = np.log2(2 ** max(e, ne - 8) + 2 ** ne)
     e += mix(.2, .55, w["direct"]) * ss(al, -7, -2) * (1 - ss(al, 3, 10)); e -= 1.0 * ss(al, -6, 8) * (1 - .9 * closed); e -= .85 * (1 - ss(al, -8, 0)); k = .75 * ss(al, 2, 25) + .32 * (1 - ss(al, 2, 25)); tot = sky + sun * max(mu, .15); tot = tot / (tot @ L709); bal = tot ** -k; bal[1] *= 1 - .045 * ss(-al, -20, -5) * ss(al, -8, -2); bal /= bal @ (L709 * tot)

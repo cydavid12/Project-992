@@ -147,6 +147,20 @@ func set_lod(lod: int) -> void:
 
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
 
+## Level 1 is made for the chase camera and has no nose: what that camera never sees is left out (export/chase.py). Any other camera near the car gets level 2, which is whole.
+var _whole := false
+func _look_from() -> void:
+	if force_lod >= 0 or not is_inside_tree(): return
+	var c := get_viewport().get_camera_3d(); if c == null: return
+	var p := to_local(c.global_position) if c.is_inside_tree() else Vector3(0, 1.75, 6.6); var on := p.z < (4.3 if _whole else 3.9) or absf(p.x) > p.z * (0.60 if _whole else 0.68) or p.y > 4.5
+	if on == _whole: return
+	_whole = on
+	for m: MeshInstance3D in find_children("*_Mesh*", "MeshInstance3D", true, false):
+		if String(m.name).begins_with("Shade_"): continue
+		if m.get_meta("lod", 0) < 2: m.visible = not on
+		elif m.get_meta("lod", 0) == 2: m.visibility_range_begin = 0.0 if on else REACH[1]
+	for q in _shade: q.visible = not on
+
 func _lights() -> void:
 	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
 	_patch = Headlamps.patch(3.02 - WB / 2, CAR); add_child(_patch)
@@ -181,7 +195,7 @@ static func _pull(s: Vector2, goal: float, hz: float, damp: float, dt: float) ->
 ## state: speed m/s, accel m/s2, steer rad (+ left), brake 0..1, lamps (dictionary of channels, or absent), night, wetness; optional dirt, snow, yaw_rate, wing,
 ## wipers 0..1, indicator -1 left / +1 right / 2 both, travel {FL,FR,RL,RR} road height under each wheel in metres (+ up).
 func drive(s: Dictionary, delta: float) -> void:
-	_clock += delta; _speed = float(s.get("speed", 0.0)); var steer := float(s.get("steer", 0.0)); var brake := float(s.get("brake", 0.0)); var acc := float(s.get("accel", 0.0))
+	_look_from(); _clock += delta; _speed = float(s.get("speed", 0.0)); var steer := float(s.get("steer", 0.0)); var brake := float(s.get("brake", 0.0)); var acc := float(s.get("accel", 0.0))
 	var curve := tan(steer) / WB; var lat := clampf(_speed * _speed * curve, -14.0, 14.0)      # + to the left
 	# The road under each corner, a few millimetres: the rear wheels meet the same wave as the front ones 2.46 m later. The tyres swallow it, the body on its springs follows.
 	_metres = fposmod(_metres + _speed * delta, 100000.0); var deep := 0.011 * smoothstep(0.5, 9.0, _speed) * float(s.get("rough", 1.0)); var fl := _noise.get_noise_2d(_metres + WB, -4.0) * deep; var fr := _noise.get_noise_2d(_metres + WB, 4.0) * deep; var rl := _noise.get_noise_2d(_metres, -4.0) * deep; var rr := _noise.get_noise_2d(_metres, 4.0) * deep
