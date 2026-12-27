@@ -1,5 +1,5 @@
 # buildings-collins (branch fin/bcollins)
-READY @@ (part 2: the houses of Collins; origin/main with lanes and flank merged). Part 1, already in main, stands below.
+READY 0649967 (part 2: the houses of Collins; origin/main with lanes and flank merged). Part 1, already in main, stands below.
 ## Better (km 24 to 29.9, by rule in the kits)
 - `bench/bare_fronts.py km0 km1 [--list n] [--tris]` measures the houses of Runtime/facades (known towers left out). Same ruler, bare metres of long walls:
 | km | 25 | 26 | 27 | 28 | 29 | all |
