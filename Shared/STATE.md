@@ -905,3 +905,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 10:10 UTC (fin/next)
 - build9 done 09:54, rc 0. **wg_feet.py gives false alarms** for Wynwood walls: the ray starts in the plane of the strip below the edge. Checked against the built triangles: 120 of 130 reported walls reach 2 m into the ground, 10 (73 m, the longest 24 m at km 18.36, 16 m at km 20.94) are open; walls beside lower neighbours now go 2.5 m further down (w.hide - 2.5), which the next build shows. The entry of 08:55 about floating houses was mostly this false alarm.
 - After the build: /tmp/x/build9b.sh (tilt, cast, solids, holiday, scan, programs lists) is running. Then pictures, dusk, main.
+
+### 27 Dec 2026, 10:25 UTC (fin/next)
+- Merged **dusk** (11babb4): clouds lit from below, warm low sun, exposure for the street with a graduated filter for the sky, evenings by date (27 and 28 December glorious), car lamps from sunset. All jobs of the night are in. Open: night roads between lamps, single windows, crashes by crash_city.gd, no Mac number of any of it.
