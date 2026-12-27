@@ -36,7 +36,7 @@ vec4 wall_read(vec2 p) { return texture(p_t, vec3(p * wall_look.y, wall_look.x))
 // How much of the sky a place on the wall still sees, 0 to 1: under a coping or a sill, in a corner, at the foot. No reading. It dims ambient light and reflections (AO), and a part of the sun's bounce.
 // The engine's own ambient occlusion reaches 1.15 m, is off after dark and dims nothing a lamp lights.
 float wall_open(float below_top, vec3 edge, float foot, float based) {
-	float o = 1.0 - 0.46 * exp(-below_top * 4.0) - 0.14 * exp(-below_top * 0.9);
+	edge = max(edge, vec3(0.0)); float o = 1.0 - 0.46 * exp(-below_top * 4.0) - 0.14 * exp(-below_top * 0.9);
 	o *= 1.0 - 0.50 * exp(-edge.y * 7.0);
 	o *= 1.0 - 0.30 * exp(-edge.x * 4.0);
 	return o * (1.0 - based * (0.42 * exp(-foot * 3.2) + 0.16 * exp(-foot * 0.55)));

@@ -152,3 +152,11 @@ void fragment() {
 	}
 	float cvr = cover_ao(lp, cover); AO = cvr; AO_LIGHT_AFFECT = 0.5; SPECULAR = spec * cvr; ROUGHNESS = rough; METALLIC = 0.0;
 }
+// The engine's own highlight has no lower limit: on a pane this smooth a street lamp became one white-hot pixel here and there, dancing over the glass. Same limits as the panes of worldgen (bounce.inc).
+void light() {
+	float nl = max(dot(NORMAL, LIGHT), 0.0); vec3 beam = LIGHT_COLOR * (nl * ATTENUATION); DIFFUSE_LIGHT += beam * (1.0 / PI);
+	if (nl > 0.0 && ROUGHNESS < 0.5) {
+		vec3 h = VIEW + LIGHT; h *= inversesqrt(max(dot(h, h), 1e-6)); float a = max(ROUGHNESS * ROUGHNESS, 0.002), nh = max(dot(NORMAL, h), 0.0), nv = max(dot(NORMAL, VIEW), 0.05), f = 1.0 - clamp(dot(VIEW, h), 0.0, 1.0), f2 = f * f, a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0;
+		SPECULAR_LIGHT += beam * (min(a2 / (PI * q * q), 400.0) * 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001) * (0.08 + 0.92 * f2 * f2 * f));
+	}
+}

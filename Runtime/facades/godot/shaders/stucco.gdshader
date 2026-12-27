@@ -50,7 +50,7 @@ void fragment() {
 	float line = exp(-drip / 0.05) * 0.35; float rust = step(COLOR.a, 0.9);
 	vec3 grime = mix(vec3(0.30, 0.27, 0.23), vec3(0.42, 0.19, 0.07), rust);
 	c = mix(c, c * grime * 1.6, clamp(st * (0.62 + 0.7 * rust) + line, 0.0, 0.85));
-	float ao = (1.0 - 0.50 * exp(-drip * 5.0) - 0.14 * exp(-drip * 0.9)) * (1.0 - 0.38 * exp(-foot * 3.2) - 0.14 * exp(-foot * 0.55));      // sky lost under a ledge and at the pavement; dims what the engine's own occlusion does not reach
+	float below = max(drip, 0.0), above = max(foot, 0.0), ao = (1.0 - 0.50 * exp(-below * 5.0) - 0.14 * exp(-below * 0.9)) * (1.0 - 0.38 * exp(-above * 3.2) - 0.14 * exp(-above * 0.55));      // sky lost under a ledge and at the pavement; dims what the engine's own occlusion does not reach
 	// foot of the wall: splash dirt and green-black algae, uneven
 	float al = smoothstep(0.9 + nz2.b * 0.8, 0.0, foot) * smoothstep(0.35, 0.7, nz.b + nz2.r * 0.5);
 	c = mix(c, c * vec3(0.33, 0.37, 0.24), al * 0.8); c *= mix(0.72, 1.0, smoothstep(0.0, 0.25 + nz2.g * 0.3, foot));

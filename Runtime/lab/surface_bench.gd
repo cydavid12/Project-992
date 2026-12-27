@@ -1,6 +1,6 @@
 extends SceneTree
 ## Real packed tiles, the app's light rig (street probes, lamps, neon) at the preset the Mac uses and at the Mac's pixels: a cut-out of its 2940 x 1912 picture, 0.67 with FSR 2.
-## Shaders of the houses are read from this checkout (set new) or from old=<checkout> (set old) and put into the packed materials, so no pack is needed to compare two versions.
+## Shaders of the houses are read from this checkout (set new) or from <set>=<checkout> and put into the packed materials, so no pack is needed to compare two versions.
 ##   XDG_DATA_HOME=<folder with worlds> Tools/draw --path Runtime/app --resolution 1100x620 -s <abs>/surface_bench.gd -- out=<prefix> views=ocean,collins times=day,low,night sets=old,new old=<checkout>
 const VIEW := {
 	"sixth": [Vector3(2983.0, 1.70, 123.4), Vector3(-1, 0, 0), 24.0, 5.0, 34.0], "lilac": [Vector3(2983.0, 1.70, 123.4), Vector3(-1, 0, 0), -32.0, 5.0, 34.0],   # car on the drive (x, y, z), heading, looks this many degrees to the right of it, up, zoom angle
@@ -122,16 +122,17 @@ func _run() -> void:
 			for i in 12: rig.update(utc, info.lat, info.lon, w, 6.0)
 			for set_: String in a.sets.split(","):
 				if ("%s_%s_%s" % [view, time, set_]) in String(a.get("skip", "")): continue
-				_swap(world, set_, a.old if set_ == "old" else here)
+				_swap(world, set_, a[set_] if a.has(set_) else here)
 				rig.probes.cut(); if rig.probes.get_parent(): rig.probes._last = Vector3.INF
 				var n := 0; var t0 := Time.get_ticks_msec(); var most := int(a.frames)
 				while n < most or not rig.probes.settled() and n < 160:
 					for c in rig.probes.get_children(): if c is ReflectionProbe: c.layers = 1 | 1 << 15
 					cam.cull_mask = 0xFFFFF if rig.probes.settled() or n < 2 else 1 << 15      # the probes take their pictures one after another; the eye need not look on
-					rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.4); _light(rig, set_ == "old")
+					rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.4); _light(rig, set_ != "new")
 					await _drawn(); n += 1; if n % 8 == 1: print("SURF   ", n, " probes ", rig.probes._live.size(), " ", Time.get_ticks_msec() - t0, " ms")
 				cam.cull_mask = 0xFFFFF
-				for i in 9: rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.03); _light(rig, set_ == "old"); await _drawn()
+				root.scaling_3d_scale = 0.6; await _drawn(); root.scaling_3d_scale = 0.67      # new buffers: otherwise FSR 2 remembers the bare sky of the frames before and leaves dots of it on edges and chips
+				for i in 9: rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.03); _light(rig, set_ != "new"); await _drawn()
 				var out := "%s%s_%s_%s.png" % [a.out, view, time, set_]; var pic := root.get_texture().get_image()
 				if pic: pic.save_png(out)
 				if a.has("why"):
