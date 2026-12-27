@@ -432,6 +432,9 @@ func _open_car(s: Dictionary) -> String:
 	if s.way == "oncoming" and (on == 0.0 or absf(on) > 12.5): return "wait"      # beyond a wide median nobody would notice them
 	if s.way == "oncoming": for m: float in [60.0, 120.0]: var q: Vector3 = way(m)[0]; if absf(Vector2(q.x - ctx.x, q.z - ctx.z).angle_to(ctx.look)) > 0.21: return "wait"      # out of a bend they would be past before they are seen
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
+	if s.way == "oncoming" and parked:                               # one-way streets and narrow ones: cars stand at the kerb where it would come along
+		if ctx.now < float(s.get("bays_t", 0.0)): return "wait"
+		for m in range(0, 316, 4): if parked.on_bay(way(m, on)[0]): s.bays_t = ctx.now + 1.0; return "wait"
 	s.side = on if s.way == "oncoming" else left; s.cars = [] ; var k := 0
 	for n: String in SCENES[s.id].cars:
 		var c := _car(n, int(s.e.seed) + k * 7); s.nodes.append(c); var gap := float(s.get("gap", 15.0)); var h := hash([s.e.seed, k]) & 0x7fffffff
@@ -958,12 +961,15 @@ func _open_cross(s: Dictionary) -> String:
 	var q := crossing(45.0, clampf(90.0 + ctx.speed * 7.0, 130.0, 230.0))
 	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	if s.has("car") and Vector2(q[0].x - ctx.x, q[0].z - ctx.z).length() < 40.0 + ctx.speed * 7.0: return "wait"      # it is over the crossing (5 s) long before we are there
+	if s.has("car") and parked:
+		if ctx.now < float(s.get("bays_t", 0.0)): return "wait"
+		for m in range(-64, 65, 4): if parked.on_bay(q[0] + (q[1] as Vector3) * m): s.bays_t = ctx.now + 1.0; return "wait"
 	s.p = q[0]; s.d = q[1] * float(s.e.side)
 	if s.has("a"): s.actor = _actor(s, q[0], yaw_of((q[1] as Vector3).cross(Vector3.UP)))
 	else: s.car = _car(s.car, int(s.e.seed)); s.nodes.append(s.car)
 	return ""
 
-func _run_cross(s: Dictionary, _d: float, _t: Array) -> bool:
+func _run_cross(s: Dictionary, _d: float, traffic: Array) -> bool:
 	if s.has("actor"):
 		if s.get("lit", false):
 			if not s.has("lamps"):
@@ -971,11 +977,14 @@ func _run_cross(s: Dictionary, _d: float, _t: Array) -> bool:
 				for q in ["needle", "wasp", "ram"]: var l := SpotLight3D.new(); l.spot_range = 34.0; l.spot_angle = 34.0; l.light_energy = 7.0; l.light_color = Color(1.0, 0.86, 0.66); s.actor.add_child(l); s.lamps.append([l, s.actor.piece("SHOW_vil_" + q)]); var g := OmniLight3D.new(); g.omni_range = 9.0; g.light_energy = 0.9; g.light_color = Color(1.0, 0.45, 0.25); g.position = Vector3(0, 2.6, 2.5); l.add_child(g)
 			for q: Array in s.lamps: var w: Vector3 = s.actor.where(q[1], s.t); var v: Vector3 = w - s.actor.where(q[1], maxf(s.t - 0.15, 0.0)); (q[0] as Node3D).position = w + Vector3(0, 0.9, 0); if v.length() > 0.05: (q[0] as Node3D).rotation.y = yaw_of(v)
 		s.actor.at(s.t); s.actor.position = rel(s.p); return s.t < s.actor.seconds
-	var x = -95.0 + float(s.v) * s.t; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.v, "night": ctx.night, "wetness": ctx.wetness}, _d); if s.has("paint"): n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
+	var u_: float = s.get_or_add("u", float(s.v)); var at_: Vector3 = s.p + s.d * float(s.get_or_add("x", -95.0)); var yaw_ := yaw_of(s.d)
+	var shut := _to_others(at_ + s.d * (1.5 + u_ * u_ / 14.0), yaw_, 4.9, 1.95, traffic, [], {}) < 0.5 or _to_others(at_ + s.d * 2.0, yaw_, 4.9, 1.95, traffic, [], {}) < 0.4      # somebody stands or drives there: it brakes, then goes on
+	s.u = move_toward(u_, 0.0 if shut else float(s.v), (9.0 if shut else 4.0) * _d); s.x = float(s.x) + float(s.u) * _d
+	var x: float = s.x; var p: Vector3 = s.p + s.d * x; var n: TrafficCar = s.car; n.position = rel(p); n.rotation.y = yaw_of(s.d); n.drive({"id": 4242, "seed": 1, "speed": s.u, "night": ctx.night, "wetness": ctx.wetness}, _d); if s.has("paint"): n._put("paint", Vector4(s.paint[0], s.paint[1], s.paint[2], s.paint[3])); _siren(s, n, s.t)
 	else:
 		if not s.has("look"): s.look = s.looks[0]
 		_dress(s, n, s.t)
-	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.v, "length": 4.7, "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
+	guests.append({"id": "cross", "x": p.x, "z": p.z, "yaw": yaw_of(s.d), "speed": s.u, "length": 4.7, "width": 1.9, "hazard": false, "ahead_m": along(p)}); return x < 110.0
 
 func _open_rail(s: Dictionary) -> String:
 	var side := oncoming(90.0)

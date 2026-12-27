@@ -143,6 +143,13 @@ func _want(i: int, ctx: Dictionary, sim) -> Array:
 	sim.kerb[int(k[0]) * 256 + n] = [true, kind, h, sim.now, -1]       # the neighbours must know, or one pulls out through it
 	return [kind, h, false]
 
+## Does a car whose middle goes over p drive through the bays?
+func on_bay(p: Vector3, r := 2.0) -> bool:
+	for x in range(floori((p.x - r) / 64.0), floori((p.x + r) / 64.0) + 1):
+		for y in range(floori((p.z - r) / 64.0), floori((p.z + r) / 64.0) + 1):
+			for i: int in _cells.get(Vector2i(x, y), []): if absf(_p[i].x - p.x) < r and absf(_p[i].z - p.z) < r and absf(_p[i].y - p.y) < 2.5: return true
+	return false
+
 func _town(ctx: Dictionary) -> bool: return ctx.get("slug", "miami") == "miami"
 
 func _take(kind: String, made: Array, cut: bool) -> Node3D:
