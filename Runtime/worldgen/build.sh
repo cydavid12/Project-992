@@ -43,6 +43,12 @@ if [ "$own" = 0 ]; then
   if [ -n "$new" ] || [ ! -f "cache/worldgen/$slug/seen_plants.npz" ]; then python3 "$W/wg_seen.py" "$slug" --plants || [ -n "${ALLOW_MISSING:-}" ] || { echo "STOP: the plants could not be tested for visibility"; exit 1; }; fi
   python3 "$W/wg_nature.py" "$slug" write
 fi
+# known buildings as models of their own: made first, because the tiles leave out only houses whose model exists
+[ ! -f "Runtime/venue/$slug/build.py" ] || { grep -qs city_landmark cache/venue/build/landmarks/catalogue.json && [ cache/venue/build/landmarks/catalogue.json -nt "Runtime/venue/$slug/build.py" ]; } || python3 "Runtime/venue/$slug/build.py" || echo "note: the landmarks of $slug could not be built; ordinary houses stay there"
+# elevated railways: no column in a lane, 5 m of air over every road, a guideway below every train. When roads or path have moved the layout is made again; when that does not help either, there is neither guideway nor train
+if [ -f "$W/districts/rail_$slug.json" ] && ! python3 "$W/wg_rail.py" "$slug" check; then
+  echo "the guideways do not fit this city any more: laid out again"; python3 "$W/wg_rail.py" "$slug" layout || { python3 "$W/wg_rail.py" "$slug" off; echo "NOTE: no elevated railway and no trains in this build"; }
+fi
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
 # the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
 if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
@@ -64,6 +70,7 @@ fronts() { GODOT="$W/godot/draw.sh" bash Runtime/facades/install.sh "$slug" || [
 # nothing on the Porsche's path, no trunk or post in a lane, no branch under 2.6 m: offenders are turned, moved or dropped before the pack
 clear_() { [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_clear.py" "$slug" || { echo "STOP: something stands on the path of the Porsche: cache/worldgen/$slug/clear.json"; exit 1; }; }
 clear_
+python3 "$W/wg_names.py" "$slug"      # real street names on masts and stop signs
 pack ${reg[@]+"${reg[@]}"} ${mats[@]+"${mats[@]}"}
 
 if [ -f "Runtime/facades/replace_$slug.json" ]; then      # hand-finished fronts. Installing them can change the list of houses they replace: then those tiles are built once more
@@ -77,8 +84,9 @@ d = {k.split("#")[0] if len(k.split("#")) > 2 else k for k in a ^ b}      # also
 t = [q["tile"] for q in json.load(open("cache/worldgen/%s/buildings.json" % sys.argv[1]))["buildings"] if q["id"] in d or q["id"].split("#")[0] in d]
 if t: print(",".join(str(f(q[k] for q in t)) for f in (min, max) for k in (0, 1)))
 P
-  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; pack "$r"; fronts; fi
+  r=$(cat "$old.tiles"); if [ -n "$r" ]; then python3 "$W/wg_tiles.py" "$slug" "--only=$r"; clear_; python3 "$W/wg_names.py" "$slug"; pack "$r"; fronts; fi
 fi
+[ ! -f "Runtime/venue/$slug/place.json" ] || python3 Runtime/venue/set_down.py "$slug" || echo "note: landmarks not set down"
 # files of an earlier build that the world no longer names
 python3 - "cache/worlds/$slug" <<'P'
 import json, os, sys
@@ -87,4 +95,9 @@ P
 bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
 python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"
+# every wall within 60 m of the drive must reach the drawn ground along its whole foot
+[ "$part" = first ] || [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_feet.py" "$slug" --json "cache/worldgen/$slug/feet.json" || echo "walls end above the ground: cache/worldgen/$slug/feet.json"
+# the finished city in the picture: rays from the camera along the lap, at the levels really shown (5 to 8 minutes; NORAYS=1 leaves it out)
+[ -n "${NORAYS:-}" ] || [ "$part" = first ] || [ ! -f "Runtime/director/paths/$slug.json" ] || { python3 "$W/wg_rays.py" "$slug" --json "cache/worldgen/$slug/rays.json" | tail -42 || echo "houses in the air, holes or open walls: cache/worldgen/$slug/rays.json"; python3 "$W/wg_rays.py" "$slug" --stand --json "cache/worldgen/$slug/stand.json" | head -50 || true; }
+[ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_solids.py" "$slug"      # what stops a car, for the traffic and the accidents
 [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_clear.py" "$slug" --check || { echo "STOP: something stands on the path of the Porsche: cache/worldgen/$slug/clear.json"; exit 1; }

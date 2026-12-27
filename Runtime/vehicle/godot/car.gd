@@ -54,6 +54,8 @@ var _metres := 0.0
 var habits := CarHabits.new()
 var _flash: Array = []                 # exhaust: one light, two sprites
 var _no_ssr: Array = []
+var _look := Vector2.ZERO               # the driver's head: turn, lean
+var _breath: GPUParticles3D
 var _travel := {"FL": 0.0, "FR": 0.0, "RL": 0.0, "RR": 0.0}
 
 func _init() -> void: set_meta("own_beams", true)
@@ -115,7 +117,7 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 			for m: Dictionary in _info.materials: c[j] = float(m.get("transmission", 0.0)); j += 1
 			s.set_shader_parameter("clear_", c); _lamp.append(s)
 		else:
-			for id: String in ["mirror", "latch", "script", "side"]: s.set_shader_parameter(id + "_id", _number({"mirror": "MirrorGlass", "latch": "P992_LatchRed", "script": "P992_Lamp_Script", "side": "P992_Lamp_LineSide"}[id]))
+			for id: String in ["mirror", "latch", "script", "side", "lip"]: s.set_shader_parameter(id + "_id", _number({"lip": "P992_ExhaustLip", "mirror": "MirrorGlass", "latch": "P992_LatchRed", "script": "P992_Lamp_Script", "side": "P992_Lamp_LineSide"}[id]))
 			s.set_shader_parameter("turning", atlas != "body"); if _info.has("paint"): s.set_shader_parameter("paint_color", Vector3(_info.paint[0], _info.paint[1], _info.paint[2]))
 			s.set_shader_parameter("kind", KINDS.get(kind, 0)); var n := base + "normal.png"
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
@@ -144,6 +146,20 @@ func set_lod(lod: int) -> void:
 		m.visibility_range_begin = 0.0 if lod >= 0 or l <= 1 else REACH[l - 1]; m.visibility_range_end = 0.0 if lod >= 0 else REACH[l]
 
 	for s in _shade: s.visible = lod < 2; s.visibility_range_end = REACH[1] if lod < 0 else 0.0
+
+## Level 1 is made for the chase camera and has no nose: what that camera never sees is left out (export/chase.py). Any other camera near the car gets level 2, which is whole.
+var _whole := false
+func _look_from() -> void:
+	if force_lod >= 0 or not is_inside_tree(): return
+	var c := get_viewport().get_camera_3d(); if c == null: return
+	var p := to_local(c.global_position) if c.is_inside_tree() else Vector3(0, 1.75, 6.6); var on := p.z < (4.3 if _whole else 3.9) or absf(p.x) > p.z * (0.60 if _whole else 0.68) or p.y > 4.5
+	if on == _whole: return
+	_whole = on
+	for m: MeshInstance3D in find_children("*_Mesh*", "MeshInstance3D", true, false):
+		if String(m.name).begins_with("Shade_"): continue
+		if m.get_meta("lod", 0) < 2: m.visible = not on
+		elif m.get_meta("lod", 0) == 2: m.visibility_range_begin = 0.0 if on else REACH[1]
+	for q in _shade: q.visible = not on
 
 func _lights() -> void:
 	var b: SpotLight3D = Headlamps.spot(CAR, physical); b.position.z = -(3.02 - WB / 2); body.add_child(b); b.position -= (_rest["body"] as Transform3D).origin; _beams.append(b)
@@ -179,7 +195,7 @@ static func _pull(s: Vector2, goal: float, hz: float, damp: float, dt: float) ->
 ## state: speed m/s, accel m/s2, steer rad (+ left), brake 0..1, lamps (dictionary of channels, or absent), night, wetness; optional dirt, snow, yaw_rate, wing,
 ## wipers 0..1, indicator -1 left / +1 right / 2 both, travel {FL,FR,RL,RR} road height under each wheel in metres (+ up).
 func drive(s: Dictionary, delta: float) -> void:
-	_clock += delta; _speed = float(s.get("speed", 0.0)); var steer := float(s.get("steer", 0.0)); var brake := float(s.get("brake", 0.0)); var acc := float(s.get("accel", 0.0))
+	_look_from(); _clock += delta; _speed = float(s.get("speed", 0.0)); var steer := float(s.get("steer", 0.0)); var brake := float(s.get("brake", 0.0)); var acc := float(s.get("accel", 0.0))
 	var curve := tan(steer) / WB; var lat := clampf(_speed * _speed * curve, -14.0, 14.0)      # + to the left
 	# The road under each corner, a few millimetres: the rear wheels meet the same wave as the front ones 2.46 m later. The tyres swallow it, the body on its springs follows.
 	_metres = fposmod(_metres + _speed * delta, 100000.0); var deep := 0.011 * smoothstep(0.5, 9.0, _speed) * float(s.get("rough", 1.0)); var fl := _noise.get_noise_2d(_metres + WB, -4.0) * deep; var fr := _noise.get_noise_2d(_metres + WB, 4.0) * deep; var rl := _noise.get_noise_2d(_metres, -4.0) * deep; var rr := _noise.get_noise_2d(_metres, 4.0) * deep
@@ -189,7 +205,8 @@ func drive(s: Dictionary, delta: float) -> void:
 	for w: String in _angle: mean += float(road.get(w, 0.0)) * 0.25
 	_spring.heave = _pull(_spring.heave, mean + clampf(-(_speed / 83.0) * (_speed / 83.0) * 0.012, -0.015, 0.0), 2.2, 0.6, delta)
 	var turn := Transform3D(Basis.from_euler(Vector3(_spring.pitch.x, 0, _spring.roll.x)), Vector3.ZERO); var pivot := Vector3(0, 0.30, 0); var rest: Transform3D = _rest["body"]
-	var moved := Transform3D(Basis(), pivot + Vector3(0, _spring.heave.x, 0)) * turn * Transform3D(Basis(), -pivot) * rest; body.transform = moved; var back := moved.affine_inverse() * rest
+	var moved := Transform3D(Basis(), pivot + Vector3(0, _spring.heave.x, 0)) * turn * Transform3D(Basis(), -pivot) * rest; var shake: Vector3 = s.get("shake", Vector3.ZERO); if shake != Vector3.ZERO: moved = Transform3D(Basis(Vector3.BACK, shake.x / 0.6), shake) * moved      # the engine at idle; the wheels stay on the road
+	body.transform = moved; var back := moved.affine_inverse() * rest
 	for w: String in _angle:
 		var front := w[0] == "F"; var side := -1.0 if w[1] == "L" else 1.0; var up := float(road.get(w, 0.0)); var hub: Node3D = hubs[w]; var half := 0.806 if front else 0.782
 		# Ackermann: each front wheel aims at the common centre on the rear axle's line; every wheel rolls on its own circle.
@@ -197,6 +214,8 @@ func drive(s: Dictionary, delta: float) -> void:
 		var path := _speed * (1.0 + side * half * curve) * (1.0 / cos(a) if front else 1.0)
 		_angle[w] = fposmod(_angle[w] + path * delta / RADIUS[w[0]], TAU)
 		var home: Transform3D = _rest[w]; hub.transform = back * Transform3D(Basis(Vector3.UP, a) * home.basis, home.origin + Vector3(0, up, 0)); (spins[w] as Node3D).rotation = Vector3(-_angle[w], 0, 0); _travel[w] = up
+	# The driver looks into the bend a little before the car turns, and his helmet leans against it.
+	_look = _look.lerp(Vector2(clampf(steer * 1.7, -0.38, 0.38), clampf(lat * 0.006, -0.05, 0.05)), 1.0 - exp(-delta * 3.5)); if hubs.has("P992_Head"): (hubs.P992_Head as Node3D).transform = (_rest.P992_Head as Transform3D) * Transform3D(Basis.from_euler(Vector3(0.0, _look.x, _look.y)), Vector3.ZERO)
 	_pose("P992_SteeringWheel", Vector3.UP, steer * 13.0); _pose("P992_WingHinge", Vector3.RIGHT, (float(s.wing) if s.has("wing") else habits.blade(_speed, acc, brake, lat, delta)) * 0.30); _crackle(habits.crackle(_speed, acc, delta))
 	wet = float(s.get("wetness", wet)); rain = float(s.get("rain", 0.0)); dirt = float(s.dirt) if s.has("dirt") else habits.soil(_speed, wet, rain, delta); snow = float(s.get("snow", snow)); _wipers(float(s.get("wipers", 0.0)), delta)
 	var night := float(s.get("night", 0.0)); var given: Variant = s.get("lamps"); var blink := 1.0 if fposmod(_clock * 1.5, 1.0) < 0.5 else 0.0; var ind := int(s.get("indicator", 0)); if s.has("indicator_lit"): blink = 1.0 if s.indicator_lit else 0.0
@@ -205,7 +224,7 @@ func drive(s: Dictionary, delta: float) -> void:
 	if given is Dictionary: channels.merge(given, true)
 	channels.high_stop = channels.brake
 	_heat = clampf(_heat + (brake * _speed * 0.0009 - _heat * (0.05 + _speed * 0.002)) * delta, 0.0, 1.0)
-	_push(night); _emit(s)
+	_push(night); _emit(s); _vapour(float(s.get("temperature", 22.0)))
 	if _probe:
 		_probe_at -= delta
 		if _probe_at <= 0.0: _probe_at = 0.5 if _speed > 1.0 else 2.0; _probe.position.y = 0.0 if _probe.position.y != 0.0 else 0.001        # moving it asks for a new picture
@@ -267,6 +286,21 @@ func _shine(l: Light3D, energy: float, lumens: float, level: float) -> void:
 	l.set_meta("level", level)
 	if physical: l.light_intensity_lumens = lumens; l.light_energy = level * lamp_gain
 	else: l.light_energy = energy * level * lamp_gain
+
+## White breath at the two pipes on a cool morning: from 12 degrees down, thick at a red lamp, torn apart from walking pace on. Made only when it is that cold.
+func _vapour(celsius: float) -> void:
+	var much := breath(celsius, _speed) if emitters else 0.0
+	if _breath == null:
+		if much < 0.03: return
+		var p := GPUParticles3D.new(); p.name = "Breath"; p.amount = 26; p.lifetime = 1.5; p.local_coords = false; p.layers = CAR; p.visibility_aabb = AABB(Vector3(-2, -1, -1), Vector3(4, 3, 7)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(0.08, 0.02, 0.01); m.direction = Vector3(0, 0.12, 1); m.spread = 9.0; m.initial_velocity_min = 0.7; m.initial_velocity_max = 1.3; m.gravity = Vector3(0, 0.35, 0); m.damping_min = 0.5; m.damping_max = 1.0; m.scale_min = 0.7; m.scale_max = 1.2
+		var c := CurveTexture.new(); var k := Curve.new(); k.add_point(Vector2(0, 0.22)); k.add_point(Vector2(1, 1)); c.curve = k; m.scale_curve = c
+		var a := GradientTexture1D.new(); var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.add_point(0.1, Color(1, 1, 1, 0.8)); g.add_point(0.45, Color(1, 1, 1, 0.35)); g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0)); a.gradient = g; m.color_ramp = a; p.process_material = m
+		var q := QuadMesh.new(); q.size = Vector2(0.62, 0.62); var s := ShaderMaterial.new(); s.shader = load("res://vehicle/shaders/spray.gdshader"); s.set_shader_parameter("tint", Color(0.92, 0.94, 0.96)); q.material = s; p.draw_pass_1 = q
+		p.position = Vector3(0, 0.277, 2.30); add_child(p); _breath = p
+	_breath.emitting = much > 0.03; _breath.visible = much > 0.01
+	if much > 0.03: ((_breath.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("thick", snappedf(0.34 * much, 0.01)); (_breath.process_material as ParticleProcessMaterial).initial_velocity_max = 1.3 + _speed * 0.2
+static func breath(celsius: float, speed: float) -> float: return smoothstep(12.0, 5.0, celsius) * (1.0 - 0.9 * smoothstep(2.0, 13.0, speed))
 
 func _emit(s: Dictionary) -> void:
 	var fast := smoothstep(6.0, 28.0, _speed); var loose := float(s.get("loose", 0.0)); var kinds := [0.0 if has_meta("spray_elsewhere") else wet * fast, snow * smoothstep(3.0, 15.0, _speed), loose * smoothstep(3.0, 15.0, _speed)]; var n := kinds.find(kinds.max()); var v: float = kinds[n]

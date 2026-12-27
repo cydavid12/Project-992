@@ -19,6 +19,17 @@ func _init(p_settings: Settings = null) -> void:
 	if settings: set_date(str(settings.values.get("birthday", "")))      # a damaged value clears itself
 	if settings: name = settings.values.get("birthday_name", "")
 
+## There is no menu to type a date into: a text file in the app's own folder does it, "MM-DD" and, if wanted, a first name. It stays on the Mac.
+static func from_file(path: String) -> Birthday:
+	if not FileAccess.file_exists(path): return null
+	var w := FileAccess.get_file_as_string(path).strip_edges().replace("\n", " ").split(" ", false); var b := Birthday.new()
+	b.set_date(w[0] if not w.is_empty() else "")
+	if w.size() > 1: b.set_name(w[1])
+	return b if b.date != "" else null
+
+## Shown this year already: a restart on the same evening does not bring it again.
+func shown(year: int) -> void: _played = year
+
 ## Store "MM-DD". 29 February is accepted and plays on 28 February in other years.
 func set_date(value: String) -> void:
 	var parts := value.split("-")

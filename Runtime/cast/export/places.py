@@ -2,7 +2,7 @@
 """Where people can be in a place built by Runtime/worldgen: python3 places.py <slug> -> cache/worlds/<slug>/cast.p9ca (read by the app beside world.json)
 walks: lines on the pavement, 2 m between points, clear of furniture; spots: standing places by doors and walls (yaw faces the street); seats: benches; bays: parked cars.
 Godot axes, metres from the origin of the place. Nothing here knows which city it is."""
-import math, os, sys, time, zlib
+import gc, glob, math, os, sys, time, zlib
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); sys.path[:0] = [HERE] + [os.path.join(ROOT, *p) for p in (("Runtime", "worldgen"), ("Runtime", "streets"), ("World",))]
 import shapely  # noqa: E402
@@ -95,7 +95,13 @@ def main(slug):
             print(slug, "no stages:", e)
     W = np.concatenate(walks) if walks else np.zeros((0, 3)); S = np.array(spots).reshape(-1, 6); g3 = lambda q: np.stack([q[:, 0], q[:, 2], -q[:, 1]], 1).astype(np.float32); A = np.array(seats).reshape(-1, 4); Y = np.array(bays).reshape(-1, 6)
     E_ = np.array(ledges).reshape(-1, 5); out = os.path.join(ROOT, "cache", "worlds", slug, "cast.p9ca")
-    store.save(out, dict(slug=slug, walks=len(walks), metres=round(len(W) * 2)), dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), bay_tilt=Y[:, 4:].astype(np.float32).ravel(), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32)))
+    A_ = dict(walk_n=np.array([len(w) for w in walks], np.int32), walk_p=g3(W), spot_p=g3(S), spot_a=S[:, 3:].astype(np.float32), seat_p=g3(A), seat_yaw=A[:, 3].astype(np.float32), bay_p=g3(Y), bay_yaw=Y[:, 3].astype(np.float32), bay_tilt=Y[:, 4:].astype(np.float32).ravel(), water_xz=(wet * [1, -1]).astype(np.float32), ledge_p=g3(E_), ledge_a=E_[:, 3:].astype(np.float32), stage_p=g3(SP), stage_a=SA.reshape(-1).astype(np.float32))
+    free = glob.glob(os.path.join(ROOT, "cache", "worldgen", slug, "tiles", "*_lod0.glb")) != [] and way is not None      # the lines above know only the map; now through the city as it was built
+    if free:
+        import ways
+        del G, Kc, P, tree, ht, houses, links; gc.collect(); A_ = ways.fit(slug, A_)
+    else: print(slug, "is not built yet or has no set drive: people may walk through porches and posts; run places.py again after Runtime/worldgen/build.sh and Runtime/facades/install.sh")
+    store.save(out, dict(slug=slug, walks=len(A_["walk_n"]), metres=int(A_["walk_n"].sum() * 2), **(dict(free=1) if free else {})), A_)
     print(slug, len(walks), "walks,", round(len(W) * 2 / 1000, 1), "km;", len(S), "spots;", len(A), "seats;", len(Y), "bays;", len(wet), "water points;", len(E_), "ledges;", round(time.time() - t0), "s")
 
 

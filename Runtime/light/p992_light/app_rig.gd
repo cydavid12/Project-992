@@ -122,6 +122,9 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	rs.global_shader_parameter_set("p992_night", night)
 	rs.global_shader_parameter_set("p992_wind", _wind)
 	for k in ["wetness", "rain", "snow"]: rs.global_shader_parameter_set("p992_" + k, float(d.get(k, 0.0)))
+	# On a wet street the engine's own fades leave half of a hit at the foot of a car and a third of a lamp half a picture high; the march costs the same either way. Dry as before.
+	var mirror := smoothstep(0.35, 0.9, float(d.get("wetness", 0.0))); var fade := Vector2(lerpf(0.15, 0.05, mirror), lerpf(2.0, 0.8, mirror))
+	if absf(env.ssr_fade_out - fade.y) > 0.02 or (env.ssr_fade_out != fade.y and mirror in [0.0, 1.0]): env.ssr_fade_in = fade.x; env.ssr_fade_out = fade.y
 
 	var h := fposmod(unix_utc / 3600.0 + place.utc + P992Almanac.dst_hours(place.dst, date.year, floorf(unix_utc / 86400.0)), 24.0)
 	var dark := smoothstep(0.0, 0.5, lamp_level)
@@ -198,6 +201,9 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 	_new_posts.clear()
 	var way := PackedVector3Array()
 	for i in range(0, route.size() - 2, 3): way.append(Vector3(route[i] - origin[0], route[i + 1] - origin[1], route[i + 2] - origin[2]))
+	var up := get_parent(); var tiles_: Variant = up.get("tiles") if up else null; var sea: Variant = up.get("ocean") if up else null
+	heading_soon = _road_soon(car, way, dt)
+	probes.later = dt > 0.0 and (tiles_ is Object and not (tiles_.get("_entry") as Dictionary if tiles_.get("_entry") is Dictionary else {}).is_empty() or sea is Object and sea.get("_mtaken") == true)
 	probes.update(car, way, dt)
 	_poll -= 1
 	if _poll <= 0:   # tiles announce lamps with a node in group "p992_lamps": meta "lamps" Array[Transform3D] in the node's space, meta "kind"
@@ -217,6 +223,18 @@ func _travel(car: Vector3, route: PackedFloat64Array, origin: PackedFloat64Array
 		for k in _posts.keys(): if not now.has(k): lamps.remove_group(k); _posts.erase(k)      # also a tile that came and went between two looks
 	var cam := get_viewport().get_camera_3d()
 	if cam: lamps.update(cam, lamp_level, self); neon.update(car, lamp_level, self)
+
+## A cloud map is written over `_phases` pictures, fades in over as many and out again: the mean direction of the road over that time, at the speed of now.
+var _car_was := Vector3.INF
+var _pace := 0.0
+func _road_soon(car: Vector3, way: PackedVector3Array, dt: float) -> float:
+	var step := (car - _car_was).length() if _car_was != Vector3.INF else 0.0; _car_was = car
+	if dt > 0.0 and step < 60.0 * dt: _pace = lerpf(_pace, step / dt, minf(dt * 4.0, 1.0))      # a longer step is a jump or a new origin
+	if way.size() < 3 or (_phase > 0 and _phase < _phases - 1): return heading_soon if way.size() >= 3 else NAN
+	var sum := Vector2.ZERO; var take := _phases / 30.0
+	for k: float in [1.2, 1.6, 2.0, 2.4, 2.8]:
+		var i := clampi(int(_pace * take * k / 10.0), 0, way.size() - 2); var d := way[i + 1] - way[i]; sum += Vector2(d.x, d.z).normalized()
+	return atan2(sum.x, -sum.y) if sum.length() > 0.5 else NAN
 
 ## A lamp may be announced by its post's name; then the city decides its colour and strength (places/<slug>/light.json).
 func _kind(k: String) -> String:

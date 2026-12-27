@@ -773,3 +773,74 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - laps, left open: km 5.8 and 19.94 (lanes 2.27 m apart, 5 to 11 cm overlap of other cars; cure in build_graph.py), 202 s stand at km 10.77, turn 3 of lap.gd 2 of 4 with earlier code; the plan "every lap another way" (old 2007322) not ported.
 - Seen: km 1.2 day (q_ocean_day: haunch cleaner) and night (paint good; hotels without neon, too grey: job **neon**).
 - Full city build with all of this started. New jobs from the unfinished branches of 25 December: **metal**, **neon**, **exotics**, **sound**, **crash** (day_brief). Running besides: rain2, details.
+
+### 26 Dec 2026, 15:30 UTC: the owner's goal
+- "i want the whole world, every building, every part to look photo realistic", "every feature we talked about at high quality and actually work", "not break and run comfortably", "that vice city and miami feeling"; **"its fine if its done by tomorrow and we get it fully right"**: quality before the clock, finished on 27 December (owner's time UTC-5). People seen from close up may stay as they are.
+- Next as slots get free (ten at most): `Runtime/teamb/jobs/buildings.txt`, parts downtown, skyline, collins, beach, midtown. The Mac (round 5 running since 15:20 UTC) also draws one picture a kilometre (sv_km*).
+
+### 26 Dec 2026, 15:50 UTC: check of every feature
+- Merged **audit** (Runtime/teamb/audit.md, audit.csv): of 236 rows that count for Miami 156 work, 12 built, 61 partly, 7 missing; 37 not wanted any more, 194 other cities. Nothing there says that it looks real. New finds: trains fly without viaduct (job **rails** runs), nothing fills the solid world (job wire next), street signs with chance names, landmarks at km 9.2 to 9.6 are plain houses, birthday never called.
+- Done here: the black car may appear in Miami (`requires` dropped), README describes the live app. run 278, events_rate: 0 failed.
+- Waiting jobs, in this order: buildings downtown (with landmarks), skyline, collins; wire (solids) with street names; small (idle shake, headlamp flash back, battery charge, birthday file, hydrant, exhaust lips); edges (crawl of railings and leaves); plants (steps at 45 and 170 m); life (pelicans, flamingos); buildings beach, midtown.
+
+### 26 Dec 2026, 15:58 UTC
+- Owner: "the miami city skyline should actually be whats in miami, make it real": job **realskyline** started (real towers by shape, far and near, with Freedom Tower and arena). Job **lanes** paused for its slot (work folder kept, nothing handed in): start it again when a slot is free.
+
+### 26 Dec 2026, 18:10 UTC
+- The usage limit stopped all ten workers from 16:32 to 17:40 UTC, and the machine restarted; nothing lost. Fewer at a time from now on (six), so that the next window lasts.
+- **The owner watched the app on the Mac** (round 5 test window, code ce2e02d): "pretty good, but the wheels are off, the camera is to the side, always the same speed, it turned through a building, people go through buildings, some buildings are above the ground". These come first: **lanes** (speeds with real bursts, body swept against the packed city, wheels), **ground** (floating houses, holes, seen_miami.json measured anew), **walls** (people against real triangles). Camera: now straight behind (side 0). Our stills never showed these faults: tests on the packed city must find them.
+- Merged: **metal** (3776adb: false movement of everything that appears, the likely cause of the flashing plants), **speed2** (governor reaches 33 ms in seconds in the simulation; last resort 58 percent size, below the agreed 67: take back if the Mac does not need it), **neon** (b2ad6fb, shaders guarded for Metal; needs `Runtime/facades/install.sh miami`; preview looks right, not seen in the city).
+- City of 15:00 seen: km 1.2 night (warm windows good), 17.6, 18.2, 19.1 (Wynwood very good), 10.2 evening good, 28.2 (thin arcs on the road still there).
+- Waiting with their work saved: exotics, crash, rails (step 1 ready), sound, solids, bcollins. Running: lanes, ground, walls, rain2, details, realskyline.
+
+### 26 Dec 2026, 18:28 UTC
+- Merged **rain2** (9ca1153): splashes are points instead of popcorn, lamps draw long streaks on the wet road, wet tyres satin. run 291, weather_play 9 kinds 0 faults, all others 0 failed. Real tiles seen before and after: clearly better; road between lamps still plain dark, neon in the road not seen yet. Job **surface** (glass, walls, bloom, lit air) runs; **rails** goes on.
+- 18:33: merged **details** (006882e): palm leaves with real albedo (coconut green .235 to .095), trimmed crowns, parked bikes without riders, truck doors lit, cost the same or less; parked_bikes 1149, all others 0 failed. Baked palms and vehicles copied into both caches here; on the Mac `Runtime/nature/build_all.sh` and `Runtime/vehicle/install.sh` make them. Next full build waits for ground, walls, lanes (and rails, realskyline).
+- 19:05: merged **realskyline** (0fff5b3): 81 real towers with own form, paint and night light, far and near from one shape file; check_known far 45/45, run 294, all others 0 failed. Pictures from the causeways seen: Miami can be recognised (One Thousand Museum, Southeast Financial, Aston Martin, Miami Tower, Waldorf Astoria). Before the next full build: `python3 Runtime/facades/build.py miami` (also for neon), after it `Runtime/venue/install.sh --build`.
+- 19:18: merged **rails** (f773dea): Metromover and Metrorail on concrete guideways along the map (590 columns, 24 stations, 5.7 m of air over the drive), coast railway with crossing at km 19.8; run 295, guideway 2363, all others 0 failed; the crossing test needs longer than 90 s here and is run in the background. Seen: Metromover by day, good. Needs the full build.
+
+### 26 Dec 2026, 19:50 UTC
+- Merged **ground** (fe0fc89) and the city part of **lanes** (89015f7). The owner was right: at km 1.25 to 1.30 and 1.54 hand-made hotel fronts stood in the street, the Porsche drove through one; fronts were drawn on a rectangle, the houses are slanted. Cured in the front builder. Also: open walls behind neighbours, ground cut away under fronts, old narrow visibility list, the car stood level on tilted roads (a tyre up to 14 cm in the asphalt, "wheels are off"): it leans with the road now.
+- Speeds (simulated laps): median 34 to 44 km/h, top 110 to 138, pull 5.0 to 8.8 m/s2, 4 to 9 bursts over 100 a lap, no red light run, no contact. Avenues still slower than the 60 to 80 aimed at.
+- Tests: run 297, all_scripts 196, steady 117, deco, collins, wynwood 3340, lines, neon, fronts, crowd, first start, endurance, soak, assets: 0 failed. Known: slow.gd fails (47 cars vanish at once on a slow Mac), vary.gd one tolerance, stands of 104 s km 1.43: second hand-in of lanes. Front bumper torn in a side still of the 07:44 car: check with today's pack.
+- **Full city build started** (SEEN=1, fronts anew). After it: `wheels_on_road.py miami write=1`, places.py (with **walls** when ready), drips, wg_rays, pictures, then Round 6 for the Mac.
+
+### 26 Dec 2026, 20:00 UTC
+- Merged **crash** (3b01172): four live accidents of other cars (rear-end, careless lane change, spin, lost load), dents, glass, marks, steam, police; 23 of 27 played on the real roads, Porsche never nearer than 0.78 m, once in 1.3 to 2.1 h; three lines guarded for Metal. run 297, all others 0 failed. Missing: red-light crash, impact sound and siren (job **sound** runs), wrecks against trees.
+
+### 26 Dec 2026, 20:28 UTC
+- Merged **sound** (2663ed2): engine by revs, surf, trains and crossing bell, sirens with Doppler, impacts; off costs nothing; panel test stand-in repaired. For the first time here 0 parts missing. sound 1010, panel 46, run 297, all others 0 failed. No ear has heard it. events_play: junction_bump and supercar_spin report "seen 0.0 s" (open).
+
+### 26 Dec 2026, 20:58 UTC
+- Merged **walls** (f5f6396): walks, spots, benches, crossings planned through the real triangles; people with a fault over the lap 25,931 to 8 (19:32 version; the final one driven for 13 km: 5, none in the lens). Needs places.py after the build. People overlap each other more (37 to 40 pairs per thousand), Ocean Drive at 21:30 18 percent fewer in the lens before the last change. run 297, crowd 11, all others 0 failed.
+
+### 26 Dec 2026, 21:55 UTC
+- City of 19:34 built (767 tiles, 0 on the path). wg_rays over the whole lap: 2 holes, 2 "under", but **a tower from memory (known 812641422) stood in the road at km 12.65**, a second one 2.8 m into a road: both set back in known.json, build.py now names such towers. seen_miami.json is measured on today`s drive and committed: the Mac need not measure. Job **surface** (glass, walls, lit air) is NOT saved: its commit was refused by the safety check, the owner is asked.
+
+### 26 Dec 2026, 22:05 UTC
+- Merged **exotics** (139d3c4: wedge, GT, pastel convertible, open tourer, off-roader, limousine; own designs) and **solids** (solid world 159,000 obstacles, real street names on 492 of 504 masts, idle shake, headlamp answer, battery under 20 percent, music, birthday file, breath, exhaust rims, carbon). Focus is impossible without a permission question. run 300, all_scripts 210, exotics 245, vehicle ALL PASS, crowd 11, others 0 failed; alive.gd needs more than 90 s here, run in the background. build.sh now makes names and solids by itself.
+
+### 26 Dec 2026, 23:14 UTC
+- Merged **bcollins** part 1 (6a23f23): five kit houses and all others stay off the roads (build.py ends with an error if one is left), listed open walls closed. Python tests 0 failed; needs a full build with a new state. Seen in the new city: km 1.2 day and night (very good, neon works), but a **see-through grey sheet at the upper left, same place day and night**: hunted by hiding part after part.
+
+### 27 Dec 2026, 00:15 UTC
+- **The veil is found**: PROJECTION_MATRIX[1][1] is NEGATIVE in the engine (measured); my guard `max(.., 0.01)` in tube.gdshader made every neon tube some 200 m wide, and without the guard the tubes were not visible at all. abs() there and in bulb, holiday_green, holiday_lights, skyline facade; all_scripts.sh refuses it from now on. run 300, all others 0 failed.
+- **surface** saved on its own branch at the owner`s word (yes in chat); being proven with real tiles. Not in main.
+
+### 27 Dec 2026, 00:42 UTC: ROUND 6 GIVEN TO THE OWNER
+- Veil gone and neon tubes seen (u_ocean_night). Merged **ground** part 2 (0b27eee: feet of all hotel fronts on the sloping street, up to 0.89 m in the air before; side walls with doors, windows, fire stairs). All 440 fronts built once here: rc 0. Seen in the new city: km 1.2 day, night, rain, 1.28, 9.7: good. Known and not in: surface (proof runs), lanes part 2 (speed by hour), Collins houses, porch columns of two hotels, 4 hotels with bare sides, fine light line beside the number plate, brown lawns.
+
+### 27 Dec 2026, 01:25 UTC
+- Owner: "keep going until the whole route is photorealistic", and Brickell, the Design District and the bridge between Miami and Miami Beach shall be in. Brickell (km 10.9 to 14.2) and both causeways (MacArthur into the skyline km 3.5 to 8.8, Julia Tuttle back km 20.8 to 25.4) are; the **Design District** gets a piece of route and its own houses: job **design** (fin/design), for the round of 27 December. Survey of 13 more places of the new city is being drawn (city/w_*.png). Job **carfix** runs (line on the bumper, sparks on the lid, smeared clouds, lawn).
+- The Mac starts Round 6 at about 02:15 UTC.
+
+### 27 Dec 2026, 01:45 UTC
+- Merged **lanes** part 2 (0b43fd7): speed by hour (lap 38 min at 3 h, 56 in the rush, 59 in rain; top 94 to 148 km/h), longest stand 66 s in the last laps, every lap its own plan, sky over a restart. run 300, all others 0 failed; slow.gd not finished in 60 s here. Open: visitors of the cast touch the Porsche at km 1.49, 2.64, 12.69; avenues` median 34 to 56 instead of 60 to 80. **surface**: glass better by day, white dots at night: not in tonight`s round.
+- Survey: km 28.2 and 13.4 seen, both good.
+
+### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
+- Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
+
+### 27 Dec 2026, 03:08 UTC: one repair in main for Round 6
+- `wg_tiles.py`: in the 12 tiles whose place adds fences and wires (x -15, y -15 to -5, and -14,-15; Wynwood and beside it) the houses were replaced by the additions at level 1, only their shadows stayed; at level 0 the additions were drawn twice. Found by job design (42db302). One line. Proof: tiles built in a copy: -15,-5 level 1 houses 896 (= the fence) to 3,959, -15,-6 1,436 to 9,832, four tiles without additions the same as before. Level 1 of those tiles costs more triangles now, as intended. Not seen in a picture yet.
+- A Mac build already begun from an earlier commit: finish it, then `python3 Runtime/worldgen/wg_tiles.py` is part of the next round.

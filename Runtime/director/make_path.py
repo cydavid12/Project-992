@@ -68,6 +68,9 @@ def match(G, pt, T, mul=None):
     return best
 
 
+PACE = {"cruise": .8, "city": .88, "flow": 1.08, "pull": 1.3} # share of the usual speed the Porsche really covers there between two lamps (director/world_director.gd PACE, bursts and getting away included): the green wave runs with it
+
+
 def lane_room(G, route):
     """For every lane along the closed drive: metres (up to 4000) one can stay in it, going straight on, before the drive needs another lane."""
     n = len(route); R = [None] * n; nxt = np.zeros(int(G.edge_lanes[route[0]]))
@@ -232,7 +235,7 @@ def build(slug, spec, pen=None, tries=0):
     wave, t0 = {}, 0.0                                        # green wave: each signal's green starts just before a car at ordinary pace gets there
     cyc = float(G.m["cycle"])
     for k, e in enumerate(route):
-        t0 += (L[k + 1] - L[k] if k + 1 < len(route) else s - L[k]) / (float(G.edge_speed[e]) * 0.74); c = turns[k]; j = int(G.conn_tls[c])
+        t0 += (L[k + 1] - L[k] if k + 1 < len(route) else s - L[k]) / (float(G.edge_speed[e]) * PACE.get(next((st for st, names in spec.get("pace", {}).items() if any(x in G.name(e) for x in names)), "city"), .74)); c = turns[k]; j = int(G.conn_tls[c])
         if G.conn_dir[c]: t0 += 3.0
         if j < 0 or j in wave: continue
         m = int(G.tls_phases[j]); du = G.phase_dur[G.tls_phase0[j]:][:m].astype(float); stt = [int(G.tls_states[G.tls_state0[j] + x * G.tls_links[j] + G.conn_link[c]]) for x in range(m)]; g = next((x for x in range(m) if stt[x] >= 2 and stt[x - 1] < 2), 0)

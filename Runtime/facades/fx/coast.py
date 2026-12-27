@@ -7,10 +7,16 @@ import numpy as np
 from .mesh import Plan, lin, mixc
 from .parts import Front, coping, roof, rnd, dark
 from .parts import wall as sheet
+from .neon import lettering, tube, TUBE, ACRYLIC
 from . import street as st
 
 MAT = "coast"; ALU = lin("#b9bdbf"); BRONZE = lin("#3b322b"); WHITE = lin("#eeece5"); LOW = -0.6      # walls go this deep, the pavement falls along a front
 GROUND = -0.13      # worldgen sets a house's base 15 cm above the ground at its wall: what stands on the pavement stands here
+
+
+def pier_of(P, f, L):
+    """(depth, closed wall at both ends) of a side with loggias: the ends are wider than the loggia is deep, or two of them run into each other behind the corner."""
+    dep = 0.85 if f == "cells" else P.get("depth", 1.45 if f == "gallery" else 1.35); pier = min(max(P.get("pier", 0.9) if f != "gallery" else 0.45, dep + 0.12), L * 0.2); return min(dep, pier - 0.1), pier
 
 
 class Edge:
@@ -55,16 +61,13 @@ class House:
         if kind != "blocks": m.lod = (0, 1); m.slab(p, "metal", s0, s1, h + hgt, h + hgt + 0.045, d - 0.035, d + 0.025, col, "ftb")
         m.lod = keep
     def letters(self, txt, s, h, d, cap, col, font="BebasNeue-Regular", neon=True, px=44, vertical=False, plan=None, f=(1, 0, 0), glow=False, weight=None, back=True, wmax=None, at=None, right=None):
-        """Letters of a true cap height in metres, standing off the wall on a dark edge."""
-        m = self.m; p = plan or self.plan; r = self.S.signs.text(txt, font=font, px=px, vertical=vertical, **({"weight": weight} if weight else {})); hp = (r[1] - r[3]) * self.S.signs.VH
-        H = cap / (0.70 * px) * hp; W = H * r[4]
+        """Letters of a true cap height in metres, standing off the wall on a dark edge. neon with glow: glass tubes before painted letters; neon alone: faces lit from inside. Both light the wall and the pavement (fx/neon.py)."""
+        m = self.m; p = plan or self.plan; r = self.S.signs.text(txt, font=font, px=px, vertical=vertical, weight=weight); hp = r[7]; H = cap / (0.70 * px) * hp; W = H * r[4]
         if wmax and W > wmax: H *= wmax / W; W = wmax
-        c = p.P(s, h, d) if at is None else np.asarray(at, float); right = p.V(s, f) if right is None else right; up = np.array([0, 1.0, 0]); n = np.cross(right, up); keep = m.lod; uv = ((r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3]))
-        def q(o, sx, sy): return [c + n * o + right * (sx + x * W / 2) + up * (sy + y * H / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        if back: m.lod = (0, 1); m.quad("neon", q(0.015, 0.012, -0.022), dark(col, 0.25)[:3] + [0.0], uv)
-        m.lod = (0, 2); m.quad("neon", q(0.07, 0, 0), list(col[:3]) + [1.0 if neon else 0.0], uv, uv2=(len(txt) * 0.37, 0))
-        if neon and glow: m.quad("glow", q(0.02, 0, 0), list(col[:3]) + [1], ((-1, -1), (1, -1), (1, 1), (-1, 1)), uv2=(0.35, 1))
-        m.lod = keep; return W, H
+        c = p.P(s, h, d) if at is None else np.asarray(at, float); right = p.V(s, f) if right is None else right
+        if back: lettering(m, self.S.signs, txt, c + right * 0.012 - np.array([0, 0.022, 0]) - np.cross(right, (0, 1.0, 0)) * 0.035, right, (0, 1.0, 0), H, dark(col, 0.25), neon=False, last=1, font=font, px=px, vertical=vertical, weight=weight)
+        lettering(m, self.S.signs, txt, c + np.cross(right, (0, 1.0, 0)) * 0.02, right, (0, 1.0, 0), H, col, neon=False, style=None if not neon else TUBE if glow else ACRYLIC, font=font, px=px, vertical=vertical, weight=weight)
+        return W, H
 
     def ring(self, F, e, h0, h1, out, col, under=0.55):
         """Ledge along a whole side; at outer corners a small square closes the gap to the ledge of the next side."""
@@ -126,7 +129,7 @@ class House:
             f = (h - self.first) % self.fh; c = base(s) if callable(base) else base; return dark(c, 0.76 if f > self.fh - 0.75 else 0.88 if f > self.fh - 1.5 else 0.96)
         ch = [h + v for _, h in self.floors() for v in (0.0, self.fh - 0.75, self.fh - 1.5)]; self.m.lod = (0, 3); self._sheet(B, z0, z1, self.first, self.top, paint, [], ch, lambda s: True)
     def balcony(self, F, e, cells=False):
-        P, m, r = self.P, self.m, self.r; dep = 0.85 if cells else P.get("depth", 1.35); z0, z1, nb, bw, B = self._loggia(F, e, dep, min(P.get("pier", 0.9), e.L * 0.12), P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
+        P, m, r = self.P, self.m, self.r; dep, pier = pier_of(P, "cells" if cells else "balcony", e.L); z0, z1, nb, bw, B = self._loggia(F, e, dep, pier, P.get("bay", 4.2)); kind = P.get("rail", "bars"); out = 0.0 if cells else P.get("slab_out", 0.22)
         for i, h in self.floors():
             for j in range(nb):
                 c = z0 + (j + 0.5) * bw; w = min(bw - 0.7, 3.1); B.win(c - w / 2, c + w / 2, h + 0.06, h + min(2.35, self.fh - 0.45), cols=3 if w > 2.3 else 2, bars=0, rev=0.1, sill=False, kind=0.15, open_=False)
@@ -222,7 +225,7 @@ class House:
         if cap > 0.2: self.letters(nm, s, y, 0.36, cap, lin(self.r.choice(["#fff4e0", "#ffd7c0", "#cfe6ff"])), "BebasNeue-Regular", vertical=True, glow=True)
     def gallery(self, F, e):
         """Motel walk: doors and slatted windows open on an outside corridor with a light rail, thin posts to the roof, one stair cage of pierced blocks."""
-        P, m, r = self.P, self.m, self.r; dep = P.get("depth", 1.45); z0, z1, nb, bw, B = self._loggia(F, e, dep, 0.45, P.get("bay", 4.4)); kind = "glass" if P.get("rail") == "glass" else "bars"; cage = r.randrange(nb) if nb > 3 else -1; doorc = [lin(c) for c in P.get("doors", ["#3f8f93", "#3f8f93", "#d9d6cc"])]
+        P, m, r = self.P, self.m, self.r; dep, pier = pier_of(P, "gallery", e.L); z0, z1, nb, bw, B = self._loggia(F, e, dep, pier, P.get("bay", 4.4)); kind = "glass" if P.get("rail") == "glass" else "bars"; cage = r.randrange(nb) if nb > 3 else -1; doorc = [lin(c) for c in P.get("doors", ["#3f8f93", "#3f8f93", "#d9d6cc"])]
         for i, h in self.floors():
             for j in range(nb):
                 a = z0 + j * bw
@@ -377,6 +380,8 @@ def pylon(H, e, s0, s1, top, name, neon):
     """Blank coloured slab that rises over the roof with the name down it."""
     m, p, P = H.m, H.plan, H.P; m.lod = (0, 3); m.slab(p, MAT, s0, s1, LOW, top, -0.4, 0.45, H.acc, "fte", drip=top); m.slab(p, MAT, s0, s1, H.par, top, -0.4, 0.45, H.acc, "k"); m.slab(p, MAT, s0 - 0.05, s1 + 0.05, top, top + 0.08, -0.45, 0.5, H.trim, "ftbek")
     n = len(name); cap = min(0.62, (top - H.first - 1.6) / n / 1.42); H.letters(name, (s0 + s1) / 2, (top + H.first) / 2 + 0.3, 0.47, cap, neon, P.get("font", "JosefinSans"), vertical=True, weight=P.get("weight"), glow=True)
+    T = P.get("lights")
+    if T and T["crown"]: m.lod = (0, 2); tube(m, [p.P(s0 + 0.08, H.first + 0.4, 0.49), p.P(s0 + 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, top - 0.1, 0.49), p.P(s1 - 0.08, H.first + 0.4, 0.49)], lin(T["crown"]), 0.03 + 0.9 * (H.S.origin[0] * 0.137 % 1.0))
 
 
 def coast(S, P):
@@ -394,6 +399,11 @@ def coast(S, P):
     if P.get("roof_sign") and lead.L > 14:
         q = len(m.parts); cap = P.get("roof_cap", 1.1); W, hh = H.letters(P["name"], (lead.a + lead.b) / 2, par + 0.75 + cap / 2, -0.8, cap, lin(P.get("neon", "#fff2d8")), P.get("font", "JosefinSans"), weight=P.get("weight"), wmax=lead.L * 0.6, back=False); H.keep(q, 2); m.lod = (0, 1); c = (lead.a + lead.b) / 2
         for i in range(6): x = c + W * (i / 5 - 0.5) * 0.9; m.tube("metal", [plan.P(x, par, -0.85), plan.P(x, par + 0.8 + cap, -0.85)], 0.03, lin("#6a6a68"), 4); m.tube("metal", [plan.P(x, par, -2.0), plan.P(x, par + 0.6 + cap, -0.86)], 0.025, lin("#6a6a68"), 4)
+    T = P.get("lights"); sid = 0.04 + 0.9 * (S.origin[0] * 0.137 % 1.0)
+    if T and T["storeys"] and lead.L > 8:      # the edge of the roof and of the first floor in light: thin, on hotels only
+        q = len(m.parts); m.lod = (0, 2)
+        for k, (h, gas) in enumerate(((par - 0.06, T["storeys"]), (first - 0.05, T["crown"]))[:2 if T["ribs"] else 1]): tube(m, [plan.P(s, h, 0.14) for s in plan.breaks(lead.a + 0.15, lead.b - 0.15)], lin(gas), sid + 0.002 * k, light=k == 0)
+        H.keep(q, 2)
     for u in P.get("upper", []):      # volumes the laser saw standing on this roof
         up, us = outline(S.local(u["footprint"]), u.get("seen") or [600] * (len(u["footprint"]))); h0 = u["base"] - S.base; hi = u["top"] - S.base; k = max(1, round((hi - h0 - 0.5) / 3.0)) if hi - h0 > 2.6 else 0
         H.volume(up, us, h0, k, (hi - h0 - 0.5) / k if k else 3.0, hi, None, h0 + (0.0 if k else hi - h0 - 0.3))
@@ -408,6 +418,7 @@ def coast(S, P):
         if i in H.kept: hi = H.kept[i]
         elif lo >= 1 or hi == 0: pass
         elif p[0] == "rail" and abs(p[6][0][3] - 0.8) < 0.05: hi = 2      # pierced blocks: two triangles each
+        elif p[0] == "tube": hi = 2
         elif p[0] == "neon" or p[0] == "leaf" and hi >= 2: hi = 1
         elif p[0] == "metal" and hi == 2 and len(p[7]) == 12 and P.get("plant", True) and p[2][:, 1].min() > H.par: hi = 1      # machines on the roof
         else: hi = 0.5
@@ -427,11 +438,11 @@ def far(H, S, P):
             nrm = lambda t: np.array([-t[1], t[0]]); c = T.Chain(e.chain, nrm(e.before), nrm(e.after), []); L = c.L; col = H.body; q = None
             if not e.seen or e.face == "none" or not n: side(c, 0, L, low if not v["ground"] else first, par, flat(3.0, 3.0), col, h0, 3.0, 3.0)
             else:
-                f = e.face; pier = {"balcony": min(P.get("pier", 0.9), L * 0.12), "cells": min(P.get("pier", 0.9), L * 0.12), "gallery": 0.45, "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
+                f = e.face; pier = {**dict.fromkeys(("balcony", "cells", "gallery"), pier_of(P, f, L)[1]), "ribbon": P.get("pier", 0.7), "punched": 1.0, "framed": min(0.9, L * 0.08), "screen": 0.6, "blades": min(1.4, L * 0.1), "curtain": 0.35}[f]
                 w = {"gallery": 4.4, "ribbon": 3.4, "framed": 3.2, "screen": 3.6, "blades": 3.4, "curtain": 3.0}.get(f, 4.2); w = P.get("bay_side", 4.4) if f == "punched" else P.get("bay", w); nb = max(1, round((L - 2 * pier) / w)); bw = (L - 2 * pier) / nb; g = lambda h: min(h, fh - 0.3); com = dict(F=F, frame=fr, rough=0.06)
                 kind = {"bars": 3, "glass": 1, "solid": 2, "half": 2, "panels": 2}.get(P.get("rail", "bars"), 3)
-                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=0.85 if f == "cells" else P.get("depth", 1.35), rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
-                elif f == "gallery": q = dict(D=P.get("depth", 1.45), rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
+                if f in ("balcony", "cells"): ww = min(bw - 0.7, 3.1); q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.5 - ww / bw / 2, b=0.5 + ww / bw / 2, lo=0.06, hi=min(2.35, fh - 0.45), n=3 if ww > 2.3 else 2, rail=kind, slab=0.2)
+                elif f == "gallery": q = dict(D=pier_of(P, f, L)[0], rec=0.1, a=0.1, b=0.9, lo=0.6, hi=2.12, n=3, mull=0.25, rail=1 if P.get("rail") == "glass" else 3, slab=0.17); q["frame"] = H.body
                 elif f == "ribbon": q = dict(rec=0.2, a=0.06 / bw, b=1 - 0.06 / bw, lo=0.95, hi=g(2.35), n=max(2, round(bw / 1.2)), second=H.acc2, mode=0.5, ledge=P.get("ledge", 0.55))
                 elif f == "framed": q = dict(rec=0.3, a=0.05 / bw, b=1 - 0.05 / bw, lo=1.0, hi=g(2.4), n=max(2, round(bw / 1.3)), second=H.acc2, mode=0.5)
                 elif f == "screen": q = dict(rec=0.14, a=0.25 / bw, b=1 - 0.25 / bw, lo=0.9, hi=min(2.35, fh - 0.35), n=2)

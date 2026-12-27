@@ -21,13 +21,13 @@ void fragment() {
 	float evening = smoothstep(0.05, 0.6, p992_night);
 	float side = kind > 1.5 && kind < 3.5 ? 0.3 : 0.7;
 	vec3 glow = vec3(0.0), c = vec3(0.0);
-	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * shop_lamp(seed) * shop_nits * mix(0.06, 1.0, step(hash(vec2(seed, floor(UV2.x * 10.0))), p992_lit_shop)); }
-	else c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, mid, T, seed + floor(COLOR.a * 61.0) * 997.0, kind, kind >= 4.0 ? p992_lit_office : p992_lit_home, length(fwidth(UV)) * 0.7, 0.0, glow);
+	if (kind > 1.5 && kind < 3.5) { vec3 q = shop_room(UV, d, UV2.x, int(seed + 0.5), length(fwidth(UV))); c = q * 0.36; glow = q * shop_lamp(seed) * shop_nits * mix(0.06, 1.0, step(hash(vec2(seed, floor(UV2.x * 10.0 + 0.05))), p992_lit_shop)); }
+	else c = behind(UV, d, vec3(UV2, cu.z), side, UV2.x - side, mid, T, seed + floor(COLOR.a * 61.0 + 0.002) * 997.0, kind, kind >= 4.0 ? p992_lit_office : p992_lit_home, length(fwidth(UV)) * 0.7, 0.0, glow);
 	bool tower = kind >= 4.0;
 	if (tower) { float g = floor(fract(kind) * 10.0 + 0.5); vec3 coat = g < 0.5 ? vec3(0.55, 0.78, 0.80) : g < 1.5 ? vec3(0.52, 0.68, 0.86) : vec3(0.62); c *= coat; glow *= mix(coat, vec3(0.9), 0.6); }
 	ALBEDO = c * 0.88;
 	EMISSION = kind > 1.5 && kind < 3.5 ? glow : glow * room_nits * mix(0.05, 1.0, evening);
-	EMISSION = any(isnan(EMISSION)) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
+	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
 #if P992_LOD < 2
 	vec2 wob = (texture(wave_t, UV / 6.3 + seed * 0.13).rg - 0.5) * (tower ? 0.0107 : 0.0196);   // glass is never flat; a 2 cm warp is gone by 620 m
 #else

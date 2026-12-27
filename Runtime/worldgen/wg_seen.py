@@ -3,8 +3,8 @@
     python3 Runtime/worldgen/wg_seen.py miami            about 10 minutes on 4 cores; needs numpy numba embreex shapely and the prepared district (wg_state)
     python3 Runtime/worldgen/wg_seen.py miami --plants    only the plants, into the existing list (after wg_nature.py place; 3 minutes)
     python3 Runtime/worldgen/wg_seen.py miami --look 25,410,980   pictures of what the rays hit at these samples -> cache/worldgen/<slug>/seen_<n>.png
-Every 10 m of the drive, from the lane of the path and from 3 m left and right of it, a grid of rays (one per 0.056 degree, half as many for the side views) is shot into walls, roofs, ground and bridge decks.
-Plants, furniture, cars and railings do not hide anything. The picture is 54 degrees wide and 16:10; 5 degrees more on every side count as seen, without a share, for the camera's swing in bends.
+Every 10 m of the drive, every 3 m in turns, from four places round the eye of the chase camera (VIEWS; place, height and lag in turns from wg_camera.py), a grid of rays (one per 0.11 degree, half as many for the three others) is shot into walls, roofs, ground and bridge decks.
+Plants, furniture, cars and railings do not hide anything. The picture is 54 degrees wide and 16:10; 10.5 degrees more on every side count as seen, without a share, for the camera's swing in bends. Houses hide 0.5 m less than their height, those with a hand-finished front 3 m less.
 Road heights come from this factory (decks and ground), never from the path file. Trees (rt/nature) are tested by points of their crown.
 """
 import argparse
@@ -24,7 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 
 CELL = 16
-STEP, SIDE, BACK, UP = 10.0, 3.0, 6.6, 1.75
+STEP, SIDE, MARGIN = 10.0, 1.7, 10.5
+VIEWS = ((0.0, 0.0), (-1.7, 0.0), (-1.7, 1.4), (1.0, -.4))                  # metres right of the car's line, above the camera's height
 TAN = math.tan(math.radians(27))
 ASPECT = .625
 PITCH = math.atan2(1.75 - .95, 9.6)
@@ -57,6 +58,10 @@ def scene(G, K):
     """All occluders as triangles with an id: walls (house edge), roofs, decks; ground and water apart by position."""
     from wg_ground import ear
     V, I = [], []
+    try:
+        fronts = set(json.load(open(os.path.join(C.HERE, "..", "facades", "replace_%s.json" % G.D["slug"])))["skip"])
+    except OSError:
+        fronts = set()
     wall0 = np.zeros(len(K.houses) + 1, int)
     walls = []
     for k, h in enumerate(K.houses):
@@ -68,6 +73,8 @@ def scene(G, K):
         a = walls[k]
         b = np.roll(a, -1, 0)
         top = h.roof_z + h.par
+        if not h.z_min and h.style != "canopy" and top - h.base > 5:
+            top -= 3.0 if h.id in fronts else .5
         o = np.ones(len(a))
         z = h.roof_z
         if h.style == "canopy":
@@ -137,7 +144,7 @@ def count(prim, tfar, ids, D, ox, oy, inside, ndeck, x0, y0, nx, ny, w, share, n
 def rays(n):
     """Directions in the car's frame (right, ahead, up), and which of them lie in the picture. n = rays across 54 degrees."""
     px = 2 * TAN / n
-    m = 5.0
+    m = MARGIN
     tx, ty = math.tan(math.radians(27 + m)), math.tan(math.atan(TAN * ASPECT) + math.radians(m))
     u, v = np.arange(-tx, tx, px) + px / 2, np.arange(-ty, ty, px) + px / 2
     U, W = np.meshgrid(u, v)
@@ -147,12 +154,9 @@ def rays(n):
     return d / np.linalg.norm(d, axis=1, keepdims=True), (np.abs(U) <= TAN) & (np.abs(W) <= TAN * ASPECT), (len(v), len(u))
 
 
-def eye(i, side):
-    s = S["s"][i]
-    p, h = S["p"][i], S["h"][i]
-    r = np.array([h[1], -h[0]])
-    e = p[:2] - h * BACK + r * side
-    return s, np.array([e[0], e[1], p[2] + UP]), h, r
+def eye(i, view=0):
+    e, h = S["eyes"][view][i], S["late"][view][i]
+    return S["s"][i], e, h, np.array([h[1], -h[0]])
 
 
 def shoot(o, D):
@@ -165,7 +169,7 @@ def points(o, h, r, P, reach):
     v = P[:, 0, :2] - o[:2]
     d = np.hypot(*v.T)
     a = v @ h
-    ok = (d < reach) & (a > 1) & (np.abs(v @ r) < a * math.tan(math.radians(33)) + 6)
+    ok = (d < reach) & (a > 1) & (np.abs(v @ r) < a * math.tan(math.radians(27 + MARGIN)) + 6)
     j = np.nonzero(ok)[0]
     seen = np.zeros(len(P), bool)
     if len(j):
@@ -186,16 +190,16 @@ def work(part):
     q = {k: np.zeros(NP, np.float32) for k in ("mx", "su")}
     pn, pa, pb = np.full(NP, 1e9), np.full(NP, 1e9), np.full(NP, -1.)
     R = np.full(len(S["roofs"]), 1e9)
-    full, half = rays(960), rays(480)
+    full, half = rays(480), rays(240)
     frame = (2 * TAN) ** 2 * ASPECT
     for i in part:
-        for side in (0.0, -SIDE, SIDE):
+        for side in range(len(VIEWS)):
             s, o, h, r = eye(i, side)
             f, d = points(o, h, r, S["plants"], 1500) if NP else (None, None)
             if NP:
                 sh = np.minimum(S["size"][f] / np.maximum(d[f], 3) ** 2 / frame, 1)
                 q["mx"][f] = np.maximum(q["mx"][f], sh)
-                if side == 0:
+                if side == 0 and S["main"][i]:
                     q["su"][f] += sh
                 pn[f], pa[f], pb[f] = np.minimum(pn[f], d[f]), np.minimum(pa[f], s), np.maximum(pb[f], s)
             if S["only_plants"]:
@@ -209,7 +213,7 @@ def work(part):
             count(prim, t, S["ids"], D, o[0], o[1], inside, S["ndeck"], S["x0"], S["y0"], S["nx"], S["ny"], 1 / inside.sum(), big, a, b)
             k = np.nonzero(a < 1e9)[0]
             mx[k] = np.maximum(mx[k], big[k])
-            if side == 0:
+            if side == 0 and S["main"][i]:
                 su[k] += big[k]
             near[k], far[k] = np.minimum(near[k], a[k]), np.maximum(far[k], b[k])
             first[k], last[k] = np.minimum(first[k], s), np.maximum(last[k], s)
@@ -248,10 +252,24 @@ def prepare(slug, step=STEP):
     if J.get("closed"):
         P = np.vstack([P, P[:1]])
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]
-    q = np.arange(0, s[-1], step)
+    import wg_camera
     at = lambda t: np.stack([np.interp(t % s[-1] if J.get("closed") else np.clip(t, 0, s[-1]), s, P[:, k]) for k in range(3)], 1)
-    h = at(q + 3)[:, :2] - at(q - 3)[:, :2]
+    fine = np.arange(0, s[-1], .5)
+    h = at(fine + 1)[:, :2] - at(fine - 1)[:, :2]
     h /= np.hypot(*h.T)[:, None]
+    p = at(fine)
+    cam = wg_camera.camera()
+    bend = np.abs(np.gradient(np.unwrap(np.arctan2(h[:, 1], h[:, 0])))) / .5 > 1 / 90
+    use, main = np.zeros(len(fine), bool), np.zeros(len(fine), bool)
+    main[::int(step * 2)] = True
+    use[::6] = bend[::6]
+    use |= main
+    eyes, late = [], []
+    for side, up in VIEWS:
+        e = wg_camera.eyes(p, h, {**cam, "side": side, "height": cam["height"] + up})
+        d = p[:, :2] - e[:, :2]
+        eyes.append(e[use]); late.append((d / np.hypot(*d.T)[:, None])[use])
+    q = fine[use]
     V, ids, wall0 = scene(G, K)
     sc = rtcore_scene.EmbreeScene()
     TriangleMesh(sc, V)
@@ -265,7 +283,7 @@ def prepare(slug, step=STEP):
         roofs.append([[*p, up] for p in (c, *e)])
     rows, pp, size = plants_of(slug)
     S = dict(scene=sc, mesh=V, ids=ids, ndeck=int(wall0[-1]) + len(K.houses), wall0=wall0, x0=x0, y0=y0, nx=math.ceil(b[2] / CELL) + 1 - x0, ny=math.ceil(b[3] / CELL) + 1 - y0,
-             only_plants=False, s=q, p=at(q), h=h, roofs=np.array(roofs), plants=pp, size=size, rows=rows)
+             only_plants=False, s=q, p=p[use], main=main[use], eyes=eyes, late=late, roofs=np.array(roofs), plants=pp, size=size, rows=rows)
     shoot(np.array([0, 0, 50.]), np.array([[0, 0, -1.]]))                  # builds the tree once, before the processes part
     return G, K, J, s[-1]
 
@@ -273,7 +291,7 @@ def prepare(slug, step=STEP):
 def picture(slug, i, n=960):
     """What the rays hit, as a picture: walls by house, roofs brown, decks grey, ground green, water blue, sky white."""
     from PIL import Image
-    s, o, h, r = eye(i, 0.0)
+    s, o, h, r = eye(i)
     d0, inside, shape = rays(n)
     D = np.stack([d0[:, 0] * r[0] + d0[:, 1] * h[0], d0[:, 0] * r[1] + d0[:, 1] * h[1], d0[:, 2]], 1)
     prim, t = shoot(o, D)

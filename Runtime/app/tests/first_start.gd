@@ -73,7 +73,7 @@ func _plate(W: GDScript) -> void:
 	var sim := GDScript.new(); sim.source_code = "extends RefCounted\nvar v := PackedFloat32Array([20.0, 9.0])\nvar a := PackedFloat32Array([1.0, 1.0])\nvar swing := 1.0\nvar push := 1.0\n"; sim.reload()
 	var core := GDScript.new(); core.source_code = "extends RefCounted\nvar sim: RefCounted\n"; core.reload()
 	var dir := GDScript.new(); dir.source_code = "extends Node\nvar core: RefCounted\n"; dir.reload()
-	var fake := GDScript.new(); fake.source_code = "extends Node3D\nvar intro := {}\nvar still: RefCounted\nvar venue: Node3D\nvar director: Node\n"; fake.reload()
+	var fake := GDScript.new(); fake.source_code = "extends Node3D\nvar intro := {}\nvar covered := false\nvar still: RefCounted\nvar venue: Node3D\nvar director: Node\n"; fake.reload()
 	var m: Node3D = fake.new(); m.director = dir.new(); m.director.core = core.new(); m.director.core.sim = sim.new()
 	var w: Node = W.new(); w.main = m; w.desktop = true; w._show_t = 0.0
 	var plate: RefCounted = load("res://core/first_picture.gd").new(); m.still = plate; w._dress()

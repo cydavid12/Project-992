@@ -23,7 +23,7 @@ same = sum(A[a]["face"] == A[b]["face"] and A[a].get("manner") == A[b].get("mann
 ok(K.twins(B) == {twin["id"]}, "a scanned volume that is a house of its own is not built twice"); ok(A == {} or str(K.auto(B, so, set()).keys()) == str(A.keys()), "a second run chooses the same houses")
 G = K.behind(B, set(A), seen); ok(len(G) == 1 and len(next(iter(G.values()))["members"]) == 4 and len(next(iter(G.values()))["also"]) == 3, "the rows behind share one mesh a tile, all four are taken out of the city")
 class Sg(Signs):
-    def text(self, *a, **k): return (0.0, 0.0, 0.1, 0.02, 4.0)      # no fonts needed
+    def text(self, *a, **k): return (lambda a, b: (0.1 * a, 0.02 * (1 - b)), 0, 0, 0, 4.0, [0.0, 1.0], 60.0, 80)      # no fonts needed; what fx/neon.py Signs.text returns
 sg = Sg(build.ROOT); tri = np.zeros(4); fine = True; low = 9.0; kinds = set()
 for i in ids[:14] + [k for k in ids[14:] if A[k]["face"] not in {A[q]["face"] for q in ids[:14]}][:4] + list(G):
     s = (A.get(i) or G.get(i)); site = s["site"](B[i], None, s, sg) if "site" in s else build.Site(B[i], so(s["street"]), s, sg); s["make"](site, s); kinds.add(s["face"])
@@ -37,4 +37,14 @@ P = dict(K.style(b, "Indian Creek Drive", 12.0, 20.0, 700, random.Random(3), [],
 keep = CO.House.volume
 def spy(self, *a, **k): global H; keep(self, *a, **k); H = H or self
 CO.House.volume = spy; CO.coast(st, P); CO.House.volume = keep; ok(len(H.E) == 3 and max(e.L for e in H.E) > 50, "front, round corner and side are one wall with one row of windows (%d sides)" % len(H.E))
+# every side of an outline is drawn and lit by its own direction, also the last one (it had the first one's and was turned inside out)
+from fx.mesh import Plan, Mesh
+import shapely
+from fx import roads as RO
+pl = Plan([(0, 0), (12, 0), (12, -9), (0, -9)]); m = Mesh(); own = True
+for a, b in pl.edges: m.parts = []; m.slab(pl, "coast", a, b, 0, 3, 0, 0.4, [1, 1, 1, 1], "f"); V, N = m.parts[0][2], m.parts[0][3]; mid = np.array([6, 1.5, -4.5]); own &= bool(((V - mid) * N).sum(1).min() > 3) and np.ptp(N, 0).max() < 1e-6
+ok(own, "all four sides look outwards, each with one direction")
+# no kit puts anything on a road: a plan that reaches 5 m into one is cut, a canopy before it ends 1.5 m off the kerb
+RO.WIDE[:] = [[shapely.box(0, 0, 60, 8)], shapely.STRtree([shapely.box(0, 0, 60, 8)])]; q = RO.clear(shapely.box(10, 3, 40, 30)); ok(q.distance(shapely.box(0, 0, 60, 8)) > 0.2 and q.area > 0.75 * 30 * 21, "a podium on the road is cut back"); ok(RO.clear(shapely.box(10, 9, 40, 30)).area == 630, "one beside it is left as it is")
+ok(abs(RO.room([(20, 10.0), (25, 10.0)], (0, -1), 3.4) - 1.75) < 0.3 and RO.room([(20, 10.0)], (0, 1), 3.4) == 3.4, "a canopy ends before the road"); RO.WIDE[:] = []
 print("%d failed" % len(bad)); sys.exit(bool(bad))

@@ -38,17 +38,28 @@ class Built:
     def snap(self, lanes, left=False):
         """Moves the lanes of one road sideways onto the built ones. Returns (lanes, share of the length that was matched)."""
         from scipy.ndimage import gaussian_filter1d, median_filter
-        out, hit, n = [], 0, 0
+        out, hit, n = [], 0, 0; N = len(lanes); at = []; fit = {}
+        def spot(u, k, l):                                    # where lane l lies when the road's kerb lane is number k of the built ones
+            j = l + k; return u[0] - 3.0 * j if j < 0 else u[j] if j < len(u) else u[-1] - 3.0 * (j - len(u) + 1)
         for l, q in enumerate(lanes):
-            h = np.gradient(q, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; r = np.stack([h[:, 1], -h[:, 0]], -1); d = np.full(len(q), np.nan)
+            h = np.gradient(q, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; at.append([None] * len(q))
             for i, c in enumerate(self.T.query_ball_point(q, 14.0)):
                 c = np.array(c, int)
                 if not len(c): continue
                 v = q[i] - self.P[c]; a = np.abs((v * self.H[c]).sum(1)); k = (self.H[c] @ h[i] > 0.93) & (a < 2.5)
                 if not k.any(): continue
-                c = c[k]; m = [np.abs(np.array(self.sec[x]) - (q[i] - self.P[x]) @ np.array([self.H[x][1], -self.H[x][0]])).min() for x in c]; x = c[int(np.argmin(m))]; R = np.array([self.H[x][1], -self.H[x][0]]); u = self.sec[x]
-                w = u[l] if l < len(u) else u[-1] - 3.0 * (l - len(u) + 1); s = w - (q[i] - self.P[x]) @ R
-                if abs(s) < 5.5: d[i] = s
+                c = c[k]; m = [np.abs(np.array(self.sec[x]) - (q[i] - self.P[x]) @ np.array([self.H[x][1], -self.H[x][0]])).min() for x in c]; x = c[int(np.argmin(m))]; o = float((q[i] - self.P[x]) @ np.array([self.H[x][1], -self.H[x][0]])); u = self.sec[x]
+                key = (int(self.N[x]), len(u)); at[l][i] = (u, o, key); fit.setdefault(key, []).append((u, o, l))
+        # All lanes of a road move together. Counted from the kerb, as a rule; where that is too far for one of them (a slip lane is built there that this road does not have) from the
+        # built lane they lie nearest to. Each for itself, one lane stayed and its neighbour moved: 0.1 m apart for 25 m on the MacArthur Causeway.
+        first = {}
+        for key, v in fit.items():
+            far = lambda k: [abs(spot(u, k, l) - o) for u, o, l in v]; first[key] = 0
+            if np.quantile(far(0), 0.9) >= 5.5: first[key] = min(range(min(key[1] - N, 0), max(key[1] - N, 0) + 1), key=lambda k: (np.median(far(k)), abs(k)))
+        for l, q in enumerate(lanes):
+            h = np.gradient(q, axis=0); h /= np.maximum(np.hypot(*h.T), 1e-9)[:, None]; r = np.stack([h[:, 1], -h[:, 0]], -1); d = np.full(len(q), np.nan)
+            for i, x in enumerate(at[l]):
+                if x is not None and abs(s := spot(x[0], first[x[2]], l) - x[1]) < 5.5: d[i] = s
             g = np.isfinite(d); hit += g.sum(); n += len(d)
             if g.mean() > 0.4:
                 f = np.interp(np.arange(len(d)), np.flatnonzero(g), d[g]); k = min(7, len(f)) | 1; f = gaussian_filter1d(median_filter(f, k, mode="nearest"), 2.0, mode="nearest"); q = q + r * f[:, None]

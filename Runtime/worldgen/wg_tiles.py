@@ -18,12 +18,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 import wg_grime                                                            # noqa: E402
 import wg_bridge                                                           # noqa: E402
+import wg_rail                                                             # noqa: E402
 import wg_state                                                            # noqa: E402
 from shapely.geometry import LineString, Point, Polygon, box                        # noqa: E402
 
 T = 256
 WORN = ("Biscayne Boulevard", "Southeast 2nd Street", "Southeast 2nd Avenue", "Northeast 13th Street")        # rt/streets: downtown streets that photographs show patched and driven dark
-G = K = PR = PL = NEAR = SEEN = FINE = None
+G = K = PR = PL = NEAR = SEEN = FINE = RAIL = None
 
 
 def load_seen(slug):
@@ -47,7 +48,30 @@ def load_seen(slug):
     return J["houses"], at
 
 
+def under_fronts(slug, K, SEEN):
+    """A hand-finished front seldom fills the outline of its house, which hid the ground there from the list: those cells count as seen."""
+    try:
+        skip = set(json.load(open(os.path.join(C.HERE, "..", "facades", "replace_%s.json" % slug)))["skip"])
+    except OSError:
+        skip = set()
+    for h in K.houses:                                                 # a hand-finished front seldom fills the outline of its house, which hid the ground there from the list
+        if h.id in skip and h.id in SEEN[0]:
+            g = h.poly.buffer(18)
+            x0, y0, x1, y1 = (math.floor(v / 16) for v in g.bounds)
+            for x in range(x0, x1 + 1):
+                for y in range(y0, y1 + 1):
+                    if g.intersects(box(x * 16, y * 16, x * 16 + 16, y * 16 + 16)):
+                        r = -y - 1
+                        SEEN[1].setdefault((x // 16, r // 16), {}).setdefault("ground", np.zeros((16, 16), bool))[r % 16, x % 16] = True
+
+
 SURFACE = {"asphalt", "road_concrete", "asphalt_lot", "pavement", "plaza", "concrete_lot", "grass", "pitch", "dune", "sand", "pool", "ballast"}
+
+
+def known_towers():
+    """True when Runtime/facades builds the towers that are younger than the map: then the far skyline may let go of them near the drive."""
+    try: return bool(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))).get("known"))
+    except OSError: return False
 
 
 def far_towers(slug, _keep={}):
@@ -55,7 +79,7 @@ def far_towers(slug, _keep={}):
     if slug not in _keep:
         f = os.path.join(C.HERE, "..", "skyline", "towers.json.gz"); _keep[slug] = {}
         if slug == "miami" and os.path.exists(f):
-            for t in json.load(gzip.open(f, "rt"))["towers"]:
+            for t in json.load(gzip.open(f, "rt"))["towers"] + json.load(open(os.path.join(os.path.dirname(f), "known.json")))["towers"]:
                 _keep[slug].setdefault((math.floor(t["c"][0] / T), math.floor(-t["c"][1] / T)), []).extend(Polygon(b["ring"]).buffer(1.0) for b in t["body"])
     return _keep[slug]
 
@@ -77,6 +101,81 @@ def cull(m, i, j, only, over=None):
                 u, w = np.unique(f[k], return_inverse=True)
                 o.parts.setdefault(mat, []).append((v[u], w.reshape(-1, 3), *[a[u] for a in q]))
     return o
+
+
+_FAR = None
+BASE = .55                                                                 # metres the bed lies under the lowest ground round it
+
+
+def bed(i, j, lod):
+    """Coarse land under everything, never culled: whatever a level, a trimmed cell or a house that is not built leaves open shows earth there, not the sea or the sky under the houses. 32 m squares, under the lowest ground nearby."""
+    g = 32.0
+    B = box(i * T, -(j + 1) * T, (i + 1) * T, -j * T)
+    land = shapely.intersection(G.shore.buffer(0) if not G.shore.is_valid else G.shore, B)
+    land = land.buffer(-1.0).intersection(B.buffer(-1e-6)) if not land.contains(B) else land      # not to the very edge: sea walls and beaches end the land themselves
+    o = C.Mesh()
+    out = B.difference(box(*G.shore.bounds))                                # beyond the map of the ground: land is where houses stand, or they would stand in the open sea
+    if out.area > 1:
+        k = [q for q in K.tree.query(B.buffer(60)) if not K.houses[q].z_min]
+        land = land.union(shapely.union_all([box(*K.houses[q].poly.bounds).buffer(45, quad_segs=1) for q in k]).intersection(out))
+    if land.is_empty:
+        return o
+    X, Y = np.meshgrid(np.arange(9) * g + i * T, np.arange(9) * g - (j + 1) * T)
+    a, b = np.meshgrid(np.arange(-g, g + 1, 8.0), np.arange(-g, g + 1, 8.0))
+    near = np.stack([X[..., None] + a.ravel(), Y[..., None] + b.ravel()], -1)
+    z = G.H(near).min(-1) - BASE
+    if out.area > 1:
+        global _FAR
+        if _FAR is None:
+            from scipy.spatial import cKDTree
+            h = [q for q in K.houses if not q.z_min]
+            _FAR = cKDTree(np.array([q.c for q in h])), np.array([float(np.min(q.zg)) for q in h])
+        q = np.stack([X, Y], -1)
+        b = G.shore.bounds
+        k = (X < b[0]) | (X > b[2]) | (Y < b[1]) | (Y > b[3])
+        z[k] = _FAR[1][_FAR[0].query(q[k], k=4)[1]].min(-1) - BASE
+    if G.deck and G.low.intersects(B.buffer(g)):                           # there the ground was pushed down by 35 cm, or as far as the deck wants
+        k = shapely.dwithin(G.low, shapely.points(np.stack([X, Y], -1)), g * 1.5)
+        z[k] -= 1.2
+    cells = shapely.box(X[:-1, :-1], Y[:-1, :-1], X[1:, 1:], Y[1:, 1:])
+    V, F, n = [], [], 0
+    from wg_ground import ear, polys
+    shapely.prepare(land)
+    full = shapely.contains(land, cells)
+    for r, c in np.argwhere(shapely.intersects(land, cells)):
+        if full[r, c]:
+            q = [(np.array([[X[r, c], Y[r, c]], [X[r, c + 1], Y[r, c]], [X[r + 1, c + 1], Y[r + 1, c + 1]], [X[r, c], Y[r + 1, c]]]), np.array([[0, 1, 2], [0, 2, 3]]))]
+        else:
+            q = [ear(p) for p in polys(shapely.intersection(land, cells[r, c]).simplify(1.0)) if p.area > 1]
+        for v, f in q:
+            if len(f):
+                u, w = (v[:, 0] - X[r, c]) / g, (v[:, 1] - Y[r, c]) / g
+                h = (z[r, c] * (1 - u) + z[r, c + 1] * u) * (1 - w) + (z[r + 1, c] * (1 - u) + z[r + 1, c + 1] * u) * w
+                V.append(np.c_[v, h]); F.append(f + n); n += len(v)
+    if n:
+        V, F = np.concatenate(V), np.concatenate(F)
+        o.add("concrete_lot", V, F, n=np.tile([[0, 0, 1.]], (n, 1)), uv=V[:, :2])
+    return o
+
+
+def families(K, lod_of=None):
+    """Upper volumes belong to the house they stand on: all are seen, and shown at a level, when one is, or a tower would hang in the air over a podium that was left out. A raised volume with nothing under it goes down to the ground."""
+    fam = {}
+    for h in K.houses:
+        fam.setdefault(h.part_of if "#" in h.id else h.id, []).append(h)
+    for l in fam.values():
+        reach, big = max(h.reach for h in l), any(h.H >= 14 or h.area >= 900 for h in l)
+        for h in l:
+            h.reach, h.big, h.home = reach, big, l[0].c if "#" not in l[0].id else h.c
+            h.shade = h.shade or (reach > 0 and h.id not in SEEN[0]) if SEEN is not None else h.shade
+    n = 0
+    for h in K.houses:
+        if not h.z_min or h.style == "canopy":
+            continue
+        under = [o.poly for o in (K.houses[k] for k in K.tree.query(h.poly, predicate="intersects")) if o is not h and o.foot < h.base - .1 and o.roof_z + max(o.par, 0) >= h.base - .2]
+        if shapely.union_all(under).intersection(h.poly).area < .5 * h.poly.area if under else True:
+            h.foot = float(np.min(h.zg)) - .6; n += 1
+    return n
 
 
 CELL = 64                                                                  # metres; a whole house belongs to the cell of its centre
@@ -120,9 +219,9 @@ def houses(hs, lod, i, j):
     N, far = {}, far_towers(G.D["slug"])
     put = lambda n, m: N.setdefault(n, C.Mesh()).merge(m)
     for h in hs:
-        if lod == 3 and h.H < 14 and h.area < 900:
+        if lod == 3 and not getattr(h, "big", h.H >= 14 or h.area >= 900):
             continue
-        if lod > 1 and any(p.contains(Point(h.c)) for p in far.get((i, j), ())):      # Runtime/skyline draws this tower out there
+        if lod > 1 and any(p.contains(Point(c)) for p in far.get((i, j), ()) for c in (h.c, getattr(h, "home", h.c))):      # Runtime/skyline draws this tower out there
             continue
         seen = [SEEN is None or not l or h.reach >= (0, 165, 600, 1450)[l] or l == 1 and h.shade for l in range(4)]      # False: never seen from where this level is shown
         if lod == 0:
@@ -228,6 +327,17 @@ def bridge_lamps():
         PR.by.setdefault((math.floor(p[0] / T), math.floor(-p[1] / T)), []).append(PR.items[-1])
 
 
+def hand_made():
+    """Houses that make room for hand-made landmarks: ids and rings (x east, y north). Only where the model has been built, so that no gap can appear."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    try:
+        L = json.load(open(os.path.join(root, "Runtime/venue", G.D["slug"], "place.json")))["landmarks"]
+    except OSError:
+        return set(), []
+    L = [q for q in L if os.path.exists(os.path.join(root, "cache/venue/build/landmarks", q["kind"] + "_0.bin"))]
+    return {i for q in L for i in q["skip"]}, [Polygon([(x, -z) for x, z in q["clear"]]) for q in L if q["clear"]]
+
+
 def tile(ij):
     i, j = ij
     t = time.time()
@@ -237,9 +347,12 @@ def tile(ij):
     hs = [h for h in hs if i * T <= h.c[0] < (i + 1) * T and -(j + 1) * T <= h.c[1] < -j * T]
     try: skip = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "facades", "replace_%s.json" % G.D["slug"]))); keep, skip = set(skip.get("keep", [])), set(skip["skip"])
     except OSError: skip = keep = set()
+    gone, rings = hand_made(); skip |= gone                                           # known buildings that stand there as models (Runtime/venue/<slug>/place.json)
     hs = [h for h in hs if h.id in keep or h.id not in skip and h.id.split("#")[0] not in skip]      # a front may stand in for one upper volume only
+    if RAIL and RAIL.skip: hs = [h for h in hs if h.id not in RAIL.skip]      # halls of the elevated railway: wg_rail.py builds them open, with the track through them
     for h in hs:                                                  # tower or set-back floors behind a hand-finished front: down into its roof, which is not at the scan's height to the centimetre
         if h.id in keep: h.foot = h.base - 2.5
+    hs = [h for h in hs if not any(r.contains(Point(h.c[0], h.c[1])) for r in rings)]
     cells = {"ground": np.ones((16, 16), bool), "deck": np.ones((16, 16), bool)} if SEEN is None else SEEN[1].get((i, j), {})
     if SEEN is not None:
         hs = [h for h in hs if h.id in SEEN[0] or h.shade]
@@ -266,6 +379,11 @@ def tile(ij):
             if G.verge_mesh.parts:                                         # turf edges beside the set path (rt/streets); a node of its own: it throws no shadow
                 nodes["verge"] = G.verge_mesh
             wg_bridge.finish(G, nodes, B, min(lod, 1))                     # bascule leaves as nodes of their own, what stands beside them
+        m = bed(i, j, lod)
+        if m.parts:
+            nodes["bed"] = m                                                # a node of its own: no check, wheel or sea measures it as ground
+        if RAIL and detail:
+            RAIL.tile(nodes, B, min(lod, 1))                               # guideways, their columns and stations: in the node of the bridges, whose materials they share
         nodes.update(houses(hs, lod, i, j))
         b = C.Mesh()
         from wg_buildings import own
@@ -274,6 +392,7 @@ def tile(ij):
             style.tile(K, b, i, j, lod)
         if b.parts:
             nodes["houses_own"] = b                                         # what the place adds, throws its own shadow
+        b = nodes.get("houses") or C.Mesh()                                 # the houses themselves: the node of the additions once took their place, and at level 1 every house of such a tile was gone
         inst = PR.tile(i, j, lod) if PR and detail else {}
         if SEEN is not None:
             both = cells.get("ground", np.zeros((16, 16), bool)) | cells.get("deck", False)
@@ -295,7 +414,7 @@ def tile(ij):
         C.write_glb(C.out(G.D["slug"], "tiles", f + ".glb"), nodes, o)
         n = sum(m.tris() for k, m in nodes.items() if not k.endswith(C.EXTRA))
         json.dump(inst, open(C.out(G.D["slug"], "tiles", f + ".json"), "w"))
-        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
+        rec["lods"].append({"file": f, "level": lod, **({"far_towers": True} if lod > 1 and far.get((i, j)) else {}), **({"known_towers": True} if lod < 2 and known_towers() else {}), "triangles": n, "instances": {k: len(v) for k, v in inst.items() if k != "plants"}})
     if detail and cells.get("ground") is not None:
         w = wear(i, j, 1024 if (i, j) in FINE else 512)
         if w is not None:
@@ -309,8 +428,7 @@ def tile(ij):
 
 
 def main():
-    global G, K, PR, PL, NEAR, SEEN, FINE
-    global G, K, PR, PL, NEAR, SEEN, FINE
+    global G, K, PR, PL, NEAR, SEEN, FINE, RAIL
     import argparse
     import multiprocessing as mp
     p = argparse.ArgumentParser()
@@ -328,9 +446,11 @@ def main():
     from wg_buildings import own
     if hasattr(own(a.slug), "props"):                                      # furniture that only this place has
         own(a.slug).props(G, K, PR)
+    RAIL = wg_rail.Rail(a.slug, G)
     from scipy.spatial import cKDTree
     causeway_lamps()
     bridge_lamps()
+    RAIL.clear(PR)
     K.furniture = cKDTree(np.array([it[1][:2] for it in PR.items if not it[0].startswith(("stud", "hump"))]))
     if hasattr(own(a.slug), "plants"):                                     # a place with its own trees; elsewhere rt/nature plants (wg_nature.py)
         import wg_plants
@@ -352,6 +472,8 @@ def main():
             h.reach = max([v[3] for v in r] + ([2500] if "top" in e else [0]))
             d = line.distance(h.poly) if line is not None and h.near else 1e9
             h.shade = d < 400 and h.roof_z + h.par > .25 * d and not e      # unseen, but its shadow falls on the drive when the sun stands 14 degrees high
+        under_fronts(a.slug, K, SEEN)
+        print(families(K), "raised volumes stood on nothing and go down to the ground now")
         print(sum(h.id in SEEN[0] for h in K.houses), "of", len(K.houses), "houses can be seen;", sum(h.shade for h in K.houses), "more stand as plain blocks for their shadow", flush=True)
     b = D["box"]
     todo = set()

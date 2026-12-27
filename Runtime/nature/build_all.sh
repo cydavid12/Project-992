@@ -23,11 +23,16 @@ do_bake() {       # one Godot run per kind, so a stopped run goes on where it wa
   [ -f test/.godot/global_script_class_cache.cfg ] || (cd test && "$G" --headless --path . --import >/dev/null 2>&1) || true
   if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}" ]; then d=$((300 + $$ % 600)); Xvfb :$d -screen 0 1280x800x24 >/dev/null 2>&1 & X=$!; sleep 1; export DISPLAY=:$d; fi
   for s in $(python3 species.py imp); do
-    [ -f "$S/bake_$s" ] && [ "$S/bake_$s" -nt plants.py ] && [ "$S/bake_$s" -nt test/bake.gd ] && [ "$S/bake_$s" -nt godot/shaders/leaf_body.gdshaderinc ] && [ "$S/bake_$s" -nt species.py ] && continue
+    K=$(python3 species.py key $s); [ "$(cat "$S/bake_$s" 2>/dev/null)" = "$K" ] && continue
+    # an empty stamp is of the time before 26 December. Its picture is still right if everything was finished with the scripts of that day, and only the palms have changed since
+    [ -f "$S/bake_$s" ] && [ ! -s "$S/bake_$s" ] && [ "$(cat "$S/bake" 2>/dev/null)" = $OLD ] && [ "${s#palm}" = "$s" ] && { echo "$K" > "$S/bake_$s"; continue; }
     (cd test && "$G" --path . ${T[@]+"${T[@]}"} --audio-driver Dummy res://bake.tscn -- "$s") > "$L" 2>&1 & local P=$! i=0; while kill -0 $P 2>/dev/null && [ $i -lt "${NATURE_BAKE_LIMIT:-600}" ] && ! grep -q 'SCRIPT ERROR' "$L"; do sleep 1; i=$((i + 1)); done
-    if kill -0 $P 2>/dev/null || ! grep -q "$s 3" "$L"; then pkill -P $P 2>/dev/null; kill $P 2>/dev/null; grep -m3 ERROR "$L"; [ -n "$X" ] && kill $X; return 1; fi; touch "$S/bake_$s"; done
+    if kill -0 $P 2>/dev/null || ! grep -q "$s 3" "$L"; then pkill -P $P 2>/dev/null; kill $P 2>/dev/null; grep -m3 ERROR "$L"; [ -n "$X" ] && kill $X; return 1; fi; echo "$K" > "$S/bake_$s"; echo "$s" >> "$S/fresh"; done
   [ -n "$X" ] && kill $X; rm -f "$L"; }
-do_impostors() { python3 textures.py imp && python3 species.py && engine tex imp_; }
+do_impostors() {  # only the kinds baked since the last time, when the others are there
+  local s only=; [ -f "$S/impostors" ] && [ -s "$S/fresh" ] && only=$(sort -u "$S/fresh" | paste -sd,); if [ -n "$only" ]; then python3 species.py far ${only//,/ }; else python3 textures.py imp; fi && python3 species.py || return 1
+  if [ -n "$only" ]; then for s in ${only//,/ }; do engine tex "imp_$s" || return 1; done; else engine tex imp_ || return 1; fi; rm -f "$S/fresh"; }
+OLD=26d4adbb23b5a991920b41e5cc3b4ed3c5bdd9ee9552fb880ded33153960473c
 RAW=${NATURE_RAW:-}; V="../../World/vegetation_plants.py ../../World/vegetation_mesh.py"
 step sources fetch.py
 step twigs "fetch.py twigs.py"
