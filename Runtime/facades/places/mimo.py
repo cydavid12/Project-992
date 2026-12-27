@@ -4,6 +4,7 @@ One dictionary of choices per building; sizes come from the map. The same two fa
 import math
 import numpy as np
 from fx.mesh import lin, mixc
+from fx.flank import flank
 from fx.parts import Front, coping, roof, railing, rnd, dark, service, CHROME
 from fx import street as st, neon as nn
 
@@ -26,13 +27,13 @@ def _sides(F, S, P, r, n, g, fh, par, top):
             m = F.m; keep = m.lod
             for i in range(1, n): m.lod = (0, 2); m.slab(F.plan, "stucco", ea_ + 0.05, eb_ - 0.05, g + fh * i - 0.62, g + fh * i - 0.5, 0.0, 0.34, F.trim, "ft"); m.slab(F.plan, "stucco", ea_ + 0.05, eb_ - 0.05, g + fh * i - 0.62, g + fh * i - 0.5, 0.0, 0.34, dark(F.trim, 0.6), "b"); F.drips.append((ea_, eb_, g + fh * i - 0.62))
             m.lod = keep
-        F.pipe(fe + sgn * 2.0, 0.0, par - 0.2); service(F, *sorted((fe + sgn * 2.4, fe + sgn * (L - 0.6))), g, (S.key, sgn))
+        F.pipe(fe + sgn * 2.0, 0.0, par - 0.2); flank(F, S, P, fe, sgn, L, n, g, fh, top, par) if L > 9 and getattr(S, "free", (False, False))[0 if sgn > 0 else 1] else service(F, *sorted((fe + sgn * 2.4, fe + sgn * (L - 0.6))), g, (S.key, sgn))
     rear(F, S, r, n, g, fh)
 
 
 def rear(F, S, r, n, g, fh):
-    """The back of the house, only where the drive sees it."""
-    if not getattr(S, "back", False): return
+    """The back of the house, only where no neighbour stands against it."""
+    if not getattr(S, "free_back", False): return
     a, b = F.plan.edges[2]; b0 = (a + b) / 2; k = max(2, 2 * int(round((b - a - 1.2) / 8.0))); bw = (b - a - 1.2) / k
     for i in range(1, n):
         for j in range(k):

@@ -819,3 +819,13 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 26 Dec 2026, 22:05 UTC
 - Merged **exotics** (139d3c4: wedge, GT, pastel convertible, open tourer, off-roader, limousine; own designs) and **solids** (solid world 159,000 obstacles, real street names on 492 of 504 masts, idle shake, headlamp answer, battery under 20 percent, music, birthday file, breath, exhaust rims, carbon). Focus is impossible without a permission question. run 300, all_scripts 210, exotics 245, vehicle ALL PASS, crowd 11, others 0 failed; alive.gd needs more than 90 s here, run in the background. build.sh now makes names and solids by itself.
+
+### 26 Dec 2026, 23:14 UTC
+- Merged **bcollins** part 1 (6a23f23): five kit houses and all others stay off the roads (build.py ends with an error if one is left), listed open walls closed. Python tests 0 failed; needs a full build with a new state. Seen in the new city: km 1.2 day and night (very good, neon works), but a **see-through grey sheet at the upper left, same place day and night**: hunted by hiding part after part.
+
+### 27 Dec 2026, 00:15 UTC
+- **The veil is found**: PROJECTION_MATRIX[1][1] is NEGATIVE in the engine (measured); my guard `max(.., 0.01)` in tube.gdshader made every neon tube some 200 m wide, and without the guard the tubes were not visible at all. abs() there and in bulb, holiday_green, holiday_lights, skyline facade; all_scripts.sh refuses it from now on. run 300, all others 0 failed.
+- **surface** saved on its own branch at the owner`s word (yes in chat); being proven with real tiles. Not in main.
+
+### 27 Dec 2026, 00:42 UTC: ROUND 6 GIVEN TO THE OWNER
+- Veil gone and neon tubes seen (u_ocean_night). Merged **ground** part 2 (0b27eee: feet of all hotel fronts on the sloping street, up to 0.89 m in the air before; side walls with doors, windows, fire stairs). All 440 fronts built once here: rc 0. Seen in the new city: km 1.2 day, night, rain, 1.28, 9.7: good. Known and not in: surface (proof runs), lanes part 2 (speed by hour), Collins houses, porch columns of two hotels, 4 hotels with bare sides, fine light line beside the number plate, brown lawns.

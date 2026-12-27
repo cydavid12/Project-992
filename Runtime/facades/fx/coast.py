@@ -266,6 +266,7 @@ class House:
         if not (e.street or e.share > 900) or e.L < 4.0:
             if e.L > 3 and e.share > 20:
                 service(F, e.a + 0.4, e.b - 0.4, g, (self.S.key, "side"), lamps=e.share > 200)
+                if self.n == 0 and self.par > 5.6 and e.share > 60: k_ = max(1, round(e.L / 4.6)); [F.win(e.a + (j + 0.5) * e.L / k_ - 0.95, e.a + (j + 0.5) * e.L / k_ + 0.95, self.par - 1.75, self.par - 0.8, cols=2, bars=0, rev=0.12, simple=True) for j in range(k_)]      # the upper half of a high hall
                 for q in range(1, int(e.L / 9.0) + 1 if e.share > 200 else 0): x = e.a + q * e.L / (int(e.L / 9.0) + 1); self.slab(F, x - 0.16, x + 0.16, LOW, self.par - 0.1, 0.0, 0.07, self.body, "fe", lod=(0, 1))      # piers of the block wall under the plaster
             self.paints.append((e.a, e.b, LOW, 0.45, dark(self.body, 0.72)))
             return
