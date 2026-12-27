@@ -15,6 +15,8 @@ var view: Viewport                   # whose picture it is
 var goal := {}                       # sliding values asked for
 var now := {}                        # as they are, written or not
 var size_goal := 0.0                 # 0: leave the render size alone
+var _wish := 0.0                     # the share last asked for, before the floor in pixels of core/presets.gd least()
+var _wide := 0.0                     # and the width of the picture it was worked out for
 var hidden := false                  # the next step cannot be seen
 var _set := {}                       # what was written last
 var late := false                    # the governor says pictures come late
@@ -45,6 +47,8 @@ func resize(scale: float, smaller: bool) -> void:
 	if smaller and rush: _size_in = minf(_size_in, RUSH_SIZE_S) if size_goal > 0.0 else RUSH_SIZE_S; size_goal = scale; return
 	_size_in = minf(_size_in, SIZE_S) if smaller and size_goal > 0.0 else SIZE_S if smaller else INF      # asked again: the minute goes on, it does not begin anew
 	size_goal = scale
+## Somebody set the render size by hand: a new window size leaves it alone.
+func keep() -> void: _wish = 0.0
 func width() -> float: return view.get_visible_rect().size.x if view.is_inside_tree() else 0.0
 func waiting() -> bool: return size_goal > 0.0 or not _queue.is_empty()
 ## Slides still under way: what they save is not in the measured time yet.
@@ -70,7 +74,10 @@ func step(delta: float) -> void:
 	elif _gap <= 0.0 and not _queue.is_empty() and _slid(): _switch(_queue.pop_front()); _gap = RUSH_GAP_S if rush else GAP_S * 0.5 if late else GAP_S
 	if size_goal > 0.0:
 		_size_in -= delta
-		if hidden or _size_in <= 0.0: view.scaling_3d_scale = Presets.clamped(size_goal, view.scaling_3d_mode, width()); size_goal = 0.0
+		if hidden or _size_in <= 0.0: _wish = size_goal; _wide = width(); view.scaling_3d_scale = Presets.clamped(size_goal, view.scaling_3d_mode, _wide); size_goal = 0.0
+	# The window has become another size (a small one at the start grows to the whole screen): the floor in pixels is another share now. Without this the Mac drew 2940 x 1912 real pixels
+	# instead of 67 percent, because the share had been worked out for a small start window. A new window size makes all buffers anew anyway, so it comes at once.
+	elif _wish > 0.0 and width() > 0.0 and absf(width() - _wide) > 1.0: _wide = width(); view.scaling_3d_scale = Presets.clamped(_wish, view.scaling_3d_mode, _wide)
 	hidden = false
 	for k: String in now: if not _set.has(k) or absf(_set[k] - now[k]) >= GRAIN[k] or now[k] == goal[k] and _set[k] != now[k]: _set[k] = now[k]; _write(k, now[k])
 
