@@ -121,7 +121,7 @@ func _ready() -> void:
 		if opt.has("world"): helper.settings.values.place = slug
 		AudioServer.set_bus_mute(0, not helper.settings.values.audio)
 		if not opt.has("preset"): set_quality(helper.settings.values.preset)
-		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); resume_after_gap()
+		if helper.settings.state.has(slug): director.load_state(helper.settings.state[slug]); _placed = ""; resume_after_gap()      # --km and --at win over the place kept from the last time
 	add_child(helper)
 	if ResourceLoader.exists("res://cast/cast.gd") and not opt.has("no-cast"): var cast: Node = load("res://cast/cast.gd").new(); cast.main = self; add_child(cast)
 	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one

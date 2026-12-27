@@ -26,6 +26,7 @@ func _run() -> void:
 	if not ResourceLoader.exists("res://cast/assets/people_folk.res"): print("P992 crowd: the people are not baked, NOT tested"); quit(2); return
 	var S: GDScript = load("res://cast/street_sample.gd"); var dir := OS.get_cache_dir().path_join("p992-crowd"); S.write(dir); var p: Node3D = load("res://cast/people.gd").new(); root.add_child(p); p.open(dir, 5); p.dress(28.0); p.density = 1.0; var c: Node3D = p.crowd
 	var z := 60.0; var jumps := 0; var moved := 0; var clash := 0; var primed := 0; var old := {}; var slide := 0.0; var walk := 0.0; var dogs := 0; var kids := 0; var bags := 0; var most := 0; var spent := 0
+	var inside := 0; var folk := 0
 	for f in 900:                                                       # 30 seconds at 6 m/s
 		z -= 6.0 / 30.0; var t := Time.get_ticks_usec(); p.step(1.0 / 30.0, S.ctx(z, Vector3(0, 1.9, z + 5.0), 16.0, f == 0)); spent += Time.get_ticks_usec() - t; var now := {}; most = maxi(most, p.walkers.size() + p.still.size())
 		for l in c.lists.size():
@@ -42,6 +43,10 @@ func _run() -> void:
 				if seen and OS.has_environment("WHO"): print(f, " ", a, " ", b, " list ", r, " level ", c.lists[r.x].level)
 			elif (a[1] as Vector3).distance_to(b[1]) > 0.35: moved += 1; if OS.has_environment("WHO"): print("moved ", f, " ", a, " ", b, " ", p.walkers.filter(func(w: Dictionary) -> bool: return w.get("id", 0) == a[0]).map(func(w: Dictionary) -> Array: return [w.clip, w.v, w.side, w.s, w.walk]))
 		old = now
+		if f % 15 == 0:                                                 # who stands in whom: middles less than 0.36 m apart (the whole city: tests/pairs.gd)
+			var who: Array = (p.walkers + p.still).map(func(q: Dictionary) -> Vector2: return Vector2(q.p.x, q.p.z)); folk += who.size()
+			for i in who.size(): for j in range(i + 1, who.size()): inside += int((who[i] as Vector2).distance_to(who[j]) < 0.36)
+	ok(inside * 100 < folk, "people walk past each other, not through (%.1f pairs in a thousand)" % (1000.0 * inside / maxf(folk, 1)))
 	ok(jumps == 0, "nobody before us within 100 m is drawn from a row that was somebody else's a frame before (%d)" % jumps); ok(moved == 0, "nobody jumps (%d)" % moved); ok(primed > 20, "a change of level fills the new row first (%d)" % primed)
 	for w: Dictionary in p.walkers: dogs += int(w.has("dog")); bags += int(w.bag > 0); kids += int(c.bodies[w.body].kind == "child")
 	# the free strip of export/ways.py: narrow on line 0 to 0.2 m, closed to one side; nobody leaves it, whoever walks abreast falls behind; at the end one steps straight to line 1
