@@ -2,7 +2,7 @@
 """bare.py for the houses that Runtime/facades builds (hotels, Collins, downtown towers): python3 Runtime/facades/bench/bare_fronts.py km0 km1 [--list 20] [--max 60] [--tris] [--noflank]
 Needs only cache/worldgen/miami/{buildings,network}.json of a city build (a link will do). The houses are really built by their kits; the same rule as bare.py is laid on every wall of 12 m and longer that the drive sees from
 nearer than 90 m: openings are windows, doors, shops, louvres, pierced blocks, painted walls. Upper volumes count as walls of their own.
-Bare metres = stretches of 6 m or more of a storey (3.6 m) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
+Bare metres = stretches of 6 m or more of a storey (3.6 m, one metre of parapet taken off) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
 import collections, json, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(F)); sys.path[:0] = [F, HERE]
@@ -30,12 +30,12 @@ def openings(m, org, yaw):
     for q in m.parts:
         mat, (lo, hi), V, N, UV, U2, C, I = q[0], q[1], *(np.asarray(v, float) for v in q[2:7]), np.asarray(q[7], int)
         if lo >= 1: continue
-        if mat in OPEN or mat == "rail" and abs(C[0][3] - .8) < .05 or mat == "solid_matt" and C[0][:3].max() < .05: P = V[I][:, [0, 1, 2, 0]]
+        if mat in OPEN or mat == "rail" and abs(C[0][3] - .8) < .05 or mat == "solid_matt" and C[0][:3].max() < .05 or mat == "tower_solid" and abs(C[0][3] - .875) < .02 and abs(N[0][1]) < .3 and np.ptp(V[:, 1]) > .5: P = V[I][:, [0, 1, 2, 0]]
         elif mat == "metal" and np.ptp(V[:, 1]) > 1.9 and len(I) == 2: P = V[I][:, [0, 1, 2, 0]]      # steel doors
         elif mat == "tower_face":
             P = []; C = np.broadcast_to(C, (len(V), 4))
-            for f in I.reshape(-1, 6):
-                k = [f[0], f[1], f[2], f[5]]; r = T.ROWS[int(np.floor(U2[k[0], 0] + 256 * round(C[k[0], 3] * 255)))]; a, b, lo_, hi_ = r[4:8]
+            for j0 in range(0, len(V), 4):      # four corners a sheet; the triangles of a wall that bends come first halves first, so their order says nothing
+                k = [j0, j0 + 1, j0 + 2, j0 + 3]; r = T.ROWS[int(np.floor(U2[k[0], 0] + 256 * round(C[k[0], 3] * 255)))]; a, b, lo_, hi_ = r[4:8]
                 if b - a < .05 or hi_ - lo_ < .1 or r[-1] % 2 == 1.0: continue
                 u0, u1 = UV[k[0], 0], UV[k[1], 0]; A, B, D = V[k[0]], V[k[1]], V[k[3]]
                 if abs(u1 - u0) < 1e-4: continue
@@ -59,7 +59,7 @@ def measure(vols, Q, seen, way):
             if c.L < 12 or not sh or max(s[0] for s in sh) < 10: continue
             P = np.stack([c.p[:, 0], -c.p[:, 1]], 1); mid = np.array([np.interp(c.L * t, c.s, P[:, i]) for t in (0, .5, 1) for i in (0, 1)]).reshape(3, 2); d = np.linalg.norm(way[None] - mid[:, None], axis=2); i = int(np.argmin(d.min(0))); near = float(d.min())
             if near > 90: continue
-            n = max(1, int(round(H / 3.6))); cover = [[] for _ in range(n)]
+            n = max(1, int(round((H - 1.0) / 3.6))); cover = [[] for _ in range(n)]
             for k in range(len(c.l)):
                 a = P[k]; t = (P[k + 1] - a) / c.l[k]; nn = np.array([t[1], -t[0]]); d_ = (Q[:, :, :2] - a) @ nn; U = (Q[:, :, :2] - a) @ t; q = (abs(d_.mean(1)) < 2.4) & (np.ptp(d_, axis=1) < 1.0) & (U.max(1) > 0) & (U.min(1) < c.l[k]); V = Q[q][:, :, 2] - b["base"]
                 for u0, u1, y0, y1 in zip(U[q].min(1), U[q].max(1), V.min(1), V.max(1)):
@@ -101,6 +101,7 @@ def main():
     from scipy.spatial import cKDTree
     tree = cKDTree(way)
     for pre, sp in S.items():
+        if "num" in sp: continue      # known towers have a plan of their own (places/known_near.py) and glass from foot to top: not measured
         for q in sp.get("members", [sp]):
             i = q["b"]["id"] if "b" in q else next(i for i in B if i.startswith(pre)); b = B[i]
             if tree.query(np.asarray(b["footprint"])[:, :2])[0].min() > 100: continue

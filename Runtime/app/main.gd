@@ -55,6 +55,7 @@ var neon: Node                 # light of the signs; absent with --no-neon-light
 var steady: Node = preload("res://core/steady_motion.gd").new()      # keeps the engine's record of how the cars moved
 var guard: Node = preload("res://core/draw_guard.gd").new()         # no step of the drive without a drawn picture
 var hitches: Node = preload("res://core/hitches.gd").new()        # what was going on in a picture that came too late
+var warm: Node                 # core/warm.gd: programs of the graphics chip, built behind the first picture; absent in pictures and measurements
 var skyline: Node3D            # far towers, Miami only; absent with --no-skyline
 var still: RefCounted          # core/first_picture.gd: covers the view until the first picture is ready, then null
 var refused := ""              # why this drive cannot be made (--at, --km, road graph and path that do not belong together); nothing moves then
@@ -127,7 +128,7 @@ func _ready() -> void:
 	if not capture: var party := Party.new(); party.main = self; add_child(party)      # a birthday, if a file in the app's own folder names one
 	if not opt.has("no-holiday"): var days := Holiday.new(); days.main = self; add_child(days)      # the season's lights, by the date
 	shadows.main = self; add_child(shadows); speed.main = self; add_child(speed); steady.main = self; add_child(steady); hitches.main = self; add_child(hitches)
-	if not capture or opt.has("endurance"): var warm: Node = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
+	if not capture or opt.has("endurance"): warm = load("res://core/warm.gd").new(); warm.main = self; add_child(warm)
 	var lab: Node = load("res://core/lab.gd").new(); lab.set("main", self); add_child(lab)
 
 func _exit_tree() -> void: Loads.leave()
@@ -343,8 +344,8 @@ func _frame(delta: float, eager: bool) -> void:
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-	e.night = rig.night; weather_on(e, w)
-	car.transform = pose(e)
+	e.night = maxf(rig.night, rig.car_lamps); weather_on(e, w)
+	car.transform = pose(e); if "eye" in car: car.eye = rig.kcd_to_picture() / 1000.0
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.look_round(self, delta)
@@ -401,7 +402,7 @@ func _place_traffic(delta: float) -> void:
 		seen[t.id] = true
 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
 		if venue and venue.is_inside_tree(): venue.settle(t)
-		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
+		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = maxf(rig.night, rig.car_lamps)
 		if c.has_method("drive"): c.drive(t, delta)
 	for id: Variant in _traffic.keys():
 		if seen.has(id): continue
@@ -439,7 +440,7 @@ func set_quality(n: String) -> void:
 	quality.jump(n, opt.text("upscaler", "auto"))
 	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
-	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
+	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale"); quality.keep()
 
 func _climb(rung: int) -> void:
 	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)

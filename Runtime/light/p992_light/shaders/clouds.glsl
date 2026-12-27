@@ -37,7 +37,8 @@ void main() {
 	vec3 V = dir_ae(az, el);
 	float r0 = RG + max(p.capcam.y, 1.0);
 	vec3 O = vec3(p.capcam.x, r0, p.capcam.z);
-	vec3 S = p.sun.w * p.sun.y >= p.moon.w * p.moon.y || p.sun.y > -0.02 ? p.sun.xyz : p.moon.xyz;
+	// The sun lights clouds from below for some time after it has set on the road: heaps to about -1.5 degrees, ice at 9 km to -3.5. The first version changed to the moon at -1.1 and left every cloud grey.
+	vec3 S = p.sun.w * p.sun.y >= p.moon.w * p.moon.y || p.sun.y > -0.105 ? p.sun.xyz : p.moon.xyz;
 	vec3 Sw = SUNC * (S == p.sun.xyz ? p.sun.w : p.moon.w);
 	// Lit by the town below it: seen low over the horizon and above the middle of the city (p.cam.w: its direction) a cloud is bright, overhead hardly brighter than the night.
 	float town = 2.4 * (0.14 + 0.86 * exp(-el * 4.5)) * (0.5 + 0.5 * exp(1.5 * (cos(az - p.cam.w) - 1.0)));
@@ -46,6 +47,10 @@ void main() {
 	vec2 st = vec2(textureSize(t_lut, 0));
 	float c = dot(V, S);
 	vec3 amb = (sky_at(0.0, 1.2) * 2.0 + sky_at(1.0, 0.45) + sky_at(3.1, 0.45) + sky_at(5.2, 0.45)) / 5.0;
+
+	// The burning strip of sky where the sun goes down is a lamp of its own for everything that faces it. Two reads a ray, beside the sun's own aureole.
+	float azs = atan(p.sun.x, -p.sun.z), kg = smoothstep(0.20, 0.02, p.sun.y) * smoothstep(-0.105, -0.06, p.sun.y);
+	vec3 strip = kg > 0.0 ? max((sky_at(azs - 0.4, 0.05) + sky_at(azs + 0.4, 0.05)) * 0.5 - amb * 0.5, vec3(0.0)) * vec3(1.20, 0.72, 0.95) * kg : vec3(0.0);
 
 	vec3 L = vec3(0.0);
 	float T = 1.0;
@@ -104,6 +109,7 @@ void main() {
 				J = Tl * sca * 2.45;
 				// Sky light comes from above through the rest of the cell: thin puffs stay pale underneath, big ones carry a dark base.
 				J += amb * (0.40 + 0.60 * exp(-od * 0.05)) / (1.0 + p.cl0.w * above * 0.05) * mix(1.0, 0.35, p.cl1.y) * mix(mix(0.42, 1.25, lump), 1.0, max(p.cl1.y, smoothstep(150.0, 900.0, hb)));
+				J += strip * 0.42 * (0.12 + 0.88 * exp(-od * 0.10));
 				J += p.deck.rgb * (1.0 - 0.45 * remap(d, 0.0, p.cl0.w * 2.0)) * (0.75 + 0.5 * V.y) * mix(0.45, 1.25, smoothstep(40.0, 460.0, hb)) * mix(1.6, 0.55, smoothstep(0.34, 0.66, str)) * mix(1.0, mix(0.55, 1.25, lump), storm);
 				vec3 below = p.ground.rgb * (Tl * max(S.y, 0.0) * p.deck.w + PI * amb) / PI;
 				J += below * 0.45 * exp(-hb / 550.0);
@@ -148,7 +154,7 @@ void main() {
 			vec3 Pl = P - vec3(O.x, 0.0, O.z);
 			vec3 Tl = textureLod(t_lut, lut_uv(p.ci.w, dot(normalize(Pl), S), st), 0.0).rgb * Sw, Ta, La = march(p.capcam.y, V, tc, 10.0, 1.4, Ta);
 			float k = 1.0 - exp(-od);
-			vec3 J = Tl * (0.55 * hg(c, 0.88) + 0.45 * hg(c, 0.25)) * 1.5 + amb * 0.75;
+			vec3 J = Tl * (0.55 * hg(c, 0.88) + 0.45 * hg(c, 0.25)) * 1.5 + amb * 0.75 + strip * 0.35;
 			L += T * k * (J * Ta + La);
 			T *= 1.0 - k;
 		}

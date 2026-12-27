@@ -75,7 +75,8 @@ void fragment() {
 	if (layer > 13.5) {
 		ROUGHNESS = 0.8; ALBEDO = layer < 14.5 ? vec3(0.02) : vec3(0.32); if (layer < 14.5) EMISSION = crown.rgb * crown.a * smoothstep(1.05, 0.35, length(card)) * 1.6;
 	} else {
-		vec4 t = texture(facade, vec3(UV / 64.0, layer)); float g = t.a, seed = kind.z, up = max(fwidth(over), 0.05);
+		vec4 t = texture(facade, vec3(UV / 64.0, layer), 0.8);      // the engine sharpens every picture by the render scale (0.58: 0.8 of a level) and leaves the rest to the upscaler; a grid of windows only crawls
+		 float g = t.a, seed = kind.z, up = max(fwidth(over), 0.05);
 		vec3 wall = t.rgb * mix(paint, vec3(1.0), g);
 		// One storey of plant part of the way up a tall house, a plain band under the roof.
 		float belt = kind.y > 120.0 && (layer < 7.5 || layer > 11.5) && h1(seed, 22.0) < 0.3 ? kind.y * mix(0.42, 0.66, h1(seed, 21.0)) : -99.0;
@@ -87,7 +88,7 @@ void fragment() {
 		ROUGHNESS = mix(0.85, 0.16, g); AO = open_sky.x; AO_LIGHT_AFFECT = 0.0;
 		// After dark: rooms by floor and flat, the lamps of the street on the lowest floors, light on the crown.
 		if (night > 0.02) {
-			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w), 0.7) * lit;
+			vec2 cell = kind.w > 0.5 ? vec2(2.0, 4.0) : vec2(4.0, 3.2); vec4 r = texture(rooms, vec3(UV / (cell * 128.0) + vec2(h1(seed, 31.0), floor(h1(seed, 32.0) * 128.0) / 128.0), kind.w), 1.3) * lit;
 			vec3 warm = kind.w > 0.5 ? r.x * vec3(1.0, 0.70, 0.42) + r.y * vec3(1.0, 0.78, 0.52) + r.z * vec3(0.95, 0.80, 0.64) + r.w * vec3(1.0, 0.62, 0.32) : r.x * vec3(1.0, 0.50, 0.18) + r.y * vec3(1.0, 0.42, 0.12) + r.z * vec3(1.0, 0.62, 0.32) + r.w * vec3(0.95, 0.72, 0.50);
 			float glass = layer > 11.5 ? 0.62 * g : layer < 1.5 ? 0.35 + 0.65 * g : clamp(g * 1.9, 0.0, 1.0);
 			EMISSION = warm * (kind.w > 0.5 ? 42.0 : 66.0) * glass * (1.0 - dark);

@@ -59,7 +59,7 @@ var news: Array = []             # what happened since the last frame: events, n
 var _acc := 0.0
 var _edge := -1
 const PACE := {"cruise": 0.92, "city": 1.08, "flow": 1.36, "pull": 1.4}      # share of the usual speed of the road
-const TOP := {"cruise": 13.5, "city": 21.0, "flow": 31.0, "pull": 42.0}      # m/s, the most a burst may reach there
+const TOP := {"cruise": 13.5, "city": 21.0, "flow": 34.0, "pull": 50.0}      # m/s, the most a burst may reach there
 var _stretch := PackedStringArray()   # road -> how it is driven
 var sim_show := PackedFloat32Array()
 var sim_top := PackedFloat32Array()
@@ -477,14 +477,16 @@ func _load_path(p: String) -> PackedInt32Array:
 		for k in S.size():
 			for i in range(int(S[k].first), int(S[k + 1].first) if k + 1 < S.size() else j.edges.size()):
 				_stretch[int(j.edges[i])] = S[k].style
+				if S[k].style == "city" and graph.names[graph.edge_name[int(j.edges[i])]] == "Pine Tree Drive":      # three lanes between lawns: an avenue
+					_stretch[int(j.edges[i])] = "flow"
 				_stretch_no[int(j.edges[i])] = k
 				var usual: float = graph.edge_speed[int(j.edges[i])]
-				sim_show[int(j.edges[i])] = PACE.get(S[k].style, 1.0) if S[k].style != "pull" else clampf(27.0 / usual, 1.0, 1.5)
-				sim_top[int(j.edges[i])] = TOP.get(S[k].style, 0.0)
+				sim_show[int(j.edges[i])] = clampf(27.0 / usual, 1.0, 1.5) if S[k].style == "pull" else clampf(19.8 / usual, 1.2, 1.5) if _stretch[int(j.edges[i])] == "flow" else PACE.get(S[k].style, 1.0)      # avenues: 71 km/h, whatever their figure is
+				sim_top[int(j.edges[i])] = TOP.get(_stretch[int(j.edges[i])], 0.0)
 				if S[k].style == "pull" and usual < 21.0:
 					sim_brisk[int(j.edges[i])] = clampf(21.0 / usual, 1.0, 1.35)
-				elif S[k].style == "flow":                         # the avenues move along: nobody crawls ahead of the Porsche at 40 there
-					sim_brisk[int(j.edges[i])] = clampf(17.0 / usual, 1.0, 1.3)
+				elif _stretch[int(j.edges[i])] == "flow":                         # the avenues move along: nobody crawls ahead of the Porsche at 40 there
+					sim_brisk[int(j.edges[i])] = clampf(19.5 / usual, 1.0, 1.46)
 		for i in j.edges.size():
 			for q in j.lane_room[i].size():
 				var k: int = graph.edge_lane0[int(j.edges[i])] + q      # a road the drive takes twice: the shorter of the two, or the lane that is right the second time holds it at the lights for ever the first time (nocturne, lane 1284)
@@ -546,15 +548,15 @@ func stretch_style() -> String:
 
 ## Speed as part of the show. Four tempers, by street, hour, traffic, weather and chance, another mix on every lap:
 ##   gaze  slower than the street allows, looking at the hotels        ease  with the street's own speed (PACE), swelling a little
-##   go    out of a green light or a corner, as hard as this lap likes  dash  a burst to 100 .. 150 km/h on the causeways, 75 to 95 on the avenues, 90 to 112 there when the night is empty
+##   go    out of a green light or a corner, as hard as this lap likes  dash  a burst to 110 .. 150 km/h on the causeways, up to 180 at night, 90 to 115 on the avenues, a little more there when the night is empty
 ## Everything stays under traffic_sim.gd: whoever drives ahead, lamps, bends and grip are its business; a burst only says what the Porsche would like.
 ## The hour is felt in the speed. [from, to, tempo 0..1, what the others drive (share of their usual speed), share of the lamps ahead that turn out green]; the first line that fits counts.
-## Weekdays 7:30 to 9:30 and 16:30 to 19:00 are the rush: slow, only short sprints. Sunday morning rolls. From half past ten at night the avenues belong to the Porsche.
+## Weekdays 7:30 to 9:30 and 16:30 to 19:00 are the rush: slow, only short sprints. Sunday morning rolls. From half past nine at night the avenues belong to the Porsche.
 const TEMPO := {
-	"rush": [0.30, 0.82, 0.45], "sunday": [0.25, 0.95, 0.75], "day": [0.60, 1.0, 0.70], "evening": [0.72, 1.05, 0.75], "early": [0.80, 1.12, 0.88], "night": [1.0, 1.18, 0.92]}
+	"rush": [0.35, 0.85, 0.66], "sunday": [0.45, 0.95, 0.88], "day": [0.85, 1.0, 0.92], "evening": [0.92, 1.05, 0.93], "early": [0.96, 1.12, 0.95], "night": [1.0, 1.18, 0.98]}
 
 static func hour_mood(h: float, weekday: int) -> String:             # weekday 0 = Sunday
-	if h >= 22.5 or h < 5.0: return "night"
+	if h >= 21.5 or h < 5.0: return "night"
 	if weekday in [1, 2, 3, 4, 5] and (h >= 7.5 and h < 9.5 or h >= 16.5 and h < 19.0): return "rush"
 	if weekday == 0 and h < 11.0: return "sunday"
 	if h < 7.5: return "early"
@@ -565,7 +567,7 @@ static func hour_mood(h: float, weekday: int) -> String:             # weekday 0
 ## The rest stay as they are, and whoever drives near one is never surprised: then it is left alone. Off: `wave_on`.
 var wave_on := true
 var _waved := {}                       # lamp -> when it was looked at
-const ETA := {"cruise": 10.0, "city": 11.5, "flow": 16.0, "pull": 25.0}      # m/s it covers there, getting away included
+const ETA := {"cruise": 10.0, "city": 11.5, "flow": 17.0, "pull": 25.0}      # m/s it covers there, getting away included
 
 func _wave() -> void:
 	if not wave_on or path.is_empty() or not _detour.is_empty():
@@ -605,12 +607,15 @@ func _wave() -> void:
 
 
 ## The next lamp notices the Porsche, as lamps with loops in the road do: the cross street gets its yellow a little early, then red, then the Porsche its green. Every colour still comes in its order.
-## By night nearly always, in the rush seldom; a cross street keeps at least six seconds.
+## By night nearly always, in the rush seldom; a cross street keeps at least five seconds.
 var _noticed := {}
 func _sensor() -> void:
 	if not wave_on or path.is_empty():
 		return
 	var d: float = -maxf(sim.s_of(0), 0.0) if sim.lane_of(0) < graph.nl else graph.lane_len[sim.lane_of(0)] - sim.s_of(0)
+	var from := -1.0
+	var late := 0.0
+	var asked := {}
 	for m in range(sim.ridx, sim.route.size() - 1):          # along its whole way, not only the piece it has already chosen: a queue at the lamp after the next one holds it as well
 		var c: int = plan.get(Vector2i(sim.route[m], sim.route[m + 1]), -1)
 		if c < 0:
@@ -618,53 +623,87 @@ func _sensor() -> void:
 		d += graph.edge_len[sim.route[m]] + (graph.lane_len[graph.nl + int(plan.get(Vector2i(sim.route[m - 1], sim.route[m]), 0))] if m > sim.ridx else 0.0)
 		if d > 260.0:
 			return
-		if graph.conn_tls[c] < 0:
+		if graph.conn_tls[c] < 0 or asked.has(graph.conn_tls[c]):      # one lamp twice on its way: the nearer turn counts, or the two would pull it both ways
 			continue
-		var k: int = graph.conn_tls[c]
-		if d < 0.0 or graph.signal_of(c, sim.now) != Graph.RED:
-			continue
-		if d / maxf(sim.v[0], 5.0) > 11.0 and sim.still[0] < 3.0:
-			return
-		if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
-			_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
-		if _on_foot(k):                                        # people crossing count on the red they were given
-			return
-		if not _noticed[k][1] and sim.still[0] < 30.0:            # not at once; when it has stood there for half a minute after all
-			return
-		var p0: int = graph.tls_phase0[k]
-		var n: int = graph.tls_phases[k]
-		var w: int = graph.tls_links[k]
-		var x := fposmod(sim.now + graph.tls_offset[k], graph.cycle)
-		var i := 0
-		while i < n - 1 and x >= graph.phase_dur[p0 + i]:
-			x -= graph.phase_dur[p0 + i]
-			i += 1
-		var green := func(q: int, link: int) -> bool: return graph.tls_states[graph.tls_state0[k] + q % n * w + link] >= Graph.PERMISSIVE
-		var rest: float = graph.phase_dur[p0 + i] - x
-		var on := range(w).any(func(u: int) -> bool: return green.call(i, u))
-		if on and x < 6.0:
-			return
-		var skip := 0.0
-		var others_first := false                              # somebody stands at a street that comes first: its turn is not taken away, only kept short
-		var q := i + 1
-		while q < i + n and not green.call(q, graph.conn_link[c]):
-			for u in w:
-				others_first = others_first or green.call(q, u) and _waits_at(k, u)
-			skip += graph.phase_dur[p0 + q % n]
-			q += 1
-		if on and (not others_first or x >= 9.0):
-			graph.tls_offset[k] = fposmod(graph.tls_offset[k] + maxf(rest - 0.05, 0.0), graph.cycle)
-		elif not on and not others_first and not range(w).any(func(u: int) -> bool: return graph.tls_states[graph.tls_state0[k] + i * w + u] == Graph.YELLOW) and rest < 1.2 and skip > 0.0:
-			graph.tls_offset[k] = fposmod(graph.tls_offset[k] + rest + skip, graph.cycle)      # all red: over the turns of the streets where nobody is
+		asked[graph.conn_tls[c]] = true
+		if from < 0.0:
+			from = d
+			_ask(c, d, d / maxf(sim.v[0], 7.0), sim.v[0] > 2.0)
+			late = graph.until_green(c, sim.now) if graph.signal_of(c, sim.now) == Graph.RED else 0.0
+			late = maxf(late, d / maxf(sim.v[0], 9.0))
+		else:                                                  # the lamps behind the next one reckon with the time it stands there: so a whole street opens before it
+			_ask(c, d, late + 1.5 + (d - from) / 11.0, true)
+
+
+var _held := {}                        # lamp -> [when its green was last made longer, by how much]
+
+## One lamp, `d` metres ahead, for turn c.
+func _ask(c: int, d: float, eta: float, comes: bool) -> void:
+	var k: int = graph.conn_tls[c]
+	if d < 0.0:
 		return
+	if graph.signal_of(c, sim.now) != Graph.RED:              # green, but not for long enough: it stays green until the Porsche is through, 30 s at the most
+		var left := graph.until_red(c, sim.now)
+		if left > 5.0 and left < eta + 6.0 and eta < 26.0 and comes and graph.signal_of(c, sim.now - 2.0) >= Graph.PERMISSIVE:      # not in its first two seconds: a second back it would have been red again, and cars were seen on red
+			if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
+				_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
+			if _noticed[k][1] and float(_held.get(k, [0.0, 0.0])[1]) < 30.0 or sim.now - float(_held.get(k, [-1e18, 0.0])[0]) > 100.0 and _noticed[k][1]:
+				var was: Array = _held.get(k, [-1e18, 0.0])
+				_held[k] = [sim.now, 1.0 + (float(was[1]) if sim.now - float(was[0]) < 100.0 else 0.0)]
+				graph.tls_offset[k] = fposmod(graph.tls_offset[k] - 1.0, graph.cycle)
+		return
+	if eta > 16.0:
+		return
+	if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
+		_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
+	if not _noticed[k][1] and sim.still[0] < 30.0:            # not at once; when it has stood there for half a minute after all
+		return
+	var p0: int = graph.tls_phase0[k]
+	var n: int = graph.tls_phases[k]
+	var w: int = graph.tls_links[k]
+	var x := fposmod(sim.now + graph.tls_offset[k], graph.cycle)
+	var i := 0
+	while i < n - 1 and x >= graph.phase_dur[p0 + i]:
+		x -= graph.phase_dur[p0 + i]
+		i += 1
+	var green := func(q: int, link: int) -> bool: return graph.tls_states[graph.tls_state0[k] + q % n * w + link] >= Graph.PERMISSIVE
+	var rest: float = graph.phase_dur[p0 + i] - x
+	var on := range(w).any(func(u: int) -> bool: return green.call(i, u))
+	if on and x < 5.0:
+		return
+	var skip := 0.0
+	var others_first := false                              # somebody stands at a street that comes first: its turn is not taken away, only kept short
+	var q := i + 1
+	while q < i + n and not green.call(q, graph.conn_link[c]):
+		for u in w:
+			others_first = others_first or green.call(q, u) and _waits_at(k, u)
+		skip += graph.phase_dur[p0 + q % n]
+		q += 1
+	if on and (not others_first or x >= 7.0) and not _on_foot(k, rest):      # people crossing count on the red they were given
+		graph.tls_offset[k] = fposmod(graph.tls_offset[k] + maxf(rest - 0.05, 0.0), graph.cycle)
+	elif not on and not others_first and not range(w).any(func(u: int) -> bool: return graph.tls_states[graph.tls_state0[k] + i * w + u] == Graph.YELLOW) and rest < 1.2 and skip > 0.0 and not _on_foot(k, rest + skip):
+		graph.tls_offset[k] = fposmod(graph.tls_offset[k] + rest + skip, graph.cycle)      # all red: over the turns of the streets where nobody is
+	return
 
 
-func _on_foot(k: int) -> bool:
+## Would somebody who is crossing on the red he was given meet a green if this lamp went on by `skip` seconds? (skip below zero: is there anybody at all)
+func _on_foot(k: int, skip := -1.0) -> bool:
 	_nobody_at(k)
 	var j := {}
 	for l in _at_lamp[k]:
 		j[graph.edge_j[graph.lane_edge[l]]] = true
-	return sim.ped.keys().any(func(q: int) -> bool: return j.has(graph.edge_j[q / 2]))
+	for q: int in sim.ped:
+		var e := q / 2
+		if not j.has(graph.edge_j[e]):
+			continue
+		if skip < 0.0:
+			return true
+		var rest: float = sim.ped[q].t1 - sim.now
+		for l in range(graph.edge_lane0[e], graph.edge_lane0[e] + graph.edge_lanes[e]):
+			for c in range(graph.lane_conn0[l], graph.lane_conn0[l + 1]):
+				if graph.conn_tls[c] == k and graph.until_green(c, sim.now + skip) < rest and graph.until_green(c, sim.now) > 0.0:
+					return true
+	return false
 
 
 func _waits_at(k: int, link: int) -> bool:
@@ -693,7 +732,7 @@ var _at_lamp := {}
 var mood: Array = TEMPO.day
 
 
-const LAUNCH := {"pull": 1.0, "flow": 0.75, "city": 0.45, "cruise": 0.12}      # how often a green light or a corner is left with spirit
+const LAUNCH := {"pull": 1.0, "flow": 0.95, "city": 0.5, "cruise": 0.12}      # how often a green light or a corner is left with spirit
 var _was_red := false
 
 func _pace(dt: float) -> void:
@@ -723,18 +762,18 @@ func _pace(dt: float) -> void:
 			_hard = clampf(r.randf_range(0.45, 1.1) * lerpf(0.7, 1.1, clampf(pulls, 0.0, 1.0)), 0.3, 1.0) * (1.0 if dry else 0.35)
 			_dash = usual * PACE.get(style, 1.0) * r.randf_range(1.08, 1.3)
 	elif _act_t <= 0.0:
-		var clear := gap > 45.0 and dry
+		var clear := gap > (30.0 if fast > 0.6 else 45.0) and dry
 		var x := r.randf()
-		if style == "pull" and _act != "dash" and clear and x < 0.6 + 0.4 * pulls:
+		if style == "pull" and _act != "dash" and clear and x < (1.0 if fast > 0.6 else 0.6 + 0.4 * pulls):
 			_act = "dash"
-			_act_t = r.randf_range(14.0, 34.0) * lerpf(0.45, 1.25, fast)
+			_act_t = r.randf_range(16.0, 36.0) * lerpf(0.45, 1.25, fast)
 			_hard = r.randf_range(0.7, 1.0)
-			_dash = lerpf(29.0, 41.5, pow(r.randf(), 0.7)) * lerpf(0.80, 1.0, fast)
-		elif style == "flow" and _act != "dash" and clear and x < (0.8 if night else 0.55) * pulls + 0.15:
+			_dash = (r.randf_range(37.0, 50.0) if night else lerpf(31.0, 41.7, pow(r.randf(), 0.7)) * lerpf(0.80, 1.0, minf(fast / 0.85, 1.0)))
+		elif style == "flow" and _act != "dash" and clear and x < (1.0 if night else 0.75 * pulls + 0.15 if fast > 0.6 else 0.45 * pulls + 0.15):
 			_act = "dash"
-			_act_t = r.randf_range(9.0, 18.0) * lerpf(0.5, 1.3, fast)
+			_act_t = r.randf_range(10.0, 20.0) * lerpf(0.5, 1.3, fast)
 			_hard = r.randf_range(0.5, 1.0)
-			_dash = r.randf_range(25.0, 31.0) if night and gap > 150.0 else r.randf_range(20.5, 26.5) * lerpf(0.88, 1.05, fast)
+			_dash = r.randf_range(29.5, 34.0) if night else r.randf_range(25.5, 32.0) if fast > 0.6 else r.randf_range(20.0, 25.0)
 		elif style == "city" and _act != "dash" and clear and x < 0.3 * pulls:
 			_act = "dash"
 			_act_t = r.randf_range(5.0, 9.0)
@@ -745,7 +784,7 @@ func _pace(dt: float) -> void:
 			_act_t = r.randf_range(8.0, 20.0)
 		else:
 			_act = "ease"
-			_act_t = r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
+			_act_t = r.randf_range(1.5, 3.5) if style in ["pull", "flow"] and night and dry else r.randf_range(2.5, 6.0) if style in ["pull", "flow"] and fast > 0.6 and dry else r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
 	elif _act in ["dash", "go"] and style == "cruise" and v > usual * 1.15:
 		_act = "ease"
 	var on: bool = _act in ["dash", "go"]
@@ -757,6 +796,7 @@ func _pace(dt: float) -> void:
 	aim *= lerpf(1.0, speed_choice, 0.5) * (story.stretch(_stretch_no[_edge]) if story_on and _edge >= 0 else 1.0)
 	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / 3.0))
 	sim.dash = _dash * lerpf(1.0, minf(speed_choice, 1.0), 0.6) if on else 0.0
+	sim.thin = 0.75 if dry and fast > 0.6 and style in ["pull", "flow"] else 0.0
 	sim.push = move_toward(sim.push, _hard * clampf(speed_choice, 0.0, 1.0) if on else 0.0, dt * (4.0 if on else 1.2))
 	sim.verve = move_toward(sim.verve, clampf((0.85 if on else {"pull": 0.45, "flow": 0.5, "city": 0.4}.get(style, 0.05)) * speed_choice, 0.0, 1.0) * (1.0 if dry else 0.4), dt * 0.5)
 var _hard := 0.0
@@ -863,7 +903,7 @@ func _follow() -> void:
 func astray() -> bool:
 	if path.is_empty() or leaving or _edge < 0:
 		return false
-	return not on_drive(_edge) or sim.must_change and sim.still[0] > 50.0 and graph.lane_len[sim.lane_of(0)] - sim.s_of(0) < 13.0      # or at a line in a lane its way does not leave from, and no room left to change
+	return not on_drive(_edge) or sim.must_change and sim.still[0] > 50.0 and graph.lane_len[sim.lane_of(0)] - sim.s_of(0) < 13.0 or sim.still[0] > 150.0      # or at a line in a lane its way does not leave from, and no room left to change
 
 
 ## Puts the car on the drive again, on the next road long enough to begin on. Whoever calls this hides the picture meanwhile (core/back_on_way.gd).
@@ -1004,7 +1044,7 @@ func _events() -> void:
 		if f & int(graph.meta.flags[k]):
 			road.append(k)
 	var x = events.step({"place": place, "now": local, "hour": sky.hour, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": Weather.STATES[weather.state], "wind": weather.wind, "wet": weather.wet, "rain": weather.rain, "cloud": weather.cloud,
-		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": INF if fixed_place != "" and host.is_empty() else _left(), "km": _km()})
+		"sun": rad_to_deg(sky.sun.elevation), "lanes": graph.edge_lanes[e], "road": road, "urban": graph.urban, "tunnel": f & Graph.TUNNEL > 0, "left": INF if fixed_place != "" and host.is_empty() else _left(), "km": _km(), "loop": _from_m[_from_m.size() - 1] if _from_m.size() > 1 else 0.0})
 	if x != null:
 		news.append({"what": "event", "event": x})
 

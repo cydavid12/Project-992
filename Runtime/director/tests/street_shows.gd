@@ -1,6 +1,6 @@
 extends SceneTree
 ## What goes on beside the street (Runtime/cast/godot/street.gd), without drawing: fourteen laps of the real Miami path with places set along it by rule (the real ones need the built city).
-## godot --headless --path Runtime/app -s <repo>/Runtime/director/tests/street_shows.gd [-- --real]     --real: cache/worlds/miami/cast.p9ca instead of the drawn places
+## godot --headless --path Runtime/app -s <repo>/Runtime/director/tests/street_shows.gd [-- --real --laps=14]     --real: cache/worlds/miami/cast.p9ca instead of the drawn places
 var bad := 0
 func ok(what: String, yes: bool, more := "") -> void:
 	if not yes: bad += 1
@@ -15,7 +15,8 @@ func run() -> void:
 	else: pack = drawn(line)
 	st._r.seed = 992; people.dress(25.0); st.take(pack); print("places ", st._place.size(), "  crowd ", "ready" if not people.crowd.info.is_empty() else "MISSING")
 	CastStreet._build_all(); var early := 0; var gate := 0; var close := 0; var lane := 0; var most := 0; var where := []; var ends := 0; var heads := 0; var hours := {}
-	for lap in 14:
+	var laps := 14; for q in OS.get_cmdline_user_args(): if q.begins_with("--laps="): laps = int(q.get_slice("=", 1))      # more laps for what comes on few days and hours (weddings)
+	for lap in laps:
 		var hour := fposmod(8.0 + lap * 1.7, 24.0); var day := lap % 7; var rain := 0.5 if lap in [5, 11] else 0.0; var wind := Vector2(12.0, 0.0) if lap == 8 else Vector2(3.0, 1.0); var before := {}; var n := line.size(); var seen := {}
 		for k in range(0, n * 2):
 			var i := k / 2; var a := line[i]; var b := line[(i + 1) % n]; var p := a.lerp(b, 0.5 * (k % 2)); if a.distance_to(b) > 30.0: continue

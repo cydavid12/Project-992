@@ -49,9 +49,11 @@ def hulls(atlas, m):
         y = np.roll(x, -1, 1); area = np.where(ok, (x[..., 0] * y[..., 1] - x[..., 1] * y[..., 0]).sum(1) / 2, 9); P = x[area.argmin()] if area.min() < 1 else np.array([[0, 0], [1, 0], [1, 1], [0, 1]] + [[0, 1]] * (m - 4), float); out.append(np.c_[P[:, 0], 1 - P[:, 1]].clip(0, 1))
     HULL[atlas, m] = np.array(out); return HULL[atlas, m]
 
+FULL = {'seagrape': (1, 1.10, 1.28, 1), 'liveoak': (1, 1, 1.12, 1), 'maquis': (1, 1.05, 1.18, 1), 'bougain': (1, 1.07, 1.10, 1)}          # per level: a little larger cards where cover_test.py found less than nine tenths of the crown
 def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, dead=.05, t0=.22):
-    M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; per_m = per_m * DENSE.get(atlas, 1.8) * 1.45; size = size * .86; keep = (1, .62, .24, .11)[lod]; grow = (1, 1.18, 1.72, 2.45)[lod]
+    M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; per_m = per_m * DENSE.get(atlas, 1.8) * 1.45; size = size * .86; keep = (1, .62, .24, .11)[lod]; grow = (1, 1.18, 1.72, 2.45)[lod] * FULL.get(atlas.replace('_far', ''), (1, 1.05, 1, 1))[lod]
     i, k, q = vp._along(g, br, per_m * keep, t0); n = len(i)
+    if lod == 2 and os.path.exists(os.path.join(ROOT, f"cache/nature/twigs/{atlas}_far_a.png")): atlas += "_far"          # a shoot with as many more leaves as the card is larger: the leaves keep their size
     if lod: j = np.random.default_rng(3).random(n) < 1.02; i, k, q = i[j], k[j], q[j]
     n = len(i); q = np.where(g.random(n) < .22, 1.0, q); p, tan, r, sw = br.at(i, q); a = np.where(k % 2 == 0, 1., -1.) * g.uniform(.5, 1.15, n) * np.where(q > .97, .3, 1)
     sd, up = vm.side_up(tan); roll = g.uniform(0, TAU, n); s2 = np.cos(roll)[:, None] * sd + np.sin(roll)[:, None] * up
@@ -92,8 +94,8 @@ PV = {  # trunk height per variant, dead hanging fronds (the city trims its stre
     "palm_coconut": dict(H=(9.5, 12.5, 4.2, 13.5), dead=(0, 0, 0, 4), n=(33, 31, 22, 24)), "palm_royal": dict(H=(10.5, 13.0, 5.5, 15.5), dead=(0, 0, 0, 1), n=(17, 16, 13, 13)),
     "palm_date": dict(H=(6.8, 8.6, 3.0, 11.0), dead=(0, 0, 0, 6), n=(60, 56, 44, 46))}
 CROWN = {  # pairs per LOD, steps along a leaflet, leaflet m, width m, hang, V, elevation top..bottom, droop, spread of all of them, share of missing leaflets, wind combing
-    "palm_coconut": dict(pairs=(88, 64, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34),
-    "palm_royal": dict(pairs=(84, 60, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16),
+    "palm_coconut": dict(pairs=(88, 64, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.92, width=.046, hang=(1.0, 2.6), vee=.10, el=(84, -48), droop=(.75, 1.75), wild=.30, gap=.10, comb=.34, full=(1, 1, 1.32, 1, 1.40)),
+    "palm_royal": dict(pairs=(84, 60, 36, 8, 14), K=(3, 2, 1, 1, 1), leaflet=.78, width=.040, hang=(.7, 1.6), vee=.42, el=(82, -14), droop=(.8, 1.55), wild=.16, gap=.05, comb=.16, full=(1, 1.05, 1.52, 1, 1.86)),
     "palm_date": dict(pairs=(62, 34, 30, 7, 10), K=(2, 1, 1, 1, 1), leaflet=.40, width=.028, hang=(.1, .5), vee=.62, el=(87, -46), droop=(.35, 1.15), wild=.14, gap=.06, comb=.06)}
 def fronds(m, g, base, d, ln, droop, C, lod, mat, tone, hang, leaflet=1., gap=.1, rach="palm.rachis", petiole=.14):
     B, K = len(base), (12, 8, 4, 4, 4)[lod]; far = lod > 1
@@ -109,7 +111,7 @@ def fronds(m, g, base, d, ln, droop, C, lod, mat, tone, hang, leaflet=1., gap=.1
     n = C["pairs"][lod]; grow = min(C["pairs"][0] / n, 5) ** .92; i = np.repeat(np.arange(B), 2 * n); k = np.tile(np.arange(2 * n), B); keep = gl.random(len(i)) > gap * (1 + 2.5 * np.sin(k // 2 * .55 + i * 2.1).clip(0) ** 6); i, k = i[keep], k[keep]; sg = np.where(k % 2 == 0, 1., -1.); q = petiole + (1 - petiole) * (k // 2 + gl.uniform(.1, .9, len(i))) / n
     p, tan, r, sw = br.at(i, q); sd, up = vm.side_up(tan); roll = twist[i]; sd, up = np.cos(roll)[:, None] * sd + np.sin(roll)[:, None] * up, np.cos(roll)[:, None] * up - np.sin(roll)[:, None] * sd      # a frond twists on its stalk
     x = (q - petiole) / (1 - petiole); L_ = C["leaflet"] * leaflet * np.clip(np.sin(np.pi * (.18 + .78 * x)) ** .6, .15, 1) * gl.uniform(.78, 1.12, len(i)); a = 1.15 - .70 * x ** 1.6 + gl.normal(0, .09, len(i)); v = C["vee"] + gl.normal(0, .16, len(i))
-    dr = np.cos(a)[:, None] * tan + np.sin(a)[:, None] * (sg[:, None] * np.cos(v)[:, None] * sd + np.sin(v)[:, None] * up); W = C["width"] * (.55 + .45 * np.sin(np.pi * np.clip(.2 + .7 * x, 0, 1))) * grow * (2.5 if C["K"][lod] == 1 else 1)          # a leaflet of one triangle covers less than a curved one
+    dr = np.cos(a)[:, None] * tan + np.sin(a)[:, None] * (sg[:, None] * np.cos(v)[:, None] * sd + np.sin(v)[:, None] * up); W = C["width"] * (.55 + .45 * np.sin(np.pi * np.clip(.2 + .7 * x, 0, 1))) * grow * C.get('full', (1, 1, 1, 1, 1))[lod] * (2.5 if C["K"][lod] == 1 else 1)          # a leaflet of one triangle covers less than a curved one
     vp._ribbons(m, p, dr, L_, W, hang[i] * gl.uniform(.6, 1.35, len(i)), C["K"][lod], mat, np.clip(tone[i] + gl.normal(0, .14, len(i)), 0, 1), sw, br.phase[i], False); return br
 def palm(name, var, lod):
     P, v, C = vp.PALMS[name], PV[name], CROWN[name]; keep = dict(P); g = np.random.default_rng([zlib.crc32(name.encode()), var, 77]); Lf = P["L"] * (1, 1.05, .82, .9)[var] * (1.0 if name != "palm_coconut" else .95)
@@ -125,6 +127,7 @@ def palm(name, var, lod):
         a = g.uniform(0, TAU, n); el = np.radians(g.uniform(-80, -50, n)); d = np.stack([np.cos(a) * np.cos(el), np.sin(a) * np.cos(el), np.sin(el)], 1); fronds(m, g, top + d * .12 - .3 * Z, d, Lf * g.uniform(.5, .9, n), g.uniform(.3, .7, n), C, lod, "leaf.dead", g.random(n), np.full(n, 3.), leaflet=.75, gap=.35, rach="palm.dead")
     return m
 
+FAN4 = 1.0          # metres from the end of the stalk to the points of a level 4 fan; cover_test.py measures the crown
 def fan_palm(name, var, lod):
     """Sabal (cabbage palm): round head of folded, drooping, split fans; boots or smooth ringed trunk."""
     g = np.random.default_rng([31, var]); m = Mesh(); H = (6.2, 8.5, 2.4, 10.5)[var]; K = 60; z = np.linspace(-.2, H, K); u = np.clip(z / H, 0, 1); az = g.uniform(0, TAU); off = (.25, .8, .1, 1.3)[var] * u ** 2 * np.sin(u * 2.2 + .3)
@@ -140,9 +143,14 @@ def fan_palm(name, var, lod):
         if lod == 3:       # shadow only: a folded fan of four triangles
             t = np.radians([-112, -56, 0, 56, 112]); p, tan, _, _ = pet.at(np.arange(n), np.ones(n)); sd, up = vm.side_up(tan); r_ = .78 * (.70 + .3 * np.cos(t * .7)); hang = (.7 if dead else .32) * r_[None, :, None] * Z
             P = np.concatenate([p[:, None], p[:, None] + r_[None, :, None] * (np.cos(t)[None, :, None] * tan[:, None] + np.sin(t)[None, :, None] * sd[:, None]) - hang], 1).reshape(-1, 3); F = (np.arange(n)[:, None, None] * 6 + np.array([[0, 1, 2, 3], [0, 3, 4, 5]])).reshape(-1, 4); m.add(P, F, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (len(F), 1, 1)), "leaf.palm_fan", .5, np.zeros((len(P), 3))); return
+        if lod == 4:       # the last model before the far picture: a closed folded blade with four points and its stalk, seven triangles. Seven single leaflets as thin as needles without stalks were no crown: a bare trunk with spikes in the air round it
+            j = np.arange(7); t = np.radians(112. * (j / 3. - 1)); p, tan, _, sway = pet.at(np.arange(n), np.ones(n)); sd, up = vm.side_up(tan); r_ = FAN4 * np.where(j % 2, .46, 1.12) * (.78 + .22 * np.cos(t * .7)); hang = np.where(dead, .7, .45)[None, None] * (r_ ** 2)[None, :, None] * Z
+            E = p[:, None] + r_[None, :, None] * (np.cos(t)[None, :, None] * tan[:, None] + np.sin(t)[None, :, None] * sd[:, None] + (.30 * np.abs(np.sin(t)))[None, :, None] * up[:, None]) - hang; o = unit(np.cross(p - top, Z) + 1e-6) * .035; b0 = top + d * .12 - Z * .3 * q[:, None]
+            P = np.concatenate([p[:, None], E, (b0 - o)[:, None], (b0 + o)[:, None]], 1).reshape(-1, 3); F = (np.arange(n)[:, None, None] * 10 + np.array([[0, k + 1, k + 2] for k in range(6)] + [[8, 9, 0]])).reshape(-1, 3); one = [[[.5, .1], [k % 2, .8], [(k + 1) % 2, .8]] for k in range(6)] + [[[0, .1], [1, .1], [.5, .2]]]
+            w = np.zeros((n, 10, 3)); w[:, :8, 0], w[:, :8, 1] = np.asarray(sway)[:, None], np.asarray(pet.phase)[:, None]; w[:, 1:8, 2] = .03; tn = g.random(n); tone = np.clip(tn if dead else .66 - .45 * q, 0, 1); m.add(P, F, np.tile(np.array(one, float), (n, 1, 1)), "leaf.dead" if dead else "leaf.palm_fan", np.repeat(tone, 10), w.reshape(-1, 3)); return
         tn = g.random(n); gl = np.random.default_rng(int(g.integers(1 << 30))); s = (36, 24, 9, 0, 7)[lod]; i, k = np.repeat(np.arange(n), s), np.tile(np.arange(s), n); p, tan, _, sway = pet.at(i, np.ones(len(i))); sd, up = vm.side_up(tan); x = (k + .5) / s * 2 - 1; t = np.radians(112 * x); p = p + tan * (.32 * (1 - abs(x)))[:, None] - Z * (.12 * (1 - abs(x)))[:, None]
         dr = np.cos(t)[:, None] * tan + np.sin(t)[:, None] * sd + (.42 * np.abs(np.sin(t)) + .07 * (-1.) ** k)[:, None] * up; l2 = 1.0 * (.70 + .3 * np.cos(t * .7)) * gl.uniform(.88, 1.06, len(i)); tone = np.clip((tn if dead else .66 - .45 * q)[i] + gl.normal(0, .07, len(i)), 0, 1)
-        vp._ribbons(m, p, dr, l2, np.full(len(i), .052 * 36 / s), np.where(dead, 1.9, 1.05) * gl.uniform(.7, 1.3, len(i)), (4, 3, 2, 0, 1)[lod], "leaf.dead" if dead else "leaf.palm_fan", tone, sway, pet.phase[i], lod < 1)
+        vp._ribbons(m, p, dr, l2, np.full(len(i), .052 * 36 / s * (1, 1.12, 1.42, 1, 1)[lod]), np.where(dead, 1.9, 1.05) * gl.uniform(.7, 1.3, len(i)), (4, 3, 2, 0, 1)[lod], "leaf.dead" if dead else "leaf.palm_fan", tone, sway, pet.phase[i], lod < 1)
     n = (42, 38, 26, 26)[var]; fans(n, (np.arange(n) + g.random(n)) / n, False); n = (0, 0, 0, 9)[var]; n and fans(n, g.random(n), True); return m
 
 # ---- shrubs that are not trees
@@ -153,7 +161,7 @@ def hedge(name, var, lod):
     p += .035 * np.sin(p[:, :1] * 6.28 * 2 + var) * nr; p -= nr * g.uniform(.0, .16, n)[:, None]
     if var == 3: j = np.sin(p[:, 0] * 7 + 1) * np.sin(p[:, 2] * 5 + 2) < .45; p, nr = p[j], nr[j]; n = len(p)
     d = unit(nr * .55 + g.normal(0, .5, (n, 3)) + .45 * Z); br = vm.Branches(np.stack([p - d * .24 + d * .24 * t for t in (0, .5, 1)], 1), np.full((n, 3), .004), np.full((n, 3), .012), g.random(n), np.full(n, .24), np.zeros(n, int), np.zeros(n))
-    M = .30 * (.80, 1.15, 1.8)[lod]; x_ = unit(np.cross(d, nr + g.normal(0, .5, (n, 3)))); cell = np.where(g.random(n) < (.08 if var < 3 else .3), 3, g.integers(0, 3, n)); h = hulls("ficus", 5)[cell]; u, v = h[..., 0], h[..., 1]; W = M * g.uniform(.8, 1.2, n)
+    M = .30 * (.80, 1.15, 1.95)[lod]; x_ = unit(np.cross(d, nr + g.normal(0, .5, (n, 3)))); cell = np.where(g.random(n) < (.08 if var < 3 else .3), 3, g.integers(0, 3, n)); h = hulls("ficus", 5)[cell]; u, v = h[..., 0], h[..., 1]; W = M * g.uniform(.8, 1.2, n)
     P = p[:, None] - (d * W[:, None] * .75)[:, None] + W[:, None, None] * ((u - .5)[..., None] * x_[:, None] + v[..., None] * d[:, None]); F = (np.array([[0, 1, 2], [0, 2, 3], [0, 3, 4]])[None] + np.arange(n)[:, None, None] * 5).reshape(-1, 3); uv = np.stack([(cell % 2)[:, None] * .5 + u * .5, (cell // 2)[:, None] * .5 + (1 - v) * .5], -1)
     w = np.zeros((n, 5, 3)); w[..., 0], w[..., 1], w[..., 2] = .01, g.random(n)[:, None], .02 * v; m.add(P.reshape(-1, 3), F, uv.reshape(-1, 2)[F], "twig.ficus", np.repeat(np.clip(g.normal(.5, .18, n), 0, 1), 5), w.reshape(-1, 3))
     b = [(-.52, .52), (-hy + .13, hy - .13), (-.05, hz - .14)]; q = np.array([[b[0][i & 1], b[1][i >> 1 & 1], b[2][i >> 2]] for i in range(8)]); f = np.array([[0, 1, 5, 4], [3, 2, 6, 7], [4, 5, 7, 6], [2, 0, 4, 6], [1, 3, 7, 5]]); m.add(q, f, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (5, 1, 1)), "core.dark", .3, smooth=False); return m

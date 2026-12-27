@@ -37,7 +37,7 @@ func fill(sim, share: float, sight: float, first := false) -> int:
 	for n in _xy.size():
 		var v := _xy[n] - at; var f := v.dot(h); var r := v.length()
 		if f < 0.0 or r > far: continue
-		var side := 0 if _way[n].dot(h) > 0.0 else 1; want[side] += rho * STEP
+		var side := 0 if _way[n].dot(h) > 0.0 else 1; want[side] += rho * STEP * (1.0 - sim.thin if side == 0 else 1.0)
 		if (first and r > 45.0) or r > haze or (r > 90.0 and f < r * 0.72): free[side].append(n)
 	var cars := []
 	for i in sim.CAP:

@@ -2,7 +2,7 @@ class_name Fall extends Node3D
 ## Rain, snow, their splashes, the spray of every moving car and mist low over the road: gathers once a frame what core/fall_effect.gd draws.
 ## `quality` 0..1 scales the numbers. `on = false` (or --no-fall) switches all of it off.
 const WRAP := 3072.0                  # a multiple of every box in the shader
-const NEAR := 5200; const FAR := 8800; const SPLASH := 3900; const SWATHE := 420; const PER_CAR := 64; const CARS := 8; const LAMPS := 16
+const NEAR := 5200; const FAR := 8800; const SPLASH := 3900; const SWATHE := 420; const PER_CAR := 60; const CARS := 8; const LAMPS := 16
 var quality := 1.0
 var on := true
 var umbrellas := 0.0                  # share of the people with an umbrella who have it open now: hook for the cast (see umbrella_up)
@@ -46,7 +46,7 @@ func follow(cam: Camera3D, cam_world: Vector3, cam_velocity: Vector3, w: Diction
 	if early and plan.is_empty(): plan = [[6, 1]]      # nothing to see: the program is built behind the still picture of the start, not when the first drop falls
 	var rig: Node = main.rig; var lens: Object = rig.get("lens"); var car: Node3D = main.car; var n := car.global_basis.y.normalized(); var e := cam.global_position; var f := -cam.global_basis.z; f.y = 0.0; f = f.normalized()
 	var bal: Vector3 = lens.balance if lens else Vector3.ONE; var lamps := _lamps(main, e, f)
-	var d := PackedFloat32Array([0.0, 0.0, (float(lens.shutter) if lens else 0.5) / 30.0, 0.0,
+	var d := PackedFloat32Array([0.0, 0.0, 0.010, 0.0,
 		fposmod(cam_world.x, WRAP), fposmod(cam_world.y, WRAP), fposmod(cam_world.z, WRAP), _clock, _drift.x, _drift.y, 0.0, 1.0 if snow > rain else 0.0, air.x, 0.0, air.y, amount, cam_velocity.x, cam_velocity.y, cam_velocity.z, wet, f.x, 0.0, f.z, gust,
 		n.x, n.y, n.z, -n.dot(car.global_position - e), light.r, light.g, light.b, float(lens.film) if lens else 0.0, bal.x, bal.y, bal.z, float(lens.film_stops) if lens else 0.0, _veil.x, _veil.y, _waft, _veil.w, lamps.size(), cars.size(), float(lens.colour) if lens else 1.0, 0.0])
 	for i in LAMPS: d.append_array(lamps[i] if i < lamps.size() else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -169,6 +169,9 @@ func _lamps(main: Node, e: Vector3, f: Vector3) -> Array:
 		for c: Node3D in others.values(): if c.visible and (c.global_position - e).dot(f) > 2.0 and c.global_basis.z.dot(f) > 0.4 and c.global_position.distance_to(e) < 60.0: near.append(c)
 		near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(e) < b.global_position.distance_squared_to(e))
 		for c: Node3D in near.slice(0, 3): beams.append([c, 0.8, head])
+		var after: Node3D = null      # the nearest car that follows: its beams light our spray from behind the camera
+		for c: Node3D in others.values(): if c.visible and (c.global_position - e).dot(f) < 0.0 and c.global_basis.z.dot(f) < -0.7 and c.global_position.distance_to(e) < 40.0 and (after == null or c.global_position.distance_squared_to(e) < after.global_position.distance_squared_to(e)): after = c
+		if after: beams.append([after, 0.8, head])
 	for b: Array in beams: var c: Node3D = b[0]; var a := c.global_position - c.global_basis.z * 2.2 + Vector3.UP * 0.66 - e; var d := (-c.global_basis.z + Vector3.DOWN * 0.03).normalized(); var cd := 22000.0 * kp * float(b[1]) * float(b[2]); out.append([a.x, a.y, a.z, 0.88, cd, cd * 0.97, cd * 0.92, 0.0, d.x, d.y, d.z, -1.0])
 	if pool == null or pool.get("_pool") == null: return out
 	var list := []

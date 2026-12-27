@@ -381,6 +381,7 @@ class SlowSource:
 		for j in range(floori((z - r) / 256.0), floori((z + r) / 256.0) + 1): for i in range(floori((x - r) / 256.0), floori((x + r) / 256.0) + 1): out.append(Vector2i(i, j))
 		return out
 	func lods(_t: Vector2i) -> Array: return [{"max_distance": 9000.0, "bytes": mb * 1048576.0}]
+	func forget(t: Vector2i, _l: int) -> void: _ready.erase(t)      # as WorldSource
 	func begin(t: Vector2i, _l: int) -> bool: _next = maxi(_next, Time.get_ticks_msec()) + wait_ms; _ready[t] = _next; return true
 	func poll(t: Vector2i, _l: int) -> int: return int(not never and Time.get_ticks_msec() >= _ready[t])
 	func take(_t: Vector2i, _l: int) -> Node3D:
@@ -521,3 +522,16 @@ func _stutter() -> void:
 	ok(H.reasons(a, b) == ["pipelines while drawing 2", "tile (5, 3) step 2", "a tile freed", "+22 MB textures, +0 MB buffers"], "reasons %s" % [H.reasons(a, b)])
 	var P: GDScript = load("res://core/profile.gd"); ok(P.FRESH.all(func(k: String) -> bool: return P.LABEL.has(k)), "--switches=new knows its switches")
 	var W: GDScript = load("res://core/warm.gd"); var l: Array = W.shaders(""); ok(not l.is_empty() and FileAccess.get_file_as_string("res://core/fall.gd").contains("_first") and l.all(func(q: String) -> bool: return ResourceLoader.exists(q)), "%d shaders to warm" % l.size())
+	_programs()
+
+## No picture waits for the graphics chip's programs (core/programs.gd, core/warm.gd). The proof with the real renderer is tests/freeze.gd.
+func _programs() -> void:
+	var p := Programs.new(); var l := p.open(); var lost := l.filter(func(q: Array) -> bool: return str(q[0]).begins_with("res://") and not ResourceLoader.exists(q[0]) or str(q[0]).begins_with("code:"))
+	ok(l.size() > 100 and lost.is_empty(), "%d pairs of shader and mesh known, all shaders there, none written by a script at run time %s" % [l.size(), lost.slice(0, 3)])
+	var m := MeshInstance3D.new(); var a := StandardMaterial3D.new(); a.cull_mode = BaseMaterial3D.CULL_DISABLED; a.albedo_color = Color.RED; m.mesh = BoxMesh.new(); m.material_override = a; var one: Array = p.of(m).values(); m.visibility_range_end_margin = 2.0; m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	var b := StandardMaterial3D.new(); b.cull_mode = BaseMaterial3D.CULL_DISABLED; b.albedo_color = Color.BLUE; ok(one.size() == 1 and p.name_of(b) == one[0][0][0] and p.name_of(p.material(one[0][0][0])) == one[0][0][0] and p.of(m).values()[0][0][4] == 1, "colours need no new program, a slow fade does %s" % [one[0][0]]); m.free()
+	if ResourceLoader.exists("res://vehicle/shade.gd"): var C: GDScript = load("res://vehicle/shade.gd"); ok(C.caster(0.01).shader == C.caster(0.03).shader and C.caster(0.03).get_shader_parameter("inset") == 0.03, "one shadow program for every kind of car")
+	var s := Streamer.new(); root.add_child(s); var src := SlowSource.new(); src.mb = 1.0; s.radius = 10.0; s.start(src); var asked := [0]; s.gate = func(_n: Node3D, _d: float) -> bool: asked[0] += 1; return asked[0] < 30
+	for i in 24: s.update(128.0, 128.0, PackedFloat64Array())
+	var early := s.loaded.size(); for i in 24: s.update(128.0, 128.0, PackedFloat64Array())
+	ok(early == 0 and s.loaded.size() == 1 and asked[0] >= 30, "a tile waits unseen for its programs, then comes (%d, %d)" % [early, s.loaded.size()]); s.free()

@@ -92,6 +92,7 @@ static func street_class(name: String) -> String:
 	if "ocean drive" in n: return "ocean"
 	if "collins" in n: return "collins"
 	if "brickell avenue" in n or "biscayne" in n: return "avenue"
+	if n in ["northeast 38th street", "northeast 39th street", "northeast 40th street", "northeast 41st street"]: return "design"      # the Design District
 	var p := n.replace("northwest", "nw").replace("southwest", "sw").replace("southeast", "se").split(" ", false)
 	var k := int(p[1]) if p.size() > 1 and p[0] in ["nw", "sw", "se"] else 0      # "nw 2nd avenue" -> 2
 	if "wynwood" in n or p.size() > 2 and p[0] == "nw" and (k >= 20 and k < 30 and p[2] == "street" or k == 2 and p[2] == "avenue"): return "wynwood"
@@ -133,5 +134,5 @@ static func pick_kind(u: float) -> String:
 ## taken seats, bags: share of single walkers with a bag for the beach}. Rain empties seats and thins the rest.
 static func pavement(klass: String, h: float, rain: float) -> Dictionary:
 	var day := smoothstep(7.0, 10.0, h) * (1.0 - smoothstep(17.5, 20.0, h)); var eve := smoothstep(16.0, 19.0, h) * (1.0 - smoothstep(22.5, 24.0, h)) + (1.0 - smoothstep(0.0, 2.5, h)); var wet := rain > 0.12
-	var c: Array = {"ocean": [1.45, 1.6, 0.62], "collins": [1.15, 1.2, 0.5], "wynwood": [0.9, 1.45, 0.58], "brickell_side": [1.15, 1.1, 0.42], "avenue": [1.1, 0.95, 0.4], "causeway": [0.3, 0.1, 0.3]}.get(klass, [1.0, 1.0, 0.4])
-	return {"crowd": lerpf(1.0, c[0] if day >= eve else c[1], maxf(day, eve)) * (0.45 if wet else 1.0), "groups": c[2], "seats": 0.0 if wet else lerpf(0.12, 0.9 if klass in ["ocean", "wynwood", "collins"] else 0.65, maxf(day * 0.85, eve)), "bags": 0.6 * day if klass in ["ocean", "collins"] and not wet else 0.0}
+	var c: Array = {"ocean": [1.45, 1.6, 0.62], "collins": [1.15, 1.2, 0.5], "wynwood": [0.9, 1.45, 0.58], "brickell_side": [1.15, 1.1, 0.42], "design": [1.15, 1.1, 0.6], "avenue": [1.1, 0.95, 0.4], "causeway": [0.3, 0.1, 0.3]}.get(klass, [1.0, 1.0, 0.4])
+	return {"crowd": lerpf(1.0, c[0] if day >= eve else c[1], maxf(day, eve)) * (0.45 if wet else 1.0), "groups": c[2], "seats": 0.0 if wet else lerpf(0.12, 0.9 if klass in ["ocean", "wynwood", "collins", "design"] else 0.65, maxf(day * 0.85, eve)), "bags": 0.6 * day if klass in ["ocean", "collins"] and not wet else 0.0}

@@ -14,6 +14,7 @@ var _room := INF; var _rest := PackedFloat64Array()
 var max_jobs := 3
 const AT_ONCE_MB := 48.0     # a jump takes in this much, or AT_ONCE_N tiles, before the engine's frame is ended (`breathe`)
 const AT_ONCE_N := 12
+var gate := Callable()       # (tile, metres) -> true while programs for the graphics chip that nobody expected are still being built for it (core/warm.gd)
 var breathe := Callable()    # ends the engine's frame; main.gd sets it
 var breaths := 0
 var origin := PackedFloat64Array([0.0, 0.0, 0.0])
@@ -30,6 +31,7 @@ var _entry := {}      # the tile entering now: {t, lod, node, stage}
 var _gone: Array[Node3D] = []      # hidden already, freed one a frame
 var _widest := 0.0    # a smaller radius lets go of what lies ahead only when it is behind: nothing vanishes in view
 var _at_once := false
+var _at := Vector2.ZERO   # the car
 var _out := {}        # Vector2i -> tick: thrown out because memory was full. It comes back after half a minute at the earliest, else the same tile would go and come every second
 var _shaders := {}    # every shader a tile has brought, kept for good: it costs almost nothing, while compiling it again after a jump takes seconds
 
@@ -61,7 +63,7 @@ func _lod(t: Vector2i, d: float) -> int:
 ## `ahead`: x, y, z triplets along the coming route, nearest first. `eager` finishes everything near before returning (start, screenshots).
 func update(x: float, z: float, ahead: PackedFloat64Array, eager := false) -> void:
 	if source == null: return
-	_tick += 1
+	_tick += 1; _at = Vector2(x, z)
 	if eager: _load_at_once(x, z, ahead); return
 	if not _gone.is_empty(): (_gone.pop_front() as Node3D).free()
 	if _tick % 6 == 0: _plan(x, z, ahead)
@@ -190,7 +192,9 @@ func _collect(limit: int) -> void:
 		while limit > 1 and not _entry.is_empty(): _enter_step()
 
 func _enter_step() -> void:
-	var t: Vector2i = _entry.t; var n: Node3D = _entry.node; var lod: int = _entry.lod; _entry.stage += 1
+	var t: Vector2i = _entry.t; var n: Node3D = _entry.node; var lod: int = _entry.lod
+	if _entry.stage == 1 and not _at_once and gate.is_valid() and gate.call(n, _distance(t, _at.x, _at.y)): return
+	_entry.stage += 1
 	match int(_entry.stage):
 		1: StreetLights.announce(n); StreetSignals.announce(n); _keep_shaders(n)
 		2: n.visible = _at_once; _place(n, t); add_child(n)
@@ -205,6 +209,9 @@ func _forget_entry() -> void:
 	_entry = {}
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and source != null:      # a tile still being made when the app quits: waited for and freed, it stayed behind for good
+		if source.has_method("forget"): for t: Vector2i in jobs: if _entry.get("t") != t: source.forget(t, jobs[t])
+		jobs.clear()
 	if what == NOTIFICATION_PREDELETE and _entry.has("node") and is_instance_valid(_entry.node) and not _entry.node.is_inside_tree(): _entry.node.free()
 
 func _keep_shaders(tile: Node3D) -> void:

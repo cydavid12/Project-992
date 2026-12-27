@@ -11,12 +11,12 @@ uniform float bumpiness = 0.7;
 uniform float gloss = 0.0;
 varying vec3 w;
 #include wallfn
-void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM0_v = CUSTOM0; wall_span = UV2.y; wall_look = wall_kind(floor(CUSTOM0.x + 1e-4), CUSTOM0.x, COLOR.a); }
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; CUSTOM0_v = CUSTOM0; wall_span = UV2.y; wall_look = wall_kind(floor(CUSTOM0.x + 1e-4), CUSTOM0.x, COLOR.a); if (CUSTOM0.x > 0.0 && UV2.y > 0.04) COLOR.rgb = house_paint(COLOR.rgb, wall_house()); }
 void fragment() {
 #if P992_LOD >= 3
 	float n = texture(d_t, UV / 14.0).r;                        // one broad noise keeps the wall from reading as flat clay
 	vec3 c = COLOR.rgb * mix(0.88, 1.06, n);
-	ALBEDO = mix(c, c * vec3(0.55, 0.51, 0.44), smoothstep(1.6, 0.0, UV.y) * 0.45);
+	ALBEDO = mix(c, c * vec3(0.55, 0.51, 0.44), smoothstep(3.2, 0.0, UV.y) * 0.45) * (UV2.x > 0.01 ? 1.0 - 0.34 * exp(-max(UV2.x - UV.y, 0.0) * 0.8) : 1.0);
 	ROUGHNESS = mix(0.78, 0.45, p992_wetness * 0.6) - gloss;
 #else
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -26,11 +26,6 @@ void fragment() {
 	if (UV2.y > 0.04) {                              // length lives here; a facade's UV2.y is a window share and must not take this path
 		float L = UV2.y;
 		edge.x = min(p.x, max(L - p.x, 0.0));
-#if P992_LOD == 0
-		float hs = wall_house(), h1 = hash(vec2(hs, 6.1)), inset = 0.18 + 0.22 * hash(vec2(hs, 6.4));
-		edge.z = abs(p.x - (h1 > 0.5 ? inset : L - inset));
-		if (L > 14.0) edge.z = min(edge.z, abs(p.x - L * (0.3 + 0.4 * hash(vec2(hs, 7.2)))));   // a second downpipe on a long front
-#endif
 	}
 	if (CUSTOM0_v.z > 0.05) { float u = CUSTOM0_v.z - p.y; if (u >= 0.0) edge.y = u; }
 	vec3 c = vec3(0.0); float r = 1.0;
@@ -43,13 +38,16 @@ void fragment() {
 #if P992_LOD == 0
 	if (UV2.x > 0.01) wall_wear(min(UV2.x > p.y ? UV2.x - p.y : 1e3, min(edge.x, edge.y)), p, wall_look.z, px, c, r);
 	wall_marks(p, COLOR.a, px, c);
-	NORMAL = lean(normalize(NORMAL), VERTEX, p, wall_slope(p, px, COLOR.a, m, bumpiness));
+	vec3 joint = wall_joint(p, px); c *= 1.0 - 0.45 * joint.x;
+	NORMAL = lean(normalize(NORMAL), VERTEX, p, wall_slope(p, px, COLOR.a, m, bumpiness) + joint.yz);
 #elif P992_LOD == 1
-	NORMAL = lean(normalize(NORMAL), VERTEX, p, (m.xy * 2.0 - 1.0) * bumpiness);
+	NORMAL = lean(normalize(NORMAL), VERTEX, p, (m.xy * 2.0 - 1.0) * vec2(-bumpiness, bumpiness));
 #endif
-	ALBEDO = c;
+	float open = wall_open(UV2.x > 0.01 ? max(UV2.x - p.y, 0.0) : 1e3, edge, max(w.y - CUSTOM0_v.y, 0.0), CUSTOM0_v.y != 0.0 && abs(wn.y) < 0.5 ? 1.0 : 0.0);
+	AO = open; AO_LIGHT_AFFECT = 0.28;
+	ALBEDO = c * mix(1.0, open, 0.45);      // baked: it stays when the engine's own occlusion is switched off, and lamps feel it as well
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
-	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary());   // 0.5 keeps barriers and sills on the old dielectric
+	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary()) * smoothstep(0.0, 0.25, dot(NORMAL, VIEW));      // a normal bent away from the eye would mirror the whole sky   // 0.5 keeps barriers and sills on the old dielectric
 #endif
 }
 #include bounce

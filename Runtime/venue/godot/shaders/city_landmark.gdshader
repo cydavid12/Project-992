@@ -15,7 +15,7 @@ varying flat vec4 own; varying flat vec2 kd; varying vec3 wn;
 float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float no(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
 // Share of a line of width w (in cells) at the edges of cell f that this pixel covers; a: cells per pixel. Far away it becomes the line's average, so nothing shimmers.
-float line(float f, float w, float a) { float d = min(f, 1.0 - f) * 2.0; float s = 1.0 - smoothstep(w - a, w + a, d); return mix(s, w, smoothstep(0.35, 1.0, a)); }
+float line(float f, float w, float a) { float d = min(f, 1.0 - f) * 2.0; float s = 1.0 - smoothstep(w - a, w + a, d); return mix(s, w, smoothstep(0.22, 0.6, a)); }
 // Relief from a height in metres that the shader has worked out: needs no tangents.
 vec3 unit(vec3 v, vec3 other) { float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : other; }
 vec3 relief(vec3 n, vec3 p, float h) { vec3 a = dFdx(p), b = dFdy(p); vec3 r = cross(b, n), s = cross(n, a); float d = dot(a, r); vec3 g = (dFdx(h) * r + dFdy(h) * s) * sign(d); return unit(abs(d) * n - g, n); }

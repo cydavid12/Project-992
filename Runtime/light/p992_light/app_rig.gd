@@ -52,7 +52,7 @@ static func from_director(d: Dictionary) -> Dictionary:
 	cloud = maxf(cloud, cloud + 0.30 * float(d.get("puffs", 0.0)) * smoothstep(0.55, 0.2, cloud))   # a "clear" hour over warm land still grows small heaps
 	var ice := float(d.get("ice", 1.0))
 	return {"base": base, "top": top, "heap": (heaps - base) / (top - base), "cover": clampf(cloud, 0.0, 1.0), "ext": lerpf(0.025, 0.016, lay), "scale": lerpf(2000.0 * float(d.get("size", 1.0)), 2600.0, lay),
-		"layered": lay, "ci_cover": (0.12 + 0.3 * cloud) * ice, "ci_od": 0.28, "dry": d.get("dry", 1.0), "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
+		"layered": lay, "ci_cover": (0.12 + 0.3 * cloud) * ice, "ci_od": float(d.get("veil", 0.28)), "dry": d.get("dry", 1.0), "ci_scale": 5200.0, "direct": 1.0 - lay, "trans": lerpf(1.0, 0.22, lay) * lerpf(1.0, 0.45, wet),
 		"vis_km": vis, "rain": d.get("rain", 0.0), "snow": d.get("snowfall", 0.0), "wind": 0.0, "dust": dust, "fog_h": lerpf(lerpf(500.0, 200.0, wet), 120.0, smoothstep(0.2, 0.8, fog) * (1.0 - wet)),
 		"wet": maxf(wet, wetness), "temp_c": float(d.temperature) if d.has("temperature") else -100.0}
 
@@ -70,6 +70,21 @@ static func day_look(days: float, month: int) -> Dictionary:
 	out.puffs = maxf(out.puffs, 0.0) * smoothstep(8.5, 11.5, h) * smoothstep(20.0, 17.5, h)
 	out.towers = maxf(out.towers, 0.0) * lerpf(0.55, 1.0, warm) * smoothstep(12.0, 15.5, h) * smoothstep(21.5, 19.0, h)
 	return out
+
+## How the sky goes down on this day, 0 quiet .. 1 glorious: about one evening in three is above a half, one in five nearly 1.
+static func evening_of(days: float) -> float:
+	var k := smoothstep(1.0 / 24.0, 5.0 / 24.0, days - floorf(days))
+	return smoothstep(0.38, 0.88, lerpf(_dice(floorf(days) - 1.0, 8), _dice(floorf(days), 8), k))
+
+## A sky burns when high thin cloud covers much of it and the way to the sun is free: heaps give way a little, ice spreads. On a quiet evening the ice is thin and the heaps stay as they are.
+func _dusk(look: Dictionary, glory: float, alt: float) -> void:
+	var cloud: float = look.get("cloud", 0.3)
+	var dry := smoothstep(0.97, 0.80, cloud) * smoothstep(0.1, 0.0, float(look.get("rain", 0.0)) + float(look.get("snowfall", 0.0)))   # a storm stays a storm
+	var k := smoothstep(16.0, 6.0, alt) * smoothstep(-16.0, -9.0, alt) * dry
+	look.ice = lerpf(look.ice, lerpf(look.ice * 0.7, 2.3, glory), k)
+	look.veil = lerpf(0.28, lerpf(0.22, 0.42, glory), k)
+	look.cloud = lerpf(cloud, minf(cloud, 0.34), k * glory)
+	sun_gap = 0.65 * k * lerpf(0.4, 1.0, glory)
 
 static func _dice(day: float, i: int) -> float:
 	return float(hash(Vector2i(int(day), i * 7919)) % 10007) / 10006.0
@@ -105,6 +120,10 @@ func update(unix_utc: float, lat: float, lon: float, d: Dictionary, delta: float
 	if _w.is_empty():   # each day begins under another part of the endless sky, not under the one that stood over the last start
 		_low_wind = Vector2(_dice(floorf(local), 91), _dice(floorf(local), 92)) * 60000.0; _high_wind = _low_wind * 1.7
 	look.merge(d, true)
+	var low_sun: float = rad_to_deg((P992Almanac.at_days(place, utc / 86400.0 - 10957.5) if state.is_empty() or _snap > 0 else state).sun_alt)
+	var glory := evening_of(local)
+	evening = lerpf(0.72, 1.15, glory)
+	_dusk(look, glory, low_sun)
 	var to := from_director(look)
 	if _w.is_empty() or delta <= 0.0: _w = to
 	else:

@@ -11,18 +11,21 @@ srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 0) ** 
 hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.)
 
 # m: metres across a cell; leaf: length m; rot: degrees that turn the scan so the stalk points down; hue: mean colour of a healthy leaf in daylight photographs
+# Miami's own (live oak, sea grape, ficus hedge, low shrubs, bougainvillea): hue is what ONE leaf reflects in the sun after the shader's 1.35 and mean tone, about .06 .09 .035 (linear), waxed and a little grey, not
+# the colour of a photographed crown with the light behind it. depth: how much darker a leaf lies under others (written into the colour, so every level and the far picture have it); roll: how differently the leaves are turned; aged: share of old leaves.
 T = {
-    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="5c6e3e", old="6e5a33", var=.22),
-    "seagrape": dict(set="LeafSet024", rot=0, m=.75, leaf=.165, wide=1.18, n=26, shoots=3, hue="64803f", old="a8552c", var=.25, vein="b0603c"),
-    "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="47662f", old="7d7a35", var=.25),
+    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="415733", old="5c4d33", var=.17, depth=.55, roll=1.3, aged=(.03, .4)),
+    "seagrape": dict(disc=True, m=.75, leaf=.165, wide=1.0, n=27, shoots=4, hue="455e35", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),
+    "seagrape_far": dict(disc=True, m=1.29, leaf=.165, wide=1.0, n=80, shoots=7, hue="455e35", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),      # the third level's cards are 1.72 times as large: with the same shoot their leaves were 30 to 40 cm wide, like paper
+    "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="3b562f", old="6a6636", var=.16, depth=.6, roll=1.4, aged=(.02, .3)),
     "locust":   dict(set="LeafSet002", rot=0, m=.55, leaf=.15, wide=.75, n=44, shoots=6, hue="70893c", old="b09a35", var=.2),
     "plane":    dict(set="LeafSet010", rot=0, m=.80, leaf=.19, wide=1.05, n=30, shoots=5, hue="64803a", old="9a7a3a", var=.2),
     "birch":    dict(set="LeafSet014", rot=0, m=.42, leaf=.052, wide=1.0, n=75, shoots=6, hue="6b8439", old="b49838", var=.22, droop=.5),
     "lemon":    dict(set="LeafSet022", rot=0, m=.45, leaf=.095, wide=1.0, n=46, shoots=5, hue="58743a", old="9c9340", var=.25),
     "olive":    dict(set="LeafSet013", rot=0, m=.40, leaf=.062, wide=.62, n=85, shoots=6, hue="75805f", old="8a7f55", var=.22),
-    "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="5d6b3f", old="7a6843", var=.3),
+    "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="455a33", old="65573c", var=.2, depth=.5, roll=1.3, aged=(.03, .4)),
     "zelkova":  dict(set="LeafSet014", rot=0, m=.45, leaf=.065, wide=.8, n=70, shoots=6, hue="5d7836", old="a07038", var=.2),
-    "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="5f7a38", old="8c8040", var=.22, bract="c42a78", bn=95),
+    "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="485f33", old="6f673c", var=.17, depth=.45, roll=1.2, aged=(.03, .4), bract="b02a68", bn=95),
     "ginkgo":   dict(fan=True, m=.42, leaf=.066, wide=1.15, n=62, shoots=5, hue="7c9440", old="d2b038", var=.15),
     "cypress":  dict(set="LeafSet019", rot=90, m=.42, leaf=.15, wide=1.2, n=34, shoots=6, hue="46573a", old="6b5a3a", var=.25, up=1),
     "cedar":    dict(needle="tuft", m=.55, leaf=.032, n=80, shoots=8, hue="566a4c", old="75684a", var=.2, w=.0016),
@@ -54,6 +57,19 @@ def fan(s):
         m = ((r < R) & (abs(a) < 1.15)) | ((abs(x) < .012) & (y < .4)); rib = .5 + .5 * np.sin(a * 90)
         out.append((np.dstack([.8 + .25 * rib + .2 * (r > R - .03)] * 3).astype(np.float32), cv2.GaussianBlur(m.astype(np.float32), (0, 0), .8), np.dstack([.18 * np.cos(a * 90), 0 * r]).astype(np.float32)))
     return out, np.ones(3) * .95
+
+def disc(s):
+    """Sea grape: a round, thick leaf with a notch at the stalk, pale reddish midrib and five pairs of side veins, the blade arched up between them."""
+    h = 384; y, x = np.mgrid[0:h, 0:h] / (h - 1.); x = (x - .5) * 2.1; y = (1 - y) * 2.1 - .16; out = []
+    for k in range(5):
+        g = np.random.default_rng(70 + k); a = np.arctan2(x, y - .92); r = np.hypot(x, y - .92)
+        R_ = .90 + .025 * np.sin(2 * a + k) + .018 * np.sin(5 * a + 2 * k) - .20 * np.exp(-((np.pi - abs(a)) / .28) ** 2) + g.uniform(-.03, .03) * np.cos(a); m = cv2.GaussianBlur((r < R_).astype(np.float32), (0, 0), 1.); m = np.maximum(m, ((abs(x) < .035) & (y < .3) & (y > -.14)).astype(np.float32))
+        w = np.clip((y - .20) - .62 * abs(x) - .10 * x * x, -.3, 1.6); f = w / .27 + .25 * np.sign(x) * (k % 2 - .5); v = abs(f - np.round(f)) * .27; on = (w > -.05) & (r < R_ - .03); side = np.exp(-(v / (.013 + .012 * np.clip(1 - abs(x), 0, 1))) ** 2) * on; mid = np.exp(-(x / (.030 * np.clip(1.25 - y * .5, .2, 1.2))) ** 2) * (r < R_)
+        z = .030 * np.sqrt(v / .135 + .02) * on - .05 * mid + .10 * abs(x) - .10 * r * r; z = cv2.GaussianBlur(z.astype(np.float32), (0, 0), 2.); gy, gx = np.gradient(z, 2.1 / h); n = np.dstack([-gx, gy]) * .8
+        net = cv2.GaussianBlur(g.normal(0, 1, (h, h)).astype(np.float32), (0, 0), 2.5); net /= net.std(); c = (1 + .05 * net)[..., None] * np.ones(3); c = c * (1 - .12 * np.clip(r / R_ - .85, 0, 1) / .15)[..., None]
+        for q, t in ((side * .55, (1.75, 1.45, 1.35)), (mid * .8, (2.7, 1.35, 1.5))): c = c * (1 - q[..., None]) + q[..., None] * np.array(t)
+        out.append((c.astype(np.float32), m.astype(np.float32), n.astype(np.float32)))
+    return out, np.mean([(c * m[..., None]).sum((0, 1)) / m.sum() for c, m, _ in out], 0)
 
 class Canvas:
     def __init__(s, n):
@@ -92,9 +108,9 @@ def shoot(s, g, n, thin, lib):
         a = g.choice(len(axes), p=ln / ln.sum()); q = g.uniform(.30 if a == 0 else .12, 1); items.append((a, q, i % 2 * 2 - 1))
     items.sort(key=lambda t: t[1] * .3 + g.random())
     def colour():
-        dead = g.random() < (.5 if thin else .035); c = old if dead else hue
+        dead = g.random() < s.get("aged", (.035, .5))[thin]; c = old if dead else hue
         c = c * np.exp(g.normal(0, s["var"])) * np.exp(g.normal(0, [.06, .03, .07]) * (1 + s["var"]))
-        return (c if not (g.random() < .05) else .5 * c + .5 * old).astype(np.float32), .35 if dead else 1.
+        return (c if not (g.random() < (.05 if "aged" not in s else .03)) else .5 * c + .5 * old).astype(np.float32), .35 if dead else 1.
     def at(a, q):
         ax = axes[a]; f = q * 23; i = min(int(f), 22); p = ax[i] + (ax[i + 1] - ax[i]) * (f - i); d = ax[i + 1] - ax[i]; return p, np.arctan2(d[0], d[1])
     if s.get("needle"):
@@ -122,7 +138,7 @@ def shoot(s, g, n, thin, lib):
                 f = 2 ** int(np.floor(np.log2(1 / k))); c0, m0, n0 = (cv2.resize(v, (max(2, w0 // f), max(2, h0 // f)), interpolation=cv2.INTER_AREA) for v in (c0 * m0[..., None], m0, n0)); c0 = c0 / np.maximum(m0, .05)[..., None]; A[:, :2] *= np.array([w0 / m0.shape[1], h0 / m0.shape[0]])
             W = lambda v: cv2.warpAffine(v, A, (b2, b2), flags=cv2.INTER_LINEAR)
             nn = W(n0); nn = np.dstack([ct * nn[..., 0] - st_ * -nn[..., 1], -(st_ * nn[..., 0]) + ct * nn[..., 1]])
-            nn += np.array([np.sin(roll) * ct, -np.sin(roll) * st_]) * .7 + np.array([st_, ct]) * (1 - tilt) * .6
+            nn += np.array([np.sin(roll) * ct, -np.sin(roll) * st_]) * .7 * s.get("roll", 1) + np.array([st_, ct]) * (1 - tilt) * .6 * s.get("roll", 1)
             cv.put(W(m0), W(c0) * gain, nn.astype(np.float32), thr, int(o[0]), int(o[1]), .42, max(3, int(size * px * .09)))
         for a, q, sg in items:
             c, thr = colour(); leaf(a, q, sg, s["leaf"] * g.uniform(.65, 1.2), (c / mean).astype(np.float32), thr)
@@ -141,11 +157,11 @@ def bleed(c, a):                    # spread colour into the clear part so mipma
     return acc / np.maximum(ww, 1e-6)[..., None]
 
 def bake(name):
-    s = T[name]; lib = None if s.get("needle") else fan(s) if s.get("fan") else leaves(s); N = 2 * C
+    s = T[name]; lib = None if s.get("needle") else fan(s) if s.get("fan") else disc(s) if s.get("disc") else leaves(s); N = 2 * C
     A, NN = np.zeros((N, N, 4), np.uint8), np.zeros((N, N, 4), np.uint8); cover = []
     for k in range(4):
         c, a, nm, t, o = shoot(s, np.random.default_rng([zlib.crc32(name.encode()), k]), C * SS, k == 3, lib)
-        a[:, :3] = a[:, -3:] = 0; a[:3] = 0; c = bleed(c, a); y, x = k // 2 * C, k % 2 * C; l = np.linalg.norm(nm, axis=2, keepdims=True); nm = nm / np.maximum(1, l / .9)
+        a[:, :3] = a[:, -3:] = 0; a[:3] = 0; c = c * np.clip(o, .2, 1)[..., None] ** s.get("depth", 0); c = bleed(c, a); y, x = k // 2 * C, k % 2 * C; l = np.linalg.norm(nm, axis=2, keepdims=True); nm = nm / np.maximum(1, l / .9)
         A[y:y + C, x:x + C] = np.dstack([srgb(np.clip(c, 0, 1))[..., ::-1], a]) * 255 + .5
         NN[y:y + C, x:x + C] = np.dstack([t, nm[..., 1] * .5 + .5, nm[..., 0] * .5 + .5, np.clip(o, .12, 1)]) * 255 + .5; cover.append(round(float((a > .5).mean()), 3))
     os.makedirs(OUT, exist_ok=True); cv2.imwrite(f"{OUT}/{name}_a.png", A); cv2.imwrite(f"{OUT}/{name}_n.png", NN); return name, dict(m=s["m"], cover=cover)

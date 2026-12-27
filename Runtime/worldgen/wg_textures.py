@@ -120,6 +120,24 @@ def blur(a, metres_px):
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * metres_px) ** 2 * f), (n, k))
 
 
+# How far each layer is lifted towards the contrast a wall in the sun has between 4 mm and 25 cm. A scan is taken in flat light, and at the Mac's render size (0.58) a pixel is 6 mm at 10 m and
+# 15 mm at 25 m: there the stucco had 5 to 9 % contrast and slopes of 0.03 to 0.07 left, a plain coloured surface. Block, brick and tiles (4, 5, 7) have joints and stay nearer the scan.
+LIFT = {0: .75, 1: .5, 2: .75, 3: .8, 4: .6, 5: .5, 6: .8}
+
+
+def lift(l, s, much):
+    """Raise weak octaves of brightness l and slope s to a target, never lower a strong one; the picture stays the scan's own."""
+    n = l.shape[0]; edge = [0, 1, 2, 4, 8, 16, 32, 64]; light = [.03, .035, .042, .042, .032, .022, .016]; lean = [.10, .11, .11, .08, .045, .025, .015]
+    def octaves(x, want, size):
+        low = [x] + [blur(x, e) for e in edge[1:]]; out = low[-1]
+        for i, w in enumerate(want):
+            b = low[i] - low[i + 1]; out = out + b * min(max(w * much / max(size(b), 1e-6), 1.0), 4.0)
+        return out
+    std = lambda b: float(b.std())
+    x = octaves(np.log(np.clip(l, .05, 4)), light, std)
+    return np.exp(x - x.mean()), np.dstack([octaves(s[..., i], lean, std) for i in (0, 1)])
+
+
 def wall(k):
     """Layer k of the walls -> wall_<k>_p.png, ready for the packer."""
     i, metres, keep, contrast, relief, hollow = WALLS[k]
@@ -149,8 +167,11 @@ def wall(k):
         l = l * (1 - .34 * deep) * (.955 + .09 * g.random((10, 6))[row % 10, np.floor(q).astype(int) % 5])
     c = np.clip(c / (np.std(c) * 3), -1, .6)
     l = l * (1 + .28 * hollow * c)
+    if k in LIFT: l, s = lift(l, s * relief, LIFT[k]); relief = 1.0
     l = np.clip(l / l.mean(), .05, 2.45)
     s = np.clip(s * relief, -.95, .95)
+    if k != 7:                                                                       # gloss: the scans hold almost none (0.003 at a centimetre). Worn high places shine, hollows and dark spots are dull
+        g = blur(np.log(l), 1.5); r = r - .085 * np.clip((g - g.mean()) / g.std(), -2, 2)
     r = np.clip(r + .82 - r.mean(), .3, 1) if k != 7 else r                          # paint outdoors is dull; the scans disagree wildly
     a = np.dstack([s * .5 + .5, np.sqrt(l / 2.5), r])
     Image.fromarray((a * 255 + .5).clip(0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, f"wall_{k}_p.png"))

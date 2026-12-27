@@ -3,7 +3,7 @@ extends RefCounted
 ## Only what can really be shown here and now is chosen: hour, date, weather, stretch of the drive, and what the player of the scenes says (`can`). Nothing comes twice within an hour;
 ## what has not been seen for longest is preferred, and two of one kind (`group`: road, air, water, sky, crash ..) seldom follow each other.
 const TIERS := ["common", "uncommon", "rare", "legendary"]
-const ODDS := [0.52, 0.415, 0.06, 0.005]
+const ODDS := [0.50, 0.400, 0.095, 0.005]
 const GAP := [60.0, 180.0]
 const REST := {"common": 3600.0, "uncommon": 3600.0, "rare": 21600.0, "legendary": 21600.0}      # seconds before the same id may come again; "secret" ones 30 days
 const SECRET := 30.0 * 86400.0
@@ -123,6 +123,20 @@ func _pick(c: Dictionary) -> Dictionary:
 		if e.get("first", false) and _open(e, c):
 			return e
 	var big := _big_on()                                      # one rare, legendary or crash at a time; the rest can still run
+	if not big:                                               # accidents of others find room on a sixth of the drive only and lost nearly every draw: after so many hours without one ("due") the first good place is theirs
+		var ago := 1e9
+		for e in all:
+			if "crash" in e.get("tags", []) and seen.has(e.id) and c.now >= float(seen[e.id][1]):
+				ago = minf(ago, c.now - float(seen[e.id][1]))
+		var due := all.filter(func(e): return e.has("due") and ago > float(e.due) * 3600.0 and _open(e, c))
+		var all_ := 0.0
+		for e in due:
+			all_ += float(e.get("weight", 1.0))
+		var u := rng.randf() * all_ if not due.is_empty() else 0.0
+		for e in due:
+			u -= float(e.get("weight", 1.0))
+			if u <= 0.0:
+				return e
 	for k: int in order:
 		var fit := all.filter(func(e): return e.rarity == TIERS[k] and not (big and _is_big(e)) and _open(e, c))
 		if fit.is_empty():
@@ -206,15 +220,22 @@ func _big_on() -> bool:
 	return false
 
 
-## Metres along the driven loop (context key "km"). Missing or -1 does not block, so a tool with no graph still runs.
+## Metres along the driven loop (context key "km"). Missing or -1 does not block, so a tool with no graph still runs. Below zero: metres before the end of the loop (context key "loop", its length),
+## for places in the last third, which move when something is built into the drive before them.
 func _metres(e: Dictionary, c: Dictionary) -> bool:
 	if not e.has("metres"):
 		return true
 	var km := float(c.get("km", -1.0))
 	if km < 0.0:
 		return true
+	var loop := float(c.get("loop", 0.0))
 	for w in e.metres:
-		if km >= float(w[0]) - 60.0 and km <= float(w[1]):
+		var a := float(w[0]); var b := float(w[1])
+		if a < 0.0:
+			if loop <= 0.0:
+				return true
+			a += loop; b += loop
+		if km >= a - 60.0 and km <= b:
 			return true
 	return false
 

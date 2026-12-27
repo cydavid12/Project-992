@@ -6,7 +6,7 @@ global uniform float p992_night; global uniform float p992_lit_home;
 varying vec3 vt;
 void vertex() { vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); vec3 d = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - INV_VIEW_MATRIX[3].xyz; vt = vec3(dot(d, normalize(cross(vec3(0.0, 1.0, 0.0), n))), d.y, dot(d, n)); }
 float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b) - clamp(x - w * 0.5, a, b)) / w; }
-float lines(float x, float s, float h, float w) { x /= s; w /= s; h /= s; float t = fract(x + 0.5) - 0.5; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.5, 1.2, w)); }
+float lines(float x, float s, float h, float w) { x /= s; w /= s; h /= s; float t = fract(x + 0.5) - 0.5; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.2, 0.42, w)); }
 float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void fragment() {
 	vec3 d = normalize(vt); d.z = min(d.z, -0.06); float D = UV2.x, H = UV2.y; vec2 p = UV; vec2 w = fwidth(p) + 1e-4; vec2 s = d.xy / -d.z;

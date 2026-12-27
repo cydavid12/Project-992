@@ -139,6 +139,9 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, vec3 at, vec3 T, float s
 		day = mix(near_day, day, small); lit = mix(near_lit, lit, small);
 	}
 #endif
+#if P992_LOD >= 1
+	{ float f = smoothstep(0.18, 0.55, px); on = mix(on, 0.30, f); cloth = mix(cloth, vec3(0.62, 0.59, 0.53), f); }      // a window under a few pixels: the mean of curtains. One pale or dark dot a window was the printed grain of far towers
+#endif
 	// cloth: lit from behind it glows round the lamp; by day it is the brightest thing in the window
 	vec2 l2 = q - lamp.xy; float round_ = office ? 0.9 : 0.35 + 1.0 / (1.0 + 0.9 * dot(l2, l2));
 	vec3 through_cloth = L * cloth * stripe * round_ * mix(0.62, 0.20, dense) * (1.0 - 0.45 * shade);
@@ -162,5 +165,10 @@ vec3 shop_room(vec2 p, vec3 d, float wide, int k, float px) {
 	float l = clamp(log2(max(px * sx * 1024.0 / S.x, 1.0)), 0.0, 6.0);
 	return textureLod(shops_t, (uv + vec2(float(k % 4), float(k / 4))) / vec2(4.0, 3.0), l).rgb;
 }
-// How much sky a pane can mirror: a low ray meets the houses opposite instead
-float mirror(vec3 r, vec3 wp) { float n = texture(noise_t, vec2(atan(r.x, r.z) * 1.3, 0.3) + floor(wp.xz / 40.0) * 0.13).r; return mix(0.22, 1.0, smoothstep(0.10 + 0.35 * n, 0.22 + 0.45 * n, r.y)); }
+// What a pane mirrors. Within 110 m the street probes (street_probes.gd) hold the houses opposite and the engine reads them with the right parallax: all of it counts. Before, every low ray was cut
+// to 0.22 here as well, which is squared in F0 = 0.16 * SPECULAR^2: a window at eye level mirrored 0.3 % instead of 8 %, the matt black panes. Beyond the probes only the sky map is left, and a
+// low ray meets houses there, about half as bright as the horizon.
+float mirror(vec3 r, vec3 wp) { float n = textureLod(noise_t, vec2(atan(r.x, r.z) * 1.3, 0.3) + floor(wp.xz / 40.0) * 0.13, 2.0).r; return mix(0.68, 1.0, smoothstep(0.10 + 0.35 * n, 0.22 + 0.45 * n, r.y)); }
+float mirror_at(vec3 r, vec3 wp, float dist) { return dist < 110.0 ? 1.0 : mix(1.0, mirror(r, wp), smoothstep(110.0, 180.0, dist)); }
+// F0 of a pane: one sheet has two faces, 8 % (SPECULAR 0.707); the laminated and double panes of this coast 11 to 13 % (0.86), coated ones 15 % (0.97). One face alone, 4 %, does not exist in a wall.
+const float GLASS = 0.86, GLASS_COATED = 0.97;

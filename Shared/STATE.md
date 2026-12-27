@@ -841,6 +841,75 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
 - Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
 
+### 27 Dec 2026, 02:40 UTC: branch fin/next, NOT main
+- **main stays frozen at 89f86af for Round 6** on the Mac. Everything for the round of 27 December is gathered on `fin/next`; it goes to main only after a full city build here with rays, feet and pictures.
+- Merged there: **bcollins** part 2 (9997148; bare metres of long walls at Collins 1,571 to 286). Seen in bench pictures only: better, not yet like a photo (alike streaks, smooth white walls, flat lit halls). Needs a full build with a new state.pkl.
+- Next: downtown and Brickell houses (1,224 m bare, list in bcollins.md).
 ### 27 Dec 2026, 03:08 UTC: one repair in main for Round 6
 - `wg_tiles.py`: in the 12 tiles whose place adds fences and wires (x -15, y -15 to -5, and -14,-15; Wynwood and beside it) the houses were replaced by the additions at level 1, only their shadows stayed; at level 0 the additions were drawn twice. Found by job design (42db302). One line. Proof: tiles built in a copy: -15,-5 level 1 houses 896 (= the fence) to 3,959, -15,-6 1,436 to 9,832, four tiles without additions the same as before. Level 1 of those tiles costs more triangles now, as intended. Not seen in a picture yet.
 - A Mac build already begun from an earlier commit: finish it, then `python3 Runtime/worldgen/wg_tiles.py` is part of the next round.
+
+### 27 Dec 2026, 03:30 UTC
+- The owner says Round 6 is running on the Mac (main eefa71e). Its last push e2f5c24 was still Round 5: crash test there not passed because the window was not drawn (locked screen likely), no crash seen; its repair of `--km` after a gap is taken into fin/next (8611d0a).
+
+### 27 Dec 2026, 03:40 UTC: USAGE RULE of the owner
+- "will it be done tmr night if so try to save usage and get it done peak quality": target evening of 27 December (about 01:00 UTC on the 28th), no new workers unless a fault needs one, ONE full build here for Round 7, hand-ins until 09:00 UTC (greens, lanes, events earlier). Six workers run: surface, design, lanes, greens, downtown, events.
+
+### 27 Dec 2026, 04:35 UTC (fin/next)
+- Merged **design** (7cf6dc5): the drive now runs through the Design District, 30.64 km; proven on rebuilt tiles only. The full build needs, in this order: delete plants.json; SEEN=1 P992_MATS=1 build.sh miami all; bays.py and make_path.py; wheels_on_road.py miami write=1; cast install; events_play --scan; holiday.py cache; plug_in (design.md). Until then the graph in cache/director is the old one.
+- Merged **lanes** part 3 (4b25139): 47 of 48 drives good (9 of 16 before), avenues 40 to 50 km/h by time, longest stand 84 s.
+- Survey km 15.6 and 26.4: good. Still to come: surface, greens, downtown, events.
+
+### 27 Dec 2026, 05:35 UTC (fin/next)
+- Merged: **greens** (8507a3a; files in /home/user/wt/greens/cache/nature, install lines in greens.md), **surface** (51d9f9a), the render size repair (also in main, 6960e8c), three repairs of the Mac (window that vanished, stuck fade-in, a 130 ms stop every second).
+- **Mac, step 4: installed 00:23**, but 18 to 21 pictures a second at the LOWEST preset and 0.58 size, goal 30; short memory (8.4 GB of swap in use by everything). That was still without the size repair. Next: step 6 numbers, then a speed job if needed.
+- Running: downtown, events, lanes (car drawn twice, seen by the owner), freeze (pipelines made while driving: stops of 3 to 12 s).
+- To look at: white tower at km 7.5 left, grainy facade.
+
+### 27 Dec 2026, 05:45 UTC
+- Owner on the new downtown pictures: "the buildings still look a little fake we are getting there but work is needed". Next building job, started from pictures of the NEW city (build7, running since 05:36), for the whole route and not per district: deeper window reveals with shade in the corners, panes that differ from each other, curtains and lit rooms with depth, garages not evenly lit, worn edges, no two houses of one colour side by side, upper office floors, streaks that differ, roofs. Not more triangles or texture reads: the Mac is at 18 to 21 pictures a second.
+- Owner, 05:50 UTC, also: rain particles behind the car, the stone at the sides of the highway, the road, the light at the back of the Porsche, the smaller buildings in the background; and the car shall speed more. Jobs: **look** (fin/look: tail light, spray, barriers, road), **lanes** (bursts), small background houses go into the building job after the build.
+- **USAGE, owner 06:00 UTC: 40 percent of the week left, the peak version tomorrow evening must fit in it.** No further workers. The five running (events, lanes, freeze, look, real) finish their list once and stop; no polishing rounds. One more full build at most. Watch jobs by script, not by turns.
+- Owner, 06:05 UTC, MOST IMPORTANT: some trees go hollow (causeway and elsewhere), background houses, trees and other parts look pixelated. greens worker resumed (hollow crowns, cut-outs), real: window patterns finer than a pixel.
+
+### 27 Dec 2026, 06:20 UTC (fin/next)
+- Merged **events** (ed5ed90): conflicts with design solved: places by kind of street (events), length of the drive measured (design), rare parked cars 1 in 25 Ocean Drive, 1 in 8 Design District, 1 in 100 elsewhere. OPEN: accidents not proven in the last version: `tests/crash_city.gd -- --n=24` on a free machine; spots/miami.json is made anew by plug_in after the new graph; no wedding in 14 laps.
+- **Mac step 5**: 84 pictures over km 0.7 to 11.6 and 17 to 19 at night in rain: no house in the road, no person in a wall, camera straight, wheels on, 0 to 29 m/s, no overlap in the simulation. Found: hollow palms km 3.46 (greens has it), white treads of other cars, spray red when braking (look), yellow line with a kink km 4.35, Porsche beyond the stop line km 9.95 and right indicator on for 700 m from km 7.1 (open).
+
+### 27 Dec 2026, 06:30 UTC: SPEED ON THE MAC (round 6 step 6, balanced, 2940 x 1912, 0.67)
+- Frame ms (round 3): ocean-day 35.5 (32 to 36), night 38.4 (41 to 45), rain 42.4 (49), Brickell 39.9 (44). Saves: no SSAO, SSR, pre-pass 6.5 / 4.2 / 6.8 / 8.1; last rung 8.5 / 6.7 / 7.5 / 9.2; size 0.58 5.2 to 5.7; a probe redrawn costs 2 to 7.
+- The app shows about 20 because `governor.even()` goes to whole refreshes (33 to 50 ms gives 50) and because short memory holds the lowest preset. PLAN: job real bakes the shade, then `bare` for good (no SSAO, no pre-pass), then 3 to 5 ms more for night and rain (probes, spray, plants).
+- CORRECTION: the installed app was NOT drawing full size (0.58 to 0.67 in its self tests, says the Mac); only the measuring run was.
+
+### 27 Dec 2026, 07:05 UTC (fin/next)
+- **The Mac drove with a road graph of 25 December in the new city** (its find, 4493661): probably the cause of driving through a building and of cars in each other. `fresh.py` now checks the graph; taken over. The Mac builds again from step 4.
+- Mac, small window: day and night drives of 5 minutes steady at 33.3 ms, one stop of 1.5 s (7 programs prepared).
+- Owner: lighting and sunsets better: job **dusk** (fin/dusk).
+
+### 27 Dec 2026, 07:30 UTC (fin/next)
+- Merged **greens** part 2 (65ba30d: hollow sabal palms cured; files: rsync from wt/greens/cache/nature after the build) and **look** (632ac81: tail light, spray, barriers with own shader, road, broomed pavement scan). Lead: shutter 0.12 (1/250 s) instead of 0.06, for the feeling of speed. After the build: `fetch.py --only pave`, `prepare.sh bptc 2048 pave`, material pack P992_MATS=1.
+- Still running: lanes, freeze, real, dusk; build7.
+
+### 27 Dec 2026, 08:55 UTC (fin/next)
+- **Mac, 02:54 to 03:39 local: installed with the right road map, 30.0 pictures a second (battery preset, 0.58); balanced 0.67: rain 33.0, causeway 23.6, Brickell 28.1 ms; crash test passed; 62 drive pictures without a fault; night run since 03:38.** Seen there: two walls end abruptly on the grass at km 8.75.
+- Merged **real** (61d790d: stronger wall scans, baked shade, calm far windows, garages). Lead: speed cut `no_ao` on for battery and balanced (no SSAO and no pre-pass on dry streets by day too; wet ones keep SSR), measured with `cut_ao`; house feet 2.0 m deep instead of 0.6 (floating houses of Wynwood).
+- build7 done 07:30: rays 7110 eyes: 1 hole, 2 under, 73 small insides (worst km 19.55 0.49 %); road graph made anew, build8a (greens, pavement, clear, names, tilt, cast, solids, holiday, plug) done. **Still to do here: wg_textures.py --walls, tiles again (feet), pack with P992_MATS=1.** Waiting for lanes, freeze, dusk.
+
+### 27 Dec 2026, 09:05 UTC (fin/next)
+- Merged **lanes** part 4 (c12c359): cars in each other: day 14 pairs and dusk 84 before, now 0 in most parts, the rest over 100 m away; same car twice 0. Bursts over 100: 13 by day, 10 to 15 at night, 5 to 6 in the rush, 1 in rain; top 173. OPEN: one stand of 105 s in rain; a hop at km 0.00 at the very start in lap.gd; tiles at 180 km/h not seen.
+- build9 runs since 08:44 (tiles, materials, pack). Left: freeze, dusk.
+
+### 27 Dec 2026, 09:20 UTC (fin/next)
+- Merged **freeze** (af43baf): programs for the graphics chip built behind the still picture at the start (132 listed pairs, 2 to 5 minutes the first time, ESTIMATE; lead: at most 6 minutes, not 15); late programs in its test 287 to 16, not 0. After build9: `programs_list.gd -- files`, `-- drive`, `programs_events.gd` on the finished city. The Mac has to measure `ready after` at the first and second start, hitches, processor time. Off: P992_NO_WARM=1.
+
+### 27 Dec 2026, 10:10 UTC (fin/next)
+- build9 done 09:54, rc 0. **wg_feet.py gives false alarms** for Wynwood walls: the ray starts in the plane of the strip below the edge. Checked against the built triangles: 120 of 130 reported walls reach 2 m into the ground, 10 (73 m, the longest 24 m at km 18.36, 16 m at km 20.94) are open; walls beside lower neighbours now go 2.5 m further down (w.hide - 2.5), which the next build shows. The entry of 08:55 about floating houses was mostly this false alarm.
+- After the build: /tmp/x/build9b.sh (tilt, cast, solids, holiday, scan, programs lists) is running. Then pictures, dusk, main.
+
+### 27 Dec 2026, 10:25 UTC (fin/next)
+- Merged **dusk** (11babb4): clouds lit from below, warm low sun, exposure for the street with a graduated filter for the sky, evenings by date (27 and 28 December glorious), car lamps from sunset. All jobs of the night are in. Open: night roads between lamps, single windows, crashes by crash_city.gd, no Mac number of any of it.
+
+### 27 Dec 2026, 11:35 UTC: ROUND 7 TO main
+- All jobs of the night in: design, bcollins, downtown, surface, real, greens, look, lanes, freeze, events, dusk. Finished city here (build9), pictures z_* looked at: Design District day and night, Brickell, Collins, Ocean Drive dusk and rain, causeway dusk. Lead: burning clouds no longer paint the street pink (sky.gdshader, light on things only).
+- crash_city 24 tries: 11 played, 13 found no place (the Porsche is faster now), 2 FAIL (blow seen 1.5 and 0.0 s of 2.5), never nearer than 1.32 m.
+- Not proven: everything on the Mac with this version; tiles at 170 km/h; start time with the programs; night roads between lamps still dark; single windows; 73 m of open wall feet.

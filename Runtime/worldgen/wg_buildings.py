@@ -122,6 +122,9 @@ class City:
         P = ground.P
         seed = self.D["seed"]
         raw = [b for b in P.buildings if len(b["rings"][0]) > 3]
+        if "open_ground" in self.D:                                  # places kept free of houses: those with their middle in there are left out
+            q = [Polygon(p) for p in self.D["open_ground"]]
+            raw = [b for b in raw if not any(p.contains(Polygon(b["rings"][0]).centroid) for p in q)]
         if "skyline" in self.D:                                      # [metres from the detail box, height]: farther away only what rises above the roofs is kept
             q, x = self.D["skyline"], self.D["detail_box"]
             raw = [b for b in raw if b["height"] >= q[1] or max(x[0] - b["rings"][0][0][0], b["rings"][0][0][0] - x[2], x[1] - b["rings"][0][0][1], b["rings"][0][0][1] - x[3]) < q[0]]
@@ -206,7 +209,7 @@ class City:
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
             h.base = min(float(np.max(zg)), float(np.min(zg)) + 1.0) + (.15 if near else 0)      # on uneven ground the uphill side stands in it
-            h.foot = float(np.min(zg)) - .6
+            h.foot = float(np.min(zg)) - 2.0                                       # 0.6 was too little: heights are known at the corners only, and the street falls between them (km 18.97: 66 m of wall 1 m in the air)
             h.c = np.array([c.x, c.y])
             if h.scan and h.scan["roof"] - h.base < 2.2 + h.z_min:   # lower than a door: not this house
                 h.scan = None
@@ -416,7 +419,7 @@ class City:
             else:
                 self.facade(m, h, w, d)
                 if w.hide > 0:                                    # what a neighbour hides is closed all the same: he may cover half of it, be lower than the map says, stand as a hand-finished front, or not be built at this level
-                    lo, foot = min(w.hide - .5, h.roof_z - h.base + (h.par if not h.pitched else 0) - .2), h.foot - h.base
+                    lo, foot = min(w.hide - 2.5, h.roof_z - h.base + (h.par if not h.pitched else 0) - .2), h.foot - h.base
                     if lo > foot:
                         mat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
                         m.quads(mat, w.rect(np.zeros(1), np.full(1, w.L), np.full(1, foot), np.full(1, lo), 0.0), uv=np.array([[[0, foot], [w.L, foot], [w.L, lo], [0, lo]]]), col=np.array([*h.wall, .25 + .7 * h.age]),
@@ -502,7 +505,7 @@ class City:
         wmat = h.st.get("mat") or {"shed": "corrugated", "garage": "concrete"}.get(h.style, "wall")
         uvs = lambda k: k[..., :]
         rows = self.grid(h, w) if lod < 9 else []
-        lo = max(foot, min(w.hide - .5, top - .2)) if w.hide > 0 else foot
+        lo = max(foot, min(w.hide - 2.5, top - .2)) if w.hide > 0 else foot
         rk = C.rng(self.D["seed"], h.id, round(float(w.a[0]), 1), round(float(w.a[1]), 1))
 
         def wallq(u0, u1, v0, v1, d=0.0, ledge=0.0):

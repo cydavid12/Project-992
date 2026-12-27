@@ -43,12 +43,18 @@ class Near:
         for c in H.ch: self.kit.sheet(c, "tower_solid", 0, c.L, z0, z1, 0.0, kind(col, mat))
         self.kit.lid(L, z1, kind(col, mat if mat != LOUVRE else ROOF)); self.kit.lid(L, z0, kind(col, mat if mat != LOUVRE else PAINT), -1.0)
 
+    def sunk(self, p):
+        """How far down a wall must go to stand in the ground of its own lot."""
+        from .foot import lowest
+        return lowest(self.S, self.local(K.ccw(p)))
+
     def block(self, p, z0, z1, layer):
         if z1 - z0 < .5 or p.is_empty or p.area < 4 or p.geom_type != "Polygon": return
         ground = z0 < .5; a, b = (0.0 if ground else z0 + self.lift), z1 + self.lift; self.vol += 1; p = clear(Polygon(p.exterior))
-        if layer == K.PLANT: self.solid(p, a, b, LOUVRE, lin("#9a9d9d")); return
+        a_ = self.sunk(p) if ground else a
+        if layer == K.PLANT: self.solid(p, a_, b, LOUVRE, lin("#9a9d9d")); return
         if layer == K.WHITE or b - a < 3.0:
-            self.solid(p, a, b, PAINT, self.white()); return
+            self.solid(p, a_, b, PAINT, self.white()); return
         fh = 4.0 if layer in (K.CURTAIN, K.FINS, K.RIBBON, K.PRECAST) else 3.2; deep = 1.45 if layer in (K.SLABS, K.WAVE, K.GLASSY) and b - a > 6 else 0.0
         q = p.simplify(.35 if deep else .1); q = K.less(q, deep) if deep else q; ring = K.ccw(q); g = min(5.6, b - a) if ground and b > 3 else 0.0; n = max(1, int(round((b - a - g) / fh))) if b - a - g > 2 else 0
         H = House(self.kit, self.local(ring), a, g, (b - a - g) / max(n, 1), n, b, *self.sides(ring), None); H.roof = b
@@ -151,7 +157,8 @@ def auto(B, taken=()):
         if d > REACH: continue
         hit = sorted({ids[k] for q in lot for k in tree.query(q) if q.covers(tree.geometries[k]) or Polygon(np.asarray(B[ids[k]]["footprint"], float)[:, :2]).buffer(0).intersection(q).area > 0}, key=lambda i: -B[i]["top"])
         hit = [i for i in hit if not any(i.startswith(x) for x in taken)]; mine = [i for i in hit if "#" not in i]
+        # no upper volumes for the foot: they begin on a roof, and a tower at km 12.5 hung 43 m over its lot
         if mine: b = dict(B[mine[0]])
-        else: k = int(np.argmin([np.hypot(*(np.asarray(b["footprint"][0][:2]) - c)) for b in map(B.get, ids)])); b = dict(id="known-%d" % n, base=B[ids[k]]["base"], roof=B[ids[k]]["base"] + t["h"], top=B[ids[k]]["base"] + t["h"], storeys=int(t["h"] / 3.2), ground_storey=5.0, storey=3.2, style="condo", tile=[0, 0], footprint=np.asarray(t["body"][0]["ring"]).tolist()); B[b["id"]] = b
+        else: k = int(np.argmin([1e9 if "#" in i else np.hypot(*(np.asarray(B[i]["footprint"][0][:2]) - c)) for i in ids])); b = dict(id="known-%d" % n, base=B[ids[k]]["base"], roof=B[ids[k]]["base"] + t["h"], top=B[ids[k]]["base"] + t["h"], storeys=int(t["h"] / 3.2), ground_storey=5.0, storey=3.2, style="condo", tile=[0, 0], footprint=np.asarray(t["body"][0]["ring"]).tolist()); B[b["id"]] = b
         out[b["id"]] = dict(site=Site, make=build, name="", num=n, t=t, c=c.tolist(), also=[i for i in hit if i != b["id"]], dist=d)
     return out

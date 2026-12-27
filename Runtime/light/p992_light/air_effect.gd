@@ -4,6 +4,7 @@ extends CompositorEffect
 ## Aerial perspective and cloud shade on everything already drawn. Owned by P992Light; do not add it by hand.
 var gpu: P992AtmoGPU
 var esun := Color(0, 0, 0, 1)   # klux on a square surface, a = shade at the camera in use
+var seen := 1.0              ## how deep the sky is shown (P992Light.hour_look)
 var esky := Color(0, 0, 0, 1)   # klux on level ground, a = kcd/m2 to picture value
 var shade := 1.0
 var bare := false                 # the engine makes no normals (core/speed_plan.gd, no_prepass): this pass works them out from the depth where it needs them
@@ -66,7 +67,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	_tick += 1
 	if _reading and _tick - _asked > LOST: _reading = false
 	if meter_on and not _reading and _tick % METER_EVERY == 0: _meter(b, pc.duplicate(), size)   # before the air is added: distance must not count as light
-	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 1.0 if plain else 0.0, sv.x, sv.y, sv.z, 0])
+	pc.append_array([esun.r, esun.g, esun.b, esun.a, esky.r, esky.g, esky.b, esky.a, size.x, size.y, shade, 1.0 if plain else 0.0, sv.x, sv.y, sv.z, seen])
 	var cl := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(cl, _pipe)
 	_rd.compute_list_bind_uniform_set(cl, set0, 0)
