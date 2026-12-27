@@ -219,6 +219,72 @@ def thin(R):
     return keep
 
 
+CAUSEWAY = ("trunk", "motorway", "trunk_link", "motorway_link")
+
+
+def groom(R, G):
+    """The green beside a causeway as a roads department keeps it. The sea grape stood there as one unbroken wall of one height, close behind the barrier, on both sides. Along the road now follow each other:
+    left to grow (low in front, high behind), open (nothing but a bush here and there: the water shows), and cut (a clipped hedge along the barrier, bushes behind it). Other plants stay as they are.
+    R: rows [name|variant, x, y, z, yaw, scale, hue, dry]. Returns the new rows. The same input gives the same answer."""
+    from scipy.spatial import cKDTree
+    L = [l for l in G.links if l.kind in CAUSEWAY and (not l.urban or l.kind.startswith("motorway")) and not l.bridge]          # the motorway through the town has the same barriers
+    grape = np.array([i for i, q in enumerate(R) if q[0].startswith("seagrape")], int)
+    if not L or not len(grape):
+        return R
+    from shapely.strtree import STRtree
+    lines = [LineString(l.p) for l in L]
+    tree = STRtree(lines)
+    xy = np.array([R[i][1:3] for i in grape], float)
+    pt = shapely.points(xy)
+    a, b = tree.query_nearest(pt, max_distance=45, all_matches=False)
+    far = shapely.distance(G.car, pt)
+    # one course per place, not per link: links are split at every junction, and both sides of one road change at different places
+    wave = lambda p, k: float(np.sin(p[0] / 23.0 + k) + np.sin(p[1] / 31.0 + 2.1 * k) + .8 * np.sin((p[0] + p[1]) / 13.0 + 4.7 * k)) / 2.8
+    kind = lambda l, side, s: (lambda w: "open" if w > .30 else "cut" if w < -.33 else "wild")(wave(l.at(s, 0.0), 1.0 + 1.9 * side))
+    out, rows, count = set(), {}, dict(open=0, cut=0, wild=0)
+    for n, j in zip(a, b):
+        if far[n] > 14:
+            continue
+        l = L[j]
+        s = lines[j].project(pt[n])
+        q = np.asarray(l.at(s, 1.0)) - np.asarray(l.at(s, 0.0))              # to the side of growing u
+        side = int(np.dot(xy[n] - np.asarray(l.at(s, 0.0)), q) > 0)
+        k, i, r = kind(l, side, s), int(grape[n]), C.rng(G.seed, "groom", round(xy[n][0] * 10), round(xy[n][1] * 10))
+        count[k] += 1
+        p = list(R[i])
+        if k == "open" and r.random() < .88 or k == "cut" and far[n] < 4.2:
+            out.add(i)
+            continue
+        top = np.interp(far[n], [1.5, 5, 10], [.42, .72, 1.25])              # the nearer to the barrier, the lower: 1.6 m in front, up to 4.5 m behind
+        p[5] = round(float(min(p[5], top * r.uniform(.72, 1.1)) if k != "open" else p[5] * .55), 3)
+        rows[i] = p
+    new = []
+    ok = cKDTree(xy)                                                        # a hedge only stands where the planting had already allowed a bush
+    G_ = [G.car.buffer(.75), G.bridge_poly.buffer(1.0)]
+    for g in G_:
+        shapely.prepare(g)
+    for l, line in zip(L, lines):
+        for side in (0, 1):
+            r = C.rng(G.seed, l.id, "hedge", side)
+            for s in np.arange(.7, line.length, 1.34):
+                if kind(l, side, s) != "cut":
+                    continue
+                u = float(np.interp(s, l.s, l.ur if side else l.ul)) + (1.9 if side else -1.9)
+                p, t = np.asarray(l.at(s, u), float), np.asarray(l.at(min(s + .5, line.length), u), float) - np.asarray(l.at(max(s - .5, 0), u), float)
+                if ok.query(p)[0] > 3.2 or any(shapely.contains_xy(g, *p) for g in G_):
+                    continue
+                new.append(["hedge|%d" % (3 if r.random() < .06 else r.integers(3)), float(p[0]), float(p[1]), round(float(G.H(np.array([p]))[0]) - .04, 3), round(math.atan2(t[1], t[0]) % math.tau, 3), round(float(r.uniform(.94, 1.0)), 3), 140 + round(float(r.random()) * .98, 2), .1])          # 140: crown width in per cent, a module 1.4 m long
+    if new:                                                                 # links run beside each other: no hedge twice in one place
+        h = np.array([q[1:3] for q in new])
+        gone = set()
+        for i, near in enumerate(cKDTree(h).query_ball_point(h, 1.0)):
+            if i not in gone:
+                gone.update(q for q in near if q > i)
+        new = [q for i, q in enumerate(new) if i not in gone]
+    print("beside the causeways:", count, "|", len(out), "sea grape out, height of", len(rows), "set,", round(len(new) * 1.34), "m of clipped hedge")
+    return [rows.get(i, q) for i, q in enumerate(R) if i not in out] + new
+
+
 def write(slug):
     R = json.load(open(C.out(slug, "plants.json")))
     f = C.out(slug, "seen_plants.npz")
@@ -243,10 +309,10 @@ def write(slug):
     print(len(inside), "stood in a house: out")
     raw, out = C.out(slug, "nature_raw", "x")[:-2], os.path.join(C.ROOT, "cache", "worlds", slug, "nature")
     by = {}
-    for q, k in zip(R, keep):
-        if k:
-            i, j = math.floor(q[1] / T), math.floor(-q[2] / T)
-            by.setdefault((i, j), {}).setdefault(q[0], []).extend([round(q[1] - i * T, 2), q[3], round(-q[2] - j * T, 2), *q[4:8]])
+    kept = groom([q for q, k in zip(R, keep) if k], G)
+    for q in kept:
+        i, j = math.floor(q[1] / T), math.floor(-q[2] / T)
+        by.setdefault((i, j), {}).setdefault(q[0], []).extend([round(q[1] - i * T, 2), q[3], round(-q[2] - j * T, 2), *q[4:8]])
     sf = os.path.join(C.HERE, "seen_%s.json" % slug)
     ground = {tuple(map(int, k.split("_"))) for k in json.load(open(sf))["tiles"]} if os.path.exists(sf) else None
     I = json.load(open(raw + "/index.json"))
@@ -266,7 +332,7 @@ def write(slug):
         tiles.append([i, j, sum(len(v) for v in P.values()) // 7])
     I["tiles"] = tiles
     json.dump(I, open(out + "/index.json", "w"))
-    print(int(keep.sum()), "of", len(R), "plants in", len(tiles), "tiles;", sum(len(v) for t in by.values() for v in t.values()) // 7, "without a tile")
+    print(len(kept), "of", len(R), "plants in", len(tiles), "tiles;", sum(len(v) for t in by.values() for v in t.values()) // 7, "without a tile")
 
 
 if __name__ == "__main__":
