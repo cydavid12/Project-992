@@ -56,7 +56,9 @@ func brake(far_: float) -> void:
 func crash(id: String, k: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4000 + k; var why := {}
 	for go in 4:
-		var at_: Array = room[r.randi() % room.size()]; var km: float = r.randf_range(at_[0], at_[1]) / 1000.0      # where the app announces them: spots/miami.json, "wreck"
+		var where: float = r.randf() * room.reduce(func(s_: float, q: Array) -> float: return s_ + q[1] - q[0], 0.0); var km := 0.0
+		for q: Array in room:
+			if km == 0.0: where -= q[1] - q[0]; if where <= 0.0: km = (q[1] + where) / 1000.0      # where the app announces them: spots/miami.json, "wreck"
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)

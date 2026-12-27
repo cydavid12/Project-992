@@ -215,12 +215,12 @@ func scan(slug: String) -> Dictionary:
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
 			elif ok[k]: out[k].append([m * 5, m * 5 + 20])
 		last = ok
-	for k: String in ["ocean", "collins", "wynwood", "brickell_side", "avenue", "causeway"]:      # a cross street that is nearer for a moment does not end them
+	for k: String in ["ocean", "collins", "wynwood", "brickell_side", "avenue", "causeway", "wreck"]:      # a cross street that is nearer for a moment does not end them
 		var l: Array = []
 		for q: Array in out[k]:
-			if not l.is_empty() and q[0] - l[-1][1] <= 140: l[-1][1] = q[1]
+			if not l.is_empty() and q[0] - l[-1][1] <= (300 if k == "wreck" else 140): l[-1][1] = q[1]
 			else: l.append(q)
-		out[k] = l
+		out[k] = l if k != "wreck" else l.filter(func(q: Array) -> bool: return q[1] - q[0] >= 300)      # finding the cars takes a while
 	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
 
 ## Whether other cars could have an accident from here on: a straight stretch with lanes beside ours and no junction near, as crash.gd asks for it. In town there is hardly any.

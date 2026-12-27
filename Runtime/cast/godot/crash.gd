@@ -5,6 +5,7 @@ class_name CastCrash extends Node3D
 signal struck(place: Vector3, change: float, kind: String)      ## for the sound: place relative to the drawing origin, change of speed in m/s, "car" or the solid thing's kind
 const LEAD := 0.8                        # seconds between the look at the traffic and the start: time for the thread
 const FAR := 640.0
+const BRING := 315.0                     # own cars are set on the road at least so far away: 17 points wide, among others
 const SEEN := 140.0                      # farther off a car is less than 40 of 2940 points wide: the blow has to come nearer than that, or as near as our speed allows
 const NEEDS_LANES := {"rear": 1, "touch": 2, "spin": 1, "shed": 1}
 const KINDS := {"compact": [4.08, 1.80], "hatch": [4.08, 1.82], "sedan": [4.72, 1.86], "sedan_old": [4.60, 1.76], "estate": [4.74, 1.86], "suv": [4.64, 1.91], "suv_large": [4.92, 1.97], "pickup": [5.50, 1.95], "van": [6.0, 2.06], "delivery_van": [6.0, 2.06], "box_truck": [7.52, 2.32], "city_bus": [12.0, 2.55], "coach": [12.0, 2.55], "taxi_yellow": [4.72, 1.86], "taxi_suv": [4.64, 1.91], "exotic_mid": [4.38, 2.12], "exotic_gt": [4.38, 2.12]}      # as the models are (vehicle/assets/traffic)
@@ -171,11 +172,12 @@ func _seek(traffic: Array) -> String:
 	_step = k + 1; return why
 
 func _choose(traffic: Array) -> String:
+	if clock < 150.0 and _room() > SEEN - 12.0: return "we are too fast to see it from near"
 	var seen := _near(traffic); var no := "no cars in the right places"
 	for story: String in stories:
 		if _found.size() < NEEDS_LANES[story] or story == "shed" and absf(_found[0].x) < 3.0: continue
 		var pick := _pick(story, seen, _found, _sense, _reach)
-		if pick.is_empty() and clock > 20.0 and _sense < 0.0 and _zone.y > 470.0 and _zone.x < 140.0: pick = _bring(story, _found, seen)
+		if pick.is_empty() and clock > 6.0 and _sense < 0.0 and _zone.y > BRING + 35.0 and _zone.x < 140.0: pick = _bring(story, _found, seen)
 		if pick.is_empty(): continue
 		no = _order(story, pick, _found, _sense, seen, _reach)
 		if no == "": return ""
@@ -199,7 +201,7 @@ func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float)
 	match story:
 		"rear":
 			for row: Array in by:
-				for i in row.size() - 1: var d := absf(row[i].s - row[i + 1].s); if d > 9.0 and d < 46.0 and small.call(row[i + 1]): return [row[i + 1], row[i]]
+				for i in row.size() - 1: var d := absf(row[i].s - row[i + 1].s); if d > 9.0 and d < 80.0 and small.call(row[i + 1]): return [row[i + 1], row[i]]
 		"touch":
 			for i in lanes.size() - 1:
 				if absf(lanes[i].x - lanes[i + 1].x) > 4.4: continue
@@ -212,15 +214,15 @@ func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float)
 
 ## Without fitting traffic: cars of our own, set on the road so far away that they are a few points in the picture.
 func _bring(story: String, lanes: Array, seen: Array) -> Array:
-	var l: Vector2 = lanes[0]; var r := RandomNumberGenerator.new(); r.seed = seed_; var v := clampf(_limit(430.0, l.x) * 0.9, 9.0, 24.0)
-	for q: Dictionary in seen: if q.sense < 0.0 and q.s > 398.0 and q.s < 487.0 and (absf(q.side - l.x) < 2.2 or story == "touch" and absf(q.side - (lanes[1] as Vector2).x) < 2.2): return []      # only their own lanes have to be free there
+	var l: Vector2 = lanes[0]; var r := RandomNumberGenerator.new(); r.seed = seed_; var at := clampf(_zone.y - 35.0, BRING, 430.0); var v := clampf(_limit(at, l.x) * 0.9, 9.0, 24.0)
+	for q: Dictionary in seen: if q.sense < 0.0 and q.s > at - 32.0 and q.s < at + 57.0 and (absf(q.side - l.x) < 2.2 or story == "touch" and absf(q.side - (lanes[1] as Vector2).x) < 2.2): return []      # only their own lanes have to be free there
 	var one := func(kind: String, s: float, lane: Vector2) -> Dictionary: var id := r.randi() & 0x7fffffff; return {"q": {"id": id, "seed": id, "kind": kind, "yaw": 0.0}, "s": s, "side": lane.x, "sense": -1.0, "straight": true, "v": v, "own": true}
 	var usual := ["sedan", "suv", "suv", "suv_large", "hatch", "compact"]
 	match story:
-		"rear": return [one.call(usual[r.randi() % 6], 455.0, l), one.call(usual[r.randi() % 6], 430.0, l)]
-		"touch": return [one.call(usual[r.randi() % 6], 437.0, l), one.call(usual[r.randi() % 6], 430.0, lanes[1])]
-		"spin": return [one.call("exotic_mid" if r.randf() < 0.5 else "exotic_gt", 430.0, l)]
-	return [one.call("box_truck", 430.0, l)]
+		"rear": return [one.call(usual[r.randi() % 6], at + 25.0, l), one.call(usual[r.randi() % 6], at, l)]
+		"touch": return [one.call(usual[r.randi() % 6], at + 7.0, l), one.call(usual[r.randi() % 6], at, lanes[1])]
+		"spin": return [one.call("exotic_mid" if r.randf() < 0.5 else "exotic_gt", at, l)]
+	return [one.call("box_truck", at, l)]
 
 func _limit(s: float, side: float) -> float:
 	var g: Object = ev.ctx.graph; var a := line.along(s); var p: Vector3 = a[0]; var best := 14.0; var d := 6.0
@@ -245,6 +247,7 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 	else:                                                                      # we come up to them first
 		var goal := maxf(100.0, _room() + 15.0); var gains: float = c.speed - lead.v
 		if lead.s > goal + 25.0: wait = (lead.s - goal) / maxf(gains, 0.01); if wait > 12.0: return "too far ahead and as fast as we are"
+	if story == "rear": wait = maxf(wait, (absf(pick[0].s - lead.s) - 44.0) / 3.0)      # time to close up
 	if sense > 0.0 and line.mid + lead.v * (est + wait + 3.0) + 40.0 > reach: return "the road bends too soon"
 	return _send(story, list, lanes, wait)
 
@@ -306,7 +309,7 @@ func _judge() -> void:
 	why = plan.refused if plan else "no plan"
 	if why == "" and not after:
 		var c: Dictionary = ev.ctx; var hit := plan.at(0, plan.first); var s := line.mid - line.dirn * hit[1]; var gap: float = s - c.speed * (plan.first + _start - clock)
-		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > maxf(SEEN, _room() + 40.0): why = "would happen at the wrong distance"
+		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > (SEEN if clock < 150.0 else maxf(SEEN, _room() + 40.0)): why = "would happen at the wrong distance"
 		elif not _in_view(s, gap, hit): why = "nobody would see it happen"
 		_plan_return()
 	if why != "": state = "look"; _ask = 0.4; _drop_cars(); return

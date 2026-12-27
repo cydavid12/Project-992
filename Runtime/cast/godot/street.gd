@@ -12,15 +12,15 @@ const ROLE := {POLICE: "police", BRIDE: "evening", SUIT: "office"}
 ## What the recorded cast (export/folk.py) does in place of motions it has not learnt. Shows that cannot do without theirs name them in "acts" and stay away until the cast has them.
 const INSTEAD := {"act_film": "photo", "act_clap": "laugh", "act_write": "phone", "act_camera": "crossed", "act_boom": "crossed", "act_serve": "chat", "act_dance": "dance", "act_run": "jog", "act_ready": "wait", "hips": "crossed"}
 enum {SAND, GRASS, PLAZA, SHOULDER, BAY, WALL}
-# at: kinds of place, first choice first; r: free radius it needs; hours; wet: also in rain; wind: most m/s; warm: least degrees; w: weight; every: metres of driving before the same comes again; days: weight by weekday, Sunday first; dark: weight at night
+# at: kinds of place, first choice first; r: free radius it needs (the court reaches 7.86 m from its middle, the wedding 8.32); hours; wet: also in rain; wind: most m/s; warm: least degrees; w: weight; every: metres of driving before the same comes again; days: weight by weekday, Sunday first; dark: weight at night
 const SHOWS := {
 	"police_stop": {"at": [SHOULDER, BAY], "r": 0.0, "n": 3, "hours": [[0.0, 24.0]], "wet": true, "wind": 20.0, "warm": 0.0, "w": 0.8, "every": 7000.0},
 	"busker": {"acts": "act_guitar", "at": [PLAZA, WALL], "r": 3.0, "hours": [[10.5, 14.0], [15.5, 23.9]], "wind": 11.0, "warm": 15.0, "w": 1.5, "every": 1800.0, "days": [1.4, 0.7, 0.7, 0.8, 1.0, 1.5, 1.6]},
 	"dancers": {"at": [PLAZA, GRASS, WALL], "r": 3.6, "hours": [[16.0, 23.9]], "wind": 11.0, "warm": 17.0, "w": 0.8, "every": 5000.0, "days": [1.2, 0.5, 0.5, 0.7, 1.0, 1.6, 1.7]},
-	"volleyball": {"acts": "act_dig", "at": [SAND], "r": 9.0, "hours": [[8.0, 20.3]], "wind": 10.0, "warm": 18.0, "w": 2.2, "every": 1500.0, "days": [1.6, 0.8, 0.8, 0.8, 0.9, 1.1, 1.6], "light": 0.75},
+	"volleyball": {"acts": "act_dig", "at": [SAND], "r": 8.0, "hours": [[8.0, 20.3]], "wind": 10.0, "warm": 18.0, "w": 2.2, "every": 1500.0, "days": [1.6, 0.8, 0.8, 0.8, 0.9, 1.1, 1.6], "light": 0.75},
 	"film_shoot": {"at": [PLAZA, GRASS, SAND, WALL], "r": 4.6, "hours": [[6.5, 23.9]], "wind": 9.0, "warm": 12.0, "w": 0.7, "every": 9000.0, "days": [0.3, 1.2, 1.2, 1.2, 1.2, 1.0, 0.5]},
 	"photo_shoot": {"at": [SAND, GRASS, PLAZA, WALL], "r": 3.0, "hours": [[7.0, 10.5], [16.0, 20.2]], "wind": 9.0, "warm": 17.0, "w": 0.9, "every": 4500.0, "light": 0.8},
-	"wedding": {"acts": "act_vows", "at": [SAND, GRASS], "r": 8.5, "hours": [[10.0, 11.5], [16.5, 19.6]], "wind": 8.0, "warm": 18.0, "w": 1.0, "every": 27000.0, "days": [1.2, 0.2, 0.2, 0.3, 0.5, 1.2, 2.2], "light": 0.8},
+	"wedding": {"acts": "act_vows", "at": [SAND, GRASS], "r": 8.35, "hours": [[10.0, 11.5], [16.5, 19.6]], "wind": 8.0, "warm": 18.0, "w": 1.0, "every": 27000.0, "days": [1.2, 0.2, 0.2, 0.3, 0.5, 1.2, 2.2], "light": 0.8},
 	"food_truck": {"at": [PLAZA, GRASS, BAY], "r": 5.0, "n": 2, "hours": [[11.0, 15.0], [17.5, 24.0], [0.0, 2.5]], "wet": true, "wind": 13.0, "warm": 10.0, "w": 1.5, "every": 3200.0, "days": [1.0, 0.8, 0.8, 0.9, 1.0, 1.4, 1.5]},
 	"exotics": {"at": [BAY], "r": 0.0, "n": 3, "hours": [[11.0, 24.0], [0.0, 3.0]], "wind": 14.0, "warm": 12.0, "w": 1.2, "every": 5000.0, "days": [1.2, 0.6, 0.6, 0.7, 1.0, 1.6, 1.7]},
 	"classics": {"at": [BAY], "r": 0.0, "n": 3, "hours": [[10.0, 19.0]], "wind": 11.0, "warm": 15.0, "w": 0.6, "every": 14000.0, "days": [1.8, 0.2, 0.2, 0.2, 0.3, 0.8, 1.8]},
@@ -153,12 +153,12 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 		u -= q[2]
 		if u <= 0.0 or q == list[-1]: _begin(q[0], q[1]); return
 
-## Every bay of the row at least 2.75 m beside the middle of our lane.
+## Every bay of the row at least 2.9 m beside the middle of our lane.
 func _bays_clear(i: int, ahead: PackedVector3Array) -> bool:
 	var f: Vector3 = -Basis(Vector3.UP, _pa[i].z).z
 	for b: int in bay_row(_bays, _bay_near, int(_pa[i].w), f):
 		var p := Vector2(_bays[b].x, _bays[b].z)
-		for k in range(1, ahead.size()): if Geometry2D.get_closest_point_to_segment(p, Vector2(ahead[k - 1].x, ahead[k - 1].z), Vector2(ahead[k].x, ahead[k].z)).distance_to(p) < 2.75: return false
+		for k in range(1, ahead.size()): if Geometry2D.get_closest_point_to_segment(p, Vector2(ahead[k - 1].x, ahead[k - 1].z), Vector2(ahead[k].x, ahead[k].z)).distance_to(p) < 2.9: return false
 	return true
 
 ## The cast knows the motions this show lives on.
