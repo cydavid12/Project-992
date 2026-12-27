@@ -1,0 +1,12 @@
+P992 streamer: 88 tiles at once, spread over 7 frames, at most 42 MB in one
+P992 streamer: 53 tiles at once, spread over 7 frames, at most 59 MB in one
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+P992 run fps 0.0 over 2 s, km 11.94, 3601 MB, preset battery, scale 0.67, 0 long frames, Paused: display off
+P992 run fps 0.0 over 301 s, km 11.94, 4223 MB, preset battery, scale 0.67, 0 long frames, Paused: display off
+P992 drawing again after 332 s without a picture
+P992 programs: 137 pairs of shader and mesh ready after 2 s
+P992 hitch 124 ms at km 11.94 (344 s): scripts 10, drawing 113, waiting 0 | gpu 20 | +172 MB textures, +21 MB buffers
+P992 run fps 27.3 over 300 s, km 14.11, 4542 MB, preset battery, scale 0.58, 1 long frames, Reduced: the Mac is short of memory
+P992 run fps 30.0 over 300 s, km 17.66, 4627 MB, preset battery, scale 0.58, 1 long frames
+P992 program not in the list: res://venue/shaders/tunnel.gdshader|80000103f|3|-1|0|0 of @MeshInstance3D@8133
+P992 run fps 30.0 over 301 s, km 19.77, 4705 MB, preset battery, scale 0.58, 1 long frames, Reduced: on battery

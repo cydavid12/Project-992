@@ -1,0 +1,9 @@
+P992 streamer: 88 tiles at once, spread over 7 frames, at most 28 MB in one
+P992 streamer: 115 tiles at once, spread over 12 frames, at most 30 MB in one
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+P992 run fps 0.0 over 98 s, km 9.84, 4314 MB, preset balanced, scale 0.67, 0 long frames, Paused: covered by windows
+P992 drawing again after 125 s without a picture
+P992 programs: 137 pairs of shader and mesh ready after 21 s
+P992 hitch 125 ms at km 9.95 (182 s): scripts 10, drawing 115, waiting 0 | gpu 24 | +179 MB textures, +23 MB buffers
+P992 hitch 126 ms at km 10.57 (222 s): scripts 9, drawing 116, waiting 0 | gpu 21 | +172 MB textures, +21 MB buffers
+P992 run fps 28.6 over 300 s, km 12.49, 4439 MB, preset battery, scale 0.58, 2 long frames
