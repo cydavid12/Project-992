@@ -444,6 +444,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			if absf(c.off) < 2.0 and c.s < 0.0: want = minf(want, me + clampf((-c.s - 13.0) * 0.4, -8.0, 3.0))      # behind us in our lane: it keeps its distance
 			want = minf(want, _bend(c, false)); var info: Dictionary = c.n._now.info; var tight := _in_our_way(c, float(info.L), float(info.W), false); c.tight = tight
 			if tight: want = maxf(want, me + 3.0) if c.s > 3.5 else minf(want, maxf(me - 5.0, 0.0))      # in front of us it goes on and keeps to its side; beside or behind us it lets us go
+			c.waits = float(c.get("waits", 0.0)) + delta if (tight or c.get("blocked", false) or float(c.get("waits", 0.0)) > 2.0) and me < 0.5 and c.v < 0.5 else 0.0
 			before = c.s; c.v = move_toward(c.v, want, (3.2 if want > c.v else 7.0 if tight else 5.0) * delta); c.s += (c.v - me) * delta
 			c.look_t = float(c.get("look_t", 0.0)) - delta
 			if c.look_t <= 0.0: c.look_t = 0.3; c.lane = lane_at(minf(c.s, 300.0), signf(s.side)); c.next = lane_at(minf(c.s + 14.0 + c.v * 1.5, 320.0), signf(s.side))
@@ -457,14 +458,21 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			if tight and c.s < 30.0 and absf(0.0 if free else s.side) < absf(c.off): pass                 # not towards us now
 			elif c.lane != 0.0 or free: c.off = move_toward(c.off, 0.0 if free else s.side, (1.1 if absf(c.off - s.side) > 0.8 or free else 2.5) * delta)
 		else:
-			var info: Dictionary = c.n._now.info; want = 0.0 if _in_our_way(c, float(info.L), float(info.W), true) else minf(want, _bend(c, true)); c.v = move_toward(c.v, want, (3.0 if want > c.v else 7.0) * delta); c.s -= (c.v + me) * delta
+			var info: Dictionary = c.n._now.info; var tight := _in_our_way(c, float(info.L), float(info.W), true); want = 0.0 if tight else minf(want, _bend(c, true)); c.waits = float(c.get("waits", 0.0)) + delta if (tight or c.get("blocked", false) or float(c.get("waits", 0.0)) > 2.0) and me < 0.5 and c.v < 0.5 else 0.0; c.v = move_toward(c.v, want, (3.0 if want > c.v else 7.0) * delta); c.s -= (c.v + me) * delta
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0))
 		var L := float(n._now.info.L); var W := float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9
+		c.blocked = false
 		if c.has("at") and absf(p.y - float(ctx.y)) < 2.5:
 			var gap := _to_us(p, c.yaw, L, W)
 			if gap < ROOM * 0.5 and gap < _to_us(c.at[0], c.at[1], L, W):      # it would come too near: it stands where it was
-				p = c.at[0]; c.yaw = c.at[1]; c.v = 0.0; held += 1
+				p = c.at[0]; c.yaw = c.at[1]; c.v = 0.0; held += 1; c.blocked = true
+			if float(c.get("waits", 0.0)) > 2.0 and not (c.get("trail", []) as Array).is_empty():      # nose to nose, each waits for the other: it rolls back the way it came until we get by
+				var t: Array = c.trail[-1]; var d_: Vector3 = (t[0] as Vector3) - (c.at[0] as Vector3); var go := 1.3 * delta; c.v = 0.0; c.blocked = true
+				if d_.length() <= go: p = t[0]; c.yaw = t[1]; c.trail.pop_back()
+				else: p = (c.at[0] as Vector3) + d_.normalized() * go; c.yaw = lerp_angle(c.at[1], t[1], go / d_.length())
+			elif c.v > 0.3 and ((c.get_or_add("trail", []) as Array).is_empty() or (c.trail[-1][0] as Vector3).distance_to(p) > 0.5): c.trail.append([p, c.yaw]); if c.trail.size() > 40: c.trail.pop_front()
+			if c.blocked:
 				var u := way(c.s); var e: Vector3 = p - u[0]; c.s += e.dot(u[1]); u = way(c.s); c.off = (p - (u[0] as Vector3)).dot(Vector3(-u[1].z, 0.0, u[1].x)) - c.aside; c.was = [u[0], c.s]
 		c.at = [p, c.yaw]; n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
