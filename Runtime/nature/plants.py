@@ -52,6 +52,7 @@ def hulls(atlas, m):
 def cards(mesh, g, br, atlas, per_m, size, flat, droop, lod, sway_flutter=.05, dead=.05, t0=.22):
     M = json.load(open(os.path.join(ROOT, "cache/nature/twigs/twigs.json")))[atlas]["m"] * size; per_m = per_m * DENSE.get(atlas, 1.8) * 1.45; size = size * .86; keep = (1, .62, .24, .11)[lod]; grow = (1, 1.18, 1.72, 2.45)[lod]
     i, k, q = vp._along(g, br, per_m * keep, t0); n = len(i)
+    if lod == 2 and os.path.exists(os.path.join(ROOT, f"cache/nature/twigs/{atlas}_far_a.png")): atlas += "_far"          # a shoot with as many more leaves as the card is larger: the leaves keep their size
     if lod: j = np.random.default_rng(3).random(n) < 1.02; i, k, q = i[j], k[j], q[j]
     n = len(i); q = np.where(g.random(n) < .22, 1.0, q); p, tan, r, sw = br.at(i, q); a = np.where(k % 2 == 0, 1., -1.) * g.uniform(.5, 1.15, n) * np.where(q > .97, .3, 1)
     sd, up = vm.side_up(tan); roll = g.uniform(0, TAU, n); s2 = np.cos(roll)[:, None] * sd + np.sin(roll)[:, None] * up

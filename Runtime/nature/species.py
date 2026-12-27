@@ -16,8 +16,8 @@ if sys.argv[1:2] == ["far"]:       # textures.py imp, for some kinds only
         for v in range(4): J[k][v]["bands"] = textures.imp(f"{k}_{v}")[1]
     json.dump(J, open(p, "w")); print(len(sys.argv) - 2, "far pictures"); sys.exit()
 def ramp(old, mid, new, **p): return dict(shader="leaf", p=dict(card=False, col_old="#" + old, col_mid="#" + mid, col_new="#" + new, **p))
-TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .45, "liveoak": .35, "ficus": .3, "olive": .25, "maquis": .25, "bougain": .7}
-ROUGH = {"ficus": .48, "lemon": .48, "liveoak": .52, "seagrape": .48, "bougain": .75}
+TW = {"cypress": .15, "spruce": .15, "cedar": .15, "pine": .25, "larch": .4, "seagrape": .22, "seagrape_far": .22, "liveoak": .22, "ficus": .2, "olive": .25, "maquis": .2, "bougain": .4}          # Miami's own: a thick waxed leaf lets a fifth through, .25 to .7 glowed yellow
+ROUGH = {"ficus": .42, "lemon": .48, "liveoak": .48, "seagrape": .42, "seagrape_far": .45, "maquis": .5, "bougain": .75}
 M = {f"twig.{t}": dict(shader="leaf", t=dict(tex_a=f"twig_{t}_a", tex_n=f"twig_{t}_n"), p=dict(card=True, through=TW.get(t, .55), rough=ROUGH.get(t, .62))) for t in json.load(open(f"{C}/twigs/twigs.json"))}
 M.update({f"bark.{k}": dict(shader="bark", t=dict(tex_a=f"bark_{k}", tex_n=f"bark_{k}_n"), p=dict(tile=v, moss={"oak": .5, "spruce": .3}.get(k, 0.), ring={"palm_ring": .34, "palm_royal": .22}.get(k, 0.))) for k, v in json.load(open(f"{C}/tex/bark_scale.json")).items()})
 plain = lambda c: dict(shader="bark", p=dict(plain=True, tint="#" + c))
@@ -26,7 +26,7 @@ DRY = "#6f6656"
 M.update({"leaf.palm_coconut": ramp("47462d", "37472b", "495936", col_dry=DRY, dry=.08, rough=.42, through=.26), "leaf.palm_royal": ramp("3d422b", "32432b", "425235", col_dry=DRY, dry=.05, rough=.45, through=.22), "leaf.palm_date": ramp("4b4f3d", "444e3d", "515b48", col_dry=DRY, dry=.07, rough=.5, through=.15),
     "leaf.palm_fan": ramp("464630", "38452e", "485538", col_dry=DRY, dry=.09, rough=.5, through=.22), "leaf.dead": ramp("494138", "62574b", "776c5e", col_dry=DRY, dry=.3, rough=.85, through=.08), "palm.dead": plain("655a4d"), "palm.rachis": plain("616940"), "palm.shaft": plain("576c42"), "palm.stalk": plain("b98a3c"),
     "fruit.coconut": plain("8a8436"), "fruit.date": plain("8a4a1e"), "fruit.lemon": plain("d8b52a"), "fruit.fig": plain("a04a38"), "leaf.opuntia": plain("7a8a5a"), "core.dark": plain("20241a"), "pit.soil": dict(shader="bark", t=dict(tex_a="bark_pit", tex_n="bark_pit_n"), p=dict(tile=1.0)), "pit.rim": plain("a39d92"), "rock.scan": dict(shader="rock"),
-    "leaf.g_lawn": ramp("7f8c48", "5f8034", "7fa34a", dry=.08, rough=.5, through=.6), "leaf.g_leaf": ramp("7a4a28", "a87a48", "c9a368", dry=.0, rough=.7, through=.4), "leaf.g_rough": ramp("a39460", "66783a", "7f954c", dry=.3, rough=.6, through=.5), "leaf.g_dune": ramp("b8a570", "8f9558", "8fa060", dry=.45, rough=.6, through=.4),
+    "leaf.g_lawn": ramp("7f8c48", "5f8034", "7fa34a", dry=.08, rough=.55, through=.3), "leaf.g_leaf": ramp("7a4a28", "a87a48", "c9a368", dry=.0, rough=.7, through=.4), "leaf.g_rough": ramp("a39460", "66783a", "7f954c", dry=.3, rough=.6, through=.5), "leaf.g_dune": ramp("b8a570", "8f9558", "8fa060", dry=.45, rough=.6, through=.4),
     "leaf.g_dry": ramp("b79c66", "c0a873", "a59a60", dry=.5, rough=.75, through=.4), "leaf.g_tussock": ramp("a8935c", "8b8a4c", "77854a", dry=.45, rough=.7, through=.45), "leaf.seed": ramp("b59a68", "c6ad7c", "cdb88a", dry=.2, rough=.8, through=.4)})
 INFO = dict(_views={k: VIEW.get(k, (128, 4)) for k in IMP}, _materials=M, _ground=json.load(open(f"{C}/tex/ground.json"))); T = json.load(open(f"{C}/mesh/tris.json"))
 if len(sys.argv) > 1 and sys.argv[1] == "check":       # every plant of plants.py with its 12 meshes and every texture the engine will ask for
