@@ -23,6 +23,11 @@ var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
 var _near: RID
+var _lit: RID
+const LAMPS := 24                 # as in aerial.glsl
+var lamps := PackedFloat32Array() # 8 numbers a lamp: world place, cosine of the cone (-1 a globe), colour times candela, reach of its halo in metres
+var damp := 0.0                   # scattering of the night air per metre; 0: no lit air
+var shafts := 0.0                 # strength of the shafts round a low sun
 
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_SKY
@@ -32,7 +37,7 @@ func _init() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for r in [_shader, _near, _mshader, _mbuf]: if r.is_valid(): _rd.free_rid(r)
+		for r in [_shader, _near, _lit, _mshader, _mbuf]: if r.is_valid(): _rd.free_rid(r)
 
 func _u(type: int, b: int, ids: Array) -> RDUniform:
 	var u := RDUniform.new()
@@ -48,6 +53,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 		_shader = _rd.shader_create_from_spirv(f.get_spirv(), "p992_aerial")
 		_pipe = _rd.compute_pipeline_create(_shader)
 		_near = _rd.sampler_create(RDSamplerState.new())
+		_lit = _rd.uniform_buffer_create(32 + LAMPS * 32)
 	var b: RenderSceneBuffersRD = data.get_render_scene_buffers()
 	var s: RenderSceneDataRD = data.get_render_scene_data()
 	var size := b.get_internal_size()
@@ -56,11 +62,22 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	var ST := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 	var set0 := UniformSetCacheRD.get_cache(_shader, 0, [_u(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [gpu._ubo])])
 	var set1 := UniformSetCacheRD.get_cache(_shader, 1, [_u(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [b.get_color_layer(0)]), _u(ST, 1, [_near, b.get_depth_layer(0)]),
-		_u(ST, 2, [_near, b.get_depth_layer(0) if plain else b.get_texture("forward_clustered", "normal_roughness")]), _u(ST, 3, [gpu._samp_c, gpu._rid.shadow]), _u(ST, 4, [gpu._samp_w, gpu._rid.ap])])
+		_u(ST, 2, [_near, b.get_depth_layer(0) if plain else b.get_texture("forward_clustered", "normal_roughness")]), _u(ST, 3, [gpu._samp_c, gpu._rid.shadow]), _u(ST, 4, [gpu._samp_w, gpu._rid.ap]), _u(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 5, [_lit])])
 	var cam := s.get_cam_transform()
 	var inv := s.get_view_projection(0).inverse()
 	var m := Projection(Transform3D(cam.basis, Vector3.ZERO)) * inv
 	var sv := cam.basis.inverse() * sun_dir
+	var buf := PackedFloat32Array(); buf.resize(8 + LAMPS * 8)      # zeros: nothing is left to chance on Metal
+	var many := mini(lamps.size() / 8, LAMPS) if damp > 0.0 else 0
+	var on_glass := s.get_view_projection(0) * Vector4(sv.x, sv.y, sv.z, 0.0); var seen := shafts > 0.0 and on_glass.w > 0.05
+	var su := Vector2(on_glass.x, on_glass.y) / on_glass.w * 0.5 + Vector2(0.5, 0.5) if seen else Vector2(9, 9)
+	seen = seen and su.x > -0.4 and su.x < 1.4 and su.y > -0.4 and su.y < 1.4
+	buf[0] = many; buf[1] = damp * esky.a / 1000.0 / (4.0 * PI); buf[2] = shafts if seen else 0.0; buf[3] = _tick % 64; buf[4] = su.x; buf[5] = su.y; buf[6] = 0.80
+	for i in many:
+		var o := i * 8; var at := 8 + i * 4; var cd := 8 + LAMPS * 4 + i * 4
+		buf[at] = lamps[o] - cam.origin.x; buf[at + 1] = lamps[o + 1] - cam.origin.y; buf[at + 2] = lamps[o + 2] - cam.origin.z; buf[at + 3] = lamps[o + 3]
+		buf[cd] = lamps[o + 4]; buf[cd + 1] = lamps[o + 5]; buf[cd + 2] = lamps[o + 6]; buf[cd + 3] = 1.0 / (lamps[o + 7] * lamps[o + 7])
+	_rd.buffer_update(_lit, 0, buf.size() * 4, buf.to_byte_array())
 	var pc := PackedFloat32Array()
 	for i in 4: pc.append_array([m[i].x, m[i].y, m[i].z, m[i].w])
 	_tick += 1

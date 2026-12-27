@@ -1,4 +1,4 @@
-NOT COMMITTED (see "State"): surface, branch fin/surface, base 370f7a6
+NOT READY. Glass alone: commit 0b65536; walls, glare and lit air on top: head of fin/surface
 
 # surface: glass, walls, glare, lit air
 **What really ran in "balanced" (read from code and engine source, not guessed)**
@@ -29,11 +29,13 @@ Near walls rise by about 2 % of a whole pixel. Glare: one read and one blur leve
 
 **Instancing.** 70 to 85 % of a tile's surfaces are street furniture, each MultiMesh holding 1 to 4 pieces (tile 11_0: 958 surfaces, about 700 of them furniture). All share one material: one merged mesh a 64 m cell and level would bring them to a few dozen. Not done: signals read their state from the instance, and it needs a full pack.
 
-**Seen** (real packed tiles at Ocean Drive km 1.2, the Mac's own pixels, 0.67 with FSR 2; `Runtime/lab/surface_bench.gd`, about 7 to 9 GB of memory and 20 minutes a picture today)
-- `Handoff/renders/surface/ocean_day_before_first_version.jpg`: shade under ledges is deeper (223 to 209 of 255), but the wall came out SMOOTHER, more like clay, because white was cut off; the panes changed little.
-- The second version is the answer to that (white scaled instead of cut, more grain, half the double bounce, 12 % glass). Its only picture (`second_version_day_city_half_built.jpg`) shows blotches and streaks on far walls, but the city was being rebuilt meanwhile, so it is no comparison.
-- **Night, low sun, glare, halos and shafts were never seen in a picture**: the runs ended at their time limit. The night picture of the old state came out white (the light meter), a fault of the bench, mended.
-- That last picture shows a lilac hotel standing in the air without its ground floor and its neighbours missing: half a build, or a real fault. The lead should look at Ocean Drive km 1.2.
+**Seen** (27 December, city of 22:41, `Runtime/lab/surface_bench.gd`: real packed tiles, the Mac's pixels, 0.67 with FSR 2, old above, new below, one run each; things not under test have plain materials)
+- `sixth_street_day_glass_and_walls.jpg`: clearly better. Black holes became panes that hold the opposite side; plaster with joints, trowel clouds and water marks. The bright blue dots in it (bent normals mirroring the sky) are mended since.
+- `ocean_day_glass_and_walls.jpg`: deeper shade, bluer panes; sunlit white walls still rather smooth (a little more grain since, not drawn at that strength by day).
+- `ocean_low_sun_earlier_walls.jpg`: panes mirror the evening sky, clearly better; the walls there were too dirty and have been softened since.
+- `ocean_night_glass_and_walls.jpg`: hardly a difference, glass no better; halo a little larger; single white dots on panes and stripes remain, cause not found.
+- Old pictures of the night were white because lamp globes stood in the probes of the bench; mended there, never so in the app.
+- **Glass was never drawn alone**: that tree compiles and passes its tests, but memory never sufficed beside the lead's pictures. Shafts were never in view.
 
 **Tests**: `tests/surface.gd` (new) 19, `run.gd` 291, `steady.gd` 117, each 0 failed; `all_scripts.sh` 186 and 137 shaders, 0 bad; `shader_check.py` 0 (one exemption removed that is no longer needed); `check_assets.py` passed.
 **Needs**: material pack `P992_MATS=1` for worldgen and place shaders, and the facades' pack for `s_*.res`; no new bake, no new tiles. Glare and air act at once.
@@ -42,5 +44,5 @@ Near walls rise by about 2 % of a whole pixel. Glare: one read and one blur leve
 **Off**: `rig.lit_air = false`; glare in `presets.gd` / `light_rig.gd`; walls and glass: revert the shaders and pack.
 **Files of others**: facades and places shaders, `shader_cost.py` (found no includes), `shader_check.txt`.
 
-## State
-Nothing is committed or pushed: the permission system refused both a plain `git commit` with push and `Tools/checkpoint.sh`. All changes lie in the worktree of this job.
+## Next
+Draw glass alone (day, low, night), find the white dots, then READY; then walls by low sun with the softer grain; count the costs again.
