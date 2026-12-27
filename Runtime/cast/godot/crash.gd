@@ -5,6 +5,7 @@ class_name CastCrash extends Node3D
 signal struck(place: Vector3, change: float, kind: String)      ## for the sound: place relative to the drawing origin, change of speed in m/s, "car" or the solid thing's kind
 const LEAD := 0.8                        # seconds between the look at the traffic and the start: time for the thread
 const FAR := 640.0
+const SEEN := 140.0                      # farther off a car is less than 40 of 2940 points wide: the blow has to come nearer than that, or as near as our speed allows
 const NEEDS_LANES := {"rear": 1, "touch": 2, "spin": 1, "shed": 1}
 const KINDS := {"compact": [4.08, 1.80], "hatch": [4.08, 1.82], "sedan": [4.72, 1.86], "sedan_old": [4.60, 1.76], "estate": [4.74, 1.86], "suv": [4.64, 1.91], "suv_large": [4.92, 1.97], "pickup": [5.50, 1.95], "van": [6.0, 2.06], "delivery_van": [6.0, 2.06], "box_truck": [7.52, 2.32], "city_bus": [12.0, 2.55], "coach": [12.0, 2.55], "taxi_yellow": [4.72, 1.86], "taxi_suv": [4.64, 1.91], "exotic_mid": [4.38, 2.12], "exotic_gt": [4.38, 2.12]}      # as the models are (vehicle/assets/traffic)
 const ROAD := ["car", "crash", "folk", "ride", "cross", "meet"]      # moments that need the same street
@@ -192,7 +193,7 @@ func _near(traffic: Array) -> Array:
 	return out
 
 func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float) -> Array:
-	var far := minf(reach - 60.0, 420.0 if sense < 0.0 else 250.0); var near := 45.0 if sense > 0.0 else 130.0; var by := []
+	var far := minf(reach - 60.0, 420.0 if sense < 0.0 else maxf(170.0, _room() + 60.0)); var near := 45.0 if sense > 0.0 else 130.0; var by := []
 	for l: Vector2 in lanes: var row := seen.filter(func(q: Dictionary) -> bool: return q.sense == sense and q.straight and absf(q.side - l.x) < 0.5 and q.s > maxf(near, _zone.x) and q.s < minf(far, _zone.y) and q.v > 7.0 and CrashPlan.MASS.has(q.q.kind)); row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.s * sense > b.s * sense); by.append(row)      # the one in front first
 	var small := func(q: Dictionary) -> bool: return CrashPlan.MASS[q.q.kind] < 4000.0
 	match story:
@@ -240,13 +241,15 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 		if list.size() >= CrashPlan.MOST: return "too many cars at once"
 		list.append({"id": q.q.id, "seed": q.q.seed, "kind": q.q.kind, "role": role, "x": x, "z": z, "yaw": wrapf(float(q.q.yaw) - float(line.along(q.s)[1]) - (0.0 if sense > 0.0 else PI), -PI, PI) if not q.get("own", false) else 0.0, "speed": q.v, "length": KINDS[q.q.kind][0], "width": KINDS[q.q.kind][1], "lane": x}); _d.own.append(q.get("own", false))
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
-	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(150.0, _room() + 45.0)) / maxf(lead.v + c.speed, 1.0) - est)
+	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(110.0, _room() + 22.0)) / maxf(lead.v + c.speed, 1.0) - est)
 	elif line.mid + lead.v * (est + 3.0) + 40.0 > reach: return "the road bends too soon"
 	return _send(story, list, lanes, wait)
 
 func _send(story: String, list: Array, lanes: Array, wait: float) -> String:
-	var c: Dictionary = ev.ctx; var solid: Object = _solids(lanes); var wet := clampf(float(c.wetness), 0.0, 1.0); var far := absf((lanes[-1] as Vector2).x)
-	_d.merge({"story": story, "cars": list, "grip": lerpf(0.86, 0.58, wet) if story != "spin" else lerpf(0.78, 0.55, wet), "outer": far + _kerb(lanes), "solids": solid, "line": line, "wait": wait}, true)
+	var c: Dictionary = ev.ctx; var kerb := _kerb(lanes)
+	if kerb < 1.2: return "no room at the kerb"
+	var solid: Object = _solids(lanes); var wet := clampf(float(c.wetness), 0.0, 1.0); var far := absf((lanes[-1] as Vector2).x)
+	_d.merge({"story": story, "cars": list, "grip": lerpf(0.86, 0.58, wet) if story != "spin" else lerpf(0.78, 0.55, wet), "outer": far + kerb, "solids": solid, "line": line, "wait": wait}, true)
 	plan = null; state = "plan"; _start = clock + LEAD; var d := _d; var sd := hash([seed_, int(clock * 10.0)]); _job = WorkerThreadPool.add_task(_think.bind(d, sd)); return ""
 
 ## On the worker thread: the course, and what its tyres leave on the road.
@@ -261,7 +264,25 @@ func _kerb(lanes: Array) -> float:
 	if not "lane_width" in g: return 1.9
 	var dir: Object = ev.ctx.director; var parks: bool = dir.get("core") != null and dir.core.get("sim") != null
 	for e: int in g.edges_near(p.x, p.z, 12.0): for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]): var o: Vector3 = g.pos(l, clampf(g.lane_len[l] * 0.5, 0.0, g.lane_len[l])); var w := absf(line.local(o.x, o.z)[0] * line.dirn - side); if w < d: d = w; best = float(g.lane_width[l]) * 0.5 + (0.10 if parks and dir.core.sim.spaces(e) > 0 else 0.5)      # a corner may hang over the kerb, but not into a parked car
-	return maxf(best, 1.45)
+	return maxf(minf(best, _free_beside(absf(side)) - absf(side)), 0.0)
+
+## Metres beside our way up to the first place where something stands or may stand while the wreck lies there: a painted bay, a parked car of the director, a show at the kerb or on the hard shoulder.
+func _free_beside(side: float) -> float:
+	var out := 1e9; var a: Vector3 = line.along(_zone.x)[0]; var b: Vector3 = line.along(minf(_zone.y, 460.0))[0]; var mid := (a + b) * 0.5; var r := Vector2(a.x - b.x, a.z - b.z).length() * 0.5 + 30.0; var all: Array = []; var c: Dictionary = ev.ctx
+	if ev.parked:
+		var P: CastParked = ev.parked; var n := ceili(r / 64.0); var m := Vector2i(floori(mid.x / 64.0), floori(mid.z / 64.0))
+		for x in range(m.x - n, m.x + n + 1): for z in range(m.y - n, m.y + n + 1): for i: int in P._cells.get(Vector2i(x, z), []): all.append([P._p[i], P._yaw[i], 2.6, 1.05])
+	var core: Object = c.director.get("core"); if core and core.get("sim") and core.sim.has_method("parked_near"): for q: Array in core.sim.parked_near(Vector2(mid.x, mid.z), r): var f: Transform3D = q[3]; all.append([f.origin - f.basis.z * 1.2, f.basis.get_euler().y, 2.6, 1.05])
+	if ev.street: all.append_array(ev.street.stands())
+	for q: Array in all:
+		var p: Vector3 = q[0]
+		if Vector2(p.x - mid.x, p.z - mid.z).length() > r + float(q[2]): continue
+		var l := line.local(p.x, p.z); var s: float = line.mid - line.dirn * l[1]; var w := line.along(s)
+		if absf((w[0] as Vector3).y - p.y) > 2.5 or signf(l[0]) != signf(line.dirn * signf(_found[0].x)): continue
+		var turn := float(q[1]) - float(w[1]); var near: float = absf(l[0]) - absf(sin(turn)) * float(q[2]) - absf(cos(turn)) * float(q[3]) - 0.2
+		if near < side - 1.0 and absf(l[0]) < side: continue                       # nearer to us than their lanes: on the other side of a median
+		out = minf(out, near)
+	return out
 
 ## A private copy of the solid things beside those lanes: the hash itself changes while tiles come and go.
 func _solids(lanes: Array) -> Object:
@@ -282,11 +303,17 @@ func _judge() -> void:
 	why = plan.refused if plan else "no plan"
 	if why == "" and not after:
 		var c: Dictionary = ev.ctx; var hit := plan.at(0, plan.first); var s := line.mid - line.dirn * hit[1]; var gap: float = s - c.speed * (plan.first + _start - clock)
-		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > maxf(260.0, _room() + 90.0): why = "would happen at the wrong distance"
+		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > maxf(SEEN, _room() + 40.0): why = "would happen at the wrong distance"
+		elif not _in_view(s, gap, hit): why = "nobody would see it happen"
 		_plan_return()
 	if why != "": state = "look"; _ask = 0.4; _drop_cars(); return
 	state = "ready"; _todo = [_make_bits, _make_marks, _make_smoke] as Array[Callable]
 	if after: _todo.append_array([_make_police, _make_lorry, _make_cones])
+
+## The first blow, from where the lens will be by then: well inside the picture and no house before it. gap: metres ahead of us.
+func _in_view(s: float, gap: float, hit: PackedFloat32Array) -> bool:
+	var me := line.along(maxf(s - gap - 7.0, 0.0)); var at: Vector3 = line.world(hit[0], hit[1])[0]; var v := at - (me[0] as Vector3); var turn := absf(wrapf(atan2(-v.x, -v.z) - float(me[1]), -PI, PI))
+	return turn < 0.38 and ev.clear_between(me[0], at)
 
 ## When each car that only drove by goes back to the traffic: once it has left the wreck behind, before the next junction, or at the end.
 func _plan_return() -> void:

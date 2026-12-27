@@ -46,6 +46,7 @@ const BLACK := {"paint": [0.004, 0.004, 0.005, 0.2]}
 const BANNERS := ["SUNSET CRUISE AT SEVEN", "MARRY ME ANA", "BEACH SOCCER SUNDAY", "HAPPY HOUR TILL EIGHT", "WELCOME HOME LUCIA"]
 var missed := {}; var played := {}
 var also: Array = []                   # small ones of life.gd, for the next frame's guests
+var street: CastStreet                 # its cars at the kerb and on the hard shoulder are in the way of an accident (crash.gd), and the other way round
 var guests: Array = []                 # for the director: our vehicles and wrecks
 var _on := {}                          # event key -> scene
 var _done := {}
@@ -62,7 +63,7 @@ var at_m := -1.0
 const PATIENCE := {"car": 60.0, "pass": 60.0, "crash": 130.0, "folk": 90.0, "sea": 60.0, "boat": 45.0, "ride": 60.0, "cross": 60.0, "ledge": 120.0, "meet": 60.0}
 ## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it.
 const SPOTS := {
-	"miami": {"neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [26500, 29916]]},
+	"miami": {},                        # by the kind of street, not by metres: WHERE
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
@@ -190,6 +191,8 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
+## The kind of street an event wants as well: director/busy.gd street_class(), "town" is all but causeways and open shore. From the same file.
+const WHERE := {"neon_wave": "ocean", "lowrider": "ocean|collins|wynwood|brickell_side|avenue", "pigeons_up": "town", "pigeons_burst": "town", "hydrant_jet": "town"}
 const NEEDS := {"lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
@@ -198,17 +201,25 @@ var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
 func scan(slug: String) -> Dictionary:
-	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
+	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": [], "town": [], "ocean": [], "collins": [], "wynwood": [], "brickell_side": [], "avenue": [], "causeway": [], "other": []}; var n := _line.size(); var last := {}
 	for m in range(0, n, 4):
-		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd.rotated(0.26); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
+		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd; ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
 		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
-		for k: String in ok:
+		var klass: String = CastParked.Busy.street_class(get_parent()._street_name(ctx.graph, ctx.x, ctx.z)); ok[klass] = true; ok.town = klass != "causeway" and not ok.water
+		for k: String in out:
+			ok[k] = ok.get(k, false)
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
 			elif ok[k]: out[k].append([m * 5, m * 5 + 20])
 		last = ok
-	return {"place": slug, "length_m": n * 5, "stretches": out}
+	for k: String in ["ocean", "collins", "wynwood", "brickell_side", "avenue", "causeway"]:      # a cross street that is nearer for a moment does not end them
+		var l: Array = []
+		for q: Array in out[k]:
+			if not l.is_empty() and q[0] - l[-1][1] <= 140: l[-1][1] = q[1]
+			else: l.append(q)
+		out[k] = l
+	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
 
 func _even(p: PackedVector3Array) -> PackedVector3Array:           # 5 m apart -> 4 m apart, as route_ahead gives them
 	var o := PackedVector3Array()
@@ -220,13 +231,17 @@ func _on_spot(id: String) -> bool: return _spot_at(id, at_m)
 func _spot_at(id: String, m: float) -> bool:
 	if _found.get("place", "") != ctx.slug:
 		var f := "res://cast/spots/%s.json" % ctx.slug; _found = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {"place": ctx.slug, "stretches": {}}
+		if not _line.is_empty() and str(_found.get("line", "")) != str(hash(_line)): push_warning("spots/%s.json belongs to another drive: events now look for their places by themselves. Make it anew: tests/events_play.gd -- --scan=.." % ctx.slug); _found = {"place": ctx.slug, "stretches": {}}
 	if not _line.is_empty(): m = fposmod(m, _line.size() * 5.0)
-	if at_m >= 0.0 and NEEDS.has(id) and not _found.stretches.is_empty():
-		var fits := false
-		for k: String in String(NEEDS[id]).split("|"): if _found.stretches.get(k, []).any(func(q: Array) -> bool: return m >= q[0] and m <= q[1]): fits = true
-		if not fits: return false
+	if at_m >= 0.0 and not _found.stretches.is_empty() and not fits(id, _found.stretches, m): return false
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
 	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return m >= q[0] and m <= q[1])
+
+## Whether metre m of the drive has room for this event (with `ahead`: or begins to within so many metres). s: the stretches of spots/<place>.json.
+static func fits(id: String, s: Dictionary, m: float, ahead := 0.0) -> bool:
+	for want: Dictionary in [NEEDS, WHERE]:
+		if want.has(id) and not Array(String(want[id]).split("|")).any(func(k: String) -> bool: return s.get(k, []).any(func(q: Array) -> bool: return m + ahead >= q[0] and m <= q[1])): return false
+	return true
 
 func _offer(e: Dictionary, first := false) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
@@ -334,9 +349,9 @@ func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 	return best
 
 ## No house between us and p, as far as the roof edges at the streets tell.
-func _sees(p: Vector3) -> bool:
-	if p == Vector3.INF: return false
-	var a := Vector2(ctx.x, ctx.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
+func _sees(p: Vector3) -> bool: return p != Vector3.INF and clear_between(Vector3(ctx.x, ctx.y, ctx.z), p)
+func clear_between(from: Vector3, p: Vector3) -> bool:
+	var a := Vector2(from.x, from.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
 	for i in roofs((a.x + p.x) * 0.5, (a.y + p.z) * 0.5, minf(l * 0.5, 450.0) + 14.0): var q := _ledges[i]; var v := Vector2(q.x, q.z) - a; var u := v.dot(d); if u > 12.0 and u < l and absf(v.cross(d)) < 13.0: return false
 	return true
 
@@ -590,7 +605,7 @@ func _hydrant(a: CastActor) -> Vector3:
 # ---------------------------------------------------------------- sea
 ## They swim across or along our view and come up three times over; each recording begins and ends under water.
 func _open_sea(s: Dictionary) -> String:
-	var c := _course(3.0, 24.0, 90.0 + ctx.speed * 3.0, float(s.most) + ctx.speed * 6.0, 120.0, 1.1)
+	var c := _course(3.0, 24.0, 70.0 + ctx.speed * 1.5, minf(110.0 + ctx.speed * 4.0, float(s.most)) if s.a == "dolphins" else float(s.most) + ctx.speed * 6.0, 120.0, 1.1)      # near enough from the start: when the Porsche had to stop, dolphins 220 m off stayed specks
 	if c.is_empty(): return "no water in view"
 	var by := 1e9; var to := Vector3.ZERO; for m in range(20, 380, 20): var q: Vector3 = way(m)[0]; var u := Vector3(q.x - c[0].x, 0, q.z - c[0].z); if u.length() < by: by = u.length(); to = u
 	c[0] += to.normalized() * clampf(by - 34.0, 0.0, 24.0)           # the points lie 45 m and more from the shore; they come nearer

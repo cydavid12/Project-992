@@ -11,7 +11,7 @@ func ok(yes: bool, what: String) -> void:
 func _init() -> void:
 	var laps := 100; for q in OS.get_cmdline_user_args(): if q.begins_with("--laps="): laps = int(q.get_slice("=", 1))
 	var Events: GDScript = load("res://director/world_events.gd"); var Weather: GDScript = load("res://director/weather.gd"); var Clock: GDScript = load("res://director/sky_clock.gd"); var Player: GDScript = load("res://cast/events.gd")
-	var needs: Dictionary = Player.get_script_constant_map().NEEDS; var spots: Dictionary = Player.get_script_constant_map().SPOTS.miami; var scenes: Dictionary = Player.get_script_constant_map().SCENES
+	var spots: Dictionary = Player.get_script_constant_map().SPOTS.miami; var scenes: Dictionary = Player.get_script_constant_map().SCENES
 	var found: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://cast/spots/miami.json")); var road: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://director/paths/miami.json")); var length := float(road.length_m)
 	var gaps := PackedFloat32Array(); var count := {}; var rare := {}; var close := 0; var two := 0; var hours := {}; var wrecks := []; var wrong := []; var by_hour := PackedInt32Array(); by_hour.resize(24); var at_hour := PackedFloat32Array(); at_hour.resize(24); var last := {}; var total := 0; var in_state := {}; var got := {}; var wet := [0.0, 0.0]; var road_h := [0.0, 0.0]; var longest := [0.0, 0.0, ""]
 	# blocks of five laps, each beginning on another date and hour, the state kept in between as the app keeps it
@@ -26,7 +26,7 @@ func _init() -> void:
 				var s: Dictionary = scenes.get(id, {"do": "none"})
 				if s.do in ["none", "mover"] or s.has("f") and s.f != "rocket" and not s.get("day", false) and night < 0.3 or s.do == "neon" and night < 0.45: return false
 				var l: Array = spots.get(id, []); if not l.is_empty() and not l.any(func(q: Array) -> bool: return m + 100.0 >= q[0] and m <= q[1]): return false
-				return not needs.has(id) or Array(String(needs[id]).split("|")).any(func(k: String) -> bool: return found.stretches.get(k, []).any(func(q: Array) -> bool: return m + 200.0 >= q[0] and m <= q[1]))
+				return Player.fits(id, found.stretches, m, 200.0)
 			var d := Time.get_date_dict_from_unix_time(int(now)); var water: bool = m > 3508.0 and m < 8796.0 or m > 20810.0 and m < 25437.0; var state: String = Weather.STATES[w.state]
 			var x: Variant = ev.step({"place": "miami", "now": now, "hour": h, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": state, "wind": w.wind, "wet": w.wet, "rain": w.rain, "cloud": w.cloud, "sun": rad_to_deg(sun.elevation), "lanes": 3 if water else 2, "road": ["waterfront"] if water else ["downtown"], "urban": true, "tunnel": false, "left": INF, "km": m})
 			two = maxi(two, ev.active.filter(func(a: Dictionary) -> bool: return a.big).size())

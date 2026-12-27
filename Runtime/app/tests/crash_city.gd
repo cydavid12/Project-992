@@ -32,7 +32,7 @@ func share(l: Array) -> String:
 func roll(dt: float) -> void:
 	if fast and "_act" in m.director.core: var c: Object = m.director.core; c._act = "dash"; c._act_t = 99.0; c._dash = 41.5; c._hard = 1.0      # one long burst, as fast as the road allows
 	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
-	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt)
+	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt); cast.parked.step(dt, cast.ctx)
 var k_only := false; var ticks := 0; var fast := false
 
 func scene() -> CastCrash:
@@ -130,6 +130,8 @@ func standing(sc: CastCrash) -> Array:
 			var kd: Array = load("res://director/traffic_sim.gd").KINDS[q.kind]; var v := area(a, box(q.x, q.z, q.yaw, kd[0], kd[1])); if v > worst_: worst_ = v; what = "%s in the traffic (%s, %.1f m/s, scene %.0f s)" % [g.id, q.kind, q.speed, sc.t]
 		for q: Array in m.director.core.sim.parked_near(Vector2(g.x, g.z), 14.0):
 			var kd: Array = load("res://director/traffic_sim.gd").KINDS[q[1]]; var p: Dictionary = m.director._mid(q[3], kd[0] * 0.56); var v := area(a, box(p.x, p.z, p.yaw, kd[0], kd[1])); if v > worst_: worst_ = v; what = "%s in a parked car" % g.id
+		for j: int in cast.parked._on: var n: Node3D = cast.parked._on[j]; var v := area(a, box(n.position.x + m.origin[0], n.position.z + m.origin[2], n.rotation.y, 4.7, 1.85)) if n.position.distance_to(Vector3(g.x - m.origin[0], n.position.y, g.z - m.origin[2])) < 9.0 else 0.0; if v > worst_: worst_ = v; what = "%s in a painted bay's %s" % [g.id, n.get_meta("kind")]
+		for q: Array in cast.street.stands(): var v := area(a, box(q[0].x, q[0].z, q[1], q[2] * 2.0 - 0.8, q[3] * 2.0 - 0.3)) if absf(q[0].y - g.y) < 3.0 else 0.0; if v > worst_: worst_ = v; what = "%s in a car or somebody of a street show" % g.id
 		for h: int in cast.events.roofs(g.x, g.z, 12.0): var q: Vector3 = cast.events._ledges[h]; if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), a): worst_ = 9.0; what = "%s in a house" % g.id
 	return [worst_, what]
 func area(a: PackedVector2Array, b: PackedVector2Array) -> float:

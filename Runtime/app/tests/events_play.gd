@@ -70,7 +70,7 @@ func spots(id: String) -> Array:
 	for e: Dictionary in m.director.core.events.all: if e.id == id: gates = e.get("metres", [])
 	for x in range(300, 29700, 100):
 		var good: bool = gates.is_empty() or gates.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
-		if good and CastEvents.NEEDS.has(id): good = Array(String(CastEvents.NEEDS[id]).split("|")).any(func(k: String) -> bool: return found.get(k, []).any(func(q: Array) -> bool: return x + 160 >= q[0] and x + 160 <= q[1]))
+		if good: good = CastEvents.fits(id, found, x + 160.0)
 		if good: var l: Array = CastEvents.SPOTS.miami.get(id, []); good = l.is_empty() or l.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
 		if good: out.append(x / 1000.0)
 	if id in ["holiday_lights", "halloween_lights"]: return [10.9, 27.2, 13.5]

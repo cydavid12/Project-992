@@ -32,7 +32,7 @@ const LONG_WALL := {"busker": 3.6, "dancers": 3.8, "film_shoot": 4.1, "photo_sho
 # how full the street is, hour by hour: the chance that a stretch of APART metres holds something
 const RATE := [.34, .24, .14, .07, .05, .08, .26, .40, .46, .50, .54, .56, .58, .56, .52, .54, .60, .64, .66, .66, .64, .60, .52, .42]
 var ctx := {}; var live: Array = []; var played := {}; var missed := {}; var forced := ""       # forced: tests and pictures, this one next, whatever the hour
-var parked: CastParked; var people: CastPeople
+var parked: CastParked; var people: CastPeople; var events: CastEvents
 var _place := PackedVector3Array(); var _pa := PackedVector4Array(); var _cells := {}           # kind, radius, yaw to the road, first bay
 var _r := RandomNumberGenerator.new(); var _odo := 0.0; var _next := 60.0; var _want := false; var _last := {}; var _wait := 0.0; var _here := Vector3.ZERO; var _t := 0.0
 static var _mesh := {}; static var _task := -1; static var _lock := Mutex.new(); static var _livery: Texture2D
@@ -113,6 +113,15 @@ func step(delta: float, c: Dictionary, ahead: PackedVector3Array) -> void:
 ## For the sound (venue/sound.gd), as events.gd heard(): the loudspeaker of the dancers and of a party on the beach.
 func heard() -> Array: return live.filter(func(s: Dictionary) -> bool: return s.id in ["dancers", "beach_party"]).map(func(s: Dictionary) -> Array: return ["show%d" % s.seed, s.p, "speaker", false, s.id])
 
+## What the shows have at the kerb or on the hard shoulder, and who stands beside it: [place, yaw, half length, half width]. An accident stays clear of it (crash.gd).
+func stands() -> Array:
+	var out := []
+	for s: Dictionary in live:
+		if s.kind != BAY and s.kind != SHOULDER: continue
+		for c: Array in s.cars: out.append([s.p + (s.b as Basis) * (c[1] as Vector3), s.yaw + float(c[2]), 2.8, 1.1])
+		for m: Dictionary in s.men: if not m.has("gone"): out.append([s.p + (s.b as Basis) * (m.at as Vector3), 0.0, 0.4, 0.4])
+	return out
+
 func far(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).length()
 func along(p: Vector3) -> float: return Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd)
 
@@ -128,6 +137,7 @@ func _look_for(ahead: PackedVector3Array, cut: bool) -> void:
 				if kind == BAY and not _bays_clear(i, ahead): continue
 				if absf(p.y - ahead[mini(int(d / 4.0), ahead.size() - 1)].y) > 5.0: continue                       # another level of the road
 				if not live.any(func(s: Dictionary) -> bool: return Vector2(s.p.x - p.x, s.p.z - p.z).length() < APART * 0.8): near.get_or_add(kind, []).append(i)
+	if events: for g: Dictionary in events.guests: if String(g.id).begins_with("wreck") or g.id in ["police", "lorry"]: for k: int in near.keys(): near[k] = near[k].filter(func(i: int) -> bool: return Vector2(_place[i].x - g.x, _place[i].z - g.z).length() > 40.0); if near[k].is_empty(): near.erase(k)
 	if near.is_empty(): return
 	var list := []; var sum := 0.0
 	for id: String in SHOWS:
