@@ -11,7 +11,7 @@ from zebra import glb, world
 from cull import G, init
 PIXEL = .007
 EYES = {1: dict(chase=(0, 1.75, 6.6), right=(3.2, 1.7, 6.0), left=(-3.2, 1.7, 6.0), high=(0, 3.0, 6.2)), 2: dict(back=(0, 1.5, 7), right=(7.2, 1.15, .2), left=(-7.2, 1.15, .2), front=(2.6, 1.05, -5.2), nose=(0, 1., -6.6), above=(2, 6, -2))}
-LIMIT = {1: dict(hole=.0025, turned=.002, crack=40), 2: dict(hole=.01, turned=.04, crack=60)}          # level 1: 0.2 % are a strip inside the front arch that only a swing wider than the app's shows
+LIMIT = {1: dict(hole=.0025, turned=.002, crack=40), 2: dict(hole=.01, turned=.03, crack=60)}          # level 1: 0.2 % are a strip inside the front arch that only a swing wider than the app's shows
 
 
 def load(p, glass=False):

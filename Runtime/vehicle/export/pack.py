@@ -155,7 +155,7 @@ def main(d, out):
                                 true[node, cls] = Truth(d, node, cls)
                             if lod == 2:                       # its corners melt panel and folded rim together: the big faces say where the panel looks
                                 N = faces(P, N, I)
-                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls] if lod < 2 else .05, rounds=(0, 5, 2)[lod], where=chased if lod < 2 else None, turn=30. if lod < 2 else 40., close=.003 if lod < 2 else .012), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
+                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls] if lod < 2 else .10, rounds=(0, 5, 2)[lod], where=chased if lod < 2 else None, turn=30. if lod < 2 else 40., close=.003 if lod < 2 else .012), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
                         else:
                             N = calm(P.astype(float), N.astype(float)).astype(N.dtype)
                     P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
