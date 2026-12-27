@@ -373,6 +373,9 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 		if s == Graph.YELLOW and d > v[i] * v[i] / (6.0 * mu):
 			if wait[i] < 10.0: why[i] = "yellow" + str([c, depth])
 			return false
+	if not guests.is_empty() and far[i] == 0 and slow_grant(i) and _guest_comes(i, L, d):
+		why[i] = "guest" + str([c, depth])
+		return false
 	var slow_wait := maxf(wait[i], still[i])
 	for q in range(g.conn_foe0[c], g.conn_foe0[c + 1]):
 		var f := g.foe[q]
@@ -504,6 +507,29 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 	return true
 
 
+## Does something the cast drives come across this turn while this vehicle would be on it? The reservations know only the traffic's own cars.
+func slow_grant(i: int) -> bool: return still[i] < 25.0
+
+func _guest_comes(i: int, turn: int, d: float) -> bool:
+	for k in mini(guests.size(), GUESTS):
+		var q: Dictionary = guests[k]
+		var at := Vector2(q.x, q.z)
+		var gv: float = v[CAP + k]
+		if q.get("hazard", false) or at.distance_squared_to(Vector2(g.pos(turn, 0.0).x, g.pos(turn, 0.0).z)) > pow(gv * 7.0 + 45.0, 2.0):
+			continue
+		var h := Vector2(-sin(q.yaw), -cos(q.yaw))
+		for n in 6:
+			var s := g.lane_len[turn] * n / 5.0
+			var p := g.pos(turn, s)
+			if absf(p.y - float(q.get("y", p.y))) > 3.0:
+				continue
+			var to := Vector2(p.x, p.z) - at
+			var along := to.dot(h)
+			if along > -4.0 and along < gv * (1.5 + (d + s) / clampf(v[i], 4.0, 12.0)) + 4.0 and absf(to.cross(h)) < 1.4 + wd[i] * 0.5:
+				return true
+	return false
+
+
 # ------------------------------------------------------------------ one tick
 func step() -> void:
 	now += DT
@@ -623,7 +649,7 @@ func _drive(i: int, dt: float) -> void:
 	var firm := lerpf(am, 8.0 * mu, verve) if ego else am        # what it counts on when it brakes (_wall: about the root of twice this)
 	var grip := sqrt(mu) * (lerpf(1.06, 1.34, verve) if ego else minf(fast[i], 1.08))
 	var own_e := g.lane_edge[l] if l < g.nl else g.lane_edge[g.conn_to[l - g.nl]]
-	var limit := minf(g.lane_speed[l] * fast[i] * others * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 42.0)
+	var limit := minf(g.lane_speed[l] * fast[i] * others * brisk.get(own_e, 1.0) * pace, 36.0) if not ego else minf(own_speed(own_e, g.lane_speed[l]) * pace, 50.0)
 	var vt := minf(limit, g.comfort(l, s + vi * 0.7) * grip)
 	if ego and strict and must_change and lc_dir[0] != 0 and l < g.nl and g.lane_len[l] - s < 90.0:      # short block, lane still to change: gently
 		vt = minf(vt, 6.5)
@@ -874,6 +900,7 @@ var dash := 0.0                          # m/s it wants right now although the r
 var dash_top := PackedFloat32Array()     # road -> the most of it that road allows, m/s
 var others := 1.0                        # what everybody else drives by the hour, share of their usual speed
 var verve := 0.0                         # 0 a calm driver .. 1 late and firm on the brakes, quick through bends
+var thin := 0.0                          # share of the cars that would be set down ahead on its own side and are left out, so that it has room to run
 var push := 0.0                          # 0 gentle .. 1 pulls away with all it has
 var room := {}                           # lane of the set drive -> metres it can stay in it
 var must_change := false
@@ -1322,7 +1349,7 @@ func _think_lane(i: int) -> void:
 			if here.x < (45.0 if i > 0 else 30.0 + v[0] * 2.0) and here.y < minf((g.lane_speed[l] * fast[i] if i > 0 else own_speed(e, g.lane_speed[l])) * pace, g.comfort(l, s)) - 2.0:
 				for q in ([1, -1] if rem > 320.0 or n < 0 or i == 0 else []):
 					var t: int = l + q
-					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < maxf(640.0, v[0] * 28.0)):
+					if t < g.edge_lane0[e] or t >= g.edge_lane0[e] + g.edge_lanes[e] or (n >= 0 and absi(_shift(t, n)) != 0) or (i == 0 and strict and room.get(t, 0.0) - s < (maxf(520.0, v[0] * 24.5) if dash > 0.0 else maxf(640.0, v[0] * 28.0))):
 						continue
 					var there := _ahead(t, maxf(g.beside(l, s, t), 0.0), i)
 					if there.x > here.x + 18.0 or (there.x > here.x and there.y > here.y + 3.0):
@@ -1870,6 +1897,8 @@ func _populate() -> void:
 		var e := _near[mini(_near_w.bsearch(rng.randf() * _near_w[_near.size() - 1]), _near.size() - 1)]
 		var l := g.edge_lane0[e] + rng.randi() % g.edge_lanes[e]
 		if g.lane_len[l] < 12.0:
+			continue
+		if thin > 0.0 and route.find(e, ridx) >= 0 and rng.randf() < thin:
 			continue
 		var s := rng.randf_range(8.5, g.lane_len[l] - 2.0)
 		var q := g.pos(l, s)

@@ -59,7 +59,7 @@ var news: Array = []             # what happened since the last frame: events, n
 var _acc := 0.0
 var _edge := -1
 const PACE := {"cruise": 0.92, "city": 1.08, "flow": 1.36, "pull": 1.4}      # share of the usual speed of the road
-const TOP := {"cruise": 13.5, "city": 21.0, "flow": 31.0, "pull": 42.0}      # m/s, the most a burst may reach there
+const TOP := {"cruise": 13.5, "city": 21.0, "flow": 34.0, "pull": 50.0}      # m/s, the most a burst may reach there
 var _stretch := PackedStringArray()   # road -> how it is driven
 var sim_show := PackedFloat32Array()
 var sim_top := PackedFloat32Array()
@@ -548,15 +548,15 @@ func stretch_style() -> String:
 
 ## Speed as part of the show. Four tempers, by street, hour, traffic, weather and chance, another mix on every lap:
 ##   gaze  slower than the street allows, looking at the hotels        ease  with the street's own speed (PACE), swelling a little
-##   go    out of a green light or a corner, as hard as this lap likes  dash  a burst to 100 .. 150 km/h on the causeways, 75 to 95 on the avenues, 90 to 112 there when the night is empty
+##   go    out of a green light or a corner, as hard as this lap likes  dash  a burst to 110 .. 150 km/h on the causeways, up to 180 at night, 90 to 115 on the avenues, a little more there when the night is empty
 ## Everything stays under traffic_sim.gd: whoever drives ahead, lamps, bends and grip are its business; a burst only says what the Porsche would like.
 ## The hour is felt in the speed. [from, to, tempo 0..1, what the others drive (share of their usual speed), share of the lamps ahead that turn out green]; the first line that fits counts.
-## Weekdays 7:30 to 9:30 and 16:30 to 19:00 are the rush: slow, only short sprints. Sunday morning rolls. From half past ten at night the avenues belong to the Porsche.
+## Weekdays 7:30 to 9:30 and 16:30 to 19:00 are the rush: slow, only short sprints. Sunday morning rolls. From half past nine at night the avenues belong to the Porsche.
 const TEMPO := {
-	"rush": [0.30, 0.85, 0.62], "sunday": [0.25, 0.95, 0.85], "day": [0.60, 1.0, 0.86], "evening": [0.72, 1.05, 0.88], "early": [0.80, 1.12, 0.94], "night": [1.0, 1.18, 0.96]}
+	"rush": [0.35, 0.85, 0.66], "sunday": [0.45, 0.95, 0.88], "day": [0.85, 1.0, 0.92], "evening": [0.92, 1.05, 0.93], "early": [0.96, 1.12, 0.95], "night": [1.0, 1.18, 0.98]}
 
 static func hour_mood(h: float, weekday: int) -> String:             # weekday 0 = Sunday
-	if h >= 22.5 or h < 5.0: return "night"
+	if h >= 21.5 or h < 5.0: return "night"
 	if weekday in [1, 2, 3, 4, 5] and (h >= 7.5 and h < 9.5 or h >= 16.5 and h < 19.0): return "rush"
 	if weekday == 0 and h < 11.0: return "sunday"
 	if h < 7.5: return "early"
@@ -732,7 +732,7 @@ var _at_lamp := {}
 var mood: Array = TEMPO.day
 
 
-const LAUNCH := {"pull": 1.0, "flow": 0.75, "city": 0.45, "cruise": 0.12}      # how often a green light or a corner is left with spirit
+const LAUNCH := {"pull": 1.0, "flow": 0.95, "city": 0.5, "cruise": 0.12}      # how often a green light or a corner is left with spirit
 var _was_red := false
 
 func _pace(dt: float) -> void:
@@ -762,18 +762,18 @@ func _pace(dt: float) -> void:
 			_hard = clampf(r.randf_range(0.45, 1.1) * lerpf(0.7, 1.1, clampf(pulls, 0.0, 1.0)), 0.3, 1.0) * (1.0 if dry else 0.35)
 			_dash = usual * PACE.get(style, 1.0) * r.randf_range(1.08, 1.3)
 	elif _act_t <= 0.0:
-		var clear := gap > 45.0 and dry
+		var clear := gap > (30.0 if fast > 0.6 else 45.0) and dry
 		var x := r.randf()
-		if style == "pull" and _act != "dash" and clear and x < 0.6 + 0.4 * pulls:
+		if style == "pull" and _act != "dash" and clear and x < (1.0 if fast > 0.6 else 0.6 + 0.4 * pulls):
 			_act = "dash"
-			_act_t = r.randf_range(14.0, 34.0) * lerpf(0.45, 1.25, fast)
+			_act_t = r.randf_range(16.0, 36.0) * lerpf(0.45, 1.25, fast)
 			_hard = r.randf_range(0.7, 1.0)
-			_dash = lerpf(29.0, 41.5, pow(r.randf(), 0.7)) * lerpf(0.80, 1.0, fast)
-		elif style == "flow" and _act != "dash" and clear and x < (0.8 if night else 0.55) * pulls + 0.15:
+			_dash = (r.randf_range(37.0, 50.0) if night else lerpf(31.0, 41.7, pow(r.randf(), 0.7)) * lerpf(0.80, 1.0, minf(fast / 0.85, 1.0)))
+		elif style == "flow" and _act != "dash" and clear and x < ((0.8 if night else 0.75) * pulls + 0.15 if fast > 0.6 else 0.45 * pulls + 0.15):
 			_act = "dash"
-			_act_t = r.randf_range(9.0, 18.0) * lerpf(0.5, 1.3, fast)
+			_act_t = r.randf_range(10.0, 20.0) * lerpf(0.5, 1.3, fast)
 			_hard = r.randf_range(0.5, 1.0)
-			_dash = r.randf_range(25.0, 31.0) if night and gap > 150.0 else r.randf_range(20.5, 26.5) * lerpf(0.88, 1.05, fast)
+			_dash = r.randf_range(28.0, 34.0) if night else r.randf_range(25.5, 32.0) if fast > 0.6 else r.randf_range(20.0, 25.0)
 		elif style == "city" and _act != "dash" and clear and x < 0.3 * pulls:
 			_act = "dash"
 			_act_t = r.randf_range(5.0, 9.0)
@@ -784,7 +784,7 @@ func _pace(dt: float) -> void:
 			_act_t = r.randf_range(8.0, 20.0)
 		else:
 			_act = "ease"
-			_act_t = r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
+			_act_t = r.randf_range(2.5, 6.0) if style in ["pull", "flow"] and fast > 0.6 and dry else r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
 	elif _act in ["dash", "go"] and style == "cruise" and v > usual * 1.15:
 		_act = "ease"
 	var on: bool = _act in ["dash", "go"]
@@ -796,6 +796,7 @@ func _pace(dt: float) -> void:
 	aim *= lerpf(1.0, speed_choice, 0.5) * (story.stretch(_stretch_no[_edge]) if story_on and _edge >= 0 else 1.0)
 	sim.swing = lerpf(sim.swing, aim, 1.0 - exp(-dt / 3.0))
 	sim.dash = _dash * lerpf(1.0, minf(speed_choice, 1.0), 0.6) if on else 0.0
+	sim.thin = 0.75 if dry and fast > 0.6 and style in ["pull", "flow"] else 0.0
 	sim.push = move_toward(sim.push, _hard * clampf(speed_choice, 0.0, 1.0) if on else 0.0, dt * (4.0 if on else 1.2))
 	sim.verve = move_toward(sim.verve, clampf((0.85 if on else {"pull": 0.45, "flow": 0.5, "city": 0.4}.get(style, 0.05)) * speed_choice, 0.0, 1.0) * (1.0 if dry else 0.4), dt * 0.5)
 var _hard := 0.0

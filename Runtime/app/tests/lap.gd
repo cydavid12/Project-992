@@ -15,6 +15,7 @@ extends SceneTree
 ##              Walls, parapets, houses and crowns of the built city: Runtime/worldgen/wg_camera.py, started here as a fifth part when cache/worldgen has the city
 ##   lap        every road of the drive in its order, over the seam into the next lap, no red light, no stand of five minutes
 ## `limit` counts processor seconds of a drive, so a busy machine changes nothing; `wall` is the clock on the wall after which a drive hangs.
+##   drawn      no two cars that are SHOWN stand in each other by more than 0.2 m, whoever draws them: traffic, parked cars, visitors, scenes (drawn=only: this check and nothing else, for step=0.033 and 0.09)
 ## A part that is not on this machine is named under NOT CHECKED, never counted as good.
 
 ## Times are Miami's; a year's end, a storm that comes and goes, the evening rush and a clear summer noon. `sky`: from this share of the drive on -> state of director/weather.gd
@@ -212,6 +213,7 @@ func _watch() -> void:
 	if A.has("fault") and R.km > 0.4 and not _broke: _break()
 	var o: PackedFloat64Array = main.origin; var c: Vector3 = main.car.position; var now: Dictionary = main.director.ego()
 	_me = {"x": c.x + o[0], "y": c.y + o[1], "z": c.z + o[2], "yaw": main.car.basis.get_euler().y, "v": float(now.speed)}
+	_drawn_cars()
 	_position(dt); _contacts(dt); _camera(dt); _ground(); _progress(dt)
 	_was = _me
 	if _broke and A.fault == "stop":
@@ -350,6 +352,34 @@ func _kerb(me: Array, o: PackedFloat64Array) -> void:
 	for q: Dictionary in main.director.parked(32.0):          # asked wide: the radius counts from the lane it belongs to, not from the car
 		if absf(q.y - _me.y) < 1.9: var s: Array = core.sim.KINDS.get(q.kind, [4.6, 1.85]); _touch(String(q.id), "a parked %s of the director" % q.kind, depth(me, [q.x, q.z, q.yaw, s[0], s[1]]) > 0.0)
 
+## Every car that is on the stage at this moment, whichever part drew it, against every other. The owner saw one car twice in the same place (27 December).
+var _pairs := {}
+func _all_cars(n: Node, out: Array, deep := 0) -> void:
+	for c: Node in n.get_children():
+		if not c is Node3D or not (c as Node3D).visible: continue
+		if c is TrafficCar:
+			if not (c as TrafficCar)._now.is_empty(): out.append([c, n.name if n != main else "traffic"])
+		elif deep < 3: _all_cars(c, out, deep + 1)
+func _drawn_cars() -> void:
+	var all: Array = []; _all_cars(main, all); var o: PackedFloat64Array = main.origin; var cells := {}; var B: Array = []; R.drawn_most = maxi(int(R.get("drawn_most", 0)), all.size())
+	for q: Array in all:
+		var c: Node3D = q[0]; var i: Dictionary = c._now.info; var p := c.global_position; var bike: bool = c._now.group == "bike"
+		B.append([p.x, p.z, c.global_basis.get_euler().y, float(i.L), 0.7 if bike else float(i.W), p.y, String((c._now.root as Node).name), int(c._who), q[1], bike])
+	for i in B.size(): cells.get_or_add(Vector2i(floori(B[i][0] / 12.0), floori(B[i][1] / 12.0)), []).append(i)
+	for i in B.size():
+		var a: Array = B[i]; var c := Vector2i(floori(a[0] / 12.0), floori(a[1] / 12.0))
+		for x in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				for j: int in cells.get(c + Vector2i(x, y), []):
+					if j <= i: continue
+					var b: Array = B[j]
+					if absf(a[5] - b[5]) > 1.6 or a[9] and b[9]: continue        # hired scooters stand wheel to wheel
+					var deep := depth(a, b)
+					if deep <= 0.2: continue
+					var k := "%s|%s|%s|%s" % [a[8], a[7], b[8], b[7]]
+					if not _pairs.has(k): _pairs[k] = {"n": 0, "deep": 0.0, "t": main.elapsed, "km": _place_km(), "a": "%s of %s" % [a[6], a[8]], "b": "%s of %s" % [b[6], b[8]], "same": a[6] == b[6] and a[7] == b[7], "far": Vector2(a[0] + o[0] - _me.x, a[1] + o[2] - _me.z).length(), "born": _n}
+					_pairs[k].n += 1; _pairs[k].deep = maxf(_pairs[k].deep, deep); _pairs[k].last = main.elapsed
+
 ## Cars through cars, within sight. Two wrecks of a crash are meant to touch: they are guests and not in this list.
 func _others(close: Dictionary) -> void:
 	var l: Array = close.values(); var ids: Array = close.keys()
@@ -446,6 +476,12 @@ func _finish() -> void:
 	if _over: return
 	_over = true; R.cars = _ids.size(); R.frames = _n; R.km = snappedf(R.km, 0.01); R.ground_checks = _asked; R.most_off_road_m = _off; R.roads = _roads.size(); R.red_stops = _stands; R.cpu_s = snappedf(_cpu(), 0.1)
 	for k: String in R.count: if int(R.count[k]) > 6: R.faults.append({"kind": k, "what": "%d times in all" % int(R.count[k])})
+	for k: String in _pairs.keys(): if _pairs[k].far > 350.0 and not _pairs[k].same: R.drawn_far = int(R.get("drawn_far", 0)) + 1; _pairs.erase(k)      # farther than a car can be told from a car
+	for k: String in _pairs.keys(): if String(_pairs[k].a).ends_with(" of Crash") and String(_pairs[k].b).ends_with(" of Crash"): _pairs.erase(k)      # wrecks are meant to
+	var twice := _pairs.values().filter(func(q: Dictionary) -> bool: return q.same).size(); R.drawn_pairs = _pairs.size(); R.drawn_twice = twice
+	var list := _pairs.values(); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.same and not b.same or a.same == b.same and a.deep > b.deep)
+	for q: Dictionary in list.slice(0, 14): R.faults.append({"kind": "drawn", "what": "km %.2f, %.0f m away: %s%s and %s, %.2f m in each other, %d pictures, %.1f s" % [q.km, q.far, "THE SAME CAR TWICE, " if q.same else "", q.a, q.b, q.deep, q.n, q.last - q.t]})
+	if list.size() > 14: R.faults.append({"kind": "drawn", "what": "%d pairs in all, %d the same car twice" % [list.size(), twice]})
 	for sort: String in _spots:
 		for q: Dictionary in _spots[sort]: R.faults.append({"kind": "camera", "what": "km %.2f to %.2f, %s: %d vehicles (%s), least gap %.2f m, up to %d km/h" % [q.km, q.to, sort, q.who.size(), ", ".join(q.kinds.keys()), q.gap, q.kmh]})
 	var f := FileAccess.open(String(A.out).path_join(A.drive + ".json"), FileAccess.WRITE); f.store_string(JSON.stringify(R, "\t")); f.close()

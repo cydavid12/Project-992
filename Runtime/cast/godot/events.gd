@@ -410,6 +410,17 @@ static func apart(p: Vector2, h: Vector2, l: float, w: float, q: Vector2, k: Vec
 
 func _to_us(p: Vector3, yaw: float, l: float, w: float) -> float: return apart(Vector2(p.x, p.z), Vector2(-sin(yaw), -cos(yaw)), l, w, Vector2(ctx.x, ctx.z), ctx.fwd, 4.57, 1.9)
 
+## Metres to the nearest car of the traffic, and of its own company: the owner saw cars standing in each other. 99 when none is near.
+func _to_others(p: Vector3, yaw: float, l: float, w: float, traffic: Array, own: Array, me: Dictionary) -> float:
+	var best := 99.0; var at := Vector2(p.x, p.z); var h := Vector2(-sin(yaw), -cos(yaw)); var K: Dictionary = ctx.core.sim.KINDS if ctx.get("core") != null else {}
+	for t: Dictionary in traffic:
+		if absf(t.x - p.x) > 14.0 or absf(t.z - p.z) > 14.0 or absf(t.y - p.y) > 2.2: continue
+		var k: Array = K.get(t.kind, [4.8, 1.9]); best = minf(best, apart(at, h, l, w, Vector2(t.x, t.z), Vector2(-sin(t.yaw), -cos(t.yaw)), k[0], k[1]))
+	for o: Dictionary in own:
+		if o == me or not o.has("at") or not (o.n as Node3D).visible or absf(o.at[0].x - p.x) > 14.0 or absf(o.at[0].z - p.z) > 14.0: continue
+		best = minf(best, apart(at, h, l, w, Vector2(o.at[0].x, o.at[0].z), Vector2(-sin(o.at[1]), -cos(o.at[1])), float(o.n._now.info.L), float(o.n._now.info.W)))
+	return best
+
 func _in_our_way(c: Dictionary, l: float, w: float, towards: bool) -> bool:
 	var v: float = c.v; var me: float = ctx.speed
 	if absf(c.s) > (me + v + 8.0) * 4.0 + 12.0: return false
@@ -462,6 +473,12 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0))
 		var L := float(n._now.info.L); var W := float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9
+		if not c.has("at") and _to_others(p, c.yaw, L, W, traffic, s.cars, c) < 0.8:      # somebody is where it would begin: it begins further off, and nobody sees it before
+			c.s += 6.0 if s.way == "oncoming" else -6.0; c.erase("was"); c.yaw = null; n.visible = false; alive = true; continue
+		if c.has("at"):
+			var gap_ := _to_others(p, c.yaw, L, W, traffic, s.cars, c)
+			if gap_ < 0.35 and gap_ < _to_others(c.at[0], c.at[1], L, W, traffic, s.cars, c) - 0.001: p = c.at[0]; c.yaw = c.at[1]; c.v = 0.0; c.stopped = true
+			else: c.stopped = false
 		c.blocked = false
 		if c.has("at") and absf(p.y - float(ctx.y)) < 2.5:
 			var gap := _to_us(p, c.yaw, L, W)
@@ -472,7 +489,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 				if d_.length() <= go: p = t[0]; c.yaw = t[1]; c.trail.pop_back()
 				else: p = (c.at[0] as Vector3) + d_.normalized() * go; c.yaw = lerp_angle(c.at[1], t[1], go / d_.length())
 			elif c.v > 0.3 and ((c.get_or_add("trail", []) as Array).is_empty() or (c.trail[-1][0] as Vector3).distance_to(p) > 0.5): c.trail.append([p, c.yaw]); if c.trail.size() > 40: c.trail.pop_front()
-			if c.blocked:
+			if c.blocked or c.get("stopped", false):
 				var u := way(c.s); var e: Vector3 = p - u[0]; c.s += e.dot(u[1]); u = way(c.s); c.off = (p - (u[0] as Vector3)).dot(Vector3(-u[1].z, 0.0, u[1].x)) - c.aside; c.was = [u[0], c.s]
 		c.at = [p, c.yaw]; n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
