@@ -53,6 +53,7 @@ var evening := 1.0                   ## strength of the sky's colour on this day
 var sun_gap := 0.0                   ## share of a low sun that finds a gap between the clouds whatever stands over the road
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
+var car_lamps := 0.0                 ## 0 day .. 1: cars drive with their lamps on, from sunset on (a car's own sensor), ten minutes before the street lamps
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
 var sky_klux := Vector3.ZERO         ## sky light on level ground, estimate used for exposure and cloud shade
 var white_k := 6500.0
@@ -304,6 +305,7 @@ func _update(dt: float) -> void:
 	var ground_m: float = place.get("alt_m", 0.0)   # table heights are above the road
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
+	if cam and get_viewport() is Window: sky_mat.set_shader_parameter("probe_px", maxf(0.0025, 2.2 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().size.y * get_viewport().scaling_3d_scale, 1.0)))
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
 	if is_finite(heading_soon): heading = heading_soon
 	var jumped := _snap > 0      # before the burst below spends it: a jump of the clock takes the new exposure at once
@@ -402,7 +404,7 @@ func _update(dt: float) -> void:
 	# In deep shade only skylight is left: the balance goes half of the way there, or the street under trees comes out blue.
 	var total := sky_klux + sun_klux * maxf(sd.y, 0.15) * (1.0 - 0.6 * smoothstep(0.2, 1.8, eye)) + Vector3.ONE * 1e-9   # a place without city glow has no light at all on a moonless night
 	total /= total.dot(LUMA)
-	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + (0.12 if grade_on else 0.32) * (1.0 - smoothstep(2.0, 25.0, alt))
+	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + (lerpf(0.42, 0.12, smoothstep(-2.5, 3.0, alt)) if grade_on else 0.32) * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
 	day.y *= 1.0 - (0.03 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * (smoothstep(-4.0, 3.0, alt) if grade_on else smoothstep(-8.0, -2.0, alt))   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
@@ -421,6 +423,7 @@ func _update(dt: float) -> void:
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
+	car_lamps = 1.0 - smoothstep(120.0, 600.0, natural)
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, natural), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
@@ -491,7 +494,7 @@ static func hour_look(alt: float) -> PackedFloat32Array:
 
 ## Split tone: what the hour adds to shade (first three, rgb) and to lights (last three), in shares of the finished picture. Black, white and the exposure stay.
 ## High sun: cool shade, warm lights. Low sun: peach in the lights. After sunset: pink in sky and reflections, shade only a little cool, asphalt and silver paint near neutral. A closed deck takes most of it away.
-const SPLIT := [[-90.0, [.0, .0, .010, .010, .0, -.004]], [-9.0, [.0, .0, .010, .010, .0, -.004]], [-3.0, [-.002, .0, .010, .040, -.014, .026]], [2.0, [.0, -.002, .012, .042, -.008, .010]], [8.0, [.002, -.002, .014, .034, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
+const SPLIT := [[-90.0, [.0, .0, .010, .010, .0, -.004]], [-9.0, [.0, .0, .010, .010, .0, -.004]], [-3.0, [-.002, .0, .010, .034, -.010, .016]], [2.0, [.0, -.002, .012, .042, -.008, .010]], [8.0, [.002, -.002, .014, .034, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
 static func split(alt: float, closed: float) -> PackedFloat32Array:
 	var o := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 	for i in SPLIT.size() - 1:

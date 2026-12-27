@@ -6,6 +6,7 @@ uniform sampler2D trans_lut : filter_linear, repeat_disable;
 uniform sampler2D map_a : filter_linear, repeat_disable;
 uniform sampler2D map_b : filter_linear, repeat_disable;
 uniform sampler2D star_grid : filter_nearest, repeat_disable;
+uniform float probe_px = 0.0025;   // pixels wider than this belong to a reflection probe; larger when the picture itself is small (light_rig.gd)
 uniform float exposure = 0.03;    // kcd/m2 to picture value
 uniform float map_mix = 0.0;
 uniform vec4 shift_a;   // metres the camera moved against the clouds since map a was taken (x, z), its heading, reference height above the camera
@@ -99,7 +100,7 @@ void sky() {
 		float r = acos(clamp(dot(d, sun_dir), -1.0, 1.0)) / 0.00465;
 		// Reflection probes draw this sky as a plain background. Their pixels are wider than the disc: leave it out there, or the sun lamp counts twice.
 		float px = length(vec2(length(dFdx(d)), length(dFdy(d)))) * 0.6;
-		bool coarse = px > 0.0025;
+		bool coarse = px > probe_px;
 		lights = coarse;
 		if (r < 1.1 && sun_klux > 0.0 && !coarse) {
 			float mu = sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)));
@@ -136,7 +137,7 @@ void sky() {
 	}
 	if (show.w > 0.0) { float da = az - atan(sun_dir.x, -sun_dir.z); da -= TAU * floor(da / TAU + 0.5); L *= mix(vec3(1.0), vec3(1.30, 0.80, 0.46), show.w * exp(-max(el, 0.0) * 8.0 - da * da * 0.7)); }
 	float grey = dot(L, vec3(0.2126, 0.7152, 0.0722));
-	L = max(vec3(grey) + (L - vec3(grey)) * (lights ? mix(1.0, show.y, 0.6) : show.y), vec3(0.0)) * (lights ? vec3(show.z) : show_filter);
+	L = max(vec3(grey) + (L - vec3(grey)) * (lights ? mix(1.0, show.y, 0.3) : show.y), vec3(0.0)) * (lights ? vec3(show.z) : show_filter);
 	if (!lights && show.x > 0.0) { float m = max(L.r, max(L.g, L.b)) * exposure; L /= 1.0 + m * show.x * smoothstep(400.0, 40.0, m); }   // the sun itself and its rim stay as bright as they are
 	// The camera is balanced for the lamps, so all light that is not lamp light turns blue. In the sky that is right. On asphalt, walls and paint it made cobalt:
 	// there the sky lights with its own strength, but nearly in the grey of the camera's balance.

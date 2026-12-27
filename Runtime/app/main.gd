@@ -343,7 +343,7 @@ func _frame(delta: float, eager: bool) -> void:
 		off_map += 1; print("P992 left the built area at ", snappedf(e.x, 1.0), ", ", snappedf(e.z, 1.0)); resume_after_gap(); return
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
-	e.night = rig.night; weather_on(e, w)
+	e.night = maxf(rig.night, rig.car_lamps); weather_on(e, w)
 	car.transform = pose(e)
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
@@ -401,7 +401,7 @@ func _place_traffic(delta: float) -> void:
 		seen[t.id] = true
 		if not _traffic.has(t.id): _traffic[t.id] = _traffic_car(t.kind, hash(t.id))
 		if venue and venue.is_inside_tree(): venue.settle(t)
-		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = rig.night
+		var c: Node3D = _traffic[t.id]; c.transform = pose(t); t.night = maxf(rig.night, rig.car_lamps)
 		if c.has_method("drive"): c.drive(t, delta)
 	for id: Variant in _traffic.keys():
 		if seen.has(id): continue
