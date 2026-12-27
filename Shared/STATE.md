@@ -829,3 +829,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 00:42 UTC: ROUND 6 GIVEN TO THE OWNER
 - Veil gone and neon tubes seen (u_ocean_night). Merged **ground** part 2 (0b27eee: feet of all hotel fronts on the sloping street, up to 0.89 m in the air before; side walls with doors, windows, fire stairs). All 440 fronts built once here: rc 0. Seen in the new city: km 1.2 day, night, rain, 1.28, 9.7: good. Known and not in: surface (proof runs), lanes part 2 (speed by hour), Collins houses, porch columns of two hotels, 4 hotels with bare sides, fine light line beside the number plate, brown lawns.
+
+### 27 Dec 2026, 01:25 UTC
+- Owner: "keep going until the whole route is photorealistic", and Brickell, the Design District and the bridge between Miami and Miami Beach shall be in. Brickell (km 10.9 to 14.2) and both causeways (MacArthur into the skyline km 3.5 to 8.8, Julia Tuttle back km 20.8 to 25.4) are; the **Design District** gets a piece of route and its own houses: job **design** (fin/design), for the round of 27 December. Survey of 13 more places of the new city is being drawn (city/w_*.png). Job **carfix** runs (line on the bumper, sparks on the lid, smeared clouds, lawn).
+- The Mac starts Round 6 at about 02:15 UTC.
