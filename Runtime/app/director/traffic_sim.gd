@@ -488,7 +488,7 @@ func _grant(i: int, k: int, got: Array, depth: int) -> bool:
 				for w in range(0, o.size(), 3):
 					var j: int = o[w]
 					if j != i:
-						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 0.0) - (VIEW if j == 0 else 0.0))
+						r = minf(r, o[w + 2] + (v[j] * 1.8 if v[j] > 1.5 else 9.0 if j > 0 and a[j] > 0.2 and seen_as[j].x > 14.0 and seen_as[j].z > 30.0 else 0.0) - (VIEW if j == 0 else 0.0))
 			for w in range(g.lane_len[l] < 60.0 and 1 or 0):
 				for j in range(CAP):                             # room promised to others who are still turning
 					if j != i and on[j] == 1 and not held[j].is_empty() and v[j] < 4.0:
