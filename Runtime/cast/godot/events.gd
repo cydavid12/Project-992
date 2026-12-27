@@ -232,13 +232,13 @@ class Along:
 		return o
 func _wreck_room(m: int) -> bool:
 	var was: Variant = ctx.director; var way_ := Along.new(); way_.ev = self; way_.m = m; ctx.director = way_; var c := CastCrash.new(); c.ev = self; var good := 0
-	for turn in 8:
+	for turn in 16:
 		c._step = 0; c._turn = turn
 		for k in 4:
 			c._seek([])
 			if c._step == 0: break
 		good += int(c._step == 4)
-	c.free(); ctx.director = was; return good >= 2
+	c.free(); ctx.director = was; return good >= 4
 
 func _even(p: PackedVector3Array) -> PackedVector3Array:           # 5 m apart -> 4 m apart, as route_ahead gives them
 	var o := PackedVector3Array()

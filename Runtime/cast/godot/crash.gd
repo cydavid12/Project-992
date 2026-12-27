@@ -104,27 +104,40 @@ func _steady(a: float, b: float, sense: float) -> Array:
 func _between_junctions(s: float, side: float, sense: float) -> Vector2:
 	var g: Object = ev.ctx.graph
 	if not "conn_foe0" in g: return Vector2(0.0, FAR)                # test road
-	var q := line.along(s); var p: Vector3 = (q[0] as Vector3) + Vector3(cos(q[1]), 0, -sin(q[1])) * side; var e := -1; var d := 1.6
+	var q := line.along(s); var p: Vector3 = (q[0] as Vector3) + Vector3(cos(q[1]), 0, -sin(q[1])) * side; var e := -1; var d := 1.6; var first := [0, 0.0]
 	for x: int in g.edges_near(p.x, p.z, 12.0):
 		for l in range(g.edge_lane0[x], g.edge_lane0[x] + g.edge_lanes[x]):
 			var u := _nearest(g, l, p); var o: Vector3 = g.pos(l, u); var w := Vector2(o.x - p.x, o.z - p.z).length()
-			if w < d and absf(o.y - p.y) < 2.5 and (g.dir(l, u) as Vector2).dot(Vector2(-sin(q[1]), -cos(q[1]))) * sense > 0.9: d = w; e = x
+			if w < d and absf(o.y - p.y) < 2.5 and (g.dir(l, u) as Vector2).dot(Vector2(-sin(q[1]), -cos(q[1]))) * sense > 0.9: d = w; e = x; first = [l, u]
 	if e < 0: return Vector2.ZERO
-	var a := e; var b := e
+	var back := [e]; var on := [e]
 	for k in 10:
-		var n := _plain(g, b)
+		var n := _plain(g, on[-1])
 		if n < 0 or n == e: break
-		b = n
+		on.append(n)
 	for k in 10:
-		var o: Vector3 = g.pos(g.edge_lane0[a], 0.0); var from := -1
-		for x: int in g.edges_near(o.x, o.z, 30.0): if x != a and _plain(g, x) == a: from = x; break
+		var o: Vector3 = g.pos(g.edge_lane0[back[-1]], 0.0); var from := -1
+		for x: int in g.edges_near(o.x, o.z, 30.0): if x != back[-1] and _plain(g, x) == back[-1]: from = x; break
 		if from < 0 or from == e: break
-		a = from
-	var x0: Vector3 = g.pos(g.edge_lane0[a], 0.0); var lb: int = g.edge_lane0[b]; var end: float = g.lane_len[lb]
-	for l in range(lb, lb + g.edge_lanes[b]): for q_: Array in g.lane_xing.get(l, []): end = minf(end, float(q_[0]) - 3.0)      # a crosswalk
-	var x1: Vector3 = g.pos(lb, maxf(end, 0.0)); var s0: float = -line.local(x0.x, x0.z)[1]; var s1: float = -line.local(x1.x, x1.z)[1]
-	var stops := [s0, s1]; if absf(line.local(x0.x, x0.z)[0] - side) > 9.0: stops[0] = s      # it comes from round a corner
-	return Vector2(minf(stops[0], stops[1]) + 7.0, maxf(stops[0], stops[1]) - 7.0)
+		back.append(from)
+	var s0 := _follow(g, back, first, side, s, -1.0); var s1 := _follow(g, on, first, side, s, 1.0); return Vector2(minf(s0, s1) + 7.0, maxf(s0, s1) - 7.0)
+
+## Metres along our way up to which these roads, one after the other, run beside it: to the last one's end or a crosswalk, or to where they turn away from us. to: 1 with the traffic, -1 against it.
+## A causeway has lanes of kilometres: looking only at their far end, which lies round a bend, had closed half of it.
+func _follow(g: Object, roads: Array, first: Array, side: float, s: float, to: float) -> float:
+	var out := s
+	for e: int in roads:
+		var here_: bool = e == roads[0]; var l: int = first[0] if here_ else g.edge_lane0[e]; var long: float = g.lane_len[l]; var end := long if to > 0.0 else 0.0; var u: float = first[1] if here_ else long - end
+		if to > 0.0: for k in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]): for q: Array in g.lane_xing.get(k, []): if float(q[0]) - 3.0 < end and (not here_ or float(q[0]) > u): end = float(q[0]) - 3.0      # a crosswalk
+		while true:
+			var o: Vector3 = g.pos(l, clampf(u, 0.0, long)); var at := line.local(o.x, o.z, Vector2(o.x - ev.ctx.x, o.z - ev.ctx.z).length()); var here: float = -at[1]
+			if here < 1.0: return 0.0                                   # past us: what lies behind does not matter
+			if absf(at[0] - side) > 9.0 or here > FAR - 8.0: return out
+			out = here
+			if u == end: break
+			u = minf(u + 12.0, end) if to > 0.0 else maxf(u - 12.0, end)
+		if to > 0.0 and end < long: return out
+	return out
 
 ## The road that follows road e when nothing else meets, leaves or crosses there, or -1.
 func _plain(g: Object, e: int) -> int:
@@ -165,6 +178,7 @@ func _seek(traffic: Array) -> String:
 			_zone = _between_junctions(_ahead, _found[0].x, _sense); _zone = Vector2(maxf(_zone.x, 30.0), minf(_zone.y, _reach))
 			if _zone.y - _zone.x < 130.0 or after and (_zone.x > 352.0 or _zone.y < 448.0): return "junctions too near"
 		3:
+			if not after and (_turn / 8) % 3 > 0: _zone.y = minf(_zone.y, 370.0 if (_turn / 8) % 3 == 1 else 300.0); if _sense < 0.0: _zone.x = maxf(_zone.x, 60.0)      # lanes that run beside ours for a shorter piece will do as well
 			var side := signf(_found[0].x); _found = _steady(340.0, 440.0, _sense) if after else _steady(_zone.x + 5.0, minf(_zone.y - 5.0, 460.0), _sense)
 			if _found.is_empty() or signf(_found[0].x) != side: return "the lanes change"
 		4:
