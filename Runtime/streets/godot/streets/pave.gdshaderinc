@@ -55,7 +55,7 @@ void fragment() {
 		clean = 1. - .55 * again;
 		float fine = FINE; clean *= 1. - .82 * fine;
 		base = sf == 2 ? band_a : mix(main_a, main_b, step(.62, pour)); base = mix(base, plain_a * (.86 + .26 * pour), plain);      // what was poured on one day has one grey
-		base = mix(base, vec3(.55, .515, .455), fine);
+		base = mix(base, vec3(.45, .422, .375), fine);
 		base *= .83 + .27 * r1.x + .14 * again; base *= mix(vec3(1.), vec3(1.035, 1., .94), r2.y - .5);
 		// the trowelled frame of a slab, its rounded edge and the groove itself; every fourth joint is a wide one with felt or weeds in it
 		vec2 b = pn * .5 - abs(l); vec2 sg = sign(l); float wide = step(mod(id.x + (l.x > 0. ? 1. : 0.), 4.), .5), rag = near ? .0035 * vnoise(vec2(s + x, s - x) * 24.) : .0017;

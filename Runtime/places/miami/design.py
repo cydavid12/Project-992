@@ -14,6 +14,7 @@ from shapely.geometry import LineString, Point, Polygon
 import wg_common as C
 
 S = C.srgb
+HERE = os.path.dirname(os.path.abspath(__file__))
 AREA = Polygon([(-3425, 3888), (-2868, 3888), (-2868, 4162), (-3425, 4162)])      # x east, y north
 COURT = Polygon([(-3070.6, 4036.5), (-3043.6, 4037.0), (-3042.4, 4062.6), (-3070.2, 4061.0)])      # the open court on 40th Street
 HEART = np.array([-3057.0, 4048.5])                                       # its dome
@@ -180,60 +181,17 @@ def office(m, w, u0, u1, v0, v1, d, fl, h, grid=(0, 0)):
     m.quads("wyn_glass", w.rect(u0, u1, v0, v1, d), uv=np.array([[s, v0 - fl], [s + W, v0 - fl], [s + W, v1 - fl], [s, v1 - fl]]), uv2=(W + 2 * s, 3.6), col=np.array([*S("e9e4d8"), (h.seed * 7 + u0 * .37) % 1]), c0=(math.floor(h.seed * 997 + u0), 4, *grid))
 
 
-# ---------------------------------------------------------------- lettering, cut from open fonts (cache/stores/font)
+# ---------------------------------------------------------------- lettering, from outlines of open fonts (letters.json, make_letters.py)
 _glyphs = {}
 
 
 def glyph(font, ch):
     """Triangles of one letter, cap height 1: (vertices, faces, advance)."""
-    k = font, ch
-    if k in _glyphs:
-        return _glyphs[k]
-    from fontTools.pens.recordingPen import DecomposingRecordingPen
-    from fontTools.ttLib import TTFont
-    if font not in _glyphs:
-        f = os.path.join(C.ROOT, "cache", "stores", "font", font)
-        t = TTFont(f if os.path.exists(f) else os.path.join(os.path.dirname(f), "Oswald.ttf"))
-        if "fvar" in t:
-            from fontTools.varLib import instancer
-            t = instancer.instantiateVariableFont(t, {"wght": min(max(330, t["fvar"].axes[0].minValue), t["fvar"].axes[0].maxValue)})
-        _glyphs[font] = t.getGlyphSet(), t.getBestCmap(), getattr(t["OS/2"], "sCapHeight", 0) or 700
-    gs, cm, cap = _glyphs[font]
-    g = gs[cm[ord(ch)]]
-    pen = DecomposingRecordingPen(gs)
-    g.draw(pen)
-    rings, cur = [], []
-    for op, a in pen.value:
-        if op == "moveTo":
-            cur = [a[0]]
-        elif op == "lineTo":
-            cur.append(a[0])
-        elif op == "qCurveTo":
-            p = list(a)
-            on = cur[-1]
-            for i in range(len(p) - 1):
-                c = p[i]
-                e = p[i + 1] if i == len(p) - 2 else ((p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2)
-                cur += [((1 - s) ** 2 * on[0] + 2 * s * (1 - s) * c[0] + s * s * e[0], (1 - s) ** 2 * on[1] + 2 * s * (1 - s) * c[1] + s * s * e[1]) for s in (.5, 1)]
-                on = e
-        elif op == "curveTo":
-            o, b, c, e = cur[-1], *a
-            cur += [tuple((1 - s) ** 3 * o[i] + 3 * s * (1 - s) ** 2 * b[i] + 3 * s * s * (1 - s) * c[i] + s ** 3 * e[i] for i in (0, 1)) for s in (.34, .67, 1)]
-        elif op in ("closePath", "endPath") and len(cur) > 2:
-            rings.append(cur)
-            cur = []
-    from wg_buildings import ear, polys
-    g_ = Polygon()
-    for q in rings:                                                # inner outlines cut holes, whatever way round they run
-        g_ = g_.symmetric_difference(Polygon(q).buffer(0))
-    V, F, n = [], [], 0
-    for p in polys(g_):
-        v, f = ear(p.simplify(cap * .004))
-        V.append(v)
-        F.append(f + n)
-        n += len(v)
-    _glyphs[k] = (np.concatenate(V) / cap if V else np.zeros((0, 2)), np.concatenate(F) if F else np.zeros((0, 3), int), g.width / cap)
-    return _glyphs[k]
+    if not _glyphs:
+        for f, d in json.load(open(os.path.join(HERE, "letters.json"))).items():
+            for c, q in d.items():
+                _glyphs[f, c] = np.array(q["v"], float).reshape(-1, 2), np.array(q["f"], int).reshape(-1, 3), q["w"]
+    return _glyphs[font, ch]
 
 
 def letters(m, w, text, u, v, cap, d, col, font, wide, room=1e9):
