@@ -841,6 +841,13 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
 - Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
 
+### 27 Dec 2026, 02:40 UTC: branch fin/next, NOT main
+- **main stays frozen at 89f86af for Round 6** on the Mac. Everything for the round of 27 December is gathered on `fin/next`; it goes to main only after a full city build here with rays, feet and pictures.
+- Merged there: **bcollins** part 2 (9997148; bare metres of long walls at Collins 1,571 to 286). Seen in bench pictures only: better, not yet like a photo (alike streaks, smooth white walls, flat lit halls). Needs a full build with a new state.pkl.
+- Next: downtown and Brickell houses (1,224 m bare, list in bcollins.md).
 ### 27 Dec 2026, 03:08 UTC: one repair in main for Round 6
 - `wg_tiles.py`: in the 12 tiles whose place adds fences and wires (x -15, y -15 to -5, and -14,-15; Wynwood and beside it) the houses were replaced by the additions at level 1, only their shadows stayed; at level 0 the additions were drawn twice. Found by job design (42db302). One line. Proof: tiles built in a copy: -15,-5 level 1 houses 896 (= the fence) to 3,959, -15,-6 1,436 to 9,832, four tiles without additions the same as before. Level 1 of those tiles costs more triangles now, as intended. Not seen in a picture yet.
 - A Mac build already begun from an earlier commit: finish it, then `python3 Runtime/worldgen/wg_tiles.py` is part of the next round.
+
+### 27 Dec 2026, 03:30 UTC
+- The owner says Round 6 is running on the Mac (main eefa71e). Its last push e2f5c24 was still Round 5: crash test there not passed because the window was not drawn (locked screen likely), no crash seen; its repair of `--km` after a gap is taken into fin/next (8611d0a).

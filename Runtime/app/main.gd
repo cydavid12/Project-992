@@ -41,6 +41,7 @@ var fall := Fall.new()
 var wipers := Wipers.new()
 var nature: Node3D            # rt/nature: plants and ground cover of this world, or null
 var resumes := 0
+var _placed := ""              # the --km/--at this drive was put at already
 var off_map := 0
 var weather_fixed := {}       # the lab's weather; empty: the director's
 var _script_ms := 0.0
@@ -193,7 +194,7 @@ func _link_worlds() -> void:
 		if not u.dir_exists(w): u.create_link(inside.path_join(w), w)
 
 func open_world(s: String) -> void:
-	slug = s; refused = ""
+	slug = s; refused = ""; _placed = ""
 	var src: Object = null if opt.has("standins") else WorldSource.find(slug, opt.text("world-root"))
 	var i: Array = Places.INFO.get(slug, ["", 25.8, -80.1, -5.0])
 	place = {"lat": i[1], "lon": i[2], "utc_offset_hours": i[3], "sea_level": 0.0}
@@ -234,7 +235,8 @@ func open_world(s: String) -> void:
 ## world without a set drive the nearest road), else where it is if that is built, else on the built road farthest from any gap.
 func _start_inside(src: WorldSource) -> void:
 	var g: Object = director.core.graph; var e: Dictionary = director.ego(); var at := Vector2(e.x, e.z); var way := SetPath.of(director.core)
-	if opt.has("km") or opt.has("at"):
+	var asked := opt.text("km") + "|" + opt.text("at") + "|" + slug; var again := asked == _placed and not (opt.has("shot") or opt.has("bench") or opt.has("profile")); _placed = asked      # a drive goes on where it is after a gap; pictures and measurements go to their place each time
+	if (opt.has("km") or opt.has("at")) and not again:
 		if opt.has("km"):
 			if way == null: refused = "--km needs a set drive; %s has none" % slug; return
 			var there := way.at_km(opt.num("km")) if opt.text("km").is_valid_float() else {}
