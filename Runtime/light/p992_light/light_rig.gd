@@ -483,7 +483,7 @@ static func grade(alt: float, closed: float, rain: float, vis_m: float, shade: f
 ## The hour as a photographer would set it, by sun height: [degrees, stops opened, depth of the sky one sees, strength of its colour, the sky's light on things].
 ## A sunset is exposed for the street and the sky is held back by a graduated filter; the light the sky gives stays whole. By day the same filter makes the blue deeper. At night the lamps' exposure stays
 ## as it was measured and only the sky's faint light is stronger: what a town sends back from walls, haze and windows, and what no lamp here counts.
-const HOUR := [[-90.0, [0.0, 1.0, 1.45, 1.7]], [-13.0, [0.0, 1.0, 1.45, 1.7]], [-7.5, [0.50, 0.78, 1.38, 1.25]], [-4.0, [0.85, 0.52, 1.42, 1.0]], [-1.0, [0.55, 0.52, 1.32, 1.0]], [3.0, [0.20, 0.66, 1.14, 1.0]], [9.0, [0.0, 0.80, 1.14, 1.0]], [25.0, [0.0, 0.84, 1.14, 1.0]], [90.0, [0.0, 0.84, 1.14, 1.0]]]
+const HOUR := [[-90.0, [0.0, 1.0, 1.45, 1.7]], [-13.0, [0.0, 1.0, 1.45, 1.7]], [-7.5, [0.50, 0.78, 1.38, 1.25]], [-4.0, [0.75, 0.55, 1.34, 1.0]], [-1.0, [0.38, 0.55, 1.20, 1.0]], [3.0, [0.20, 0.66, 1.14, 1.0]], [9.0, [0.0, 0.80, 1.14, 1.0]], [25.0, [0.0, 0.84, 1.14, 1.0]], [90.0, [0.0, 0.84, 1.14, 1.0]]]
 static func hour_look(alt: float) -> PackedFloat32Array:
 	for i in HOUR.size() - 1:
 		if alt <= HOUR[i + 1][0]:
