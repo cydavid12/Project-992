@@ -1,4 +1,4 @@
-READY @@
+READY 65ba30d
 # Hollow crowns and grain (second hand-in, on origin/fin/next)
 **New built files are needed** (meshes only, no far picture baked again, planting unchanged). In the main checkout after the merge, then `plug_in.sh`:
 ```
