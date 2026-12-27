@@ -1,4 +1,4 @@
-READY @@
+READY 8507a3a
 # Greens: leaves, lawn, planting beside the causeways (branch fin/greens, on origin/fin/next)
 **New built files are needed; code alone changes only the lawn.** In the main checkout, after the merge:
 ```
