@@ -128,6 +128,7 @@ func can(id: String) -> bool:
 	if s.do == "car" and _busy(s): return false
 	if s.do == "wreck" and (ctx.graph == null or _on.values().any(func(q: Dictionary) -> bool: return q.do == "wreck")): return false
 	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false)): return false
+	if s.do == "wreck" and at_m >= 0.0: return [0.0, 200.0, 400.0].all(func(m: float) -> bool: return _spot_at(id, at_m + m))      # finding the right cars takes a while: the stretch must go on
 	return at_m < 0.0 or [0.0, 50.0, 100.0, 150.0, 200.0].any(func(m: float) -> bool: return _spot_at(id, at_m + m))
 
 ## A visitor in our direction, a wreck and people on the road never share the street.
@@ -733,7 +734,7 @@ func _open_pass(s: Dictionary) -> String:
 	var r := clampf(float(s.e.distance), 38.0, float(s.get("most", 220.0))); var p: Vector3; var d: Vector3
 	var hh := minf(float(s.h), 1.5 + maxf(r, 28.0) * tan(0.16)) ## stay under the chase camera's sky
 	if s.get("at", "") == "walk":
-		p = _near_walk(r)
+		p = _near_walk(clampf(30.0 + ctx.speed * 2.2, 34.0, 64.0))
 		if p == Vector3.INF or far(p) > 70.0: return "no pavement in view"      # farther off they have flown before we are there
 		var over := Vector3(ctx.fwd.x, 0, ctx.fwd.y); over = over.rotated(Vector3.UP, 0.4 * signf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(Vector2(-ctx.fwd.y, ctx.fwd.x))))      # up and over the street, in front of us
 		s.actor = _actor(s, p + Vector3(0, hh, 0), yaw_of(over)); return ""
@@ -763,7 +764,7 @@ func _near_walk(r: float) -> Vector3:
 	for i in roofs(ctx.x, ctx.z, 100.0, _walks):
 		var p := _walk[i]; var f := along(p)
 		var aside := absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal()))
-		if f < 28.0 or f > 95.0 or aside > f * 0.30: continue               # inside the lens, not down a side street
+		if f < 28.0 or f > 95.0 or aside > f * 0.24: continue               # inside the lens, not down a side street
 		var q = absf(far(p) - r) + aside * 0.7
 		if q < score: score = q; best = p
 	return best

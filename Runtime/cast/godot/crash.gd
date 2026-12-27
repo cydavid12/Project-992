@@ -6,7 +6,7 @@ signal struck(place: Vector3, change: float, kind: String)      ## for the sound
 const LEAD := 0.8                        # seconds between the look at the traffic and the start: time for the thread
 const FAR := 640.0
 const BRING := 315.0                     # own cars are set on the road at least so far away: 17 points wide, among others
-const SEEN := 140.0                      # farther off a car is less than 40 of 2940 points wide: the blow has to come nearer than that, or as near as our speed allows
+const SEEN := 128.0                      # farther off a car is less than 40 of 2940 points wide: the blow has to come nearer than that, or as near as our speed allows
 const NEEDS_LANES := {"rear": 1, "touch": 2, "spin": 1, "shed": 1}
 const KINDS := {"compact": [4.08, 1.80], "hatch": [4.08, 1.82], "sedan": [4.72, 1.86], "sedan_old": [4.60, 1.76], "estate": [4.74, 1.86], "suv": [4.64, 1.91], "suv_large": [4.92, 1.97], "pickup": [5.50, 1.95], "van": [6.0, 2.06], "delivery_van": [6.0, 2.06], "box_truck": [7.52, 2.32], "city_bus": [12.0, 2.55], "coach": [12.0, 2.55], "taxi_yellow": [4.72, 1.86], "taxi_suv": [4.64, 1.91], "exotic_mid": [4.38, 2.12], "exotic_gt": [4.38, 2.12]}      # as the models are (vehicle/assets/traffic)
 const ROAD := ["car", "crash", "folk", "ride", "cross", "meet"]      # moments that need the same street
@@ -174,7 +174,7 @@ func _seek(traffic: Array) -> String:
 			_found = _lanes(_ahead, _sense)
 			if _found.is_empty(): return "no lanes beside ours"
 			_wide = _sense < 0.0 and absf(_found[0].x) > 9.0
-			if clock < 150.0 and not after and _room() > SEEN - 12.0: return "we are too fast to see it from near"
+			if clock < 150.0 and not after and _room() > SEEN - 8.0: return "we are too fast to see it from near"
 			if _sense > 0.0 and _veer != 0.0 and signf(_found[0].x) == _veer: return "we need that lane ourselves"
 		2:
 			_zone = _between_junctions(_ahead, _found[0].x, _sense); _zone = Vector2(maxf(_zone.x, 30.0), minf(_zone.y, _reach))
@@ -260,7 +260,7 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 	for q: Dictionary in list:                                                  # the road goes as far as the outermost lane somebody drives in
 		var out := float(q.lane) * sense; if q.role == "by" and absf(out) > absf((lanes[-1] as Vector2).x) + 1.5: lanes = lanes + [Vector2(out, (lanes[-1] as Vector2).y)]
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
-	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(110.0, _room() + 22.0)) / maxf(lead.v + c.speed, 1.0) - est)
+	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(maxf(98.0, c.speed * 4.4), _room() + 5.0)) / maxf(lead.v + c.speed, 1.0) - est)
 	else:                                                                      # we come up to them first
 		var goal := maxf(100.0, _room() + 15.0); var gains: float = c.speed - lead.v
 		if lead.s > goal + 25.0: wait = (lead.s - goal) / maxf(gains, 0.01); if wait > 12.0: return "too far ahead and as fast as we are"
@@ -331,7 +331,7 @@ func _judge() -> void:
 	why = plan.refused if plan else "no plan"
 	if why == "" and not after:
 		var c: Dictionary = ev.ctx; var hit := plan.at(0, plan.first); var s := line.mid - line.dirn * hit[1]; var gap: float = s - c.speed * (plan.first + _start - clock)
-		if gap < maxf(75.0 if line.dirn < 0.0 else 38.0, _room()) or gap > (SEEN if clock < 150.0 else maxf(SEEN, _room() + 40.0)): why = "would happen at the wrong distance"
+		if gap < maxf(maxf(75.0, c.speed * 4.2) if line.dirn < 0.0 else 38.0, _room()) or gap > (SEEN if clock < 150.0 else maxf(SEEN, _room() + 40.0)): why = "would happen at the wrong distance"
 		elif not _in_view(s, gap, hit): why = "nobody would see it happen"
 		_plan_return()
 	if why != "": state = "look"; _ask = 0.4; _drop_cars(); return

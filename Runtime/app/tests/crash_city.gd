@@ -18,7 +18,7 @@ func run() -> void:
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
 	if a.has("brake"):
 		list = []; for far_: float in [420.0, 360.0]: brake(far_)
-	room = JSON.parse_string(FileAccess.get_file_as_string("res://cast/spots/miami.json")).stretches.wreck
+	room = JSON.parse_string(FileAccess.get_file_as_string("res://cast/spots/miami.json")).stretches.wreck.map(func(q: Array) -> Array: return [q[0], q[1] - 400.0])      # events.gd can(): the stretch goes on for 400 m
 	for k: int in list: await crash(ids[k % ids.size()], k)
 	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; police came after %d of %d" % [all.played, list.size(), all.stories, all.near, all.police, all.calls])
 	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)

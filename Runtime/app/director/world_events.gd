@@ -123,6 +123,20 @@ func _pick(c: Dictionary) -> Dictionary:
 		if e.get("first", false) and _open(e, c):
 			return e
 	var big := _big_on()                                      # one rare, legendary or crash at a time; the rest can still run
+	if not big:                                               # accidents of others find room on a sixth of the drive only and lost nearly every draw: after so many hours without one ("due") the first good place is theirs
+		var ago := 1e9
+		for e in all:
+			if "crash" in e.get("tags", []) and seen.has(e.id) and c.now >= float(seen[e.id][1]):
+				ago = minf(ago, c.now - float(seen[e.id][1]))
+		var due := all.filter(func(e): return e.has("due") and ago > float(e.due) * 3600.0 and _open(e, c))
+		var all_ := 0.0
+		for e in due:
+			all_ += float(e.get("weight", 1.0))
+		var u := rng.randf() * all_ if not due.is_empty() else 0.0
+		for e in due:
+			u -= float(e.get("weight", 1.0))
+			if u <= 0.0:
+				return e
 	for k: int in order:
 		var fit := all.filter(func(e): return e.rarity == TIERS[k] and not (big and _is_big(e)) and _open(e, c))
 		if fit.is_empty():

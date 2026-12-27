@@ -26,7 +26,7 @@ func _init() -> void:
 				var s: Dictionary = scenes.get(id, {"do": "none"})
 				if s.do in ["none", "mover"] or s.has("f") and s.f != "rocket" and not s.get("day", false) and night < 0.3 or s.do == "neon" and night < 0.45: return false
 				var l: Array = spots.get(id, []); if not l.is_empty() and not l.any(func(q: Array) -> bool: return m + 100.0 >= q[0] and m <= q[1]): return false
-				return Player.fits(id, found.stretches, m, 200.0)
+				return [0.0, 200.0, 400.0].all(func(u: float) -> bool: return Player.fits(id, found.stretches, m + u)) if s.do == "wreck" else Player.fits(id, found.stretches, m, 200.0)
 			var d := Time.get_date_dict_from_unix_time(int(now)); var water: bool = m > 3508.0 and m < 8796.0 or m > 20810.0 and m < 25437.0; var state: String = Weather.STATES[w.state]
 			var x: Variant = ev.step({"place": "miami", "now": now, "hour": h, "month": d.month, "date": "%02d-%02d" % [d.month, d.day], "weather": state, "wind": w.wind, "wet": w.wet, "rain": w.rain, "cloud": w.cloud, "sun": rad_to_deg(sun.elevation), "lanes": 3 if water else 2, "road": ["waterfront"] if water else ["downtown"], "urban": true, "tunnel": false, "left": INF, "km": m})
 			two = maxi(two, ev.active.filter(func(a: Dictionary) -> bool: return a.big).size())
