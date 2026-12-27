@@ -328,7 +328,7 @@ class House:
             if e.L > 5 and e.share > 250: self.louvres(F, e.a + 1.0, e.b - 1.0, 0.9, g - 1.0)
             return
         cx = e.a + e.L * P.get("door_at", 0.5); hw = min(5.5, e.L * 0.3); top = min(g - 0.55, 4.2); c = [r.random(), 0, 0.9, 1]
-        n = max(2, round(2 * hw / 1.5)); self.pane(F, cx - hw, cx - 1.25, 0.05, top, [c[0], (n // 2) / 16, 0.9, 1.0], 0.3); self.pane(F, cx + 1.25, cx + hw, 0.05, top, [c[0] * 0.7, (n // 2) / 16, 0.9, 1.0], 0.3); self.pane(F, cx - 1.1, cx + 1.1, 0.02, top, [c[0], 2 / 16, 0.9, 0.0], 0.3, True)
+        n = max(2, round(2 * hw / 1.5)); self.pane(F, cx - hw, cx - 1.25, 0.05, top, [c[0], (n // 2) / 16, 1.0, 1.0], 0.3); self.pane(F, cx + 1.25, cx + hw, 0.05, top, [c[0] * 0.7, (n // 2) / 16, 1.0, 1.0], 0.3); self.pane(F, cx - 1.1, cx + 1.1, 0.02, top, [c[0], 2 / 16, 1.0, 0.0], 0.3, True)
         m.lod = (0, 0)
         for x in (cx - 0.1, cx + 0.1): m.tube("chrome", [p.P(x, 0.7, -0.2), p.P(x, 1.6, -0.2)], 0.018, ALU, 5)
         self.paints.append((cx - hw - 0.5, cx + hw + 0.5, LOW, g - 0.1, self.acc2 if P.get("stone") is None else lin(P["stone"])))
@@ -337,7 +337,7 @@ class House:
             q = P.get("wings", "glass")
             if q == "louvres": self.louvres(F, a, b, 0.7, g - 0.7)
             elif q == "blocks": F.holes.append(dict(a=a, b=b, lo=0.6, hi=g - 0.7, rev=0.3, door=True)); self.rail(a, b, 0.6, g - 1.3, -0.12, "blocks", self.trim, (0, 3)); m.lod = (0, 3); m.strip(p, "solid_matt", (a, 0.6, -0.3), (b, 0.6, -0.3), (a, g - 0.7, -0.3), (b, g - 0.7, -0.3), lin("#17181a"), (0, 0, 1))
-            else: self.pane(F, a, b, 0.5, min(g - 0.8, 3.3), [r.random(), max(1, round((b - a) / 1.7)) / 16, 0.86, 1.0], 0.2)
+            else: self.pane(F, a, b, 0.5, min(g - 0.8, 3.3), [r.random(), max(1, round((b - a) / 1.7)) / 16, 1.0, 1.0], 0.2)
         dep = min(P.get("canopy", 5.0), self.kerb - 1.0); ch = min(3.5, g - 0.4)
         if dep > 1.2:
             m.lod = (0, 3); x0, x1 = cx - hw * 0.8, cx + hw * 0.8; k = P.get("canopy_shape", "flat")

@@ -1,5 +1,5 @@
 # buildings-collins (branch fin/bcollins)
-READY 0649967 (part 2: the houses of Collins; origin/main with lanes and flank merged). Part 1, already in main, stands below.
+READY @@ (part 2: the houses of Collins; origin/main with lanes and flank merged). Part 1, already in main, stands below.
 ## Better (km 24 to 29.9, by rule in the kits)
 - `bench/bare_fronts.py km0 km1 [--list n] [--tris]` measures the houses of Runtime/facades (known towers left out). Same ruler, bare metres of long walls:
 | km | 25 | 26 | 27 | 28 | 29 | all |
@@ -7,7 +7,7 @@ READY 0649967 (part 2: the houses of Collins; origin/main with lanes and flank m
 | main (with flank) | 419 | 354 | 0 | 508 | 290 | 1,571 of 18,098 m |
 | now | 73 | 38 | 0 | 59 | 116 | 286 |
 - Side walls of shops: doors, high windows, vents, meters, wall piers. High one-storey shops: pierced blocks or a row of windows over the names. Half of the tenants have a board of their own colour behind the letters.
-- Hotels: canopies as arch, wing, fold or slab; paved drive, valet's desk with umbrella, rope posts, luggage cart; stairs behind a tall field of pierced blocks; lobbies are halls (they showed shop shelves); glass condominiums between them (2 of 10).
+- Hotels: canopies as arch, wing, fold or slab; paved drive, valet's desk with umbrella, rope posts, luggage cart; stairs behind a tall field of pierced blocks; lobbies are halls with timber slats and a desk (they showed shop shelves; `vitrine.gdshader`, trade 1.0, no extra read); glass condominiums between them (2 of 10).
 - Small hotels: windows tied in upright or level fields of the second colour, wider windows. Tall slabs: ledges at the floors, coloured fields, larger windows on the sides; rear walls have rooms.
 - Rays over km 25.3 to 29.7 (1,104 eyes): 3 places open, none over 0.072 %; no holes, nothing before the camera (run before the last change of side windows).
 ## For downtown, km 8 to 14: 1,224 of 16,976 m bare
@@ -21,11 +21,11 @@ Full build. The list of replaced houses changes by one: eeed6993 stands 1.3 m in
 ## Tests
 App `run.gd` 290 checks, `steady.gd` 117, `all_scripts.sh` 210 scripts and 145 shaders, `test_collins.py`, `test_deco.py`, `test_neon.py`, `check_assets.py`: 0 failed. `build.py miami` ends without a house in a road.
 ## Pictures
-`Handoff/renders/bcollins/before_after.jpg` (left before, right now; engine, software, real tiles, no plants, cars, people), `km26_2_night.jpg`.
+`Handoff/renders/bcollins/before_after.jpg` (left before, right the houses of this branch, before the last change of the lobbies; engine, software, real tiles, no plants, cars, people), `km26_2_hotel_day_night.jpg`.
 ## NOT checked
 Full city, Metal, frame time, motion, rain; level change at 170 m with the new parts; km 24 to 25.4, 27 and 29 only by numbers and rays.
 ## Still fake
-Paint streaks are strong and alike on all white houses; far glass fronts flicker with fine rails (km 28.1 on the right); no pools behind the hotels; long hotels repeat one bay; the paved drive is one flat colour.
+Paint streaks are strong and alike on all white houses; far glass fronts flicker with fine rails (km 28.1 on the right); no pools behind the hotels; long hotels repeat one bay; the paved drive is one flat colour; at night a lit hall is an even sheet of light.
 ## Off
 `places/collins.py style()`: drop the block after "a stream of its own"; `service()` in `fx/parts.py`: return at once.
 ## Files of others
