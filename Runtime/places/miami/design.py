@@ -170,7 +170,7 @@ def pane(m, w, u0, u1, v0, v1, d, y, show, i, h):
     """Shop window: a calm room behind it, goods on a low stage, lit all night (hours 0 to 24)."""
     W = u1 - u0
     seed = int((h.seed * 997 + i * 31) % 97)
-    m.quads("shopglass", w.rect(u0, u1, v0, v1, d), uv=np.array([[0, v0], [W, v0], [W, v1], [0, v1]]), uv2=(W, v0 + .02), col=np.array([.8, .78, .74, 0.0]), c0=(y["room"] + 32 * show + 1024 * (i % 2), 240, 127 + 2048 * seed, round(W * 100)))
+    m.quads("shopglass", w.rect(u0, u1, v0, v1, d), uv=np.array([[0, v0], [W, v0], [W, v1], [0, v1]]), uv2=(W, v0 + .02), col=np.array([.8, .78, .74, 0.05]), c0=(y["room"] + 32 * show + 1024 * (i % 2), 240, 127 + 2048 * seed, round(W * 100)))
 
 
 def office(m, w, u0, u1, v0, v1, d, fl, h, grid=(0, 0)):
@@ -319,7 +319,7 @@ def shop(city, m, h, w, lod, top, lo, G, y):
         v0, v1 = G + .95, min(top - .75, G + 3.9)
         if v1 - v0 > 1.4:
             tall = [((a + b) / 2 - min(1.25, (b - a) / 2 - .2), (a + b) / 2 + min(1.25, (b - a) / 2 - .2), v0, v1) for a, b, *_ in at if b - a > 1.6]
-    lamp = 26.0 if k not in (HOLES, BUBBLE, MIRROR) else 7.0
+    lamp = 13.0 if k not in (HOLES, BUBBLE, MIRROR) else 4.0
     if lod == 2:
         sheet(m, w, (0, L, lo, top), [(*o[:2], .2, o[3]) for o in ops], 0, y["paint"], k, idn, y["size"], G + .2, lamp)
         for a, b, v0, v1 in ops:
@@ -337,7 +337,7 @@ def shop(city, m, h, w, lod, top, lo, G, y):
         else:
             q = [(a, b)]
         for j, (e, f) in enumerate(q):
-            if f - e < .15:
+            if f - e < .01:
                 continue
             mid = len(q) == 3 and j == 1
             pane(m, w, e, f, v0, v1, -d, y, 12 if mid or f - e < 1.8 else shows[(y["show"] + i + j) % 4], i * 3 + j, h)
@@ -658,6 +658,7 @@ def things(city):
     if getattr(city, "_dd_things", None) is not None:
         return city._dd_things
     from shapely import prepare
+    posts = getattr(city, "_dd_posts", [])
     g, out, green = city.g, [], []
     car = g.car
     prepare(car)
@@ -666,6 +667,8 @@ def things(city):
 
     def free(p, r, road=.45, wall=.5):
         q = Point(p)
+        if any(math.hypot(p[0] - a, p[1] - b) < r + .55 for a, b in posts):
+            return False
         if car.distance(q) < r + road or any(math.hypot(p[0] - a, p[1] - b) < r + s + .4 for a, b, s in used):
             return False
         k = city.tree.query(q.buffer(r + wall))
@@ -723,8 +726,28 @@ def things(city):
     return city._dd_things
 
 
-def plants(city):
+FIXED = ("lamp", "signal", "sign_", "street_names", "hydrant", "cabinet", "meter", "pay_station", "bus_shelter", "utility")      # these stay, and beds and stands keep clear of them
+AWAY = ("trash_bags", "sandwich_board", "news_boxes", "scaffold", "shed_newsstand", "leaf_litter")                       # swept away here
+
+
+def posts(city, PR):
+    city._dd_posts = [tuple(map(float, it[1][:2])) for it in PR.items if it[0].startswith(FIXED) and AREA.contains(Point(it[1][:2]))]
+
+
+def plants(city, PR=None):
+    if PR is not None:
+        posts(city, PR)
     return things(city)[1]
+
+
+def props(city, PR):
+    """The common street furniture gives way: no rubbish bags before these windows, nothing inside a bed or a figure."""
+    posts(city, PR)
+    mine = things(city)[0]
+    gone = lambda it: AREA.contains(Point(it[1][:2])) and (it[0].startswith(AWAY) or not it[0].startswith(FIXED) and any(math.hypot(it[1][0] - p[0], it[1][1] - p[1]) < (5.2 if k == "dome" else 1.5) for k, p, *_ in mine))
+    drop = {id(it) for it in PR.items if gone(it)}
+    PR.items = [it for it in PR.items if id(it) not in drop]
+    PR.by = {k: [it for it in v if id(it) not in drop] for k, v in PR.by.items()}
 
 
 def tile(city, m, i, j, lod):
@@ -745,12 +768,12 @@ def tile(city, m, i, j, lod):
         elif kind == "bed":
             block(m, p, z, .95, .95, -.3, .48, stone, nits=5)
         elif kind == "trough":
-            block(m, p, z, .95, .30, -.3, .50, rgba(["e1dbcf", "3a3835", "b8a78c"][n % 3], .6), turn, RIB if n % 2 else PLAIN, 3)
+            block(m, p, z, .95, .30, -.3, .50, rgba(["e1dbcf", "3a3835", "cfc8ba"][n % 3], .6), turn, PLAIN, 2)
         elif kind == "ring":
             block(m, p, z, .62, .62, -.3, .10, stone, turn)
         elif kind == "seat":
             block(m, p, z, .9, .28, .34, .46, rgba("a9835a", .5), turn)
-            block(m, p, z, .75, .20, -.3, .34, stone, turn, nits=6)
+            block(m, p, z, .88, .26, -.3, .34, stone, turn, nits=6)
         elif kind == "valet":                                      # a slim stand with a parasol; the word on it is all it says
             block(m, p, z, .30, .22, -.05, 1.08, rgba("23262a", .35), turn)
             t = np.linspace(0, math.tau, 9)

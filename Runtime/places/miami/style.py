@@ -74,12 +74,13 @@ def tile(city, m, i, j, lod):
     design().tile(city, m, i, j, lod)
 
 
-def greens(city):
+def greens(city, PR):
     """Plants in beds that the place builds itself: [(species, (x, y), scale)]."""
-    return design().plants(city)
+    return design().plants(city, PR)
 
 
 def props(G, K, PR):
+    design().props(K, PR)
     wynwood().props(G, K, PR)
 
 

@@ -787,7 +787,7 @@ def flats(city, m, h, w, lod, top, foot, seed):
         W, H = u1 - u0, v1 - v0
         rc = zone((u0 + u1) / 2, (v0 + v1) / 2)
         if kind == "loggia":
-            d = 1.45
+            d = 1.45 if h.area > 260 else .55                      # in a slim house the back wall of a deep loggia came out at the next corner
             reveal(m, h, w, u0, u1, v0, v1, d, rc, seed, floor=lod == 0)
             glass(m, w, u0, u1, v0, v1, d, v0, h.fh - .3, 1, r, (0, 0) if lod == 0 else (W / 3, 0))
             if lod == 0:

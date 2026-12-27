@@ -34,19 +34,19 @@ void fragment() {
 		hole *= mix(1.0, clamp(1.6 * abs(dot(v, wn)), 0.0, 1.0), 0.6);                    // seen from the side the sheet closes
 		vec2 jq = abs(fract(UV / vec2(1.25, 2.5)) - 0.5) * vec2(1.25, 2.5); float j = clamp((0.005 + px * 0.5 - min(0.625 - jq.x, 1.25 - jq.y)) / px, 0.0, 1.0) * min(1.0, 0.010 / px);
 		c = mix(c * mix(0.95, 1.04, t.r) * (1.0 - 0.6 * j), vec3(0.018, 0.019, 0.021), hole); metal = 0.55 * (1.0 - hole); r = mix(r, 0.9, hole); spec = mix(0.5, 0.1, hole);
-		glow = vec3(1.0, 0.72, 0.42) * hole * (0.55 + 0.45 * t.b) * 34.0 * exp(-0.10 * max(UV.y - cu.z, 0.0));
+		glow = vec3(1.0, 0.56, 0.26) * hole * (0.55 + 0.45 * t.b) * 17.0 * exp(-0.10 * max(UV.y - cu.z, 0.0));
 	} else if (kind < 3.5) {                                       // glass bubbles in a white frame
 		vec2 q = UV / s; q.x += 0.5 * mod(floor(q.y), 2.0);
 		vec2 f = fract(q) - 0.5; float e = length(f) / 0.44, in_ = clamp((1.0 - e) * 0.44 * s / px + 0.5, 0.0, 1.0);
 		slope = -f * 2.6 * step(e, 1.0) * near; float h = hash(floor(q) + id * 57.0);
 		c = mix(COLOR.rgb, mix(vec3(0.055, 0.085, 0.10), vec3(0.09, 0.13, 0.145), h), in_); r = mix(r, 0.06, in_ * near); metal = 0.35 * in_; spec = mix(0.5, 1.0, in_);
-		glow = vec3(1.0, 0.80, 0.58) * in_ * smoothstep(1.0, 0.1, e * near) * step(0.35, h) * 15.0;
+		glow = vec3(1.0, 0.62, 0.34) * in_ * smoothstep(1.0, 0.1, e * near) * step(0.35, h) * 9.0;
 	} else if (kind < 4.5) {                                       // each pane hangs a hair differently: the street breaks at every joint
 		vec2 q = UV / vec2(s, s * 1.7), i = floor(q), d = (0.5 - abs(fract(q) - 0.5)) * vec2(s, s * 1.7);
 		float j = clamp((0.006 + px * 0.5 - min(d.x, d.y)) / px, 0.0, 1.0) * min(1.0, 0.012 / px);
 		slope = (vec2(hash(i + id * 31.0), hash(i + 7.0 + id * 31.0)) - 0.5) * 0.045 + (fract(q) - 0.5) * 0.012;
 		c = mix(c, vec3(0.03), j); metal = 0.92 * (1.0 - j); r = mix(0.045, 0.5, j);
-		glow = vec3(1.0, 0.80, 0.55) * 3.2 * (1.0 - j) * step(0.55, hash(i + 3.0 + id * 11.0));
+		glow = vec3(1.0, 0.62, 0.34) * 2.4 * (1.0 - j) * step(0.55, hash(i + 3.0 + id * 11.0));
 	} else if (kind < 5.5) { c *= mix(0.95, 1.04, t.r); r += 0.12 * (t.g - 0.5); }
 	else if (kind < 6.5) {                                         // two bands of diamonds woven over each other, five tones
 		vec2 q = vec2(UV.x + UV.y, UV.x - UV.y) / s, i = floor(q), f = fract(q);
@@ -55,7 +55,7 @@ void fragment() {
 		float edge = clamp((min(a, 1.0 - a) * s - 0.03) / max(px, 0.02), 0.0, 1.0);
 		float slot = step(0.5, fract(UV.y / 0.62)) * near;
 		c = mix(vec3(0.03), k * (0.80 + 0.20 * a), edge) * (1.0 - 0.10 * slot); r = 0.55; slope = vec2((a - 0.5) * 0.25, 0.0) * near;
-	} else if (kind < 7.5) { metal = 0.6; glow = vec3(1.0, 0.90, 0.74) * 210.0; }
+	} else if (kind < 7.5) { metal = 0.6; glow = vec3(1.0, 0.66, 0.38) * 90.0; }
 	else if (kind < 8.5) {                                         // sheet folded into flat pyramids, each lit by its own side of the sky
 		vec2 q = UV / s; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = fract(q) - 0.5;
 		slope = (abs(f.x) > abs(f.y) ? vec2(sign(f.x), 0.0) : vec2(0.0, sign(f.y))) * 0.42 * near;
@@ -65,7 +65,7 @@ void fragment() {
 	}
 	// a line of small lamps at the foot of the wall washes it from below and dies away; quiet, never the whole street
 	float up = UV.y - cu.z, fan = 0.72 + 0.28 * cos(UV.x * TAU / 1.6);
-	if (up > -0.05 && kind != 7.0) glow += c * vec3(1.0, 0.80, 0.56) * cu.w * exp(-max(up, 0.0) * 0.42) * mix(fan, 1.0, clamp(up * 0.6, 0.0, 1.0));
+	if (up > -0.05 && kind != 7.0) glow += c * vec3(1.0, 0.63, 0.35) * cu.w * exp(-max(up, 0.0) * 0.42) * mix(fan, 1.0, clamp(up * 0.6, 0.0, 1.0));
 	if (kind < 1.5 || kind > 4.5 && kind < 6.5) c *= 1.0 - 0.10 * smoothstep(0.55, 0.95, t.b) * smoothstep(1.2, 0.0, UV.y);      // splash at the foot
 	ALBEDO = clamp(c, vec3(0.0), vec3(0.86)); METALLIC = metal; SPECULAR = spec;
 	ROUGHNESS = clamp(mix(r, r * 0.6, p992_wetness * 0.5), 0.04, 1.0);

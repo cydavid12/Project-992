@@ -73,7 +73,7 @@ def place(slug):
     planter.G, planter.K = G, K
     sys.path.append(os.path.join(C.ROOT, "Runtime", "streets"))
     import wg_props
-    wg_props.Props(G, K)                                                   # lamps and signs are planned first: rt/nature keeps clear of them
+    PR = wg_props.Props(G, K)                                              # lamps and signs are planned first: rt/nature keeps clear of them
     planter.scan(slug)
     line = C.path_line(G.D)
     b, sf = G.D["detail_box"], os.path.join(C.HERE, "seen_%s.json" % slug)
@@ -168,7 +168,7 @@ def place(slug):
     import wg_buildings
     style = wg_buildings.own(slug)
     if hasattr(style, "greens"):                                           # palms and shrubs in beds the place itself builds (Runtime/places/<slug>/style.py)
-        mine = style.greens(K)
+        mine = style.greens(K, PR)
         if mine:                                                           # wild plants give way to them
             t = cKDTree([p for _, p, _ in mine])
             R = [q for q in R if t.query(q[1:3])[0] > (2.6 if q[0].split("|")[0] in TALL else .8)]

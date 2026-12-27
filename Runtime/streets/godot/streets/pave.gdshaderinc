@@ -1,6 +1,9 @@
 // Body shared by pave.gdshader (rt/streets meshes, surface per corner) and pave_wg.gdshader (city tiles, surface per material). They define SURF, KERB_DIST, PAINT, SEED, KIND and HOLE.
 // surfaces: 0 kerb, 1 main paving, 2 band beside the kerb, 3 tactile ramp plate, 4 plain concrete, 5 soil or grass bed, 6 gutter pan
 // Texture reads per pixel, dry: cast slabs, kerb, gutter 4 (3 beyond 25 m). It was 5 to 7: a slab now brings its own offset into the scan, so two blended copies are not needed there.
+#ifndef FINE
+#define FINE 0.
+#endif
 #include "surface.gdshaderinc"
 #include "neon_light.gdshaderinc"
 uniform sampler2DArray pave_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -50,7 +53,9 @@ void fragment() {
 		vec2 o_ = p - ts.xz * l.x - tx.xz * l.y - tint_line.xy, ab = tint_line.zw - tint_line.xy; float off = length(o_ - ab * clamp(dot(o_, ab) / max(dot(ab, ab), 1.), 0., 1.));      // from the middle of the slab: the colour changes at a joint
 		float again = step(h, .07) * detail, plain = max(step(tint_reach, off), again), pour = h11(floor(id.x / panel_every) + SEED * 13. + floor(id.y / 3.) * 3.1 + KIND * 5.);           // one slab in fourteen was cast again: paler, cleaner
 		clean = 1. - .55 * again;
+		float fine = FINE; clean *= 1. - .82 * fine;
 		base = sf == 2 ? band_a : mix(main_a, main_b, step(.62, pour)); base = mix(base, plain_a * (.86 + .26 * pour), plain);      // what was poured on one day has one grey
+		base = mix(base, vec3(.55, .515, .455), fine);
 		base *= .83 + .27 * r1.x + .14 * again; base *= mix(vec3(1.), vec3(1.035, 1., .94), r2.y - .5);
 		// the trowelled frame of a slab, its rounded edge and the groove itself; every fourth joint is a wide one with felt or weeds in it
 		vec2 b = pn * .5 - abs(l); vec2 sg = sign(l); float wide = step(mod(id.x + (l.x > 0. ? 1. : 0.), 4.), .5), rag = near ? .0035 * vnoise(vec2(s + x, s - x) * 24.) : .0017;
