@@ -1,4 +1,31 @@
 READY (the commit that holds this file)
+# Second step: feet of walls and blank side walls (27 Dec)
+**The wall at km 1.28 (ZINNIA, 964384ff) did float: 0.89 m at most, along its whole side.** So did nearly every hotel of the kit: they are drawn on a level pavement at the height of the floor, but the streets fall. People do not stand inside: of 170,037 points of the walkers' ways none lies in the house (1 of 17,459 standing places lies 30 cm or more inside). The shoes belong to people behind it, seen through the gap. The file of the ways (21:46) is older than the fronts (22:19): make it again after the fronts (`Runtime/cast/export/places.py miami`).
+
+- **New test `Runtime/worldgen/wg_feet.py`** (in `build.sh`, before the rays): every 25 cm along the foot of every wall within 60 m of the drive, kit fronts and worldgen's houses, levels 0 and 1, against the ground of the built tiles; a gap counts when one can look through under the wall. Limit 3 cm.
+- **Cure, `facades/fx/ground.py`:** feet go 25 cm into the lowest ground round the house, at all levels; tables, umbrellas, planters and palms on the pavement stand on the ground under them. The towers and grouped rows (`"site"`) are not touched.
+- **Side walls, `facades/fx/flank.py`:** hotel sides that stand free get a row of barred windows, a steel door under a lamp, louvres, meters, a floor line, a fire stair and the painted name; free backs get rows of windows. For the kits of `places/deco.py` and `places/mimo.py`.
+- **Bare-wall measure:** bcollins' `bench/bare_fronts.py` is used. It measured crooked lots against the outline instead of the drawn rectangle and found no window there; cured. `--noflank`: without the new sides.
+- `build.py` reads a small file of heights and roads (28 MB, made once) instead of the whole district (2 GB of memory).
+
+| | before | after |
+|---|---|---|
+| tile 11,0 (km 1.0 to 1.5): feet over 3 cm, both levels together | 1145 m of wall | 0 m |
+| tile 12,-3 (km 0.5) | 1111 m | about 2 m (see below) |
+| worldgen's houses in the tiles tested | 0 m | 0 m |
+| bare walls of kit hotels, km 1.0 to 1.4 | 452 of 1456 m | 319 m |
+| triangles of those 24 houses, level 0 / 1 / near parts | 255,543 / 61,905 / 247,650 | 284,929 / 66,581 / 259,462 (+11 / +8 / +5 %) |
+
+No new material, draw call or texture read. After the cure only the fronts that were built here were tested (about 25, in tiles 11,0 11,-1 12,-3 12,-4 10,-16 10,-17), most of them BEFORE the last change (windows at the back).
+**Left:** porch columns of NERINE (0.8 m) and DELMARA (0.5 m) end 0.79 m over the porch. Bare sides still 20 to 27 m on faa1d5cd, 965c573c, 77ec44f4, dbedd132 (a neighbour stands within 3 m, so they do not count as free).
+**Needs:** `python3 Runtime/facades/build.py miami` and the facade pack (`install.sh`), no new tiles, then `places.py`. Then `python3 Runtime/worldgen/wg_feet.py miami`.
+**Tests:** test_deco, test_neon (12), test_collins: 0 failed.
+**NOT checked:** the whole lap (the machine was too full: neither the 440 fronts nor the feet of the present city finished), engine picture, Mac, night, the painted names, people walking under or into the fire stair (it hangs above 2.7 m).
+**Picture:** `Handoff/renders/ground/side_wall_before_after.jpg` (geometry preview without the engine).
+**Off:** `s.free = (False, False)` in build.py for the sides; `GROUND[:] = []` for the feet. Files of others: places/deco.py, places/mimo.py, fx/street.py, bench/bare_fronts.py, build.py.
+
+---
+# First step (26 Dec, fe0fc89)
 # Houses in the air, open walls, holes (branch fin/ground, origin/main with skyline and rails merged)
 
 **The owner was right, and the drive through a building was real.** At km 1.27 to 1.30 (Ocean Drive and 1st Street) two hand-made hotel fronts stood across the street; the camera was inside one of them (54 % of the picture). A third stood 6 m in the road at km 1.55. The old tests looked only at worldgen's own tiles, never at the fronts.

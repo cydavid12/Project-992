@@ -201,7 +201,7 @@ def porch(m, plan, a, b, depth, floor, roof_h, col, trim, key, steps=(None, 3.0)
     n = max(2, round((b - a) / 4.2)); xs = [a + 0.35 + (b - a - 0.7) * i / n for i in range(n + 1)]; xs = [x for x in xs if abs(x - sc) > sw / 2 - 0.2 or True]
     for x in xs:
         base = plan.P(x, floor + wall_h, depth - 0.11); top = roof_h - roof_th
-        if abs(x - sc) < sw / 2 - 0.05: base = plan.P(x, floor, depth - 0.11)
+        if abs(x - sc) < sw / 2 - 0.05 + (0.36 if posts in ("piers", "arches") else 0.0): base = plan.P(x, floor, depth - 0.11)
         m.lod = (0, 3)
         if posts == "none": continue      # cantilevered canopy
         if posts == "round": m.cyl("stucco", base, plan.P(x, top, depth - 0.11), 0.15, 0.15, trim, 12, (0, 0))

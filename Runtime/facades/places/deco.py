@@ -4,6 +4,7 @@ Every building is one dictionary of choices (places/<slug>.py); sizes come from 
 import math
 import numpy as np
 from fx.mesh import lin, mixc
+from fx.flank import flank
 from fx.parts import Front, coping, roof, railing, rnd, dark, CHROME
 from fx import street as st, neon as nn
 
@@ -126,7 +127,19 @@ def deco_hotel(S, P):
                 c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45, simple=abs(c - front_end) > 12.0)
         F.pipe(front_end + sgn * 3.5, 0.0, par - 0.2); F.pipe(front_end + sgn * (L * 0.6), 0.0, par - 0.2)
         F.pipe(front_end + sgn * 3.75, 0.4, top + 0.3, 0.012, lin("#2a2a2a"))
-        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0, simple=j > 0)
+        if L > 9 and getattr(S, "free", (False, False))[0 if sgn > 0 else 1]: flank(F, S, P, front_end, sgn, L, n, g, fh, top, par)
+        else:
+            for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0, simple=j > 0)
+    # ---- the back, seen from car parks and side streets: rooms in rows. The sheet of the wall is joined in the middle of it, no window lies there
+    if getattr(S, "free_back", False):
+        q0, q1 = e[2]; mid = (q0 + q1) / 2; k = max(2, int((q1 - q0 - 1.5) / 3.6)); r3 = rnd(S.key, "back")
+        for j in range(k):
+            c = q0 + 1.6 + (q1 - q0 - 3.2) * j / (k - 1)
+            if abs(c - mid) < 0.9: continue
+            c -= per if c > mid else 0.0
+            for i in range(n):
+                h = g + fh * (i - 1) if i else 0.0; F.win(c - 0.6, c + 0.6, h + (sill + 0.05 if i else 1.2), h + (sill + wh - 0.05 if i else min(2.4, g - 0.5)), cols=2, bars=1, ac=i > 0 and r3.random() < 0.4, simple=True)
+        F.pipe(q0 + (q1 - q0) * 0.25, 0.0, par - 0.2)
     def paint(s, h):
         if h < 0.42: return plinth
         if 0 <= s <= W and h > g:

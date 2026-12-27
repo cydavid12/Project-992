@@ -95,6 +95,8 @@ P
 bash Runtime/app/tools/plug_in.sh || true      # puts the road graph beside the new world
 if grep -q '"ocean_side"' "$W/districts/$slug.json"; then python3 Runtime/ocean/bed_from_world.py "$slug" "cache/worlds/$slug"; fi      # depth map for the sea
 python3 "$W/wg_check.py" "$slug" ${only[@]+"${only[@]}"} || echo "the check found faults: cache/worldgen/$slug/validation.json"
+# every wall within 60 m of the drive must reach the drawn ground along its whole foot
+[ "$part" = first ] || [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_feet.py" "$slug" --json "cache/worldgen/$slug/feet.json" || echo "walls end above the ground: cache/worldgen/$slug/feet.json"
 # the finished city in the picture: rays from the camera along the lap, at the levels really shown (5 to 8 minutes; NORAYS=1 leaves it out)
 [ -n "${NORAYS:-}" ] || [ "$part" = first ] || [ ! -f "Runtime/director/paths/$slug.json" ] || { python3 "$W/wg_rays.py" "$slug" --json "cache/worldgen/$slug/rays.json" | tail -42 || echo "houses in the air, holes or open walls: cache/worldgen/$slug/rays.json"; python3 "$W/wg_rays.py" "$slug" --stand --json "cache/worldgen/$slug/stand.json" | head -50 || true; }
 [ ! -f "Runtime/director/paths/$slug.json" ] || python3 "$W/wg_solids.py" "$slug"      # what stops a car, for the traffic and the accidents
