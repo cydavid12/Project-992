@@ -1,6 +1,13 @@
 # Orders for the Mac, newest first
 The owner starts each round by hand in the Mac session.
 
+**Round 8, 27 December, afternoon: small update, scripts only, NO city build** (about 25 minutes; stop Round 7 where it stands, also its pictures: they slow the app the owner is watching). Charger in. Short outputs, no extra investigations, push once at the end of step 2 and once at the end.
+1. `git fetch origin && git merge origin/main`; quit the app; `Runtime/app/tools/plug_in.sh`; `Runtime/app/tools/make_app_mac.sh --install` until READY.
+2. Start it with `-- --run`, 6 minutes, nothing else running: write preset, scale and pictures per second of each log line into REPORT.md. Expected now: it climbs to `balanced` and 0.67 instead of staying at `battery` and 0.58.
+3. The owner sees **things turning black** at some point, and pixelated leaves. In the test window at 2560 x 1664 with `--preset=balanced`: 5 minutes from km 0.7 by day, 5 minutes from km 9 with the clock at 17:30 (through sunset), a picture every 15 s, look at each only for black surfaces, black trees or black blocks; keep and push at most four pictures that show it, with km and time. Do not repair, only report.
+4. One measurement: `--profile=passes --spots=ocean-day,brickell --limit=120` without and with `--msaa=2`: frame ms of both into REPORT.md.
+5. Leave the app running with `-- --run`.
+
 **Round 7, 27 December** (replaces Round 6 wherever it stands). New: the Design District on the route (30.6 km), houses of downtown, Brickell and Collins, wall materials with baked shade, plants, tail light, spray, barriers, road, sunsets, traffic without overlaps, more speed, all events, and the chip's programs built at the start instead of while driving. Mac on the charger, screen on and unlocked. No questions; push `rt/mac` after EACH step. **The owner has little usage left: short outputs, no extra investigations, no reading beyond the need; an error that costs more than a few calls goes into REPORT.md.** Never weaken a test, never change macOS security.
 1. Close Round 6: write `night.csv` with what is there and two lines into REPORT.md (did it run through, frames per second, memory from first to last). Then quit the app, `git fetch origin && git merge origin/main` (it merges without a conflict).
 2. **Build:** `caffeinate -d -s Runtime/mac/build_all.sh` until BUILD READY (about 75 to 110 minutes; the plants bake five kinds anew).

@@ -102,7 +102,8 @@ static func pressure_rank(level: int) -> int: return {0: 0, 1: 0, 2: 1, 4: 3}.ge
 
 static func pressure_mode(mode: int, r: int) -> int:
 	if r >= 3: return PowerPolicy.Mode.PAUSED
-	if r == 1 and mode == PowerPolicy.Mode.RUN: return PowerPolicy.Mode.REDUCED
+	# 27 December: a warning no longer lowers the quality. On the owner's Mac (16 GB, other apps open) it came again and again and held the picture at its poorest for hours, while the poorer
+	# preset frees next to nothing of our 4.7 GB. Tiles go by themselves when the engine holds too much (core/streamer.gd); critical still pauses.
 	return mode
 
 ## After an update, register again only when the login item is gone (status 3). 0 means the person turned it off.

@@ -922,3 +922,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **Round 7 on the Mac: installed 10:26 local, crash test passed; no hitch over 124 ms in 15 minutes, programs ready after 21 s (second start 2 s), balanced 0.67: day 26.6, night 30.4, rain 33.0, causeway 22.1, Brickell 27.5 ms; 30.0 fps.** It drove on battery power and short of memory, so at the lowest preset and 0.58.
 - Repair on fin/next, not on main: a larger render size comes back after 45 s with time to spare (`quality.gd LARGER_S`), before only in a hidden moment, so 0.58 stayed for a whole night. The test in steady.gd that demanded the old behaviour was changed with it.
 - Next: collect the faults the owner names, one small round (scripts only), no city build.
+
+### 27 Dec 2026, 18:25 UTC: ROUND 8 (scripts only) on main
+- Owner about Round 7, on the charger: lags; pixelated, leaves too; buildings, road, trees, light; **things turn black at some point** (cause unknown, the Mac looks for it, photo asked).
+- Changed: a memory WARNING no longer lowers the quality (critical still pauses; its test changed with it), governor starts anew (governor_2.cfg), larger size returns after 45 s.
