@@ -209,7 +209,7 @@ class City:
             zg = ground.H(q) if near else np.array(b["ground"])
             h.zg = zg
             h.base = min(float(np.max(zg)), float(np.min(zg)) + 1.0) + (.15 if near else 0)      # on uneven ground the uphill side stands in it
-            h.foot = float(np.min(zg)) - .6
+            h.foot = float(np.min(zg)) - 2.0                                       # 0.6 was too little: heights are known at the corners only, and the street falls between them (km 18.97: 66 m of wall 1 m in the air)
             h.c = np.array([c.x, c.y])
             if h.scan and h.scan["roof"] - h.base < 2.2 + h.z_min:   # lower than a door: not this house
                 h.scan = None

@@ -889,3 +889,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 07:30 UTC (fin/next)
 - Merged **greens** part 2 (65ba30d: hollow sabal palms cured; files: rsync from wt/greens/cache/nature after the build) and **look** (632ac81: tail light, spray, barriers with own shader, road, broomed pavement scan). Lead: shutter 0.12 (1/250 s) instead of 0.06, for the feeling of speed. After the build: `fetch.py --only pave`, `prepare.sh bptc 2048 pave`, material pack P992_MATS=1.
 - Still running: lanes, freeze, real, dusk; build7.
+
+### 27 Dec 2026, 08:55 UTC (fin/next)
+- **Mac, 02:54 to 03:39 local: installed with the right road map, 30.0 pictures a second (battery preset, 0.58); balanced 0.67: rain 33.0, causeway 23.6, Brickell 28.1 ms; crash test passed; 62 drive pictures without a fault; night run since 03:38.** Seen there: two walls end abruptly on the grass at km 8.75.
+- Merged **real** (61d790d: stronger wall scans, baked shade, calm far windows, garages). Lead: speed cut `no_ao` on for battery and balanced (no SSAO and no pre-pass on dry streets by day too; wet ones keep SSR), measured with `cut_ao`; house feet 2.0 m deep instead of 0.6 (floating houses of Wynwood).
+- build7 done 07:30: rays 7110 eyes: 1 hole, 2 under, 73 small insides (worst km 19.55 0.49 %); road graph made anew, build8a (greens, pavement, clear, names, tilt, cast, solids, holiday, plug) done. **Still to do here: wg_textures.py --walls, tiles again (feet), pack with P992_MATS=1.** Waiting for lanes, freeze, dusk.

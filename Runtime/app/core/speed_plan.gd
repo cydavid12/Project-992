@@ -19,16 +19,18 @@ extends Node
 ##   one_split      each pixel asks one of the four sun maps, not two. With a sun of a real size the engine blends over the WHOLE length of a split, not only at its end
 ##                  (scene_forward_clustered.glsl, blend_max): 16 to 32 reads become 8 to 16
 ##   plain_sun      a sun without size: 4 filtered reads, but shadows of roofs and crowns get as sharp as those of tyres
+##   no_ao          no ambient occlusion by day either: since 27 December the shade of reveals, ledges and feet is in the walls themselves (job real). On dry streets nothing needs normals then and
+##                  the depth pre-pass goes; wet ones keep their screen-space reflections. Round 6 on the Mac: occlusion, reflections and pre-pass together 6.5 ms by day, 8.1 in Brickell
 ##   no_prepass     no ambient occlusion, no screen-space reflections: then nothing needs normals before the picture, and on Apple's chips the engine leaves the whole depth pre-pass out
 ##   slow_clouds    under a mostly closed sky the cloud maps are written over 144 frames instead of 64 (light_rig.gd)
 ##   less_aniso     2 instead of 4 reads along the road for textures seen at a flat angle
 ##   thin_sun       the sun's shadow map in 16 bits: half the memory (32 MB less at 4096) and half the reading and writing
 ##   small_sky      the sky's reflection map 128 instead of 256 wide; it is drawn anew all the time, a layer a frame
-const CUTS := ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "fewer_leaves", "one_split", "plain_sun", "no_prepass", "slow_clouds", "less_aniso", "thin_sun", "small_sky", "dark_plain", "dark_leaves"]
+const CUTS := ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "fewer_leaves", "one_split", "plain_sun", "no_prepass", "slow_clouds", "less_aniso", "thin_sun", "small_sky", "dark_plain", "dark_leaves", "no_ao"]
 ## Off everywhere, because the loss can be seen: fewer_leaves (crowns change shape), plain_sun, no_prepass, less_aniso (lane lines far ahead), small_sky (paint).
 const ON := {
-	"battery": ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun", "dark_plain", "dark_leaves"],
-	"balanced": ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun", "dark_plain", "dark_leaves"],
+	"battery": ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun", "dark_plain", "dark_leaves", "no_ao"],
+	"balanced": ["no_dof", "light_finish", "plain_glow", "no_contact", "dry_ssr", "fewer_lamps", "far_plain", "once", "one_split", "slow_clouds", "thin_sun", "dark_plain", "dark_leaves", "no_ao"],
 	"high": ["no_dof", "once"],
 	"ultra": ["no_dof", "once"]}
 const PLAIN := 25.0; const NEVER := 1e6; const LAMPS := 20
@@ -50,6 +52,7 @@ var less_aniso := false
 var thin_sun := false
 var small_sky := false
 var dark_plain := false
+var no_ao := false
 var dark_leaves := false
 var bare := 0.0                      # the last rung of the governor (Presets.LOWEST), slid by core/quality.gd: 1 = no_prepass whatever hour and weather
 var occlusion := 1.0                 # strength of the ambient occlusion now, 0..1
@@ -120,7 +123,7 @@ func _slide(d: float) -> void:
 	if near is float: _near_water = near < (110.0 if _near_water else 70.0)
 	var want := 1.0 if not dry_ssr or wet() > (0.03 if _reach > 0.5 else 0.05) or main.rig._w.get("rain", 0.0) > 0.0 or _near_water else 0.0
 	if P992Presets.TABLE[main.preset.light].ssr <= 0: want = 0.0      # they draw in before the light rig switches them off
-	var dark: float = 1.0 - (main.rig.lamp_level if dark_plain else 0.0) * smoothstep(-0.05, -0.12, main.rig.sun_dir.y)
+	var dark: float = 0.0 if no_ao else 1.0 - (main.rig.lamp_level if dark_plain else 0.0) * smoothstep(-0.05, -0.12, main.rig.sun_dir.y)
 	var at_once: bool = _resumes != main.resumes or main.quality.covered; _resumes = main.resumes      # after a start or a jump nobody has seen it otherwise
 	_n += 1; if _n <= FIRST: _reach = 1.0; occlusion = 1.0; _resumes = -1; return
 	_reach = want if at_once else move_toward(_reach, want, d / 3.0)

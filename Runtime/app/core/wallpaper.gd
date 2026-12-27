@@ -173,6 +173,7 @@ func _process(delta: float) -> void:
 		if not PanelWindow.beat(DIR, wall): _quit(); return
 		if PanelWindow.take_open(DIR) or Mac.ask(Mac.REOPENED) > 0.0: _panel.open(); _draw_for_panel()       # a second copy, or the running app opened again
 	_displays(); _signals(minf(stall, 1.5)); _follow_clock()
+	if _go and not _test: _tell(stall)
 	_saved += stall
 	if _saved > 60.0: _saved = 0.0; save(); _replaced()
 	if desktop and revealed and not _booted_ok:
@@ -364,6 +365,16 @@ func _exit_tree() -> void:
 	if _boot_on and not _booted_ok: boot_quit(DIR, app_version(), false) # a kill skips _quit; a finish already wrote ok
 	elif _boot_on and _booted_ok: boot_settle(DIR, app_version())
 	if _own: PanelWindow.release(DIR)
+
+## A start with --run is watched from outside (a night on the Mac): one line every five minutes. As an error line, for only those are written to the log at once.
+var _told_t := 0.0
+var _told_frames := -1
+func _tell(stall: float) -> void:
+	var f := Engine.get_frames_drawn(); _told_t += stall
+	if _told_frames >= 0 and _told_t < 300.0: return
+	var way: Object = SetPath.of(main.director.core) if main.director.get("core") else null; var e: Dictionary = main.director.ego(); var there: Dictionary = way.nearest(e.x, e.z) if way else {}
+	printerr("P992 run fps %.1f over %d s, km %.2f, %d MB, preset %s, scale %.2f, %d long frames%s" % [(f - _told_frames) / _told_t if _told_frames >= 0 and _told_t > 0.0 else 0.0, roundi(_told_t), there.get("km", -1.0), roundi(Mac.ask(Mac.FOOTPRINT_MB)), main.preset_name, get_viewport().scaling_3d_scale, main.hitches.list.size(), "" if why == "" else ", " + why])
+	_told_t = 0.0; _told_frames = f
 
 func held() -> bool: return settings.values.paused and not _go
 
