@@ -1,4 +1,4 @@
-READY 6778269
+READY 7cf6dc5
 # design: the drive goes through the Miami Design District (branch fin/design; fin/lanes part 2 and fin/next of 03:37 merged)
 **Route: 30.64 km, 995 m longer** (73 signals for 69, 130 tiles for 127), real streets: NE 36th Street, left at the signal onto North Miami Avenue (km 19.40), under I-195, right into NE 40th Street (19.71), right onto NE 2nd Avenue (20.10), right at the signal into NE 39th Street (20.18), left onto NE 1st Avenue (20.37), past the parking house, under I-195, left at the signal onto NE 36th Street (20.61). Up to km 19.3 the drive is the old one, after 20.61 it is the old one 0.995 km further on.
 - No road twice, no U-turn, no lane change without room, tightest bend 9.7 m. The railway is crossed at the same place, straight on (now km 20.81).
