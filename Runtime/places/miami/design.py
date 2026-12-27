@@ -576,7 +576,11 @@ def dome(m, at, z, R, lod):
             put(r1, r2, white * [.8, .8, .8, 1], PLAIN)
         g = c + p * (R + .02 if lod == 0 else R + .05)
         V = np.vstack([r2 if lod == 0 else r1, g[None]])
-        m.add("dd_skin", V, [[i, (i + 1) % seg, seg] for i in range(seg)], uv=np.zeros((seg + 1, 2)) + [3, 3], col=rgba(["27525c", "8a5a1c", "2b3f4a", "6d2f2a", "31564a"][int(abs(math.sin(p[0] * 91.7 + p[1] * 37.1 + p[2] * 53.3)) * 4.99)], .07), c0=(PLAIN + .37, 4, 3, 46))      # panes in five quiet tints, lit from within at night
+        m.add("dd_skin", V, [[i, (i + 1) % seg, seg] for i in range(seg)], uv=np.zeros((seg + 1, 2)) + [3, 3], col=rgba(["3a5458", "7d6442", "3a474e", "65504a", "44564e"][int(abs(math.sin(p[0] * 91.7 + p[1] * 37.1 + p[2] * 53.3)) * 4.99)], .07), c0=(PLAIN + .37, 4, 3, 26))      # panes in five quiet tints, lit from within at night
+        if lod == 0:                                               # seen through the way in: the inside of the shell and of its panes
+            q = c + (np.array([o, r1]) - c) * .985
+            m.quads("dd_skin", np.stack([nx(q[0]), q[0], q[1], nx(q[1])], 1), uv=np.array([[0, 0], [.4, 0], [.4, .4], [0, .4]]), col=white, c0=(PLAIN + .3, 9, 0, 7))
+            m.add("dd_skin", V - p * .03, [[(i + 1) % seg, i, seg] for i in range(seg)], uv=np.zeros((seg + 1, 2)) + [3, 3], col=rgba("8a8f8c", .2), c0=(PLAIN + .37, 4, 3, 9))
     n = 24 if lod == 0 else 12                                      # its ring of stone, a seat all round
     t = np.linspace(0, math.tau, n + 1)
     rr = R * math.sqrt(max(1 - .52 ** 2, .1))
