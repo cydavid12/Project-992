@@ -1,15 +1,17 @@
 extends SceneTree
 ## Facade pack: cache/facades/<slug>/*.glb + *.json -> <out>/<slug>/facades/*.scn, and each building added to worldgen's packed tile scenes
 ## as child "fx_<id8>" at every level of detail. Run after worldgen's pack; safe to run again.
-##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> [cache/facades] [out, default user://worlds]
+##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> [cache/facades] [out, default user://worlds] [--mats: shaders and materials alone, half a minute]
 var slug := ""; var src := ""; var out := ""; var here := ""; var scans := ""; var mats := {}; var objs := {}; var obj_bytes := {}; var _png := {}
 
 func _init() -> void:
-	var a := OS.get_cmdline_user_args(); slug = a[0]; here = (get_script() as Script).resource_path.get_base_dir()
+	var a := OS.get_cmdline_user_args(); var only := a.has("--mats"); if only: a.remove_at(a.find("--mats"))
+	slug = a[0]; here = (get_script() as Script).resource_path.get_base_dir()
 	var top := here.path_join("../../..").simplify_path()
 	src = (a[1] if a.size() > 1 else top.path_join("cache/facades")).path_join(slug); out = (a[2] if a.size() > 2 else "user://worlds").path_join(slug)
 	scans = top.path_join("cache/scans/out"); DirAccess.make_dir_recursive_absolute(out.path_join("facades"))
 	_materials()
+	if only: print("facades: materials alone packed"); quit(); return
 	var wj := out.path_join("world.json"); var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); var n := 0; var infos: Array = []
 	for f in DirAccess.get_files_at(src):
 		if not f.ends_with(".json"): continue
@@ -48,12 +50,13 @@ func _materials() -> void:
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
 	var im := Image.load_from_file(src.path_join("signs.png")); im.convert(Image.FORMAT_RG8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")
-	var defs := {"stucco": ["stucco", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n"), "g_t": tex.call("grime_a")}], "window": ["window", {}],
+	var skins: Texture2DArray = load(out.path_join("shared/walls_p.res"))
+	var defs := {"stucco": ["stucco", {"p_t": skins, "g_t": tex.call("grime_a")}], "window": ["window", {}],
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
 		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "tube": ["tube", {}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}],
-		"tower_face": ["tower_face", {}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}],
-		"coast": ["coast", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}], "vitrine": ["vitrine", {}], "rail": ["rail", {}]}      # Mid-Beach (fx/coast.py)
+		"tower_face": ["tower_face", {"p_t": skins}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"p_t": skins}],
+		"coast": ["coast", {"p_t": skins}], "vitrine": ["vitrine", {}], "rail": ["rail", {}]}      # Mid-Beach (fx/coast.py)
 	if FileAccess.file_exists(src.path_join("tower_rows.bin")):      # downtown's kinds of walls: 8 texels a row, 8 rows side by side (places/tower.py)
 		var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rt := ImageTexture.create_from_image(Image.create_from_data(64, rb.size() / 1024, false, Image.FORMAT_RGBAF, rb)); _keep(rt, "t_tower_rows"); defs["tower_face"][1]["row_t"] = rt
 	for n: String in defs:
