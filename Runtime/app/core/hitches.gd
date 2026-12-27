@@ -29,6 +29,7 @@ func _process(_d: float) -> void:
 ## One frame from the start of its scripts to the start of the next one's.
 func look(ms: float, scripts: float, drawing: float, now: int) -> void:
 	var is_ := _state()
+	if main.warm and not main.warm.done: _calm_from = now + int(FIRST_S * 1e6)      # the still picture stands before everything
 	if main.resumes != _resumes: _resumes = main.resumes; _calm_from = now + int(FIRST_S * 1e6)
 	if ms > limit and own == 0 and now > _calm_from and not _was.is_empty():
 		count += 1; var e := {"ms": roundi(ms), "scripts": roundi(scripts), "drawing": roundi(drawing), "waiting": roundi(maxf(ms - scripts - drawing, 0.0)), "s": roundi(now / 1e6), "km": _km(), "why": reasons(_was, is_)}
@@ -37,7 +38,7 @@ func look(ms: float, scripts: float, drawing: float, now: int) -> void:
 
 func _state() -> Dictionary:
 	var R := RenderingServer; var t: Streamer = main.tiles; var f: Object = main.nature.field if is_instance_valid(main.nature) else null
-	return {"draw": R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW), "special": R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION),
+	return {"draw": R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW) + R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS), "special": R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION),
 		"ahead": R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH) + R.get_rendering_info(R.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
 		"tex": R.get_rendering_info(R.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, "buf": R.get_rendering_info(R.RENDERING_INFO_BUFFER_MEM_USED) / 1048576.0, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"tile": "%s step %d" % [t._entry.t, t._entry.stage] if not t._entry.is_empty() else "", "added": t.added, "gone": t._gone.size(), "loading": t.jobs.size(),
