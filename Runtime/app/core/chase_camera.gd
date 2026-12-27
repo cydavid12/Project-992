@@ -119,16 +119,18 @@ func approach(back: float, delta: float) -> void:
 var breath := 1.0
 var _fast := 0.0
 var _lens := LENS
+var _fix := Vector3.ZERO
+var _cut := true
 const LENS := 54.0
 
 func follow(car: Transform3D, speed: float, accel: float, delta: float) -> void:
 	var fast := breath * smoothstep(14.0, 40.0, speed); _fast = fast if _fresh else lerpf(_fast, fast, 1.0 - exp(-delta / 1.5))
 	var lens := snappedf(LENS + 6.0 * _fast, 0.01); if absf(fov - _lens) < 0.02: fov = lens; _lens = lens      # a picture taken with another lens keeps it
 	var f := -car.basis.z; var yaw := atan2(-f.x, -f.z)
-	if _fresh: _yaw = yaw; _pull = 0.0; _fresh = false
+	if _fresh: _yaw = yaw; _pull = 0.0; _fresh = false; _cut = true
 	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-delta * 3.2))
 	_pull = lerpf(_pull, clampf(accel * 0.07, -0.5, 0.5), 1.0 - exp(-delta * 1.8))
 	var b := Basis(Vector3.UP, _yaw)
 	var eye := car.origin + b * Vector3(_at if make_room else side, height, (_reach if make_room else distance) + _pull * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0) + 0.35 * _fast * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0))
-	eye += _back_in_lane(eye)
+	var fix := _back_in_lane(eye); _fix = fix if delta <= 0.0 or _cut else _fix.lerp(fix, 1.0 - exp(-delta * 7.0)); _cut = false; eye += _fix      # glides: where the line it came along begins anew it jumped six metres
 	look_at_from_position(eye, car.origin + b * Vector3(-0.2 * side, 0.95, -0.5))

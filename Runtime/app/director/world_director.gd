@@ -615,6 +615,7 @@ func _sensor() -> void:
 	var d: float = -maxf(sim.s_of(0), 0.0) if sim.lane_of(0) < graph.nl else graph.lane_len[sim.lane_of(0)] - sim.s_of(0)
 	var from := -1.0
 	var late := 0.0
+	var asked := {}
 	for m in range(sim.ridx, sim.route.size() - 1):          # along its whole way, not only the piece it has already chosen: a queue at the lamp after the next one holds it as well
 		var c: int = plan.get(Vector2i(sim.route[m], sim.route[m + 1]), -1)
 		if c < 0:
@@ -622,8 +623,9 @@ func _sensor() -> void:
 		d += graph.edge_len[sim.route[m]] + (graph.lane_len[graph.nl + int(plan.get(Vector2i(sim.route[m - 1], sim.route[m]), 0))] if m > sim.ridx else 0.0)
 		if d > 260.0:
 			return
-		if graph.conn_tls[c] < 0:
+		if graph.conn_tls[c] < 0 or asked.has(graph.conn_tls[c]):      # one lamp twice on its way: the nearer turn counts, or the two would pull it both ways
 			continue
+		asked[graph.conn_tls[c]] = true
 		if from < 0.0:
 			from = d
 			_ask(c, d, d / maxf(sim.v[0], 7.0), sim.v[0] > 2.0)

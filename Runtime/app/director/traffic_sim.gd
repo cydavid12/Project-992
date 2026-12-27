@@ -695,6 +695,7 @@ func _drive(i: int, dt: float) -> void:
 				if o[w] != i and o[w + 1] > so and o[w + 2] - so < foe_gap and (o[w] >= CAP or lane_of(o[w]) == lc_old[i]):
 					foe_gap = o[w + 2] - so
 					gv = v[o[w]]
+					behind_ego = o[w] == 0
 	if foe_gap < 1e8:
 		gap = foe_gap
 		var T := (lerpf(1.7, 1.2, verve) if ego else 1.25) / (0.4 + 0.6 * mu)
@@ -774,7 +775,7 @@ func _drive(i: int, dt: float) -> void:
 						break
 			var y := g.lane_edge[g.conn_to[c]]
 			if ped.has(y * 2) and m > k:
-				var stop: float = off + g.lane_len[x] - 4.6
+				var stop: float = off + _before_people(x, ped[y * 2])
 				if stop > 0.0:
 					wall = minf(wall, stop)
 					break
@@ -787,7 +788,7 @@ func _drive(i: int, dt: float) -> void:
 	if l >= g.nl:
 		var y := g.lane_edge[g.conn_to[l - g.nl]]
 		if ped.has(y * 2):
-			var stop := g.lane_len[l] - 4.6 - s
+			var stop: float = _before_people(l, ped[y * 2]) - s
 			if stop > -0.3:
 				wall = minf(wall, stop)
 	elif g.lane_xing.has(l):
@@ -1728,6 +1729,31 @@ func _people() -> void:
 			h["n"] = 1 + rng_ped.randi() % 3
 			h["seed"] = rng_ped.randi()
 			stat.ped_groups += 1
+
+
+## How far along a turn a car may go before its nose, half its width to either side, is nearer than a metre to the line the people walk on. 4.6 m before the end is right only where they cross square: at an
+## oblique crossing one walked through the corner of the Porsche (km 8.91).
+var _halt := {}
+func _before_people(turn: int, grp: Dictionary) -> float:
+	if _halt.has(turn):
+		return _halt[turn]
+	var a: Vector2 = grp.from
+	var b: Vector2 = grp.to
+	var end := g.lane_len[turn]
+	var s := 0.0
+	while s < end - 4.6:
+		var p := g.pos(turn, s)
+		var h := g.dir(turn, s)
+		var r := Vector2(-h.y, h.x)
+		var near := 9.0
+		for side: float in [-1.0, 0.0, 1.0]:
+			var q := Vector2(p.x, p.z) + r * side
+			near = minf(near, q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)))
+		if near < 1.3:
+			break
+		s += 0.4
+	_halt[turn] = maxf(minf(s, end - 4.6), minf(1.0, end - 4.6))
+	return _halt[turn]
 
 
 func _on_crossing(e: int, out: int) -> bool:
