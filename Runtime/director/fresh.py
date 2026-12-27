@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..
 def sources(p):
     """What the graph and the drive are made from; not paths/<place>.json itself, which make_path.py writes again."""
     F = glob.glob(f"{HERE}/*.py") + [f"{HERE}/places.json", f"{HERE}/paths/points.json"] + glob.glob(f"{HERE}/paths/{p}.*.json")
-    return {os.path.relpath(f, HERE): md5(f) for f in sorted(F) if os.path.exists(f) and os.path.basename(f) not in ("fresh.py", "built.py")}
+    return {os.path.relpath(f, HERE): md5(f) for f in sorted(F) if os.path.exists(f) and os.path.basename(f) not in ("fresh.py", "built.py") and not f.endswith(".tilt.json")}      # the tilt is made FROM the graph
 
 
 def stale(p):
