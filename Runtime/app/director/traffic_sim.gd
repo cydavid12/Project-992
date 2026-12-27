@@ -1341,7 +1341,7 @@ func _think_lane(i: int) -> void:
 	lc_wait[i] += 0.5
 	if lc_wait[i] < (1.0 if i == 0 and (rem < 90.0 or dash > 0.0) else 2.0 if i == 0 else 1.0) and rem > 40.0:
 		return                                                # indicator first
-	if s < 6.0 or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
+	if s < maxf(6.0, ln[i] + 1.0) or rem < (12.0 + v[i] * 2.4 if i == 0 and strict else 14.0 + v[i] * 3.2 + v[i] * v[i] * 0.09) or not held[i].is_empty():
 		if i == 0: lc_why = 1
 		return
 	var fore := _ahead(l, s, i)
@@ -1401,7 +1401,7 @@ func _think_lane(i: int) -> void:
 	latq[i] = 0.0
 	latq0[i] = 0.0
 	latv[i] = maxf(v[i], SLOW_EGO if i == 0 else SLOW)
-	latT[i] = rng.randf_range(3.4, 4.6) if i > 0 else clampf((rem - 8.0) / maxf(v[0], SLOW_EGO), 4.6, 6.2 - 1.6 * verve)      # with room ahead the Porsche takes the six seconds a calm driver takes
+	latT[i] = rng.randf_range(3.4, 4.6) if i > 0 else clampf((rem - 8.0) / maxf(v[0], SLOW_EGO), 4.9, 6.8 - 1.2 * verve)      # with room ahead the Porsche takes the six seconds a calm driver takes
 	stat.lane_changes += 1
 	over.erase(i)
 
@@ -1935,7 +1935,7 @@ func _at(i: int, o: float) -> Vector3:
 		c = clampf(c + (o - (odo[i] if nose_at < 0.0 else nose_at) + ln[i] * 0.5) / (latT[i] * latv[i]) * minf(1.0, 4.0 * minf(c, 1.0 - c)), 0.0, 1.0)
 		var y := lat0[i] * (1.0 - c * c * c * (10.0 - 15.0 * c + 6.0 * c * c))
 		if st[k] + 0.01 >= lc_from[i]:
-			var t := g.dir(l, s)
+			var t := (g.dir(l, s - 2.0) + g.dir(l, s - 1.0) + g.dir(l, s) + g.dir(l, s + 1.0) + g.dir(l, s + 2.0)).normalized()      # smooth: at each corner of a bent lane it hopped 0.1 m
 			q += Vector3(-t.y, 0.0, t.x) * y
 	if park[i] > 0.0 or leave[i] > 0.0:
 		if k == pi[i]:

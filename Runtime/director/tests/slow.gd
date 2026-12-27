@@ -46,8 +46,8 @@ func _over() -> void:
 		var f: Dictionary = D.frame(1.0 / 60.0, false)
 		for i in range(0, 128):
 			if S.on[i] != 1 or S.far[i] == 1 or S.latq0[i] >= 1.0 or S.latq0[i] > S.latq[i] or S.park[i] > 0.0 or S.leave[i] > 0.0: was.erase(i); continue
-			var p: Vector3 = f.car.pose.origin if i == 0 else f.traffic.filter(func(t: Dictionary) -> bool: return t.id == i)[0].pose.origin; var h := Vector2(S.g.dir(S.lane_of(i), S.s_of(i)))
-			if was.has(i):
+			var p: Vector3 = f.car.pose.origin if i == 0 else f.traffic.filter(func(t: Dictionary) -> bool: return t.id == i)[0].pose.origin; var h := Vector2(S.g.dir(S.lane_of(i), S.s_of(i) - S.ln[i] * 0.78))
+			if was.has(i):                                    # against the lane where the rear axle is, or a bend counts as sliding
 				var d := Vector2(p.x - was[i].x, p.z - was[i].z); worst[i == 0] = maxf(worst[i == 0], absf(d.cross(h)) * 60.0)
 				if i == 0 and d.length() > 0.01: var fwd := Vector2(-f.car.pose.basis.z.x, -f.car.pose.basis.z.z).normalized(); slip = maxf(slip, absf(rad_to_deg(d.angle_to(fwd))))
 			was[i] = p
