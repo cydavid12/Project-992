@@ -5,6 +5,8 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
 ## Round 6, 26 December, evening (in progress)
 **The app is NOT installed yet.**
 - **Step 1, merge:** Round 5 stopped on the owner's word, its crash test not repeated. `origin/main` eefa71e3 merged without a conflict; kept: the `--km` repair in `main.gd`, the plate font in `vehicle/export/lines.py`.
+- **Step 2, build (done):** BUILD READY after 72 minutes, no step stopped. City 767 tiles, drips 3841 edges, 57 cast assets. On the set path of the car: 0 things, 0 walls.
+- **City check** (`Handoff/renders/mac/round_6/validation.json`; Round 5 in brackets): houses overlap 3 (3), steep road 5 (5), road ends 26 (24), hole 2 and double ground 3 (142 together), inside out 8 (5), low deck 3 (3), gap in a parapet 1 (2), wall in the road 43 (41), object on the road 54 (19), object in a house 1 (not counted before). The build also reports 15 things left in lanes off the path (Round 5: 0). The higher numbers are not explained yet; the city has 134 tiles and 24,400 objects more.
 
 **Round 5 was stopped in step 3 and replaced by Round 6.**
 

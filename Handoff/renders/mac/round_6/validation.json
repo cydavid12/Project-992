@@ -1,0 +1,1101 @@
+{
+ "slug": "miami",
+ "tiles": 767,
+ "houses": 12986,
+ "objects": 100777,
+ "border points compared": 580,
+ "decks over roads": 179,
+ "walls": {
+  "points of the ways": 1043914,
+  "of them blocked": 333,
+  "on the set path": 0
+ },
+ "least free height": 4.8,
+ "triangles": {
+  "0": {
+   "median": 14142,
+   "max": 132701
+  },
+  "1": {
+   "median": 3453,
+   "max": 42410
+  },
+  "2": {
+   "median": 1617,
+   "max": 38762
+  },
+  "3": {
+   "median": 912,
+   "max": 38736
+  }
+ },
+ "MB": {
+  "0": {
+   "median": 1.4,
+   "max": 16.9
+  },
+  "1": {
+   "median": 0.3,
+   "max": 3.6
+  },
+  "2": {
+   "median": 0.2,
+   "max": 3.1
+  },
+  "3": {
+   "median": 0.1,
+   "max": 3.1
+  }
+ },
+ "set path": {
+  "km of drive": 29.6,
+  "path above surface, median": 0.0,
+  "path off surface, most": 0.1
+ },
+ "lines": {
+  "lines looked at": 1851,
+  "line across a lane": 0,
+  "line under the car": 0
+ },
+ "counts": {
+  "houses overlap": 3,
+  "steep road": 5,
+  "road ends": 26,
+  "inside out": 8,
+  "double ground": 3,
+  "hole in the ground": 2,
+  "low deck": 3,
+  "gap in a parapet": 1,
+  "wall in the road": 43,
+  "object on the road": 54,
+  "object in a house": 1
+ },
+ "faults": {
+  "houses overlap": [
+   {
+    "at": [
+     -3115.0,
+     -246.0
+    ],
+    "text": "b06b6c88-7dce-4990-8b05-600c3a43c450 and 30d29fc8-0bc0-4db8-a707-3097a07da7f9: 1.1 m2"
+   },
+   {
+    "at": [
+     -2953.0,
+     -634.0
+    ],
+    "text": "fe50c1d8-41da-3e54-952f-65b18533145a and 61370f54-d2f8-3181-a588-16e713d1ac82: 0.8 m2"
+   },
+   {
+    "at": [
+     -3513.0,
+     -26.0
+    ],
+    "text": "f95407fb-b568-435e-bf3a-fca0f1022fb8 and e08898d3-a684-488e-8057-a74f8c97e115: 1.4 m2"
+   }
+  ],
+  "steep road": [
+   {
+    "at": [
+     -4239.0,
+     1371.0
+    ],
+    "text": "lw11103608_-4345_1562: 8 %"
+   },
+   {
+    "at": [
+     -4058.0,
+     -315.0
+    ],
+    "text": "West Flagler Street: 12 %"
+   },
+   {
+    "at": [
+     -4054.0,
+     -1890.0
+    ],
+    "text": "Southwest 3rd Avenue: 9 %"
+   },
+   {
+    "at": [
+     -3676.0,
+     -2510.0
+    ],
+    "text": "Brickell Avenue: 8 %"
+   },
+   {
+    "at": [
+     -4049.0,
+     11.0
+    ],
+    "text": "Northwest 3rd Street: 13 %"
+   }
+  ],
+  "road ends": [
+   {
+    "at": [
+     2258,
+     3948
+    ],
+    "text": "Ed Sullivan Drive (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     370,
+     -612
+    ],
+    "text": "lw1027614721_346_-600 (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     358,
+     -568
+    ],
+    "text": "lw1027614722_346_-600 (tertiary_link) has no continuation"
+   },
+   {
+    "at": [
+     2257,
+     -1378
+    ],
+    "text": "Fisher Island Ferry Access (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -2914,
+     903
+    ],
+    "text": "Northeast 11th Street (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     421,
+     -658
+    ],
+    "text": "East Port Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -2575,
+     1373
+    ],
+    "text": "Northeast 14th Terrace (residential) has no continuation"
+   },
+   {
+    "at": [
+     1067,
+     -557
+    ],
+    "text": "Terminal Island (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -3407,
+     -74
+    ],
+    "text": "Northwest 2nd Street (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -3177,
+     2664
+    ],
+    "text": "Northeast 25th Street (residential) has no continuation"
+   },
+   {
+    "at": [
+     -3384,
+     -1426
+    ],
+    "text": "lw1320024236_-3384_-1426 (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3371,
+     -1429
+    ],
+    "text": "lw132683355_-3353_-1412 (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     3379,
+     1739
+    ],
+    "text": "17th Street (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -1565,
+     260
+    ],
+    "text": "North Cruise Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     -187,
+     -610
+    ],
+    "text": "Port Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     1986,
+     4122
+    ],
+    "text": "Ed Sullivan Drive (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3040,
+     242
+    ],
+    "text": "Northeast 1st Avenue (secondary) has no continuation"
+   },
+   {
+    "at": [
+     -1345,
+     6
+    ],
+    "text": "lw352281867_-1345_6 (primary_link) has no continuation"
+   },
+   {
+    "at": [
+     -1117,
+     -141
+    ],
+    "text": "lw475614728_-1071_-170 (motorway) has no continuation"
+   },
+   {
+    "at": [
+     -1126,
+     -157
+    ],
+    "text": "lw475614732_-1126_-157 (motorway) has no continuation"
+   },
+   {
+    "at": [
+     -1763,
+     355
+    ],
+    "text": "North Cruise Boulevard (tertiary) has no continuation"
+   },
+   {
+    "at": [
+     368,
+     -618
+    ],
+    "text": "lw710278115_368_-618 (tertiary_link) has no continuation"
+   },
+   {
+    "at": [
+     2702,
+     2024
+    ],
+    "text": "19th Street (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     2702,
+     2012
+    ],
+    "text": "19th Street (unclassified) has no continuation"
+   },
+   {
+    "at": [
+     -3041,
+     253
+    ],
+    "text": "Northeast 1st Avenue (secondary) has no continuation"
+   },
+   {
+    "at": [
+     -2904,
+     904
+    ],
+    "text": "Northeast 11th Street (tertiary) has no continuation"
+   }
+  ],
+  "inside out": [
+   {
+    "at": "tile_-15_-16_lod1",
+    "text": "bridges/concrete: 4 of 1099 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-15_-16_lod2",
+    "text": "bridges/concrete: 4 of 1099 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-15_-16_lod3",
+    "text": "bridges/concrete: 4 of 1099 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-10_-6_lod0",
+    "text": "bridges/barrier: 144 of 2856 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-9_-6_lod0",
+    "text": "bridges/barrier: 432 of 3956 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-8_-6_lod0",
+    "text": "bridges/barrier: 72 of 3772 triangles face away from their normal"
+   },
+   {
+    "at": "tile_-7_-6_lod0",
+    "text": "bridges/barrier: 72 of 490 triangles face away from their normal"
+   },
+   {
+    "at": "tile_8_-16_lod0",
+    "text": "bridges/concrete: 16 of 1272 triangles face away from their normal"
+   }
+  ],
+  "double ground": [
+   {
+    "at": "tile_-15_-4_lod0",
+    "text": "65920 m2 of surface, expected 53250 m2 (56320 m2 of land, 3070 m2 under houses)"
+   },
+   {
+    "at": "tile_-12_-16_lod0",
+    "text": "6653 m2 of surface, expected 6631 m2 (7168 m2 of land, 537 m2 under houses)"
+   },
+   {
+    "at": "tile_11_-5_lod0",
+    "text": "1609 m2 of surface, expected 884 m2 (2048 m2 of land, 1164 m2 under houses)"
+   }
+  ],
+  "hole in the ground": [
+   {
+    "at": "tile_-12_-15_lod0",
+    "text": "14 m2 open, the largest 7 m2 at -2918, 3836"
+   },
+   {
+    "at": "tile_-12_-14_lod0",
+    "text": "4 m2 open, the largest 4 m2 at -2969, 3583"
+   }
+  ],
+  "low deck": [
+   {
+    "at": [
+     -3818.0,
+     -213.0
+    ],
+    "text": "lw11107148_-3815_-210 over Northwest 1st Street: 4.86 m free"
+   },
+   {
+    "at": [
+     -2753.0,
+     3853.0
+    ],
+    "text": "Julia Tuttle Causeway over Biscayne Boulevard: 4.80 m free"
+   },
+   {
+    "at": [
+     -3172.0,
+     -871.0
+    ],
+    "text": "South Miami Avenue over Southwest Miami Avenue Road: 4.90 m free"
+   }
+  ],
+  "gap in a parapet": [
+   {
+    "at": [
+     -3181,
+     -675
+    ],
+    "text": "km 14.132 to 14.138, right: open edge 9.1 m from the path"
+   }
+  ],
+  "wall in the road": [
+   {
+    "at": [
+     371.7,
+     -610.7
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     370.4,
+     -613.4
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     369.0,
+     -616.0
+    ],
+    "text": "lw1027614721_346_-600: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     355.1,
+     -572.1
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     356.9,
+     -569.7
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     358.7,
+     -567.2
+    ],
+    "text": "lw1027614722_346_-600: houses_0/concrete, 1 points"
+   },
+   {
+    "at": [
+     -4065.2,
+     1315.2
+    ],
+    "text": "lw11103608_-4154_1317: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3793.9,
+     -838.4
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3793.9,
+     -841.5
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3763.3,
+     -835.5
+    ],
+    "text": "Southwest 5th Street: houses_4/wall, 1 points"
+   },
+   {
+    "at": [
+     -3763.2,
+     -839.7
+    ],
+    "text": "Southwest 5th Street: houses_4/facade, 1 points"
+   },
+   {
+    "at": [
+     1211.0,
+     -557.8
+    ],
+    "text": "Terminal Island: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1415.4,
+     1005.4
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1412.2,
+     1007.4
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1633.6,
+     1185.6
+    ],
+    "text": "Port Miami Tunnel: bridges/road_concrete, 1 points"
+   },
+   {
+    "at": [
+     -2712.4,
+     1033.8
+    ],
+    "text": "lw1255043262_-2706_1037: bridges/barrier, 3 points"
+   },
+   {
+    "at": [
+     -2595.1,
+     1076.0
+    ],
+    "text": "lw38840372_-2579_1090: bridges/barrier, 33 points"
+   },
+   {
+    "at": [
+     -2622.4,
+     1058.3
+    ],
+    "text": "lw38840372_-2579_1090: bridges/barrier, 79 points"
+   },
+   {
+    "at": [
+     -1648.9,
+     1164.3
+    ],
+    "text": "MacArthur Causeway: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     2013.6,
+     -254.4
+    ],
+    "text": "5th Street: bridges/concrete, 43 points"
+   },
+   {
+    "at": [
+     -3739.4,
+     -439.4
+    ],
+    "text": "lw38906294_-3815_-210: bridges/road_concrete, 1 points"
+   },
+   {
+    "at": [
+     -2573.2,
+     3860.5
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 53 points"
+   },
+   {
+    "at": [
+     -2727.3,
+     3853.6
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 5 points"
+   },
+   {
+    "at": [
+     -1426.0,
+     998.6
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1428.9,
+     996.6
+    ],
+    "text": "Port Miami Tunnel: ground/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1640.9,
+     1187.6
+    ],
+    "text": "Port Miami Tunnel: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -1648.9,
+     1164.3
+    ],
+    "text": "MacArthur Causeway: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     -2604.7,
+     1067.1
+    ],
+    "text": "lw42618839_-2707_1029: bridges/barrier, 14 points"
+   },
+   {
+    "at": [
+     2972.0,
+     2379.8
+    ],
+    "text": "Washington Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     2975.5,
+     2375.4
+    ],
+    "text": "Washington Avenue: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     2978.9,
+     2370.8
+    ],
+    "text": "Washington Avenue: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     2974.3,
+     2385.4
+    ],
+    "text": "Washington Avenue: ground/seawall, 1 points"
+   },
+   {
+    "at": [
+     2976.6,
+     2382.3
+    ],
+    "text": "Washington Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     2974.3,
+     2385.4
+    ],
+    "text": "Washington Avenue: ground/seawall, 2 points"
+   },
+   {
+    "at": [
+     2976.5,
+     2386.0
+    ],
+    "text": "Washington Avenue: ground/seawall, 3 points"
+   },
+   {
+    "at": [
+     -3679.3,
+     3856.6
+    ],
+    "text": "lw439021526_-3694_3854: bridges/concrete, 5 points"
+   },
+   {
+    "at": [
+     -3555.3,
+     3875.9
+    ],
+    "text": "lw439021534_-3548_3877: bridges/barrier, 2 points"
+   },
+   {
+    "at": [
+     366.5,
+     -621.4
+    ],
+    "text": "lw710278115_368_-618: houses_7/facade, 1 points"
+   },
+   {
+    "at": [
+     -2721.1,
+     3849.1
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -2624.5,
+     3853.5
+    ],
+    "text": "Julia Tuttle Causeway: bridges/barrier, 52 points"
+   },
+   {
+    "at": [
+     -3588.2,
+     -714.7
+    ],
+    "text": "Southwest 2nd Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3595.9,
+     -714.8
+    ],
+    "text": "Southwest 2nd Avenue: bridges/barrier, 1 points"
+   },
+   {
+    "at": [
+     -3758.3,
+     2600.2
+    ],
+    "text": "Northwest 24th Street: houses_13/awning, 5 points"
+   }
+  ],
+  "object on the road": [
+   {
+    "at": [
+     -3881.0,
+     1377.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3922.0,
+     767.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3721.0,
+     2567.0
+    ],
+    "text": "st_bike_rack_0"
+   },
+   {
+    "at": [
+     -3739.0,
+     2225.0
+    ],
+    "text": "st_street_names_0_0"
+   },
+   {
+    "at": [
+     -3704.0,
+     1411.0
+    ],
+    "text": "st_sign_us_no_parking_0"
+   },
+   {
+    "at": [
+     -3765.0,
+     1339.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3820.0,
+     1273.0
+    ],
+    "text": "st_lamp_acorn_0"
+   },
+   {
+    "at": [
+     -3626.0,
+     1255.0
+    ],
+    "text": "st_sign_us_one_hour_0"
+   },
+   {
+    "at": [
+     -3625.0,
+     1257.0
+    ],
+    "text": "st_hydrant_0"
+   },
+   {
+    "at": [
+     -3641.0,
+     1278.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3821.0,
+     1267.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3698.0,
+     1205.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3802.0,
+     401.0
+    ],
+    "text": "st_lamp_led_0"
+   },
+   {
+    "at": [
+     -3801.0,
+     337.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3832.0,
+     -44.0
+    ],
+    "text": "st_lamp_led_0"
+   },
+   {
+    "at": [
+     -3689.0,
+     -384.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3776.0,
+     -297.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3405.0,
+     1163.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3195.0,
+     -579.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -3195.0,
+     -544.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -3200.0,
+     -578.0
+    ],
+    "text": "st_lamp_acorn_0"
+   },
+   {
+    "at": [
+     -3205.0,
+     -577.0
+    ],
+    "text": "st_hydrant_0"
+   },
+   {
+    "at": [
+     -3189.0,
+     -549.0
+    ],
+    "text": "st_sign_us_bus_0"
+   },
+   {
+    "at": [
+     -2890.0,
+     3864.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3051.0,
+     3767.0
+    ],
+    "text": "st_street_names_4_0"
+   },
+   {
+    "at": [
+     -3066.0,
+     978.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3016.0,
+     -552.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -3007.0,
+     -1668.0
+    ],
+    "text": "st_signal_mast_short_0"
+   },
+   {
+    "at": [
+     -3055.0,
+     -1802.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -2671.0,
+     3766.0
+    ],
+    "text": "st_lamp_acorn_0"
+   },
+   {
+    "at": [
+     -2731.0,
+     1494.0
+    ],
+    "text": "st_hydrant_0"
+   },
+   {
+    "at": [
+     -2736.0,
+     1157.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -2737.0,
+     1164.0
+    ],
+    "text": "st_sign_us_no_parking_0"
+   },
+   {
+    "at": [
+     -2747.0,
+     1154.0
+    ],
+    "text": "st_sign_us_one_hour_0"
+   },
+   {
+    "at": [
+     -2747.0,
+     1154.0
+    ],
+    "text": "st_bin_slat_0"
+   },
+   {
+    "at": [
+     -2727.0,
+     1038.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -2749.0,
+     1017.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -2768.0,
+     692.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -2714.0,
+     386.0
+    ],
+    "text": "st_signal_mast_long_0"
+   },
+   {
+    "at": [
+     -2674.0,
+     298.0
+    ],
+    "text": "st_signal_mast_short_0"
+   },
+   {
+    "at": [
+     -2687.0,
+     157.0
+    ],
+    "text": "st_signal_mast_0"
+   },
+   {
+    "at": [
+     -2532.0,
+     1423.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     -1687.0,
+     1211.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     -1456.0,
+     197.0
+    ],
+    "text": "seagrape|1"
+   },
+   {
+    "at": [
+     -1196.0,
+     1501.0
+    ],
+    "text": "liveoak|3"
+   },
+   {
+    "at": [
+     -16.0,
+     -458.0
+    ],
+    "text": "liveoak|1"
+   },
+   {
+    "at": [
+     919.0,
+     3742.0
+    ],
+    "text": "liveoak|0"
+   },
+   {
+    "at": [
+     2352.0,
+     3887.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     2393.0,
+     3907.0
+    ],
+    "text": "st_lamp_cobra_0"
+   },
+   {
+    "at": [
+     2344.0,
+     -620.0
+    ],
+    "text": "st_signal_mast_short_0"
+   },
+   {
+    "at": [
+     2849.0,
+     4245.0
+    ],
+    "text": "st_lamp_acorn_0"
+   },
+   {
+    "at": [
+     2961.0,
+     2382.0
+    ],
+    "text": "st_sign_us_no_parking_0"
+   },
+   {
+    "at": [
+     3055.0,
+     -217.0
+    ],
+    "text": "st_bin_slat_0"
+   },
+   {
+    "at": [
+     3277.0,
+     3002.0
+    ],
+    "text": "st_signal_ped_post_0"
+   }
+  ],
+  "object in a house": [
+   {
+    "at": [
+     -3354.0,
+     2846.0
+    ],
+    "text": "st_sandwich_board_0"
+   }
+  ]
+ }
+}
