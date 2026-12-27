@@ -2,9 +2,13 @@
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
-**ROUND 5 STATUS: in step 3. The app is NOT installed yet. Waiting for the charger and an unlocked screen to repeat the crash test.**
+## Round 6, 26 December, evening (in progress)
+**The app is NOT installed yet.**
+- **Step 1, merge:** Round 5 stopped on the owner's word, its crash test not repeated. `origin/main` eefa71e3 merged without a conflict; kept: the `--km` repair in `main.gd`, the plate font in `vehicle/export/lines.py`.
 
-## Round 5, 26 December (in progress)
+**Round 5 was stopped in step 3 and replaced by Round 6.**
+
+## Round 5, 26 December (stopped in step 3)
 - **Step 1, merge:** `origin/main` ce2e02d9 merged without a conflict. The five files the last build wrote were put back first. About 188 GB free. scipy, pillow, numba and embreex were already in the build's own Python (`cache/venv`). No worker and no copy of the app was running.
 - **Step 2, build (done):** streets; 32 plant species (23 far cards baked anew, 507 s); 28 traffic cars; 41 people and 2 dogs (folk_check 0 faults); city 633 tiles in 34 minutes, 0 things left in lanes, 0 on the path; `cast.p9ca` new (12 MB); drips 4214 edges in 633 tiles; venue; plug_in 0 parts missing; all_scripts 180 scripts, 0 do not load; `run.gd` 278 checks, 0 failed (it prints one warning, `tile (0, 0) lod 0 failed (1)`). To save time the plants were placed and the people fetched beside the bakes.
 - **City check** (`Handoff/renders/mac/round_5/validation.json`, with places): houses overlap 3, steep road 5, road ends 24, hole or double ground 142 (round 3: 2; the four I read differ by 0.3 to 0.9 % from the expected area), inside out 5, low deck 3, gap in a parapet 2, wall in the road 41 (0 on the set path), object on the road 19.
