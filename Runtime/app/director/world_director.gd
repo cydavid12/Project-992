@@ -769,11 +769,11 @@ func _pace(dt: float) -> void:
 			_act_t = r.randf_range(16.0, 36.0) * lerpf(0.45, 1.25, fast)
 			_hard = r.randf_range(0.7, 1.0)
 			_dash = (r.randf_range(37.0, 50.0) if night else lerpf(31.0, 41.7, pow(r.randf(), 0.7)) * lerpf(0.80, 1.0, minf(fast / 0.85, 1.0)))
-		elif style == "flow" and _act != "dash" and clear and x < ((0.8 if night else 0.75) * pulls + 0.15 if fast > 0.6 else 0.45 * pulls + 0.15):
+		elif style == "flow" and _act != "dash" and clear and x < (1.0 if night else 0.75 * pulls + 0.15 if fast > 0.6 else 0.45 * pulls + 0.15):
 			_act = "dash"
 			_act_t = r.randf_range(10.0, 20.0) * lerpf(0.5, 1.3, fast)
 			_hard = r.randf_range(0.5, 1.0)
-			_dash = r.randf_range(28.0, 34.0) if night else r.randf_range(25.5, 32.0) if fast > 0.6 else r.randf_range(20.0, 25.0)
+			_dash = r.randf_range(29.5, 34.0) if night else r.randf_range(25.5, 32.0) if fast > 0.6 else r.randf_range(20.0, 25.0)
 		elif style == "city" and _act != "dash" and clear and x < 0.3 * pulls:
 			_act = "dash"
 			_act_t = r.randf_range(5.0, 9.0)
@@ -784,7 +784,7 @@ func _pace(dt: float) -> void:
 			_act_t = r.randf_range(8.0, 20.0)
 		else:
 			_act = "ease"
-			_act_t = r.randf_range(2.5, 6.0) if style in ["pull", "flow"] and fast > 0.6 and dry else r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
+			_act_t = r.randf_range(1.5, 3.5) if style in ["pull", "flow"] and night and dry else r.randf_range(2.5, 6.0) if style in ["pull", "flow"] and fast > 0.6 and dry else r.randf_range(4.0, 10.0) if style in ["pull", "flow"] else r.randf_range(6.0, 15.0)
 	elif _act in ["dash", "go"] and style == "cruise" and v > usual * 1.15:
 		_act = "ease"
 	var on: bool = _act in ["dash", "go"]
