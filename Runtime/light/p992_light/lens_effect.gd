@@ -4,7 +4,7 @@ extends CompositorEffect
 ## Shutter blur per object, heat haze, white balance, film response and vignette, in scene light. Owned by P992Light.
 ## Runs before the engine's temporal anti-aliasing, which also smooths the blur's noise. Every pixel is written once; only tiles that move or lie in the haze
 ## are drawn a second time (lens_blur). Costs: Runtime/teamb/sharp.md.
-var shutter := 0.06           ## share of the frame gap the shutter stays open (1/500 s): at 0.5 the road beside the car smeared by 45 cm at 100 km/h and lost all its grain; 0 switches the blur off
+var shutter := 0.12           ## share of the frame gap the shutter stays open (1/250 s: 11 cm of road at 100 km/h, grain stays and speed is felt): at 0.5 the road beside the car smeared by 45 cm at 100 km/h and lost all its grain; 0 switches the blur off
 var show_velocity := false    ## test only: paint the engine's velocity buffer instead of the picture (white: the engine wrote none)
 var samples := 10             ## most reads along a blur; short blurs take fewer
 var film := 1.0
