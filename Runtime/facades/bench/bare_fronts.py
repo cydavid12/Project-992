@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bare.py for the houses that Runtime/facades builds (hotels, Collins, downtown towers): python3 Runtime/facades/bench/bare_fronts.py km0 km1 [--list 20] [--max 60] [--tris]
+"""bare.py for the houses that Runtime/facades builds (hotels, Collins, downtown towers): python3 Runtime/facades/bench/bare_fronts.py km0 km1 [--list 20] [--max 60] [--tris] [--noflank]
 Needs only cache/worldgen/miami/{buildings,network}.json of a city build (a link will do). The houses are really built by their kits; the same rule as bare.py is laid on every wall of 12 m and longer that the drive sees from
 nearer than 90 m: openings are windows, doors, shops, louvres, pierced blocks, painted walls. Upper volumes count as walls of their own.
 Bare metres = stretches of 6 m or more of a storey (3.6 m) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
@@ -69,6 +69,19 @@ def measure(vols, Q, seen, way):
     return out
 
 
+def rectangle(b, site, seen):
+    """A hotel kit draws a rectangle. On a crooked lot its sides stand off the house's outline and no window was found on them: the rectangle itself is measured, each side with the visibility of the outline's sides that face its way."""
+    from fx.ground import world
+    d = -(site.D - site.set_back); R = world(site, np.array([0, site.W, site.W, 0.]), np.array([0, 0, d, d])); fp = np.asarray(b["footprint"], float)[:, :2]; fp = fp[:-1] if np.allclose(fp[0], fp[-1]) else fp
+    nor = lambda P: (lambda t: np.stack([t[:, 1], -t[:, 0]], 1) / np.maximum(np.hypot(*t.T), 1e-9)[:, None] * np.sign(np.sum(P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1))))(np.roll(P, -1, 0) - P)
+    if np.sum(R[:, 0] * np.roll(R[:, 1], -1) - R[:, 1] * np.roll(R[:, 0], -1)) * np.sum(fp[:, 0] * np.roll(fp[:, 1], -1) - fp[:, 1] * np.roll(fp[:, 0], -1)) < 0: R = R[::-1]
+    N, M = nor(R), nor(fp); e = seen.get(b["id"], {}); out = {}
+    for i in range(4):
+        q = [e[str(k)] for k in range(len(fp)) if str(k) in e and N[i] @ M[k] > .8]
+        if q: out[str(i)] = max(q, key=lambda v: v[0])
+    return {**b, "footprint": R.tolist()}, {b["id"]: out}
+
+
 def specs(B, links):
     st = {}
     def street_of(name):
@@ -83,17 +96,23 @@ def main():
     S, street_of = specs(B, json.load(open(src + "/network.json"))["links"]); parts = collections.defaultdict(list); sg = Signs(ROOT); rows = []; km, wall = collections.Counter(), collections.Counter(); tris = np.zeros(5, int); fam = collections.Counter(); n = 0
     for b in B.values():
         if "#" in b["id"]: parts[b["id"].split("#")[0]].append(b)
+    import shapely
+    H = [b for b in B.values() if "#" not in b["id"]]; build.HOUSES[:] = [shapely.STRtree([shapely.Polygon(b["footprint"]) for b in H]), [b["id"] for b in H]]
     from scipy.spatial import cKDTree
     tree = cKDTree(way)
     for pre, sp in S.items():
         for q in sp.get("members", [sp]):
             i = q["b"]["id"] if "b" in q else next(i for i in B if i.startswith(pre)); b = B[i]
             if tree.query(np.asarray(b["footprint"])[:, :2])[0].min() > 100: continue
-            site = T.Site(b, None, q, sg) if "b" in q else build.Site(b, street_of(q.get("street", miami.STREET)), q, sg); q["make"](site, q); n += 1
+            site = T.Site(b, None, q, sg) if "b" in q else build.Site(b, street_of(q.get("street", miami.STREET)), q, sg)
+            if "b" not in q and "--noflank" not in a: site.free = build.free_sides(site)      # sides that stand free get doors, windows and a fire stair (fx/flank.py)
+            q["make"](site, q); n += 1
             if "--tris" in a: g = [site.m.collect(0, False)] + build.levels(site, q)[1:] + [site.m.collect(0, True)]; tris += [sum(len(v[5]) for v in x.values()) for x in g]
             vols = [b] + (q["parts"] if "b" in q else q["upper"] if "upper" in q else [])
             f = q.get("family") or q.get("base", q["make"].__name__) + "/" + q.get("face", "")
-            for r, l, H, x, at, near, share in measure(vols, openings(site.m, site.origin, site.yaw), seen, way):
+            see = seen
+            if "b" not in q and q["make"].__module__ != "fx.coast": vols[0], x = rectangle(b, site, seen); see = {**seen, **x}
+            for r, l, H, x, at, near, share in measure(vols, openings(site.m, site.origin, site.yaw), see, way):
                 at += int(k0 * 200); wall[at // 200] += l; km[at // 200] += x; fam[f] += x
                 if x > 0: rows.append((x * min(1, share / 1000), x, l, H, at / 200, near, i[:8], r, f, share))
     for j in range(int(k0), int(np.ceil(k1))): print("km %2d  long walls %5.0f m   bare %5.0f m" % (j, wall[j], km[j]))

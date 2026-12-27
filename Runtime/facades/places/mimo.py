@@ -4,6 +4,7 @@ One dictionary of choices per building; sizes come from the map. The same two fa
 import math
 import numpy as np
 from fx.mesh import lin, mixc
+from fx.flank import flank
 from fx.parts import Front, coping, roof, railing, rnd, dark, CHROME
 from fx import street as st, neon as nn
 
@@ -23,6 +24,7 @@ def _sides(F, S, P, r, n, g, fh, par, top):
             for j in range(k):
                 c = fe + sgn * (3.2 + j * (L - 5.0) / max(k - 1, 1)); F.win(c - 0.7, c + 0.7, h + 0.95, h + 2.2, cols=2, bars=0, ac=r.random() < 0.3, simple=j > 2)
         F.pipe(fe + sgn * 2.0, 0.0, par - 0.2)
+        if L > 9 and getattr(S, "free", (False, False))[0 if sgn > 0 else 1]: flank(F, S, P, fe, sgn, L, n, g, fh, top, par)
 
 
 def _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r):

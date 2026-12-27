@@ -20,7 +20,7 @@ void vertex() {
 	vec4 c = INSTANCE_CUSTOM; float kind = UV2.x; vec3 root = MODEL_MATRIX[3].xyz; float d = distance(root, CAMERA_POSITION_WORLD); float sc = length(MODEL_MATRIX[1].xyz);
 	float seed = fract(c.y * 7.31 + .13); float lit = clamp((on * 1.25 - seed * .25) * 12.0, 0.0, 1.0);      // they do not all come on in the same second
 	give = vec3(lit * exp(-haze * d) * (1.0 - smoothstep(reach.x, reach.y, d)), day * (1.0 - smoothstep(22.0, 40.0, d)), 1.0); vec4 v; n = vec3(0.0, 0.0, 1.0); turn = UV.x;
-	float px = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);      // metres of a pixel, 1 m away
+	float px = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);      // metres of a pixel, 1 m away
 	if (kind < 1.5) {
 		int k = int(c.x) * 12; vec4 r = trunk[k + int(UV2.y)];
 		if (kind < .5) {
@@ -45,7 +45,7 @@ void vertex() {
 const vec3 OLD[4] = { vec3(1.0, .05, .02), vec3(.05, .80, .10), vec3(1.0, .42, .06), vec3(.08, .22, 1.0) };      // the old coloured kind
 vec3 hue(float id, float y) { return order == 1 ? pal[int(mod(floor(y / .56), 4.0))] : pal[int(h1(id * 1.7 + 3.1) * 3.999)]; }
 void fragment() {
-	float pm = -VERTEX.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); vec3 light = vec3(0.0); float dark = 0.0;
+	float pm = -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); vec3 light = vec3(0.0); float dark = 0.0;
 	if (who.y > .5 && who.y < 1.5) {
 		float r = max(length(at), .3); light = (pal[0] + pal[1] + pal[2] + pal[3]) * .25 * max(1.0 / r - 1.0 / 3.0, 0.0) * 6.0 * cd * give.x * who.w;      // a glowing column over a pavement of 30 % white
 	} else {

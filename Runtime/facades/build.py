@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 from fx.mesh import Mesh, Plan, write_glb
 from fx.street import Signs
 from fx import neon
+from fx import ground
 from fx.roads import ROADS, WIDE      # carriageways with 1.5 m beside them, filled by main()
 
 
@@ -56,6 +57,22 @@ class Site:
     def obj(self, name, p, yaw=0.0, scale=1.0): self.objects.append([name, float(p[0]), float(p[1]), float(p[2]), float(yaw), float(scale)])
 
 
+HOUSES = []        # outlines of the whole district, filled by main()
+
+
+def free_sides(s):
+    """(right, left): sides with nothing within 3 m of them for most of their length."""
+    import shapely
+    if not HOUSES: return False, False
+    c, n = math.cos(s.yaw), math.sin(s.yaw); out = []
+    for x in (s.W + 3.0, -3.0):
+        q = [shapely.Point(s.origin[0] + x * c + z * n, -(s.origin[2] - x * n + z * c)) for z in (-(s.D - s.set_back) * np.array([.15, .35, .55, .75, .9]))]
+        out.append(sum(any(HOUSES[1][k] != s.id for k in HOUSES[0].query(p, predicate="within")) for p in q) <= 1)
+    q = [shapely.Point(s.origin[0] + x * c + z * n, -(s.origin[2] - x * n + z * c)) for z in (-(s.D - s.set_back) - 3.0,) for x in s.W * np.array([.15, .35, .55, .75, .9])]
+    s.free_back = sum(any(HOUSES[1][k] != s.id for k in HOUSES[0].query(p, predicate="within")) for p in q) <= 2
+    return tuple(out)
+
+
 def lay_roads(links):
     import shapely
     def wide(l): lanes = l.get("lanes") or [{"u": 0.0, "width": 3.0}]; return max(abs(q["u"]) + q["width"] / 2 for q in lanes) + 1.5
@@ -67,10 +84,13 @@ class Roads:
     def __init__(self, slug):
         import pickle, shapely
         for p in ("Runtime/worldgen", "Runtime/streets", "World"): sys.path.append(os.path.join(ROOT, p))
-        try: _, self.G, K = pickle.load(open(os.path.join(ROOT, "cache/worldgen", slug, "state.pkl"), "rb"))
-        except (OSError, ImportError) as e: print("WARNING no state.pkl: fronts are not tested against the roads (%s)" % e); self.G = None; return
-        self.car = shapely.union_all([l.poly for l in self.G.links if l.kind != "service" and not l.bridge]).intersection(self.G.car); self.edge = self.car.boundary; shapely.prepare(self.car); shapely.prepare(self.edge)
-        P = [l.poly.buffer(1.5, quad_segs=3) for l in self.G.links if l.kind != "service" and not l.bridge]; WIDE[:] = [P, shapely.STRtree(P)]
+        big, small = os.path.join(ROOT, "cache/worldgen", slug, "state.pkl"), os.path.join(ROOT, "cache/facades", slug + "_ground.pkl")      # the whole prepared district takes 2 GB of memory; heights, kerbs and roads 100 MB
+        if os.path.exists(small) and os.path.getmtime(small) > os.path.getmtime(big): self.G, self.car, P = pickle.load(open(small, "rb"))
+        else:
+            try: _, G, K = pickle.load(open(big, "rb"))
+            except (OSError, ImportError) as e: print("WARNING no state.pkl: fronts are not tested against the roads (%s)" % e); self.G = None; return
+            L = [l.poly for l in G.links if l.kind != "service" and not l.bridge]; self.car = shapely.union_all(L).intersection(G.car); P = [l.buffer(1.5, quad_segs=3) for l in L]; self.G = ground.Ground(G); del G, K; pickle.dump((self.G, self.car, P), open(small, "wb"))
+        self.edge = self.car.boundary; shapely.prepare(self.car); shapely.prepare(self.edge); shapely.prepare(self.G.car); shapely.prepare(self.G.kerb); WIDE[:] = [P, shapely.STRtree(P)]
 
     def depth(self, glb, s):
         """How far a wall, post or step between 0.4 and 3.5 m above the ground stands in a road, metres; 0 when only a thin edge does."""
@@ -85,11 +105,16 @@ class Roads:
         return float(shapely.distance(self.edge, p[::max(1, len(p) // 4000)]).max()) if len(p) >= 60 else 0.0
 
 
+GROUND = []        # the district's ground, filled by main(); without it a front stands on a level pavement
+
+
 def levels(s, spec):
     """Meshes of the four distances (170, 620, 1500 m). Kits that paint their far levels made them themselves; a hotel of the other kits takes from 170 m on what was kept for 620 m, and is a painted box beyond that."""
     if "site" in spec or getattr(s, "own_far", False): return [s.m.collect(0, False)] + [s.m.collect(k) for k in (1, 2, 3)]
     from fx.coast import bare
-    b = bare(s, spec); return [s.m.collect(0, False), s.m.collect(2), b.collect(2), b.collect(3)]
+    b = bare(s, spec)
+    if GROUND: ground.settle(s, b, GROUND[0])
+    return [s.m.collect(0, False), s.m.collect(2), b.collect(2), b.collect(3)]
 
 
 def dump(out, s, spec):
@@ -108,7 +133,7 @@ def main():
     place = importlib.import_module("places." + slug.replace("-", "_"))
     B = {b["id"]: b for b in json.load(open(os.path.join(src, "buildings.json")))["buildings"]}
     links = json.load(open(os.path.join(src, "network.json")))["links"]; _st = {}
-    lay_roads(links)
+    lay_roads(links); import shapely; H = [b for b in B.values() if "#" not in b["id"]]; HOUSES[:] = [shapely.STRtree([shapely.Polygon(b["footprint"]) for b in H]), [b["id"] for b in H]]
     def street_of(name):       # points of a street's centre line, x east, y north
         if name not in _st: _st[name] = np.array(sorted({(round(p[0], 1), round(p[1], 1)) for l in links if l["name"] == name for p in l["xyz"]}, key=lambda p: p[1]))
         return _st[name]
@@ -120,7 +145,7 @@ def main():
     if hasattr(place, "auto"): specs.update(place.auto(B, street_of, set(specs) | set(getattr(place, "REMOVE", []))))
     lst = os.path.join(HERE, "replace_%s.json" % slug); road = {}      # fronts left out because they stood in a road: worldgen's house, which has the true outline, stays
     if os.path.exists(lst): road = json.load(open(lst)).get("in_road", {})
-    roads = None if listing else Roads(slug); stands = []
+    roads = None if listing else Roads(slug); stands = []; GROUND[:] = [roads.G] if roads and roads.G else []
     for pre, spec in specs.items():
         if listing and any(i.startswith(pre) for i in road): continue
         bid = next(i for i in B if i.startswith(pre)); ids.append(bid)
@@ -130,7 +155,11 @@ def main():
         if listing: continue
         if only and not any(pre.startswith(o) for o in only):
             if few or os.path.exists(os.path.join(out, bid + ".json")): continue
-        s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs); spec["make"](s, spec); tr = dump(out, s, spec)
+        s = spec["site"](B[bid], None, spec, signs) if "site" in spec else Site(B[bid], street_of(spec.get("street", place.STREET)), spec, signs)
+        if "site" not in spec: s.free = free_sides(s)
+        spec["make"](s, spec)
+        if GROUND and "site" not in spec: ground.settle(s, s.m, GROUND[0], spec.get("porch_depth", 3.0) if spec["make"].__name__ == "deco_hotel" else 0.0, True)
+        tr = dump(out, s, spec)
         if "site" not in spec:
             q = roads.depth(os.path.join(out, bid + "_lod0.glb"), s); road.pop(bid, None)
             if q > .9:
