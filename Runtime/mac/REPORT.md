@@ -1,6 +1,6 @@
 # Mac session report (rt/mac)
 
-**Round 7 is installed since 27 December, 10:26.**
+**Round 8 is installed since 27 December, 13:38.**
 
 **For the owner, 27 December, 08:10**
 1. **Installed and running.** Project 992 is in Applications and drove as the wallpaper all night. Your Pause is still saved: after the next start, open its window and press Resume.
@@ -13,13 +13,23 @@
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
-## Round 7, 27 December (in progress)
+## Round 8, 27 December, afternoon
+- **Step 1:** merged, plugged in (0 parts missing), installed: READY at 13:38 (self test 29.9 pictures per second, 0 engine messages).
+- **Step 2, started with `-- --run`:** **it did NOT climb: it stayed at `battery` and went from 0.67 to 0.58.** Lines:
+  - `P992 run fps 0.0 over 119 s, km 10.00, 4402 MB, preset battery, scale 0.67, 0 long frames`
+  - `P992 programs: 137 pairs of shader and mesh ready after 168 s`
+  - `P992 run fps 27.5 over 300 s, km 12.74, 4254 MB, preset battery, scale 0.58, 0 long frames`
+  - `P992 run fps 30.0 over 300 s, km 14.31, 4395 MB, preset battery, scale 0.58, 0 long frames`
+
+## Round 7, 27 December (stopped for Round 8)
 - **Step 1:** Round 6 closed, `origin/main` merged without a conflict.
 - **Step 2, build:** BUILD READY, 57 minutes; tests 335 + 121 + 45, 0 failed; 220 scripts and 151 shaders load. City check (`round_7/validation.json`), 770 tiles, walls on the set path 0: houses overlap 3, steep road 5, road ends 26, inside out 8, double ground 1, hole in the ground 3, low deck 3, path off the surface 2, gap in a parapet 1, wall in the road 48, object on the road 44, object in a house 2.
 - **Step 3, crash test: PASSED** (`round_7/jump.log`), 43 s, `complete: true`, all error counts 0. Frame ms at scale 0.67 (Round 6): ocean-day 26.6, ocean-night 30.4, ocean-rain 33.0 (33.0), causeway 22.1 (23.6), Brickell 27.5 (28.1). Six earlier starts ended with `no picture is being drawn`: the test window lives on one desktop (Space), and it was not the one in view; no crash.
 - **Step 4, install:** READY, installed 27 December, 10:26. Self test 30.0 pictures per second (preset battery, scale 0.67), 406 m, 4.7 GB, 0 engine messages; its picture came after 151 s, for the self test is the very first start and builds the programs.
 - **Step 5, first start of the installed app:** `P992 programs: 137 pairs of shader and mesh ready after 21 s`; then 28.6 pictures per second over 5 minutes at scale 0.58, 2 long frames of 0.13 s. **Second start: ready after 2 s** (`round_7/start_first.log`, `start_second.log`; the screen was locked for the 5 minutes before, nothing was drawn then). (An app opened within seconds of a killed one closes again: the lock of the old copy is still fresh. Quit in the panel takes the lock away.)
 - **Step 6, driving in the installed app** (15 minutes, km 11.9 to 19.8): 27.3, 30.0 and 30.0 pictures per second in lines of 5 minutes; settles on preset battery, scale 0.58. `P992 hitch` over 300 ms: none (one of 124 ms at the start). `P992 program not in the list`: 1, `res://venue/shaders/tunnel.gdshader|80000103f|3|-1|0|0 of @MeshInstance3D`. Memory 4.7 GB.
+  - `cut_ao` (SSAO on again) costs 3.0 ms on ocean-day (26.95 to 29.9), 0.3 ms in Brickell (28.7 to 29.05, noise): so much the shade in the walls saves.
+- **Step 7, pictures:** all 28 drawn and pushed, not looked at. Step 8 not begun.
 
 ## Round 6, 26 December, evening, to 27 December, 08:10 (done)
 **The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.
