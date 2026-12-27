@@ -50,14 +50,8 @@ if [ -f "$W/districts/rail_$slug.json" ] && ! python3 "$W/wg_rail.py" "$slug" ch
   echo "the guideways do not fit this city any more: laid out again"; python3 "$W/wg_rail.py" "$slug" layout || { python3 "$W/wg_rail.py" "$slug" off; echo "NOTE: no elevated railway and no trains in this build"; }
 fi
 python3 "$W/wg_tiles.py" "$slug" ${only[@]+"${only[@]}"}
-# the road graph belongs to the network.json written just now: built again when it was made from another one, or from none
-if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 - "$slug" <<'P'
-import hashlib, json, struct, sys
-try:
-    b = open("cache/director/%s.p9g" % sys.argv[1], "rb").read(); have = json.loads(b[12:12 + struct.unpack("<I", b[8:12])[0]]).get("network", {}).get("md5")
-except OSError: have = None
-sys.exit(have != hashlib.md5(open("cache/worldgen/%s/network.json" % sys.argv[1], "rb").read()).hexdigest())
-P
+# the road graph belongs to the network.json written just now, to the programs that make it and to the published drive: built again when one of them is another
+if [ -f "Runtime/director/paths/$slug.json" ] && ! python3 Runtime/director/fresh.py "$slug"
 then Runtime/director/build_all.sh "$slug" || echo "note: no road graph for this city (Runtime/director/build_all.sh $slug)"; fi
 case "$(uname)" in Darwin) U="$HOME/Library/Application Support/Project 992";; *) U="${XDG_DATA_HOME:-$HOME/.local/share}/Project 992";; esac
 mkdir -p "$U" cache/worlds; [ -e "$U/worlds" ] || ln -s "$R/cache/worlds" "$U/worlds"

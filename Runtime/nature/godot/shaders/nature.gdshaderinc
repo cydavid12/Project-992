@@ -9,6 +9,7 @@ global uniform float nature_lod;      // distance factor: > 1 keeps detail farth
 global uniform float nature_reach;    // the same for grass; NatureCover moves it slowly when the preset changes
 global uniform float p992_plain;      // metres beyond which a leaf card does without its second texture
 const float N_GUST = .5;
+const float N_SOFT = .3;          // mip step of cut-out leaves on top of the engine's own for the render size (log2 of it, about -.8 at .58). It was -1: leaves so sharp that a quarter of a far crown's pixels changed from picture to picture, coarse grain after the upscaler
 
 float n_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n_noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(n_hash(i), n_hash(i + vec2(1, 0)), f.x), mix(n_hash(i + vec2(0, 1)), n_hash(i + vec2(1, 1)), f.x), f.y); }

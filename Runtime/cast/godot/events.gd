@@ -46,6 +46,7 @@ const BLACK := {"paint": [0.004, 0.004, 0.005, 0.2]}
 const BANNERS := ["SUNSET CRUISE AT SEVEN", "MARRY ME ANA", "BEACH SOCCER SUNDAY", "HAPPY HOUR TILL EIGHT", "WELCOME HOME LUCIA"]
 var missed := {}; var played := {}
 var also: Array = []                   # small ones of life.gd, for the next frame's guests
+var street: CastStreet                 # its cars at the kerb and on the hard shoulder are in the way of an accident (crash.gd), and the other way round
 var guests: Array = []                 # for the director: our vehicles and wrecks
 var _on := {}                          # event key -> scene
 var _done := {}
@@ -62,7 +63,7 @@ var at_m := -1.0
 const PATIENCE := {"car": 60.0, "pass": 60.0, "crash": 130.0, "folk": 90.0, "sea": 60.0, "boat": 45.0, "ride": 60.0, "cross": 60.0, "ledge": 120.0, "meet": 60.0}
 ## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it. Below zero: metres before its end, so that they stay in place when the drive grows in the middle.
 const SPOTS := {
-	"miami": {"neon_wave": [[0, 1240], [-3140, 0]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [-3140, 0]]},
+	"miami": {},                        # by the kind of street, not by metres: WHERE
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
@@ -127,6 +128,7 @@ func can(id: String) -> bool:
 	if s.do == "car" and _busy(s): return false
 	if s.do == "wreck" and (ctx.graph == null or _on.values().any(func(q: Dictionary) -> bool: return q.do == "wreck")): return false
 	if s.do in ["crash", "folk"] and _on.values().any(func(q: Dictionary) -> bool: return q.do in ["crash", "folk"] or q.do == "wreck" and not q.get("wait", false)): return false
+	if s.do == "wreck" and at_m >= 0.0: return [0.0, 200.0, 400.0].all(func(m: float) -> bool: return _spot_at(id, at_m + m))      # finding the right cars takes a while: the stretch must go on
 	return at_m < 0.0 or [0.0, 50.0, 100.0, 150.0, 200.0].any(func(m: float) -> bool: return _spot_at(id, at_m + m))
 
 ## A visitor in our direction, a wreck and people on the road never share the street.
@@ -146,7 +148,7 @@ func _waters(from: float, to: float) -> Array:
 func _failed(id: String) -> void: if _plan and _plan.has_method("failed"): _plan.failed(id, ctx.now)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
-	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
+	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands straight behind the car since 26 December; until then it looked 15 degrees to the right
 	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
 	wink = 0.0; guests = also; also = []; bangs = []; var here := Vector3(c.x, c.y, c.z)
@@ -162,6 +164,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	_where_on_path()
 	if _called > 0.0 and ctx.now >= _called: _police_comes()
 	for k: String in _pending.keys():
+		if ctx.speed < 2.0: _pending[k][1] += delta                    # at a red lamp nobody looks for a place: the time does not count
 		if ctx.now > _pending[k][1]:
 			if not missed.has(_pending[k][0].id): missed[_pending[k][0].id] = "no fitting place in time"
 			_done[k] = true; _failed(_pending[k][0].id); _pending.erase(k)
@@ -190,7 +193,9 @@ func _where_on_path() -> void:
 	at_m = hit * 5.0 if best < 2500.0 else -3.0
 
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
-const NEEDS := {"lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+## The kind of street an event wants as well: director/busy.gd street_class(), "town" is all but causeways and open shore. From the same file.
+const WHERE := {"neon_wave": "ocean", "lowrider": "ocean|collins|wynwood|brickell_side|avenue", "pigeons_up": "town", "pigeons_burst": "town", "hydrant_jet": "town"}
+const NEEDS := {"junction_bump": "wreck", "supercar_spin": "wreck", "load_shed": "wreck", "recovery_truck": "wreck", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "hypercar_oncoming": "lane", "supercars_oncoming": "lane", "cyclists_pack": "lane", "supercar_pair": "road", "underglow_pass": "road", "scooters_beach": "lane", "classic_cruise": "lane", "police_oncoming": "lane", "motorcade": "lane", "riders_pass": "road", "bike_flies_by": "road", "night_race": "road", "police_chase": "road", "roadster_pair": "road", "ambulance_passes": "road", "police_crosses": "cross", "car_meet": "cross", "yacht_passes": "water", "powerboats": "water", "fishing_boat_home": "water", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -198,17 +203,47 @@ var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
 func scan(slug: String) -> Dictionary:
-	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": []}; var n := _line.size(); var last := {}
+	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": [], "town": [], "ocean": [], "collins": [], "wynwood": [], "brickell_side": [], "avenue": [], "causeway": [], "other": [], "wreck": []}; var n := _line.size(); var last := {}; var room := false
 	for m in range(0, n, 4):
-		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd.rotated(0.26); ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
+		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd; ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
-		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
+		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; ok.road = [-1.0, 1.0].any(func(k: float) -> bool: return [0.0, 25.0, 50.0, 80.0, 110.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0));      # as _open_car asks for it
+		ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
-		for k: String in ok:
+		var klass: String = CastParked.Busy.street_class(get_parent()._street_name(ctx.graph, ctx.x, ctx.z)); ok[klass] = true
+		if m % 20 == 0: room = _wreck_room(m)
+		ok.wreck = room; ok.town = klass != "causeway" and not ok.water
+		for k: String in out:
+			ok[k] = ok.get(k, false)
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
 			elif ok[k]: out[k].append([m * 5, m * 5 + 20])
 		last = ok
-	return {"place": slug, "length_m": n * 5, "stretches": out}
+	for k: String in ["ocean", "collins", "wynwood", "brickell_side", "avenue", "causeway", "wreck"]:      # a cross street that is nearer for a moment does not end them
+		var l: Array = []
+		for q: Array in out[k]:
+			if not l.is_empty() and q[0] - l[-1][1] <= (300 if k == "wreck" else 140): l[-1][1] = q[1]
+			else: l.append(q)
+		out[k] = l if k != "wreck" else l.filter(func(q: Array) -> bool: return q[1] - q[0] >= 300)      # finding the cars takes a while
+	var short := {"road": 80, "lane": 60, "cross": 60, "two": 60, "water": 40, "sea": 40, "ocean": 200}
+	for k: String in short: var least: int = short[k]; out[k] = out[k].filter(func(q: Array) -> bool: return q[1] - q[0] >= least)      # past before anything can begin there
+	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
+
+## Whether other cars could have an accident from here on: a straight stretch with lanes beside ours and no junction near, as crash.gd asks for it. In town there is hardly any.
+class Along:
+	var ev: CastEvents; var m := 0
+	func route_ahead(far_: float, gap: float) -> PackedFloat64Array:
+		var o := PackedFloat64Array(); var n := ev._line.size()
+		for i in range(1, int(far_ / gap) + 1): var f := i * gap / 5.0; var a := (m + int(f)) % n; var b := (a + 1) % n; var q := ev._line[a].lerp(ev._line[b], f - int(f)); o.append_array([q.x, lerpf(ev._height[a], ev._height[b], f - int(f)), q.y])
+		return o
+func _wreck_room(m: int) -> bool:
+	var was: Variant = ctx.director; var way_ := Along.new(); way_.ev = self; way_.m = m; ctx.director = way_; var c := CastCrash.new(); c.ev = self; var good := 0
+	for turn in 16:
+		c._step = 0; c._turn = turn
+		for k in 4:
+			c._seek([])
+			if c._step == 0: break
+		good += int(c._step == 4)
+	c.free(); ctx.director = was; return good >= 4
 
 func _even(p: PackedVector3Array) -> PackedVector3Array:           # 5 m apart -> 4 m apart, as route_ahead gives them
 	var o := PackedVector3Array()
@@ -220,13 +255,17 @@ func _on_spot(id: String) -> bool: return _spot_at(id, at_m)
 func _spot_at(id: String, m: float) -> bool:
 	if _found.get("place", "") != ctx.slug:
 		var f := "res://cast/spots/%s.json" % ctx.slug; _found = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else {"place": ctx.slug, "stretches": {}}
+		if not _line.is_empty() and str(_found.get("line", "")) != str(hash(_line)): push_warning("spots/%s.json belongs to another drive: events now look for their places by themselves. Make it anew: tests/events_play.gd -- --scan=.." % ctx.slug); _found = {"place": ctx.slug, "stretches": {}}
 	if not _line.is_empty(): m = fposmod(m, _line.size() * 5.0)
-	if at_m >= 0.0 and NEEDS.has(id) and not _found.stretches.is_empty():
-		var fits := false
-		for k: String in String(NEEDS[id]).split("|"): if _found.stretches.get(k, []).any(func(q: Array) -> bool: return m >= q[0] and m <= q[1]): fits = true
-		if not fits: return false
+	if at_m >= 0.0 and not _found.stretches.is_empty() and not fits(id, _found.stretches, m): return false
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
 	var end := _line.size() * 5.0; return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: var o := end if q[0] < 0 else 0.0; return m >= q[0] + o and m <= q[1] + o)
+
+## Whether metre m of the drive has room for this event (with `ahead`: or begins to within so many metres). s: the stretches of spots/<place>.json.
+static func fits(id: String, s: Dictionary, m: float, ahead := 0.0) -> bool:
+	for want: Dictionary in [NEEDS, WHERE]:
+		if want.has(id) and not Array(String(want[id]).split("|")).any(func(k: String) -> bool: return s.get(k, []).any(func(q: Array) -> bool: return m + ahead >= q[0] and m <= q[1])): return false
+	return true
 
 func _offer(e: Dictionary, first := false) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
@@ -334,9 +373,9 @@ func water_near(dist: float, most := 1e9, wide := 0.9) -> Vector3:
 	return best
 
 ## No house between us and p, as far as the roof edges at the streets tell.
-func _sees(p: Vector3) -> bool:
-	if p == Vector3.INF: return false
-	var a := Vector2(ctx.x, ctx.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
+func _sees(p: Vector3) -> bool: return p != Vector3.INF and clear_between(Vector3(ctx.x, ctx.y, ctx.z), p)
+func clear_between(from: Vector3, p: Vector3) -> bool:
+	var a := Vector2(from.x, from.z); var d := Vector2(p.x, p.z) - a; var l := d.length(); d /= l
 	for i in roofs((a.x + p.x) * 0.5, (a.y + p.z) * 0.5, minf(l * 0.5, 450.0) + 14.0): var q := _ledges[i]; var v := Vector2(q.x, q.z) - a; var u := v.dot(d); if u > 12.0 and u < l and absf(v.cross(d)) < 13.0: return false
 	return true
 
@@ -385,9 +424,10 @@ func _open_car(s: Dictionary) -> String:
 	var on := oncoming(90.0) if s.way == "oncoming" else 0.0; var left := 0.0
 	if s.way != "oncoming":                                         # they drive in a real lane beside ours, the fast side if there is one
 		var fast := -1.0 if not ctx.left_hand else 1.0
-		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 20.0, 45.0, 70.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
+		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 25.0, 50.0, 80.0, 110.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
 		if left == 0.0: return "no lane beside ours"
 	if s.way == "oncoming" and (on == 0.0 or absf(on) > 12.5): return "wait"      # beyond a wide median nobody would notice them
+	if s.way == "oncoming": for m: float in [60.0, 120.0]: var q: Vector3 = way(m)[0]; if absf(Vector2(q.x - ctx.x, q.z - ctx.z).angle_to(ctx.look)) > 0.21: return "wait"      # out of a bend they would be past before they are seen
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
 	s.side = on if s.way == "oncoming" else left; s.cars = [] ; var k := 0
 	for n: String in SCENES[s.id].cars:
@@ -628,7 +668,7 @@ func _hydrant(a: CastActor) -> Vector3:
 # ---------------------------------------------------------------- sea
 ## They swim across or along our view and come up three times over; each recording begins and ends under water.
 func _open_sea(s: Dictionary) -> String:
-	var c := _course(3.0, 24.0, 90.0 + ctx.speed * 3.0, float(s.most) + ctx.speed * 6.0, 120.0, 1.1)
+	var c := _course(3.0, 24.0, 70.0 + ctx.speed * 1.5, minf(110.0 + ctx.speed * 4.0, float(s.most)) if s.a == "dolphins" else float(s.most) + ctx.speed * 6.0, 120.0, 1.1)      # near enough from the start: when the Porsche had to stop, dolphins 220 m off stayed specks
 	if c.is_empty(): return "no water in view"
 	var by := 1e9; var to := Vector3.ZERO; for m in range(20, 380, 20): var q: Vector3 = way(m)[0]; var u := Vector3(q.x - c[0].x, 0, q.z - c[0].z); if u.length() < by: by = u.length(); to = u
 	c[0] += to.normalized() * clampf(by - 34.0, 0.0, 24.0)           # the points lie 45 m and more from the shore; they come nearer
@@ -682,7 +722,24 @@ func _open_boat(s: Dictionary) -> String:
 	if s.get("shore", false): s.boats[0][0].rotation.z = 0.16
 	return ""
 
+## The course was laid for the speed we had. When a lamp or a queue holds us, a boat that is still a speck comes round towards our shore, in a wide bend and only where it has water before it.
+func _steer(s: Dictionary, delta: float) -> void:
+	if float(s.v) < 3.5: return
+	var p: Vector3 = s.boats[0][1]; s.look_t = float(s.get("look_t", 0.0)) - delta
+	if s.look_t <= 0.0:
+		s.look_t = 0.6; s.turn = 0.0
+		var clear := func(d: Vector3) -> bool: return wet(p + d * 60.0) and wet(p + d * 110.0)
+		if not clear.call(s.d):                                   # water ends before it: round, to the side that has some
+			for a: float in [0.5, -0.5, 1.0, -1.0, 1.7, -1.7]: if clear.call((s.d as Vector3).rotated(Vector3.UP, -a)): s.turn = signf(a) * 0.3; break
+		elif along(p) > 60.0:
+			var q: Vector3 = way(clampf(90.0 + ctx.speed * 4.0, 90.0, 260.0))[0]; var v := Vector3(p.x - q.x, 0, p.z - q.z); var to := q + v.normalized() * 100.0 - p
+			if v.length() > 190.0: var off := Vector2(s.d.x, s.d.z).angle_to(Vector2(to.x, to.z)); if absf(off) > 0.12 and clear.call((s.d as Vector3).rotated(Vector3.UP, -signf(off) * 0.4)): s.turn = signf(off) * 0.13
+	var now := move_toward(float(s.get("turns", 0.0)), float(s.get("turn", 0.0)), delta * 0.15); s.turns = now
+	if absf(now) < 0.0005: return
+	s.d = s.d.rotated(Vector3.UP, -now * delta); for b: Array in s.boats: b[0].rotation.y = yaw_of(s.d)
+
 func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
+	_steer(s, delta)
 	for b: Array in s.boats: b[1] += s.d * float(s.v) * delta; b[0].position = rel(b[1]); b[0].at(fmod(s.t, b[0].seconds) if float(s.v) > 0.0 else 0.0); b[0].set_look("lamp", ctx.night)
 	return (wet(s.boats[0][1]) or s.t < 5.0) and ctx.now < float(s.e.t1) + 20.0 and along(s.boats[0][1]) > -200.0
 
@@ -717,7 +774,7 @@ func _open_pass(s: Dictionary) -> String:
 	var r := clampf(float(s.e.distance), 38.0, float(s.get("most", 220.0))); var p: Vector3; var d: Vector3
 	var hh := minf(float(s.h), 1.5 + maxf(r, 28.0) * tan(0.16)) ## stay under the chase camera's sky
 	if s.get("at", "") == "walk":
-		p = _near_walk(r)
+		p = _near_walk(clampf(30.0 + ctx.speed * 2.2, 34.0, 64.0))
 		if p == Vector3.INF or far(p) > 70.0: return "no pavement in view"      # farther off they have flown before we are there
 		var over := Vector3(ctx.fwd.x, 0, ctx.fwd.y); over = over.rotated(Vector3.UP, 0.4 * signf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(Vector2(-ctx.fwd.y, ctx.fwd.x))))      # up and over the street, in front of us
 		s.actor = _actor(s, p + Vector3(0, hh, 0), yaw_of(over)); return ""
@@ -746,8 +803,9 @@ func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
 	for i in roofs(ctx.x, ctx.z, 100.0, _walks):
 		var p := _walk[i]; var f := along(p)
-		if f < 28.0 or f > 95.0: continue
-		var q = absf(far(p) - r) + absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) * 0.7
+		var aside := absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal()))
+		if f < 28.0 or f > 95.0 or aside > f * 0.24: continue               # inside the lens, not down a side street
+		var q = absf(far(p) - r) + aside * 0.7
 		if q < score: score = q; best = p
 	return best
 
@@ -849,7 +907,7 @@ func crossing(a: float, b: float) -> Array:
 	return []
 
 func _open_cross(s: Dictionary) -> String:
-	var q := crossing(45.0, 130.0)
+	var q := crossing(45.0, clampf(90.0 + ctx.speed * 7.0, 130.0, 230.0))
 	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	if s.has("car") and Vector2(q[0].x - ctx.x, q[0].z - ctx.z).length() < 40.0 + ctx.speed * 7.0: return "wait"      # it is over the crossing (5 s) long before we are there
 	s.p = q[0]; s.d = q[1] * float(s.e.side)

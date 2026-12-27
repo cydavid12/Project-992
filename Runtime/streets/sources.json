@@ -162,13 +162,13 @@
   "src": "ac:PavingStones128"
  },
  "pave/broom": {
-  "author": "Dario Barresi, Dimitrios Savva",
-  "mean_albedo": 0.1496,
-  "page": "https://polyhaven.com/a/scuffed_cement",
-  "rough": 0.751,
-  "sha256": "cda460c775a29e86014ee8066db126f175053d9543965292cb46bcb95bb25e92",
+  "author": "Rob Tuytel, Matterfield",
+  "mean_albedo": 0.2155,
+  "page": "https://polyhaven.com/a/concrete_floor_03",
+  "rough": 0.671,
+  "sha256": "43b304e9dc3a0426b9501c2d6f4971c186e3a98ffe6b40ac91fe418074f8f73e",
   "size_m": 1.6,
-  "src": "ph:scuffed_cement"
+  "src": "ph:concrete_floor_03"
  },
  "pave/granite": {
   "author": "Amal Kumar",

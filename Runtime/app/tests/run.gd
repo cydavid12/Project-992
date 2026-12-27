@@ -381,6 +381,7 @@ class SlowSource:
 		for j in range(floori((z - r) / 256.0), floori((z + r) / 256.0) + 1): for i in range(floori((x - r) / 256.0), floori((x + r) / 256.0) + 1): out.append(Vector2i(i, j))
 		return out
 	func lods(_t: Vector2i) -> Array: return [{"max_distance": 9000.0, "bytes": mb * 1048576.0}]
+	func forget(t: Vector2i, _l: int) -> void: _ready.erase(t)      # as WorldSource
 	func begin(t: Vector2i, _l: int) -> bool: _next = maxi(_next, Time.get_ticks_msec()) + wait_ms; _ready[t] = _next; return true
 	func poll(t: Vector2i, _l: int) -> int: return int(not never and Time.get_ticks_msec() >= _ready[t])
 	func take(_t: Vector2i, _l: int) -> Node3D:
