@@ -33,7 +33,9 @@ KITS = {
     "slab": (STONE, ["e4dccd", "4a4742", "d3bfa6"], .62, ["e4dccd"], STONE, "8d7350", .95),
 }
 NAMES = ["VEYRAULT", "ONDELLE", "CASA BRISEL", "MARROWE", "SOLENNE AUBE", "TAVIRELL", "LINDQVARN", "KESTREL VANE", "DORELLE", "FIORAVENTE", "HALVENROOD", "NOORVIK", "OSTREA BLUE", "SERAVINO", "THE QUIET ROOM", "MIRELLANE", "VOLTERRANE",
-         "ELMSWORTH ROE", "ZEPHYRINE", "CALLOWAY MOSS", "ARDENNET", "PELLUCIDE", "ROSCANVEL", "THIBERTINE", "SABLONNE", "QUILLON", "MAISON ILVE", "BREVANNES", "ESTUARIO", "HALCYON ROW", "PALOMARE", "INVERLUNE"]
+         "ELMSWORTH ROE", "ZEPHYRINE", "CALLOWAY MOSS", "ARDENNET", "PELLUCIDE", "ROSCANVEL", "THIBERTINE", "SABLONNE", "QUILLON", "MAISON ILVE", "BREVANNES", "ESTUARIO", "HALCYON ROW", "PALOMARE", "INVERLUNE",
+         "ALDERQUIST", "BELLACOSTE", "CORVANTE", "DAMASQUINE", "EVERWOLD", "FENNIMORA", "HOLLINDRE", "JUNIPERO ROW", "KALLISTRE", "LORIMONDE", "MONTAVERE", "NIGHTJAR ROE", "ORPHELINE", "PIERROUET", "QUENTARO", "RIVENHOLM", "SILVANEL",
+         "TREMONTELLE", "VALDROSE", "WESTERLUND ROE", "XANTELLE", "YSOLDE MARR", "ZANTHERRE", "AMBROSELLE", "BRISAVERDE", "DOVRENNE", "ESPERLINE", "GREYMOSS HILL", "HARROWELLE", "LUNAVEIL", "MIRADORRA", "SEVERELLE"]
 FONTS = ("JosefinSans.ttf", "DMSerifDisplay-Regular.ttf", "JosefinSans.ttf")
 
 _line = None
@@ -293,9 +295,11 @@ def tenant(city, h, side, i):
     """The shop number i of a long front: another kit than its neighbours, another name."""
     r = C.rng(city.D["seed"], h.id, "dd tenant", side, i)
     first = list(KITS).index(spec(city, h)["kit"])
+    here = {spec(city, city.houses[j])["name"] for j in city.tree.query(h.poly.buffer(90)) if getattr(city.houses[j], "dd", None)}
+    far = [q for q in NAMES if q not in here][i::4] or NAMES      # not a name that hangs in sight, and not the one of the next shop
     k = list(KITS)[(first + i * 3 + side) % len(KITS)] if i else list(KITS)[first]
     skin_, paint, rough, ground, gs, metal, size = KITS[k]
-    y = dict(spec(city, h), kit=k, skin=skin_, paint=rgba(paint[int(r.integers(len(paint)))], rough), ground=rgba(ground[int(r.integers(len(ground)))], .55), gs=gs, metal=rgba(metal, .32), size=size, name=NAMES[int(r.integers(len(NAMES)))], font=int(r.integers(3)), id=float(r.uniform(.01, .97)), slit=float(r.random()), top=float(r.uniform(.15, .9)))
+    y = dict(spec(city, h), kit=k, skin=skin_, paint=rgba(paint[int(r.integers(len(paint)))], rough), ground=rgba(ground[int(r.integers(len(ground)))], .55), gs=gs, metal=rgba(metal, .32), size=size, name=str(r.choice(far)), font=int(r.integers(3)), id=float(r.uniform(.01, .97)), slit=float(r.random()), top=float(r.uniform(.15, .9)))
     return y
 
 
@@ -726,6 +730,18 @@ def things(city):
                     q = p + t * 2.6
                     add("ring", q, .5, 0, j)
                     green.append((str(r.choice(["palm_royal", "palm_sabal", "palm_date"])), q, float(r.uniform(.72, .95))))
+    # open yards beside the drive: palms in a grid, each in a stone ring, instead of an empty floor
+    ln = LineString(pts)
+    x0, y0, x1, y1 = AREA.bounds
+    for x in np.arange(x0 + 6, x1, 9.5):
+        for y in np.arange(y0 + 5, y1, 9.5):
+            p = np.array([x, y])
+            d = ln.distance(Point(p))
+            if 8 < d < 42 and not COURT.buffer(3).contains(Point(p)) and free(p, 1.2, 3.2, 3.6):
+                r = C.rng(city.D["seed"], "dd grove", round(x), round(y))
+                if r.random() < .75:
+                    add("ring", p, 1.0, 0, 0)
+                    green.append((str(r.choice(["palm_royal", "palm_date"])), (float(x), float(y)), float(r.uniform(.8, 1.05))))
     city._dd_things = out, green
     return city._dd_things
 

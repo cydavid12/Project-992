@@ -51,7 +51,7 @@ void fragment() {
 	else if (kind < 6.5) {                                         // two bands of diamonds woven over each other, five tones
 		vec2 q = vec2(UV.x + UV.y, UV.x - UV.y) / s, i = floor(q), f = fract(q);
 		float over = mod(i.x + i.y, 2.0), a = over > 0.5 ? f.x : f.y, h = hash(vec2(over > 0.5 ? i.y : i.x, over + id * 13.0));
-		vec3 k = h < 0.24 ? COLOR.rgb : h < 0.46 ? vec3(0.70, 0.68, 0.62) : h < 0.64 ? COLOR.gbr * 0.8 : h < 0.82 ? vec3(0.045, 0.10, 0.16) : vec3(0.62, 0.25, 0.13);
+		vec3 k = h < 0.16 ? COLOR.rgb : h < 0.50 ? vec3(0.70, 0.68, 0.62) : h < 0.72 ? vec3(0.47, 0.38, 0.27) : h < 0.90 ? vec3(0.055, 0.115, 0.155) : vec3(0.40, 0.155, 0.085);
 		float edge = clamp((min(a, 1.0 - a) * s - 0.03) / max(px, 0.02), 0.0, 1.0);
 		float slot = step(0.5, fract(UV.y / 0.62)) * near;
 		c = mix(vec3(0.03), k * (0.80 + 0.20 * a), edge) * (1.0 - 0.10 * slot); r = 0.55; slope = vec2((a - 0.5) * 0.25, 0.0) * near;
