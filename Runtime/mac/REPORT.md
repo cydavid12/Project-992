@@ -11,6 +11,9 @@
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
+## Round 7, 27 December (in progress)
+- **Step 1:** Round 6 closed, `origin/main` merged without a conflict.
+
 ## Round 6, 26 December, evening, to 27 December, 08:10 (done)
 **The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.
 - **Step 1, merge:** Round 5 stopped on the owner's word, its crash test not repeated. `origin/main` eefa71e3 merged without a conflict; kept: the `--km` repair in `main.gd`, the plate font in `vehicle/export/lines.py`.
@@ -47,7 +50,7 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - **Pictures again:** 65 of 66, 0 script errors. `r6_sv_km29_75` cannot be drawn: the drive is 29.64 km long; its old picture is taken away. Seen: km 8.75, two walls end abruptly on the grass left and right of the lane.
 - **Step 8, night:** the installed app started again at 03:38 with `-- --run`, sound off; `night.csv` has a line every 30 minutes until 8, `night.log` every 5 minutes.
   - 03:38 to 08:00, never gone: 52 lines of 5 minutes, median 30.0 pictures per second, lowest 28.2 and 29.5; preset battery, scale 0.58 all night. Memory 4.8 GB at 04:10, 4.95 GB from 06:10 on: it rises by about 0.1 GB and then stands. 18 long frames, nearly all of it drawing: six within 20 s at km 9.13 after 13 minutes (0.4 to 6.9 s, 17.7 s together, programs of the graphics chip prepared and tile (-15, 0) coming in), seven more in the first 43 minutes (0.2 to 1.9 s), then five in 3 h 40 min (2.3 s at km 3.49, 0.2 and 2.3 s at km 6.0, 3.3 s at km 19.95, 1.0 s at km 9.69). 156 km, five times past the start.
-  - Ran through: yes, 03:38 to 08:00 and on until 09:03, when it was quit for Round 7. Frames per second 30.0 (median).
+  - Ran through: yes, 03:38 to 08:00 and still there at 09:03 (paused since 08:01, display off), when it was quit for Round 7. Frames per second 30.0 (median).
   - Memory first to last: 4.2 GB at 03:39, 4.95 GB at 08:00.
   - 08:00 display to sleep, 08:01 awake: the app kept running, no crash. The Mac asked for the password (screen locked) and the display went off again after 30 s; the app stood still behind the lock, as it should. Whether it drives on after unlocking could not be seen without the owner.
   - **Not done:** speed and stutter of step 6 were not measured again on the new map (only the crash test and the night); flashing plants, rain on the new map, km 11.15.

@@ -42,7 +42,7 @@ def main():
             old = seen.get(e['id'], {})
             if old.get('key') == key and (old.get('ok') or old.get('tries', 1) >= 3): continue      # a picture that did not come (window hidden) is tried three times
             r = draw(e); r['tries'] = old.get('tries', 1) + 1 if old.get('key') == key else 1; r['code'] = sh('git', 'rev-parse', '--short', 'HEAD').stdout.strip(); seen[e['id']] = {**r, 'key': key}; new.append(r); print(r, flush=True); book.write_text(json.dumps(seen, indent=1))
-            if len(new) == (12 if pushed else 6): publish(new, seen); new = []; pushed = True      # six first, then twelve at a time
+            if len(new) == (12 if pushed else 8): publish(new, seen); new = []; pushed = True      # eight first, then twelve at a time
         if new: publish(new, seen)
         time.sleep(120)
 if __name__ == '__main__': main()
