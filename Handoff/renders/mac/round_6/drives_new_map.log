@@ -1,0 +1,91 @@
+w: P992 streamer: 98 tiles at once, spread over 7 frames, at most 35 MB in one
+w: DRIVE slow frame t=5.1 5132 ms x 3239 z -4109
+w: DRIVE slow frame t=5.8 672 ms x 3239 z -4109
+w: SHOT w 0 km 26.08 speed 0.0 camera yaw -1.577 car yaw -1.577 dist -1.0
+w: SHOT w 1 km 26.08 speed 0.0 camera yaw -1.577 car yaw -1.577 dist -1.0
+w: SHOT w 2 km 26.23 speed 0.1 camera yaw -1.590 car yaw -1.590 dist -1.0
+w: SHOT w 3 km 26.23 speed 0.0 camera yaw -1.590 car yaw -1.590 dist -1.0
+w: SHOT w 4 km 26.29 speed 9.7 camera yaw -1.671 car yaw -1.672 dist -1.0
+w: SHOT w 5 km 26.51 speed 11.9 camera yaw 3.015 car yaw 3.015 dist -1.0
+w: SHOT w 6 km 26.74 speed 11.9 camera yaw 3.015 car yaw 3.015 dist -1.0
+w: DRIVE finished at km 26.80, t=137 s
+w: DRIVE end: 0.73 km, 0 jumps, 2 frames over 250 ms, 0 cars overlapped
+v: P992 streamer: 104 tiles at once, spread over 8 frames, at most 49 MB in one
+v: DRIVE slow frame t=3.6 3622 ms x -3160 z 1210
+v: DRIVE slow frame t=4.2 589 ms x -3160 z 1210
+v: SHOT v 0 km 13.61 speed 0.3 camera yaw 0.044 car yaw 0.044 dist -1.0
+v: SHOT v 1 km 13.83 speed 10.8 camera yaw 0.163 car yaw 0.211 dist -1.0
+v: SHOT v 2 km 13.98 speed 2.7 camera yaw 0.149 car yaw 0.144 dist -1.0
+v: SHOT v 3 km 13.98 speed 0.0 camera yaw 0.115 car yaw 0.115 dist -1.0
+v: SHOT v 4 km 13.98 speed 0.0 camera yaw 0.115 car yaw 0.115 dist -1.0
+v: SHOT v 5 km 13.98 speed 0.0 camera yaw 0.115 car yaw 0.115 dist -1.0
+v: SHOT v 6 km 13.98 speed 0.0 camera yaw 0.115 car yaw 0.115 dist -1.0
+v: SHOT v 7 km 13.98 speed 0.0 camera yaw 0.115 car yaw 0.115 dist -1.0
+v: SHOT v 8 km 14.09 speed 4.9 camera yaw 0.038 car yaw 0.039 dist -1.0
+v: SHOT v 9 km 14.20 speed 0.0 camera yaw -0.083 car yaw -0.083 dist -1.0
+v: SHOT v 10 km 14.20 speed 0.0 camera yaw -0.083 car yaw -0.083 dist -1.0
+v: SHOT v 11 km 14.20 speed 2.5 camera yaw -0.086 car yaw -0.086 dist -1.0
+v: DRIVE finished at km -1.00, t=240 s
+v: DRIVE end: 0.64 km, 0 jumps, 2 frames over 250 ms, 0 cars overlapped
+a: P992 streamer: 91 tiles at once, spread over 7 frames, at most 49 MB in one
+a: DRIVE slow frame t=4.2 4224 ms x 3121 z -395
+a: DRIVE slow frame t=4.8 616 ms x 3121 z -395
+a: SHOT a 0 km 0.77 speed 7.9 camera yaw 2.948 car yaw 2.948 dist -1.0
+a: SHOT a 1 km 0.90 speed 6.3 camera yaw 2.946 car yaw 2.946 dist -1.0
+a: SHOT a 2 km 1.02 speed 6.8 camera yaw 2.946 car yaw 2.946 dist -1.0
+a: SHOT a 3 km 1.19 speed 8.8 camera yaw 2.949 car yaw 2.949 dist -1.0
+a: SHOT a 4 km 1.33 speed 6.5 camera yaw 2.841 car yaw 2.909 dist -1.0
+a: SHOT a 5 km 1.51 speed 6.5 camera yaw -1.630 car yaw -1.621 dist -1.0
+a: SHOT a 6 km 1.68 speed 10.2 camera yaw 2.950 car yaw 2.953 dist -1.0
+a: SHOT a 7 km 1.90 speed 12.2 camera yaw 2.950 car yaw 2.950 dist -1.0
+a: SHOT a 8 km 2.14 speed 11.4 camera yaw 2.948 car yaw 2.947 dist -1.0
+a: SHOT a 9 km 2.32 speed 7.2 camera yaw 1.608 car yaw 1.607 dist -1.0
+a: SHOT a 10 km 2.55 speed 10.2 camera yaw 1.607 car yaw 1.607 dist -1.0
+a: SHOT a 11 km 2.76 speed 4.9 camera yaw 0.559 car yaw 0.559 dist -1.0
+a: SHOT a 12 km 2.91 speed 6.6 camera yaw 0.561 car yaw 0.560 dist -1.0
+a: DRIVE finished at km 3.06, t=263 s
+a: DRIVE end: 2.30 km, 0 jumps, 2 frames over 250 ms, 0 cars overlapped
+b: P992 streamer: 127 tiles at once, spread over 10 frames, at most 38 MB in one
+b: DRIVE slow frame t=3.6 3558 ms x -2742 z -1033
+b: DRIVE slow frame t=4.1 554 ms x -2742 z -1033
+b: SHOT b 0 km 8.98 speed 10.3 camera yaw 2.912 car yaw 2.913 dist -1.0
+b: SHOT b 1 km 9.13 speed 0.0 camera yaw 2.915 car yaw 2.915 dist -1.0
+b: SHOT b 2 km 9.13 speed 0.0 camera yaw 2.915 car yaw 2.915 dist -1.0
+b: SHOT b 3 km 9.39 speed 8.1 camera yaw -3.126 car yaw -3.124 dist -1.0
+b: SHOT b 4 km 9.40 speed 0.0 camera yaw -3.122 car yaw -3.122 dist -1.0
+b: SHOT b 5 km 9.40 speed 0.0 camera yaw -3.122 car yaw -3.122 dist -1.0
+b: SHOT b 6 km 9.51 speed 14.2 camera yaw -2.945 car yaw -2.914 dist -1.0
+b: SHOT b 7 km 9.81 speed 11.1 camera yaw -2.839 car yaw -2.834 dist -1.0
+b: SHOT b 8 km 9.84 speed 0.0 camera yaw -2.816 car yaw -2.816 dist -1.0
+b: SHOT b 9 km 9.84 speed 0.0 camera yaw -2.816 car yaw -2.816 dist -1.0
+b: DRIVE slow frame t=196.1 882 ms x -2684 z -188
+b: P992 hitch 882 ms at km 9.84 (197 s): scripts 17, drawing 865, waiting 1 | gpu 16 | specialised 3 | prepared 7
+b: DRIVE slow frame t=196.5 393 ms x -2684 z -188
+b: P992 hitch 393 ms at km 9.84 (197 s): scripts 14, drawing 379, waiting 1 | gpu 16 | specialised 1
+b: SHOT b 10 km 9.94 speed 2.5 camera yaw -2.942 car yaw -2.942 dist -1.0
+b: SHOT b 11 km 9.94 speed 0.0 camera yaw -2.942 car yaw -2.942 dist -1.0
+b: SHOT b 12 km 9.94 speed 0.0 camera yaw -2.942 car yaw -2.942 dist -1.0
+b: SHOT b 13 km 10.10 speed 7.5 camera yaw -2.875 car yaw -2.886 dist -1.0
+b: SHOT b 14 km 10.47 speed 12.7 camera yaw -3.113 car yaw -3.125 dist -1.0
+b: SHOT b 15 km 10.74 speed 7.1 camera yaw 1.983 car yaw 2.057 dist -1.0
+b: SHOT b 16 km 10.77 speed 0.0 camera yaw 3.119 car yaw 3.119 dist -1.0
+b: SHOT b 17 km 10.77 speed 7.7 camera yaw 3.038 car yaw 3.140 dist -1.0
+b: SHOT b 18 km 11.00 speed 0.0 camera yaw -3.110 car yaw -3.110 dist -1.0
+b: SHOT b 19 km 11.00 speed 0.0 camera yaw -3.110 car yaw -3.110 dist -1.0
+b: SHOT b 20 km 11.00 speed 0.0 camera yaw -3.110 car yaw -3.110 dist -1.0
+b: DRIVE finished at km -1.00, t=420 s
+b: DRIVE end: 2.02 km, 0 jumps, 4 frames over 250 ms, 0 cars overlapped
+c: P992 streamer: 127 tiles at once, spread over 10 frames, at most 29 MB in one
+c: DRIVE slow frame t=3.9 3892 ms x -3673 z -1762
+c: DRIVE slow frame t=4.5 631 ms x -3673 z -1762
+c: SHOT c 0 km 17.09 speed 15.4 camera yaw 0.020 car yaw 0.020 dist -1.0
+c: SHOT c 1 km 17.43 speed 12.1 camera yaw 0.026 car yaw 0.026 dist -1.0
+c: SHOT c 2 km 17.58 speed 10.7 camera yaw 0.035 car yaw 0.034 dist -1.0
+c: SHOT c 3 km 17.81 speed 11.4 camera yaw 0.032 car yaw 0.032 dist -1.0
+c: SHOT c 4 km 18.07 speed 13.1 camera yaw 0.026 car yaw 0.026 dist -1.0
+c: SHOT c 5 km 18.29 speed 8.5 camera yaw 0.037 car yaw 0.039 dist -1.0
+c: SHOT c 6 km 18.49 speed 9.5 camera yaw 0.036 car yaw 0.036 dist -1.0
+c: SHOT c 7 km 18.67 speed 11.1 camera yaw 0.029 car yaw 0.030 dist -1.0
+c: SHOT c 8 km 18.85 speed 9.6 camera yaw 0.032 car yaw 0.032 dist -1.0
+c: DRIVE finished at km 19.01, t=188 s
+c: DRIVE end: 2.01 km, 0 jumps, 2 frames over 250 ms, 0 cars overlapped
