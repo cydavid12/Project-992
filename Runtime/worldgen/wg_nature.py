@@ -231,7 +231,7 @@ def groom(R, G):
     far = shapely.distance(G.car, pt)
     # one course per place, not per link: links are split at every junction, and both sides of one road change at different places
     wave = lambda p, k: float(np.sin(p[0] / 23.0 + k) + np.sin(p[1] / 31.0 + 2.1 * k) + .8 * np.sin((p[0] + p[1]) / 13.0 + 4.7 * k)) / 2.8
-    kind = lambda l, side, s: (lambda w: "open" if w > .30 else "cut" if w < -.24 else "wild")(wave(l.at(s, 0.0), 1.0 + 1.9 * side))
+    kind = lambda l, side, s: (lambda w: "open" if w > .30 else "cut" if w < -.33 else "wild")(wave(l.at(s, 0.0), 1.0 + 1.9 * side))
     out, rows, count = set(), {}, dict(open=0, cut=0, wild=0)
     for n, j in zip(a, b):
         if far[n] > 14:
@@ -257,22 +257,22 @@ def groom(R, G):
     for l, line in zip(L, lines):
         for side in (0, 1):
             r = C.rng(G.seed, l.id, "hedge", side)
-            for s in np.arange(.5, line.length, .96):
+            for s in np.arange(.7, line.length, 1.34):
                 if kind(l, side, s) != "cut":
                     continue
                 u = float(np.interp(s, l.s, l.ur if side else l.ul)) + (1.9 if side else -1.9)
                 p, t = np.asarray(l.at(s, u), float), np.asarray(l.at(min(s + .5, line.length), u), float) - np.asarray(l.at(max(s - .5, 0), u), float)
                 if ok.query(p)[0] > 3.2 or any(shapely.contains_xy(g, *p) for g in G_):
                     continue
-                new.append(["hedge|%d" % (3 if r.random() < .06 else r.integers(3)), float(p[0]), float(p[1]), round(float(G.H(np.array([p]))[0]) - .04, 3), round(math.atan2(t[1], t[0]) % math.tau, 3), round(float(r.uniform(.92, 1.0)), 3), round(float(r.random()), 2), .1])
+                new.append(["hedge|%d" % (3 if r.random() < .06 else r.integers(3)), float(p[0]), float(p[1]), round(float(G.H(np.array([p]))[0]) - .04, 3), round(math.atan2(t[1], t[0]) % math.tau, 3), round(float(r.uniform(.94, 1.0)), 3), 140 + round(float(r.random()) * .98, 2), .1])          # 140: crown width in per cent, a module 1.4 m long
     if new:                                                                 # links run beside each other: no hedge twice in one place
         h = np.array([q[1:3] for q in new])
         gone = set()
-        for i, near in enumerate(cKDTree(h).query_ball_point(h, .7)):
+        for i, near in enumerate(cKDTree(h).query_ball_point(h, 1.0)):
             if i not in gone:
                 gone.update(q for q in near if q > i)
         new = [q for i, q in enumerate(new) if i not in gone]
-    print("beside the causeways:", count, "|", len(out), "sea grape out, height of", len(rows), "set,", len(new), "m of clipped hedge")
+    print("beside the causeways:", count, "|", len(out), "sea grape out, height of", len(rows), "set,", round(len(new) * 1.34), "m of clipped hedge")
     return [rows.get(i, q) for i, q in enumerate(R) if i not in out] + new
 
 

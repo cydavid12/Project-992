@@ -48,9 +48,9 @@ check("the same input gives the same answer", A == B)
 check("other plants stay as they are", R[-1] in A)
 check("what stands farther than 14 m stays as it is", sum(q[0][:4] == "seag" and abs(q[2]) > 23 for q in A) == sum(q[0][:4] == "seag" and abs(q[2]) > 23 for q in R))
 h, s = xy("hedge"), xy("seagrape")
-check("there are stretches of cut hedge", len(h) > 60, "%d m" % len(h))
+check("there are stretches of cut hedge", len(h) > 40, "%d modules" % len(h))
 check("no hedge on the road or under the bridge", not shapely.contains_xy(Ground.car.buffer(.7), *h.T).any() and not shapely.contains_xy(Ground.bridge_poly, *h.T).any())
-check("no hedge twice in one place", min(np.sort(np.hypot(*(h - q).T))[1] for q in h) > .7)
+check("no hedge twice in one place", min(np.sort(np.hypot(*(h - q).T))[1] for q in h) > 1.0)
 for side in (-1, 1):
     f = s[(s[:, 1] * side > 0) & (abs(s[:, 1]) < 22)]
     n = np.histogram(f[:, 0], np.arange(0, 1201, 10))[0]

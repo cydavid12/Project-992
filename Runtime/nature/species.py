@@ -42,7 +42,7 @@ for sp, tris in T.items():
     if sp.startswith("g_"): lod = [7, 18, 45, 0]
     if sp == "rock": lod = [16, 45, 150, 0]
     if sp == "tree_pit": lod = [30, 60, 110, 0]
-    if sp == "hedge": lod = [14, 40, 200, 0]
+    if sp == "hedge": lod = [12, 32, 130, 0]
     if sp == "opuntia": lod = [5, 12, 40, 0]
     if sp.startswith("palm"): lod, least = [10 if sp != "palm_date" else 7, 22, 52, 0], 66
     INFO[sp] = dict(height=round(h, 2), radius=round(max(H["hi"][0], -H["lo"][0], H["hi"][2], -H["lo"][2]), 2), tris=[tris[i:i + 3] for i in range(0, 12, 3)], lod=lod, least=least, **({"mid": 38} if os.path.exists(f"{C}/mesh/{sp}_0_4.bin") else {}), shade=3 if os.path.exists(f"{C}/mesh/{sp}_0_3.bin") else 2, var=[size(sp, v)[1] for v in range(4)])          # var: height and crown width of each variant
