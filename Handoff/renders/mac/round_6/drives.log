@@ -1,0 +1,161 @@
+a.log:P992 streamer: 91 tiles at once, spread over 7 frames, at most 40 MB in one
+a.log:DRIVE slow frame t=4.1 4111 ms x 3120 z -392
+a.log:DRIVE slow frame t=5.0 912 ms x 3120 z -392
+a.log:SHOT a 0 km 0.77 speed 6.8 camera yaw 2.948 car yaw 2.948 dist -1.0
+a.log:P992 hitch 1317 ms at km 0.86 (28 s): scripts 220, drawing 22, waiting 1075 | gpu 20 | nothing of ours changed, 0 tiles loading
+a.log:SHOT a 1 km 0.88 speed 6.5 camera yaw 2.946 car yaw 2.946 dist -1.0
+a.log:DRIVE slow frame t=36.4 1025 ms x 3085 z -214
+a.log:P992 hitch 2023 ms at km 0.90 (38 s): scripts 1027, drawing 20, waiting 976 | gpu 17 | nothing of ours changed, 0 tiles loading
+a.log:P992 hitch 162 ms at km 0.95 (45 s): scripts 5, drawing 157, waiting 0 | gpu 16 | tile (12, 0) step 0 | +1 MB textures, +12 MB buffers
+a.log:SHOT a 2 km 1.00 speed 5.5 camera yaw 2.946 car yaw 2.946 dist -1.0
+a.log:SHOT a 3 km 1.10 speed 6.1 camera yaw 2.946 car yaw 2.946 dist -1.0
+a.log:P992 hitch 127 ms at km 1.13 (78 s): scripts 6, drawing 120, waiting 1 | gpu 14 | nothing of ours changed, 0 tiles loading
+a.log:SHOT a 4 km 1.22 speed 6.7 camera yaw 2.948 car yaw 2.948 dist -1.0
+a.log:SHOT a 5 km 1.34 speed 0.0 camera yaw 1.615 car yaw 1.615 dist -1.0
+a.log:SHOT a 6 km 1.43 speed 0.0 camera yaw 2.959 car yaw 2.959 dist -1.0
+a.log:SHOT a 7 km 1.43 speed 0.0 camera yaw 2.959 car yaw 2.959 dist -1.0
+a.log:P992 hitch 1412 ms at km 1.43 (172 s): scripts 220, drawing 22, waiting 1169 | gpu 23 | nothing of ours changed, 0 tiles loading
+a.log:SHOT a 8 km 1.43 speed 0.0 camera yaw 2.959 car yaw 2.959 dist -1.0
+a.log:SHOT a 9 km 1.49 speed 6.5 camera yaw -1.496 car yaw -1.502 dist -1.0
+a.log:SHOT a 10 km 1.61 speed 7.7 camera yaw 2.949 car yaw 2.949 dist -1.0
+a.log:SHOT a 11 km 1.78 speed 7.4 camera yaw 2.946 car yaw 2.947 dist -1.0
+a.log:SHOT a 12 km 1.99 speed 10.9 camera yaw 2.953 car yaw 2.952 dist -1.0
+a.log:SHOT a 13 km 2.18 speed 9.3 camera yaw 2.943 car yaw 2.943 dist -1.0
+a.log:SHOT a 14 km 2.27 speed 7.7 camera yaw 1.611 car yaw 1.608 dist -1.0
+a.log:SHOT a 15 km 2.49 speed 11.2 camera yaw 1.611 car yaw 1.609 dist -1.0
+a.log:SHOT a 16 km 2.64 speed 7.6 camera yaw 0.314 car yaw 0.405 dist -1.0
+a.log:SHOT a 17 km 2.76 speed 0.0 camera yaw 0.559 car yaw 0.559 dist -1.0
+a.log:SHOT a 18 km 2.81 speed 11.5 camera yaw 0.555 car yaw 0.555 dist -1.0
+a.log:DRIVE finished at km 3.06, t=391 s
+a.log:DRIVE end: 2.30 km, 0 jumps, 3 frames over 250 ms, 0 cars overlapped
+b.log:P992 streamer: 127 tiles at once, spread over 10 frames, at most 38 MB in one
+b.log:P992 streamer: 106 tiles at once, spread over 11 frames, at most 45 MB in one
+b.log:DRIVE slow frame t=5.0 4972 ms x 2414 z 738
+b.log:DRIVE slow frame t=5.6 593 ms x 2414 z 738
+b.log:SHOT b 0 km 2.88 speed 11.9 camera yaw 0.559 car yaw 0.560 dist -1.0
+b.log:SHOT b 1 km 2.97 speed 8.5 camera yaw 0.614 car yaw 0.606 dist -1.0
+b.log:P992 streamer: 0 tiles at once, spread over 3 frames, at most 0 MB in one
+b.log:SHOT b 2 km 3.22 speed 18.9 camera yaw 0.549 car yaw 0.549 dist -1.0
+b.log:SHOT b 3 km 3.46 speed 14.9 camera yaw 1.641 car yaw 1.640 dist -1.0
+b.log:SHOT b 4 km 3.93 speed 29.3 camera yaw 1.972 car yaw 1.972 dist -1.0
+b.log:SHOT b 5 km 4.35 speed 11.9 camera yaw 1.654 car yaw 1.638 dist -1.0
+b.log:SHOT b 6 km 4.61 speed 13.1 camera yaw 1.173 car yaw 1.161 dist -1.0
+b.log:SHOT b 7 km 4.96 speed 25.1 camera yaw 1.126 car yaw 1.126 dist -1.0
+b.log:SHOT b 8 km 5.50 speed 27.7 camera yaw 1.126 car yaw 1.126 dist -1.0
+b.log:SHOT b 9 km 5.85 speed 2.6 camera yaw 1.122 car yaw 1.124 dist -1.0
+b.log:SHOT b 10 km 5.91 speed 11.2 camera yaw 1.082 car yaw 1.065 dist -1.0
+b.log:SHOT b 11 km 6.31 speed 24.2 camera yaw 1.126 car yaw 1.126 dist -1.0
+b.log:SHOT b 12 km 6.78 speed 22.7 camera yaw 1.043 car yaw 1.031 dist -1.0
+b.log:SHOT b 13 km 7.12 speed 11.9 camera yaw 0.535 car yaw 0.534 dist -1.0
+b.log:SHOT b 14 km 7.27 speed 6.5 camera yaw 0.503 car yaw 0.507 dist -1.0
+b.log:SHOT b 15 km 7.58 speed 23.9 camera yaw 0.851 car yaw 0.869 dist -1.0
+b.log:SHOT b 16 km 7.74 speed 0.0 camera yaw 1.267 car yaw 1.267 dist -1.0
+b.log:SHOT b 17 km 7.80 speed 10.2 camera yaw 1.383 car yaw 1.389 dist -1.0
+b.log:SHOT b 18 km 8.10 speed 19.1 camera yaw 1.610 car yaw 1.611 dist -1.0
+b.log:DRIVE slow frame t=384.7 2130 ms x -2192 z -1186
+b.log:P992 hitch 2131 ms at km 8.31 (385 s): scripts 7, drawing 2122, waiting 1 | gpu 11 | specialised 2 | tile (-2, -6) step 2
+b.log:DRIVE jump t=384.8 moved 2.08 m in 21 ms at 20.8 m/s, height -0.09, turn 0.00, x -2196 z -1186
+b.log:SHOT b 19 km 8.47 speed 20.9 camera yaw 1.634 car yaw 1.634 dist -1.0
+b.log:SHOT b 20 km 8.73 speed 10.8 camera yaw 1.699 car yaw 1.728 dist -1.0
+b.log:SHOT b 21 km 8.96 speed 11.6 camera yaw 3.136 car yaw 3.120 dist -1.0
+b.log:DRIVE slow frame t=451.8 1081 ms x -2770 z -897
+b.log:P992 hitch 1082 ms at km 9.13 (452 s): scripts 12, drawing 1069, waiting 1 | gpu 13 | prepared 18
+b.log:DRIVE slow frame t=462.5 10755 ms x -2770 z -895
+b.log:SHOT b 22 km 9.13 speed 16.7 camera yaw 2.939 car yaw 2.913 dist -1.0
+b.log:P992 hitch 10871 ms at km 9.13 (463 s): scripts 10433, drawing 321, waiting 117 | gpu 17 | pipelines while drawing 5 | specialised 8 | prepared 3 | plants: -1 tiles, +0 sets, 38 uploads | +0 MB textures, +1 MB buff
+b.log:DRIVE slow frame t=463.5 779 ms x -2771 z -892
+b.log:P992 hitch 779 ms at km 9.13 (464 s): scripts 14, drawing 764, waiting 1 | gpu 13 | prepared 4 | +11 MB textures, +0 MB buffers
+b.log:DRIVE slow frame t=464.8 1278 ms x -2772 z -890
+b.log:P992 hitch 1279 ms at km 9.13 (465 s): scripts 77, drawing 1200, waiting 1 | gpu 15 | specialised 1 | prepared 7 | -11 MB textures, +2 MB buffers
+b.log:DRIVE slow frame t=467.0 2232 ms x -2772 z -888
+b.log:P992 hitch 2232 ms at km 9.13 (467 s): scripts 20, drawing 2211, waiting 1 | gpu 22 | prepared 4
+b.log:DRIVE slow frame t=473.1 6097 ms x -2772 z -887
+b.log:P992 hitch 6097 ms at km 9.13 (474 s): scripts 21, drawing 6076, waiting 1 | gpu 16 | nothing of ours changed, 0 tiles loading
+b.log:DRIVE slow frame t=473.5 349 ms x -2773 z -885
+b.log:P992 hitch 349 ms at km 9.13 (474 s): scripts 42, drawing 305, waiting 1 | gpu 16 | specialised 5 | a tile freed | +88 nodes
+b.log:DRIVE jump t=473.5 moved 1.69 m in 29 ms at 16.9 m/s, height 0.01, turn 0.00, x -2773 z -883
+b.log:DRIVE finished at km -1.00, t=480 s
+b.log:DRIVE end: 6.39 km, 2 jumps, 10 frames over 250 ms, 0 cars overlapped
+c.log:P992 streamer: 127 tiles at once, spread over 10 frames, at most 29 MB in one
+c.log:P992 streamer: 99 tiles at once, spread over 11 frames, at most 28 MB in one
+c.log:DRIVE slow frame t=4.8 4766 ms x -2741 z -1096
+c.log:DRIVE slow frame t=5.7 896 ms x -2741 z -1096
+c.log:DRIVE slow frame t=7.0 262 ms x -2740 z -1086
+c.log:SHOT c 0 km 8.98 speed 16.7 camera yaw 2.974 car yaw 2.954 dist -1.0
+c.log:P992 hitch 140 ms at km 8.98 (13 s): scripts 18, drawing 21, waiting 100 | gpu 20 | nothing of ours changed, 2 tiles loading
+c.log:SHOT c 1 km 9.13 speed 0.0 camera yaw 2.915 car yaw 2.915 dist -1.0
+c.log:SHOT c 2 km 9.13 speed 7.0 camera yaw 2.918 car yaw 2.917 dist -1.0
+c.log:SHOT c 3 km 9.27 speed 12.2 camera yaw 3.137 car yaw 3.137 dist -1.0
+c.log:SHOT c 4 km 9.41 speed 0.0 camera yaw -3.116 car yaw -3.116 dist -1.0
+c.log:SHOT c 5 km 9.41 speed 0.0 camera yaw -3.116 car yaw -3.116 dist -1.0
+c.log:SHOT c 6 km 9.41 speed 0.0 camera yaw -3.116 car yaw -3.116 dist -1.0
+c.log:SHOT c 7 km 9.56 speed 11.0 camera yaw -2.905 car yaw -2.903 dist -1.0
+c.log:SHOT c 8 km 9.58 speed 7.4 camera yaw -2.848 car yaw -2.842 dist -1.0
+c.log:SHOT c 9 km 9.84 speed 0.4 camera yaw -2.823 car yaw -2.823 dist -1.0
+c.log:SHOT c 10 km 9.89 speed 11.1 camera yaw -2.916 car yaw -2.931 dist -1.0
+c.log:SHOT c 11 km 9.95 speed 0.0 camera yaw -2.941 car yaw -2.941 dist -1.0
+c.log:SHOT c 12 km 9.95 speed 0.0 camera yaw -2.941 car yaw -2.941 dist -1.0
+c.log:SHOT c 13 km 9.95 speed 6.1 camera yaw -2.933 car yaw -2.928 dist -1.0
+c.log:SHOT c 14 km 10.28 speed 7.6 camera yaw -2.976 car yaw -2.970 dist -1.0
+c.log:SHOT c 15 km 10.37 speed 0.0 camera yaw -2.933 car yaw -2.933 dist -1.0
+c.log:SHOT c 16 km 10.37 speed 0.0 camera yaw -2.933 car yaw -2.933 dist -1.0
+c.log:SHOT c 17 km 10.47 speed 7.2 camera yaw 3.139 car yaw 3.114 dist -1.0
+c.log:DRIVE finished at km -1.00, t=360 s
+c.log:DRIVE end: 1.57 km, 0 jumps, 3 frames over 250 ms, 0 cars overlapped
+d.log:P992 streamer: 116 tiles at once, spread over 9 frames, at most 38 MB in one
+d.log:DRIVE slow frame t=3.7 3706 ms x -2574 z 376
+d.log:DRIVE slow frame t=4.3 571 ms x -2574 z 376
+d.log:SHOT d 0 km 10.48 speed 5.0 camera yaw 2.763 car yaw 2.699 dist -1.0
+d.log:SHOT d 1 km 10.69 speed 11.8 camera yaw 1.602 car yaw 1.601 dist -1.0
+d.log:SHOT d 2 km 10.77 speed 7.3 camera yaw -3.125 car yaw -3.137 dist -1.0
+d.log:SHOT d 3 km 11.07 speed 10.3 camera yaw -3.108 car yaw -3.108 dist -1.0
+d.log:SHOT d 4 km 11.23 speed 10.7 camera yaw 2.973 car yaw 2.989 dist -1.0
+d.log:SHOT d 5 km 11.39 speed 8.9 camera yaw 2.896 car yaw 2.879 dist -1.0
+d.log:SHOT d 6 km 11.61 speed 11.8 camera yaw 2.907 car yaw 2.907 dist -1.0
+d.log:DRIVE finished at km 13.28, t=141 s
+d.log:DRIVE end: 1.26 km, 0 jumps, 2 frames over 250 ms, 0 cars overlapped
+e.log:P992 streamer: 127 tiles at once, spread over 10 frames, at most 29 MB in one
+e.log:DRIVE slow frame t=3.7 3742 ms x -3673 z -1761
+e.log:DRIVE slow frame t=4.3 573 ms x -3673 z -1761
+e.log:SHOT e 0 km 17.09 speed 13.3 camera yaw 0.020 car yaw 0.020 dist -1.0
+e.log:SHOT e 1 km 17.28 speed 0.7 camera yaw 0.027 car yaw 0.027 dist -1.0
+e.log:SHOT e 2 km 17.36 speed 13.6 camera yaw 0.025 car yaw 0.025 dist -1.0
+e.log:SHOT e 3 km 17.53 speed 10.2 camera yaw 0.039 car yaw 0.039 dist -1.0
+e.log:SHOT e 4 km 17.71 speed 7.7 camera yaw 0.026 car yaw 0.025 dist -1.0
+e.log:SHOT e 5 km 17.91 speed 11.0 camera yaw 0.034 car yaw 0.034 dist -1.0
+e.log:P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+e.log:P992 drawing again after 5 s without a picture
+e.log:P992 hitch 4813 ms at km 17.97 (122 s): scripts 37, drawing 31, waiting 4745 | gpu 29 | nothing of ours changed, 0 tiles loading
+e.log:DRIVE slow frame t=122.4 266 ms x -3741 z -2706
+e.log:P992 hitch 266 ms at km 17.97 (123 s): scripts 6, drawing 260, waiting 0 | gpu 14 | specialised 1
+e.log:P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+e.log:SHOT e 6 km 17.99 speed 8.2 camera yaw 0.034 car yaw 0.034 dist -1.0
+e.log:SHOT e 7 km 17.99 speed 8.2 camera yaw 0.034 car yaw 0.034 dist -1.0
+e.log:P992 drawing again after 34 s without a picture
+e.log:P992 hitch 34140 ms at km 17.99 (159 s): scripts 43, drawing 39, waiting 34058 | gpu 32 | tile (-14, -8) step 0
+e.log:DRIVE slow frame t=159.2 364 ms x -3741 z -2726
+e.log:P992 hitch 373 ms at km 17.99 (160 s): scripts 5, drawing 334, waiting 33 | gpu 34 | tile (-14, -8) step 2
+e.log:SHOT e 8 km 18.11 speed 10.2 camera yaw 0.026 car yaw 0.026 dist -1.0
+e.log:P992 hitch 132 ms at km 18.11 (173 s): scripts 5, drawing 27, waiting 99 | gpu 12 | nothing of ours changed, 0 tiles loading
+e.log:SHOT e 9 km 18.25 speed 0.0 camera yaw 0.016 car yaw 0.016 dist -1.0
+e.log:P992 hitch 173 ms at km 18.25 (202 s): scripts 17, drawing 155, waiting 1 | gpu 58 | nothing of ours changed, 0 tiles loading
+e.log:SHOT e 10 km 18.35 speed 7.1 camera yaw 0.024 car yaw 0.025 dist -1.0
+e.log:SHOT e 11 km 18.53 speed 10.2 camera yaw 0.036 car yaw 0.036 dist -1.0
+e.log:SHOT e 12 km 18.71 speed 10.6 camera yaw 0.030 car yaw 0.030 dist -1.0
+e.log:P992 hitch 150 ms at km 18.71 (253 s): scripts 11, drawing 27, waiting 112 | gpu 36 | nothing of ours changed, 0 tiles loading
+e.log:P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+e.log:SHOT e 13 km 18.88 speed 10.4 camera yaw 0.027 car yaw 0.027 dist -1.0
+e.log:SHOT e 14 km 18.88 speed 10.4 camera yaw 0.027 car yaw 0.027 dist -1.0
+e.log:P992 drawing again after 36 s without a picture
+e.log:P992 hitch 35943 ms at km 18.88 (304 s): scripts 46, drawing 28, waiting 35868 | gpu 27 | nothing of ours changed, 0 tiles loading
+e.log:P992 hitch 122 ms at km 18.88 (305 s): scripts 62, drawing 59, waiting 1 | gpu 35 | prepared 7 | +403 nodes
+e.log:DRIVE slow frame t=304.7 579 ms x -3767 z -3621
+e.log:P992 hitch 579 ms at km 18.88 (305 s): scripts 25, drawing 545, waiting 9 | gpu 25 | nothing of ours changed, 0 tiles loading
+e.log:P992 hitch 168 ms at km 18.89 (306 s): scripts 106, drawing 56, waiting 6 | gpu 14 | 2 cars came
+e.log:P992 hitch 208 ms at km 18.89 (306 s): scripts 129, drawing 76, waiting 2 | gpu 14 | nothing of ours changed, 0 tiles loading
+e.log:SHOT e 15 km 18.96 speed 6.9 camera yaw 0.037 car yaw 0.038 dist -1.0
+e.log:SHOT e 16 km 18.97 speed 0.0 camera yaw 0.035 car yaw 0.035 dist -1.0
+e.log:P992 hitch 120 ms at km 18.97 (333 s): scripts 12, drawing 20, waiting 88 | gpu 15 | nothing of ours changed, 0 tiles loading
+e.log:P992 hitch 218 ms at km 18.97 (334 s): scripts 78, drawing 44, waiting 96 | gpu 32 | nothing of ours changed, 0 tiles loading
+e.log:DRIVE finished at km 19.00, t=349 s
+e.log:DRIVE end: 1.99 km, 0 jumps, 5 frames over 250 ms, 0 cars overlapped

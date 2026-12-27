@@ -15,6 +15,12 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - **Fault 3, installer.** The installed copy was opened while the script ran; the script changed its files under it and it crashed (SIGSEGV, the only crash report). `make_app_mac.sh` now looks again just before it copies.
   - After the repairs `run.gd` 330, `steady.gd` 117, `first_start.gd` 45 checks, 0 failed.
   - No screenshots of the desktop: macOS does not allow them to this session, and that setting was not touched. What is said here comes from the window list, the app's log and the self test's own picture (camera straight behind, wheels in place, road free).
+- **Step 5, the owner's faults: none of the big ones seen** in 84 pictures, one every 20 s, each looked at. Driven at night in rain, small window: km 0.7 to 10.5 without a gap (all of the causeway, no crash) and km 10.4 to 11.6, 17 to 19 (`drives.log`, pictures in `finds/`).
+  - House in the road or over the ground: none; 6th Street and 5th Street (km 1.2 to 1.6) are free. Person in a wall: none seen. Porsche's wheels: in their arches. Camera: straight behind, at most 0.09 rad off in bends. Speed: 0 to 29 m/s. Cars overlapping ours: 0. Jumps: two of about 2 m (km 7.6 and 8.4, one long frame each).
+  - **Found:** (1) km 3.46, also by day at km 11.6: palms at middle distance, the trunk ends below the crown and the leaves are loose spikes. (2) km 1.43, 9.41, 9.95, 10.37: tread and arch lining of other cars pale grey to white, not black. (3) km 2.88, 9.27, 9.56, 11.07: spray behind the rear wheels turns into red clouds when braking. (4) km 4.35: a yellow line with a sharp kink on the road. (5) km 9.95: the Porsche waits beyond the stop line, on the crosswalk. (6) km 7.1 to 7.8: right indicator on for 700 m. Causes not looked for; none is repaired.
+  - Flashing cannot be judged from pictures 20 s apart. By day only km 5.5 and 11.6 were seen (step 3).
+  - The window was hidden for 5, 34 and 36 s in the last drive; the car went on at the same place, so the Round 5 repair is now seen in a drawn drive.
+  - **Repair of my own fault:** since Round 5 the place kept from the last time won over `--km` and `--at`; now they win again (`main.gd`). Seen: `--km=10.4` and `--km=17` start there. `run.gd` 330 checks, 0 failed.
 
 **Round 5 was stopped in step 3 and replaced by Round 6.**
 
