@@ -135,7 +135,7 @@ void sky() {
 		L = L * c.a + c.rgb + (night_blue.w > 0.0 ? under * 0.12 + city * (0.10 + 0.80 * exp(-max(el, 0.0) * 6.0)) : under * 0.35) * (1.0 - c.a);   // the lit haze between the street and the clouds stays in front of them: nearly all of the glow at the horizon, little of it high up
 		if (!AT_CUBEMAP_PASS && flash.g > 0.0) L += flashed(d, c.a);
 	}
-	if (show.w > 0.0) { float da = az - atan(sun_dir.x, -sun_dir.z); da -= TAU * floor(da / TAU + 0.5); L *= mix(vec3(1.0), vec3(1.30, 0.80, 0.46), show.w * exp(-max(el, 0.0) * 8.0 - da * da * 0.7)); }
+	if (show.w > 0.0) { float da = az - atan(sun_dir.x, -sun_dir.z); da -= TAU * floor(da / TAU + 0.5); L *= mix(vec3(1.0), vec3(1.30, 0.75, 0.52), show.w * exp(-max(el, 0.0) * 8.0 - da * da * 0.7)); }
 	float grey = dot(L, vec3(0.2126, 0.7152, 0.0722));
 	L = max(vec3(grey) + (L - vec3(grey)) * (lights ? mix(1.0, show.y, 0.1) : show.y), vec3(0.0)) * (lights ? vec3(show.z) : show_filter);
 	if (!lights && show.x > 0.0) { float m = max(L.r, max(L.g, L.b)) * exposure; L /= 1.0 + m * show.x * smoothstep(400.0, 40.0, m); }   // the sun itself and its rim stay as bright as they are
