@@ -840,3 +840,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
 - Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
+
+### 27 Dec 2026, 02:40 UTC: branch fin/next, NOT main
+- **main stays frozen at 89f86af for Round 6** on the Mac. Everything for the round of 27 December is gathered on `fin/next`; it goes to main only after a full city build here with rays, feet and pictures.
+- Merged there: **bcollins** part 2 (9997148; bare metres of long walls at Collins 1,571 to 286). Seen in bench pictures only: better, not yet like a photo (alike streaks, smooth white walls, flat lit halls). Needs a full build with a new state.pkl.
+- Next: downtown and Brickell houses (1,224 m bare, list in bcollins.md).
