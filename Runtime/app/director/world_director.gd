@@ -644,7 +644,7 @@ func _ask(c: int, d: float, eta: float, comes: bool) -> void:
 		return
 	if graph.signal_of(c, sim.now) != Graph.RED:              # green, but not for long enough: it stays green until the Porsche is through, 30 s at the most
 		var left := graph.until_red(c, sim.now)
-		if left > 5.0 and left < eta + 6.0 and eta < 26.0 and comes:
+		if left > 5.0 and left < eta + 6.0 and eta < 26.0 and comes and graph.signal_of(c, sim.now - 2.0) >= Graph.PERMISSIVE:      # not in its first two seconds: a second back it would have been red again, and cars were seen on red
 			if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
 				_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
 			if _noticed[k][1] and float(_held.get(k, [0.0, 0.0])[1]) < 30.0 or sim.now - float(_held.get(k, [-1e18, 0.0])[0]) > 100.0 and _noticed[k][1]:

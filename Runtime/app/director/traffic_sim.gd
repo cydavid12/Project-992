@@ -105,6 +105,7 @@ var _near_w := PackedFloat32Array()
 var _near_at := Vector2(1e9, 1e9)
 var perf := PackedInt64Array([0, 0, 0, 0, 0])   # microseconds: tables, people, drive, move, populate
 var seen_as := []                        # gap, speed ahead, line, wanted speed, for the tests
+var red_log := []                        # those seen on red, for the tests
 var why := []                            # last reason a turn was refused, for the tests
 var stat := {"spawn": 0, "despawn": 0, "red_npc": 0, "red_ego": 0, "hard_ego": 0, "hard_npc": 0, "towed": 0, "missed": 0, "lane_changes": 0, "parked": 0, "left_parking": 0, "ped_groups": 0, "ped_hit": 0, "ego_stuck": 0, "overlap": 0, "ego_wait_max": 0.0, "goals": 0, "gave_way": 0, "held_at_line_ego": 0, "held_at_line_npc": 0}
 
@@ -1192,6 +1193,11 @@ func _advance(i: int) -> void:
 				return
 			if g.signal_of(c, now) == Graph.RED:
 				stat["red_ego" if i == 0 else "red_npc"] += 1
+				if i > 0:                                          # and could it be seen? (speed.gd)
+					var there := g.pos(l, 0.0)
+					if visible_from(Vector2(there.x, there.z), ego_xy(), g.dir(lane_of(0), s_of(0)), false) and Vector2(there.x, there.z).distance_to(ego_xy()) < 260.0:
+						stat["red_seen"] = stat.get("red_seen", 0) + 1
+						red_log.append([snappedf(now, 0.1), l, i, snappedf(v[i], 0.1), snappedf(ln[i], 0.1)])
 		else:
 			lc_wait[i] = 0.0
 			if i == 0:
