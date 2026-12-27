@@ -851,3 +851,11 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 03:30 UTC
 - The owner says Round 6 is running on the Mac (main eefa71e). Its last push e2f5c24 was still Round 5: crash test there not passed because the window was not drawn (locked screen likely), no crash seen; its repair of `--km` after a gap is taken into fin/next (8611d0a).
+
+### 27 Dec 2026, 03:40 UTC: USAGE RULE of the owner
+- "will it be done tmr night if so try to save usage and get it done peak quality": target evening of 27 December (about 01:00 UTC on the 28th), no new workers unless a fault needs one, ONE full build here for Round 7, hand-ins until 09:00 UTC (greens, lanes, events earlier). Six workers run: surface, design, lanes, greens, downtown, events.
+
+### 27 Dec 2026, 04:35 UTC (fin/next)
+- Merged **design** (7cf6dc5): the drive now runs through the Design District, 30.64 km; proven on rebuilt tiles only. The full build needs, in this order: delete plants.json; SEEN=1 P992_MATS=1 build.sh miami all; bays.py and make_path.py; wheels_on_road.py miami write=1; cast install; events_play --scan; holiday.py cache; plug_in (design.md). Until then the graph in cache/director is the old one.
+- Merged **lanes** part 3 (4b25139): 47 of 48 drives good (9 of 16 before), avenues 40 to 50 km/h by time, longest stand 84 s.
+- Survey km 15.6 and 26.4: good. Still to come: surface, greens, downtown, events.

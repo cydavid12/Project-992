@@ -222,7 +222,7 @@ func _laps(Events, Clock) -> Dictionary:
 		var lap_crash := 0
 		var w: String = weathers[i]
 		var last := {}
-		while km < 29815.0:
+		while km < Miami.loop:
 			var now: float = t0 + elapsed
 			var hour := fposmod(now, 86400.0) / 3600.0
 			var date := Time.get_date_dict_from_unix_time(int(now))
@@ -231,7 +231,7 @@ func _laps(Events, Clock) -> Dictionary:
 				road.append("waterfront")
 			if Miami.band(km, Miami.TOWN):
 				road.append("downtown")
-			var c := {"place": "miami", "now": now, "hour": hour, "month": date.month, "date": "%02d-%02d" % [date.month, date.day], "weather": w, "wind": 4.0, "wet": wet[w], "rain": mm[w], "cloud": cloud[w], "sun": rad_to_deg(Clock.sun("miami", now).elevation), "lanes": 3 if Miami.band(km, Miami.SEA) else 2, "road": road, "urban": Miami.band(km, Miami.TOWN), "tunnel": false, "left": 8640.0 - elapsed, "km": km}
+			var c := {"place": "miami", "now": now, "hour": hour, "month": date.month, "date": "%02d-%02d" % [date.month, date.day], "weather": w, "wind": 4.0, "wet": wet[w], "rain": mm[w], "cloud": cloud[w], "sun": rad_to_deg(Clock.sun("miami", now).elevation), "lanes": 3 if Miami.band(km, Miami.SEA) else 2, "road": road, "urban": Miami.band(km, Miami.TOWN), "tunnel": false, "left": 8640.0 - elapsed, "km": km, "loop": Miami.loop}
 			var x = ev.step(c)
 			var bigs := 0
 			for a in ev.active:
@@ -247,7 +247,7 @@ func _laps(Events, Clock) -> Dictionary:
 				if cat[x.id].has("metres"):
 					var fit := false
 					for window in cat[x.id].metres:
-						if km >= float(window[0]) - 400.0 and km <= float(window[1]):
+						if km >= float(window[0]) + (Miami.loop if window[0] < 0 else 0.0) - 400.0 and km <= float(window[1]) + (Miami.loop if window[0] < 0 else 0.0):
 							fit = true
 					if not fit:
 						fail("%s at %s m" % [x.id, km])

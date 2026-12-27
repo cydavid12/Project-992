@@ -67,12 +67,13 @@ func frame() -> void:
 func spots(id: String) -> Array:
 	var ev: CastEvents = cast.events; var out := []; var f := "res://cast/spots/miami.json"; var found: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f)).stretches if FileAccess.file_exists(f) else {}; var gates: Array = []
 	for e: Dictionary in m.director.core.events.all: if e.id == id: gates = e.get("metres", [])
-	for x in range(300, 29700, 100):
-		var good: bool = gates.is_empty() or gates.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
+	var long := int(SetPath.of(m.director.core).length); var within := func(x: int, q: Array) -> bool: var o := long if q[0] < 0 else 0; return x >= q[0] + o and x <= q[1] + o      # below zero: before the end of the drive
+	for x in range(300, long - 40, 100):
+		var good: bool = gates.is_empty() or gates.any(func(q: Array) -> bool: return within.call(x, q))
 		if good and CastEvents.NEEDS.has(id): good = Array(String(CastEvents.NEEDS[id]).split("|")).any(func(k: String) -> bool: return found.get(k, []).any(func(q: Array) -> bool: return x + 160 >= q[0] and x + 160 <= q[1]))
-		if good: var l: Array = CastEvents.SPOTS.miami.get(id, []); good = l.is_empty() or l.any(func(q: Array) -> bool: return x >= q[0] and x <= q[1])
+		if good: var l: Array = CastEvents.SPOTS.miami.get(id, []); good = l.is_empty() or l.any(func(q: Array) -> bool: return within.call(x, q))
 		if good: out.append(x / 1000.0)
-	if id in ["holiday_lights", "halloween_lights"]: return [10.9, 27.2, 13.5]
+	if id in ["holiday_lights", "halloween_lights"]: return [10.9, (long - 2440) / 1000.0, 13.5]
 	if out.is_empty(): return [4.2]
 	return [0.15, 0.5, 0.8, 0.35].map(func(u: float) -> float: return out[int(u * (out.size() - 1))])
 
