@@ -34,7 +34,7 @@ def again(K, near):
         n += 1
         for q in [h, *h.above]:
             q.r = C.rng(K.D["seed"], h.id, "house")
-            for a in ("seed", "wyn", "km", "under"):
+            for a in ("seed", "wyn", "dd", "km", "under"):
                 q.__dict__.pop(a, None)
             if q.z_min:
                 q.base -= q.z_min                                  # classify() lifts it once more
@@ -57,6 +57,7 @@ def main():
     p.add_argument("a", type=float)
     p.add_argument("b", type=float)
     p.add_argument("--old", action="store_true")
+    p.add_argument("--all", action="store_true", help="everything, not only what the visibility list holds: for a stretch the list was not measured for")
     p.add_argument("--from", dest="src", default=os.path.join(os.path.dirname(ROOT), "..", "Project-992", "cache", "worldgen"))
     a = p.parse_args()
     t = time.time()
@@ -93,19 +94,19 @@ def main():
     PR = wg_props.Props(G, K)
     if not a.old:
         B.own("miami").props(G, K, PR)
-    W.G, W.K, W.PR, W.NEAR, W.SEEN = G, K, PR, C.path_tiles(G.D), W.load_seen("miami")
+    W.G, W.K, W.PR, W.NEAR, W.SEEN = G, K, PR, C.path_tiles(G.D), None if a.all else W.load_seen("miami")
     import wg_rail
     if not a.old:
         W.RAIL = wg_rail.Rail("miami", G)
         W.RAIL.clear(PR)
-    K.seen = W.SEEN[0]
+    K.seen = W.SEEN[0] if W.SEEN else None
     line = C.path_line(G.D)
     T = W.T
     todo = {(math.floor(x / T), math.floor(-y / T)) for x, y in way}
     todo |= {(math.floor((x + dx) / T), math.floor(-(y + dy) / T)) for x, y in way for dx in (-70, 70) for dy in (-70, 70)}
     W.FINE = set(todo)
     for h in K.houses:
-        e = K.seen.get(h.id, {})
+        e = (K.seen or {}).get(h.id, {})
         h.reach = max([v[3] for k, v in e.items() if k != "top"] + ([2500] if "top" in e else [0]))
         h.shade = bool(h.near and not e and (math.floor(h.c[0] / T), math.floor(-h.c[1] / T)) in todo and line.distance(h.poly) < 400)
     R = [r for r in map(W.tile, sorted(todo)) if r["lods"]]

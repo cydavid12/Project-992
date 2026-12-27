@@ -62,11 +62,12 @@ def classify(city, h):
         return ("masonry", "flagship") if o is not None and getattr(o, "dd", None) else None
     if not AREA.contains(Point(h.c)) or h.H > 32 or h.area < 55:
         return None
-    if h.H < 6.2 and h.area < 900 and not (h.scan or {}).get("vol", [])[1:]:       # single-storey sheds of the old quarter: rebuilt as shops of two storeys, as most of them have been
+    if h.H < 6.2:                                                  # single-storey sheds of the old quarter: rebuilt as shops of two storeys, as most of them have been. One body, without the steps the scan saw on their roofs
         r = C.rng(city.D["seed"], h.id, "dd high")
-        h.H = float(r.uniform(7.4, 10.6))
+        v = [q["z"] - h.base for q in (h.scan or {}).get("vol", [])[1:]]
+        h.H = float(np.clip(max(v + [0]), r.uniform(7.4, 8.6), 10.6)) if v or h.area > 900 else float(r.uniform(7.4, 10.6))
         if h.scan:
-            h.scan = {k: v for k, v in h.scan.items() if k not in ("pitch", "plant")} | {"roof": h.base + h.H - .6, "par": .6}
+            h.scan = {k: v for k, v in h.scan.items() if k not in ("pitch", "plant", "vol")} | {"roof": h.base + h.H - .6, "par": .6}
     return "masonry", "flagship"
 
 
@@ -354,8 +355,10 @@ def shop(city, m, h, w, lod, top, lo, G, y):
         cap = min(.40, band * .42)
         ink = rgba("c9ad74", .25) if sum(wall[:3]) < .5 else rgba("2a2723", .4) if y["slit"] < .6 else rgba("9a7b48", .3)
         u = L / 2 if y["font"] != 1 or L < 14 else ops[door][0] + min(3.2, L * .3)
+        roofed = L > 6 and y["slit"] > .35                         # with a canopy over the door the letters stand on its edge
         if lod == 0:
-            letters(m, w, y["name"], u, head + .34, cap, .05, ink, FONTS[y["font"]], .16 if y["font"] == 1 else .34, L * .8)
+            c = (ops[door][0] + ops[door][1]) / 2
+            letters(m, w, y["name"], c if roofed else u, head + (.16 if roofed else .34), cap, 1.13 if roofed else .05, y["metal"] if roofed and sum(y["metal"][:3]) > .3 else ink, FONTS[y["font"]], .16 if y["font"] == 1 else .34, ops[door][1] - ops[door][0] if roofed else L * .8)
     screen(m, h, w, lod, top, G, y, tall, lamp)
     if lod == 0 and G > 2.6 and L > 6 and y["slit"] > .35:         # thin steel canopy over the door, lit from inside its edge
         a, b = ops[door][0] - .15, ops[door][1] + .15
@@ -417,12 +420,14 @@ def side(city, m, h, w, lod, top, lo, y):
     n = int((L - 1.0) // 3.3)
     if n and body > 2.6:
         c = L / n
-        hw = .42 + .30 * y["slit"]
+        hw = .54 + .26 * y["slit"]
         for f in range(fl):
             v0, v1 = f * body / fl + (1.0 if f == 0 and not up else .7), (f + 1) * body / fl - .45
             if v1 - v0 > .7:
                 ops += [((i + .5) * c - hw, (i + .5) * c + hw, v0, v1) for i in range(n)]
     kind, size = (y["skin"], y["size"]) if y["skin"] in (RIB, STONE) else (y["gs"], .95 if y["gs"] != RIB else y["size"])
+    if not ops:                                                    # plant rooms and low upper floors: fluted, so that no plain board stands on the roof
+        kind, size = RIB, .26
     if lod == 2:
         sheet(m, w, (0, L, lo, top), ops, 0, y["ground"], kind, y["id"], size)
         for o in ops:

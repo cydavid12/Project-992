@@ -17,8 +17,8 @@ import wg_common as C
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = C.srgb
-KM, KM_CORE, KM_WIRE = (14.0, 21.0), (16.5, 19.7), (16.3, 19.0)      # the whole piece; the streets of the painted warehouses; wooden poles. path() pulls the ends after km 19 to their places: where the drive reaches the bay, and the railway
-BAY, NORTH = -1760.0, -2985.0                                              # x east: shore at the Julia Tuttle Causeway; 36th Street just before the railway
+KM, KM_CORE, KM_WIRE = (14.0, 21.0), (16.5, 19.7), (16.3, 19.0)      # the whole piece; the streets of the painted warehouses; wooden poles. path() pulls the ends after km 19 to their places: where the drive reaches the bay, and where it leaves for the Design District (no murals, wires or yard fences there: design.py)
+BAY, NORTH = -1760.0, -3392.0                                              # x east: shore at the Julia Tuttle Causeway; 36th Street where the drive turns into North Miami Avenue
 MASONRY = dict(plaster=0.0, block=.3, brick=.6, panel=.8)
 
 STYLES = {
