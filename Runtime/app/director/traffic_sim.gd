@@ -814,7 +814,7 @@ func _drive(i: int, dt: float) -> void:
 	var last := p.size() - 1
 	var end: float = st[last] + g.lane_len[p[last]] - f
 	if end < maxf(look, 32.0 + 16.0 * (lanes_off - 1) if ego else 0.0):                # waits for its lane 24 m before the line: seen in good time, also from standing
-		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (minf(maxf(maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), vi * vi / 5.2 + 0.35 * vi), 0.03), end - 13.0) if end > 13.0 + vi * vi / 12.0 and latq[0] >= 1.0 else end - 0.5))
+		wall = minf(wall, end - 0.5 if not (ego and strict and l < g.nl and k == last) else (minf(maxf(maxf(end - minf(24.0 + 16.0 * (lanes_off - 1), maxf(g.lane_len[l] - 10.0, 24.0)), vi * vi / 5.2 + 0.35 * vi), 0.03), end - 13.0) if end > 13.0 + vi * vi / 12.0 and (latq[0] >= 1.0 or lanes_off > 1) else end - 0.5))
 	if park[i] > 0.0:
 		wall = minf(wall, maxf(park[i] - s + 0.9, 0.02))
 		vt = minf(vt, sqrt(9.0 + 2.4 * maxf(park[i] - PULL - s, 0.0)))
@@ -1229,7 +1229,7 @@ func _advance(i: int) -> void:
 			if m >= 0 and m < pi[i] and odo[i] - ln[i] - (0.5 if i > 0 else EYE) > st[m] + g.lane_len[c + g.nl]:
 				_drop(i, c)
 	if latq[i] < 1.0:
-		if still[i] > 5.0 and latq[i] <= 0.5:                 # stands half way with something in front: it squeezes over
+		if still[i] > 5.0 and latq[i] <= (0.5 if i > 0 else 1.0):                 # stands half way with something in front: it squeezes over
 			latq[i] += 0.05 * DT
 		latv[i] = move_toward(latv[i], maxf(v[i], SLOW_EGO if i == 0 else SLOW), 2.0 * DT)
 		latq[i] = minf(1.0, latq[i] + DT / latT[i] * minf(1.0, v[i] / (SLOW_EGO if i == 0 else SLOW)))      # the Porsche needs its 30 m also when it is slow: at 3 m/s it had moved over at 25 degrees
@@ -1289,7 +1289,7 @@ func _think_lane(i: int) -> void:
 	var sh := (_wish(i, l, n) if rem < 320.0 or i == 0 else _shift(l, n)) if n >= 0 else 0
 	var must := sh != 0 and sh != 99
 	if i == 0:
-		if must and strict and free_lane(l, s):
+		if must and strict and free_lane(l, s + 260.0 * (absi(sh) - 1)):      # two lanes to cross want twice the way: it stood at the line half way between them (km 7.78)
 			must = false
 			sh = 0
 		must_change = must

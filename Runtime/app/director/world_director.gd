@@ -586,7 +586,7 @@ func _wave() -> void:
 			return
 		var k: int = graph.conn_tls[c]
 		if k >= 0 and d > 280.0 and sim.now - float(_waved.get(k, -1e18)) > 240.0:
-			if not _nobody_at(k):
+			if not _nobody_at(k) or _on_foot(k):
 				continue
 			_waved[k] = sim.now
 			if seeds.of("wave").randf() > mood[2]:
@@ -627,6 +627,8 @@ func _sensor() -> void:
 			return
 		if sim.now - float(_noticed.get(k, [-1e18])[0]) > 100.0:
 			_noticed[k] = [sim.now, seeds.of("wave").randf() < mood[2]]
+		if _on_foot(k):                                        # people crossing count on the red they were given
+			return
 		if not _noticed[k][1] and sim.still[0] < 30.0:            # not at once; when it has stood there for half a minute after all
 			return
 		var p0: int = graph.tls_phase0[k]
@@ -655,6 +657,14 @@ func _sensor() -> void:
 		elif not on and not others_first and not range(w).any(func(u: int) -> bool: return graph.tls_states[graph.tls_state0[k] + i * w + u] == Graph.YELLOW) and rest < 1.2 and skip > 0.0:
 			graph.tls_offset[k] = fposmod(graph.tls_offset[k] + rest + skip, graph.cycle)      # all red: over the turns of the streets where nobody is
 		return
+
+
+func _on_foot(k: int) -> bool:
+	_nobody_at(k)
+	var j := {}
+	for l in _at_lamp[k]:
+		j[graph.edge_j[graph.lane_edge[l]]] = true
+	return sim.ped.keys().any(func(q: int) -> bool: return j.has(graph.edge_j[q / 2]))
 
 
 func _waits_at(k: int, link: int) -> bool:
@@ -849,9 +859,11 @@ func _follow() -> void:
 		sim.ridx = 2
 
 
-## Off the set drive, on a road that the city was not finished for?
+## Off the set drive, on a road that the city was not finished for? Or stuck for good.
 func astray() -> bool:
-	return not path.is_empty() and not leaving and _edge >= 0 and not on_drive(_edge)
+	if path.is_empty() or leaving or _edge < 0:
+		return false
+	return not on_drive(_edge) or sim.must_change and sim.still[0] > 50.0 and graph.lane_len[sim.lane_of(0)] - sim.s_of(0) < 13.0      # or at a line in a lane its way does not leave from, and no room left to change
 
 
 ## Puts the car on the drive again, on the next road long enough to begin on. Whoever calls this hides the picture meanwhile (core/back_on_way.gd).
