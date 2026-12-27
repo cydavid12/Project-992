@@ -659,7 +659,24 @@ func _open_boat(s: Dictionary) -> String:
 	if s.get("shore", false): s.boats[0][0].rotation.z = 0.16
 	return ""
 
+## The course was laid for the speed we had. When a lamp or a queue holds us, a boat that is still a speck comes round towards our shore, in a wide bend and only where it has water before it.
+func _steer(s: Dictionary, delta: float) -> void:
+	if float(s.v) < 3.5: return
+	var p: Vector3 = s.boats[0][1]; s.look_t = float(s.get("look_t", 0.0)) - delta
+	if s.look_t <= 0.0:
+		s.look_t = 0.6; s.turn = 0.0
+		var clear := func(d: Vector3) -> bool: return wet(p + d * 60.0) and wet(p + d * 110.0)
+		if not clear.call(s.d):                                   # water ends before it: round, to the side that has some
+			for a: float in [0.5, -0.5, 1.0, -1.0, 1.7, -1.7]: if clear.call((s.d as Vector3).rotated(Vector3.UP, -a)): s.turn = signf(a) * 0.3; break
+		elif along(p) > 60.0:
+			var q: Vector3 = way(clampf(90.0 + ctx.speed * 4.0, 90.0, 260.0))[0]; var v := Vector3(p.x - q.x, 0, p.z - q.z); var to := q + v.normalized() * 100.0 - p
+			if v.length() > 190.0: var off := Vector2(s.d.x, s.d.z).angle_to(Vector2(to.x, to.z)); if absf(off) > 0.12 and clear.call((s.d as Vector3).rotated(Vector3.UP, -signf(off) * 0.4)): s.turn = signf(off) * 0.13
+	var now := move_toward(float(s.get("turns", 0.0)), float(s.get("turn", 0.0)), delta * 0.15); s.turns = now
+	if absf(now) < 0.0005: return
+	s.d = s.d.rotated(Vector3.UP, -now * delta); for b: Array in s.boats: b[0].rotation.y = yaw_of(s.d)
+
 func _run_boat(s: Dictionary, delta: float, _t: Array) -> bool:
+	_steer(s, delta)
 	for b: Array in s.boats: b[1] += s.d * float(s.v) * delta; b[0].position = rel(b[1]); b[0].at(fmod(s.t, b[0].seconds) if float(s.v) > 0.0 else 0.0); b[0].set_look("lamp", ctx.night)
 	return (wet(s.boats[0][1]) or s.t < 5.0) and ctx.now < float(s.e.t1) + 20.0 and along(s.boats[0][1]) > -200.0
 

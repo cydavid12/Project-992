@@ -193,7 +193,7 @@ func _near(traffic: Array) -> Array:
 	return out
 
 func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float) -> Array:
-	var far := minf(reach - 60.0, 420.0 if sense < 0.0 else maxf(170.0, _room() + 60.0)); var near := 45.0 if sense > 0.0 else 130.0; var by := []
+	var far := minf(reach - 60.0, 420.0 if sense < 0.0 else 250.0); var near := 45.0 if sense > 0.0 else 130.0; var by := []
 	for l: Vector2 in lanes: var row := seen.filter(func(q: Dictionary) -> bool: return q.sense == sense and q.straight and absf(q.side - l.x) < 0.5 and q.s > maxf(near, _zone.x) and q.s < minf(far, _zone.y) and q.v > 7.0 and CrashPlan.MASS.has(q.q.kind)); row.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.s * sense > b.s * sense); by.append(row)      # the one in front first
 	var small := func(q: Dictionary) -> bool: return CrashPlan.MASS[q.q.kind] < 4000.0
 	match story:
@@ -213,7 +213,7 @@ func _pick(story: String, seen: Array, lanes: Array, sense: float, reach: float)
 ## Without fitting traffic: cars of our own, set on the road so far away that they are a few points in the picture.
 func _bring(story: String, lanes: Array, seen: Array) -> Array:
 	var l: Vector2 = lanes[0]; var r := RandomNumberGenerator.new(); r.seed = seed_; var v := clampf(_limit(430.0, l.x) * 0.9, 9.0, 24.0)
-	for q: Dictionary in seen: if q.sense < 0.0 and q.s > 380.0 and q.s < 540.0: return []
+	for q: Dictionary in seen: if q.sense < 0.0 and q.s > 398.0 and q.s < 487.0 and (absf(q.side - l.x) < 2.2 or story == "touch" and absf(q.side - (lanes[1] as Vector2).x) < 2.2): return []      # only their own lanes have to be free there
 	var one := func(kind: String, s: float, lane: Vector2) -> Dictionary: var id := r.randi() & 0x7fffffff; return {"q": {"id": id, "seed": id, "kind": kind, "yaw": 0.0}, "s": s, "side": lane.x, "sense": -1.0, "straight": true, "v": v, "own": true}
 	var usual := ["sedan", "suv", "suv", "suv_large", "hatch", "compact"]
 	match story:
@@ -242,7 +242,10 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 		list.append({"id": q.q.id, "seed": q.q.seed, "kind": q.q.kind, "role": role, "x": x, "z": z, "yaw": wrapf(float(q.q.yaw) - float(line.along(q.s)[1]) - (0.0 if sense > 0.0 else PI), -PI, PI) if not q.get("own", false) else 0.0, "speed": q.v, "length": KINDS[q.q.kind][0], "width": KINDS[q.q.kind][1], "lane": x}); _d.own.append(q.get("own", false))
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
 	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(110.0, _room() + 22.0)) / maxf(lead.v + c.speed, 1.0) - est)
-	elif line.mid + lead.v * (est + 3.0) + 40.0 > reach: return "the road bends too soon"
+	else:                                                                      # we come up to them first
+		var goal := maxf(100.0, _room() + 15.0); var gains: float = c.speed - lead.v
+		if lead.s > goal + 25.0: wait = (lead.s - goal) / maxf(gains, 0.01); if wait > 12.0: return "too far ahead and as fast as we are"
+	if sense > 0.0 and line.mid + lead.v * (est + wait + 3.0) + 40.0 > reach: return "the road bends too soon"
 	return _send(story, list, lanes, wait)
 
 func _send(story: String, list: Array, lanes: Array, wait: float) -> String:
