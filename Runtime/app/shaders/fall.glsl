@@ -96,10 +96,10 @@ void splash(uint id) {
 	vec4 V = u.view * vec4(p, 1.0); if (-V.z < 0.6) { hide(); return; } vec4 c4 = u.proj * V; vec2 st = c4.xy / c4.w * 0.5 + 0.5; if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0) { hide(); return; }
 	vec3 h = solid(st); float over = h.y - p.y; if (reach > 0.5 ? distance(h, p) > reach * (1.0 + 0.02 * length(p)) + 0.02 * length(p) : over < -0.4 || over > 2.4 || length(h) > 17.0) { hide(); return; }      // whatever lies level there gets its drops: road, kerb, the roof of a parked car, a table
 	vec2 e = 2.0 / u.size.xy; vec3 hx = solid(st + vec2(e.x, 0.0)) - h, hy = solid(st + vec2(0.0, e.y)) - h; vec3 nrm = cross(hx, hy); nrm *= sign(-dot(nrm, h)); if (nrm.y < 0.45 * length(nrm)) { hide(); return; }      // only on what lies level enough
-	p = h; float d = length(p), big = (on_car ? 0.0030 + 0.0040 * r.z * r.z : 0.0035 + 0.0085 * r.z * r.z * r.z) * (0.7 + 0.6 * u.wind.w), f = abs(u.proj[1][1]) * u.size.y * 0.5, hpx = big * f / d, show = max(hpx, 0.85);
+	p = h; float d = length(p), big = (on_car ? 0.0017 + 0.0021 * r.z * r.z : 0.0035 + 0.0085 * r.z * r.z * r.z) * (0.7 + 0.6 * u.wind.w), f = abs(u.proj[1][1]) * u.size.y * 0.5, hpx = big * f / d, show = max(hpx, 0.85);
 	vec2 c = CORNER[gl_VertexIndex]; V = u.view * vec4(p, 1.0); c4 = u.proj * V; vec2 at = c4.xy / c4.w; float up = sign(u.proj[1][1]); vec2 ext = dust ? vec2(0.10 + 0.10 * r.z, 0.016 + 0.016 * age) * f / max(d, 0.1) : vec2(show * 1.25, show); at += vec2((c.x * 2.0 - 1.0) * ext.x, up * (c.y * 2.6 - 0.25) * ext.y) / (u.size.xy * 0.5);
 	uv = vec2(c.x * 2.0 - 1.0, c.y * 1.3 - 0.125); more = vec4(r.w, age, d - 0.03, dust ? -1.0 : hpx); vec3 lit = u.amb.rgb + lamps(p, 0.92) * 1.2;
-	float thin = min(hpx / show, 1.0), glint = s.y > 0.90 ? 2.4 : 0.8;      // few stand so that a lamp shines through them to the eye
+	float thin = min(hpx / show, 1.0), glint = on_car ? (s.y > 0.96 ? 0.9 : 0.24) : s.y > 0.90 ? 2.4 : 0.8;      // few stand so that a lamp shines through them to the eye. On a car they stand 4 to 7 m away on dark carbon and glass, where clear water shows what is behind it: as light as a white card they were flakes of snow
 	tone = vec4(film(lit), (dust ? 0.085 : min((on_car ? 1.0 : 0.6) * thin * glint, 0.8)) * smoothstep(17.0, 9.0, d) * smoothstep(0.02, 0.3, u.cam_v.w)); put(vec4(at, 0.0, 1.0));
 }
 

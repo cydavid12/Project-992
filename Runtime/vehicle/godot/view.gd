@@ -2,7 +2,7 @@ extends Node3D
 ## Test stage for the vehicles: a sky photograph, a sun, a road, a fixed camera. Same numbers as test/reference.py, which draws the Cycles picture.
 ## godot --path Runtime/app res://vehicle/view.tscn -- --out=/abs/x --shots=chase,rear,... --hdri=/abs/a.hdr [--sun=az,el,power] [--set=wet:1,speed:20] [--lod=1] [--kind=traffic/sedan] [--beside=sedan,suv:p,...]: traffic ahead, two lanes, one every 5 m; :p is parked at the right [--street[=metres]]: houses, trees, pavements and the app's kind of travelling probes, moved back by so many metres (without --hdri a plain sky) [--taa]: as the app, 0.67 of the size and FSR 2 [--quick]: no multisampling [--lite]: one probe, small sky, no occlusion, no glow, for a crowded machine [--ssr=old]: reflections from the screen on the car too [--neon]: coloured sign lamps on both sides
 const SHOTS := {"chase": [Vector3(0, 1.75, 6.6), Vector3(0, 0.95, -3.0), 54.0], "chase34": [Vector3(3.3, 1.5, 5.6), Vector3(0, 0.62, -0.1), 40.0], "rear": [Vector3(0.9, 0.95, 4.2), Vector3(0.1, 0.72, 1.0), 38.0],
-	"wheel": [Vector3(2.9, 0.75, 2.6), Vector3(0.75, 0.42, 1.15), 30.0], "side": [Vector3(7.2, 1.15, 0.2), Vector3(0, 0.62, 0.05), 38.0], "front": [Vector3(2.6, 1.05, -5.2), Vector3(0, 0.55, -0.6), 38.0], "lid": [Vector3(0.35, 1.5, 3.9), Vector3(0.1, 0.8, 1.8), 34.0], "pipes": [Vector3(0.25, 0.62, 3.6), Vector3(0.0, 0.3, 2.3), 26.0], "haunch": [Vector3(1.7, 1.5, 4.2), Vector3(0.8, 0.75, 1.3), 30.0], "far": [Vector3(6.0, 2.6, 26.0), Vector3(0, 0.6, 0), 30.0]}
+	"wheel": [Vector3(2.9, 0.75, 2.6), Vector3(0.75, 0.42, 1.15), 30.0], "side": [Vector3(7.2, 1.15, 0.2), Vector3(0, 0.62, 0.05), 38.0], "front": [Vector3(2.6, 1.05, -5.2), Vector3(0, 0.55, -0.6), 38.0], "lid": [Vector3(0.35, 1.5, 3.9), Vector3(0.1, 0.8, 1.8), 34.0], "pipes": [Vector3(0.25, 0.62, 3.6), Vector3(0.0, 0.3, 2.3), 26.0], "haunch": [Vector3(1.7, 1.5, 4.2), Vector3(0.8, 0.75, 1.3), 30.0], "back": [Vector3(0, 1.0, 5.0), Vector3(0, 0.6, 0), 30.0], "nose": [Vector3(0, 1.0, -6.6), Vector3(0, 0.5, 0), 26.0], "left": [Vector3(-7.2, 1.15, 0.2), Vector3(0, 0.62, 0.05), 38.0], "far": [Vector3(6.0, 2.6, 26.0), Vector3(0, 0.6, 0), 30.0]}
 var opt := {}
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): opt[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)
@@ -26,7 +26,7 @@ func _ready() -> void:
 	var sun_: DirectionalLight3D; var sun_power := 0.0
 	if float(su[2]) > 0.0:
 		var sun := DirectionalLight3D.new(); sun_ = sun; sun.light_energy = float(su[2]) / PI; if physical: sun.light_energy = 1.0; sun.light_intensity_lux = float(su[2]) * 4000.0
-		sun.light_color = Color(1.0, 0.97, 0.93).linear_to_srgb(); sun.shadow_enabled = true; sun.light_angular_distance = 0.53; sun.directional_shadow_max_distance = 40.0; sun.directional_shadow_split_1 = 0.2; sun.shadow_bias = 0.03; sun.shadow_normal_bias = 0.8; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun); sun_power = sun.light_energy
+		sun.light_color = Color(1.0, 0.97, 0.93).linear_to_srgb(); sun.shadow_enabled = true; sun.light_angular_distance = 0.53; sun.directional_shadow_max_distance = 220.0; sun.directional_shadow_split_1 = 12.0 / 220.0; sun.directional_shadow_split_2 = 38.0 / 220.0; sun.directional_shadow_split_3 = 0.5; sun.directional_shadow_blend_splits = true; sun.shadow_blur = 0.42; sun.shadow_bias = 0.05; sun.shadow_normal_bias = 0.8; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun); sun_power = sun.light_energy
 		sun.look_at_from_position(Vector3.ZERO, -Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)))
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); g.mesh = pm; var m := StandardMaterial3D.new(); m.albedo_color = Color(0.10, 0.10, 0.10).linear_to_srgb(); m.roughness = 0.85 if float(opt.get("road", "0")) == 0.0 else 0.12; g.material_override = m; add_child(g)
 	var car: Node3D = (load("res://vehicle/%s.tscn" % opt.get("kind", "car")) as PackedScene).instantiate(); if "probe" in car: car.probe = opt.has("probe")
@@ -48,17 +48,18 @@ func _ready() -> void:
 	for kv in String(opt.get("set", "")).split(",", false): st[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 	var cam := Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; add_child(cam); cam.current = true
 	var plain := st.duplicate(); var at := 0
-	for take: String in String(opt.get("shots", "chase")).split(","):          # chase/wetness:1/rain:0.6 : a shot with its own state; _sun and _sky dim the day, _gain is the camera's sensitivity
+	for take: String in String(opt.get("shots", "chase")).split(","):          # chase/wetness:1/rain:0.6 : a shot with its own state; _sun and _sky dim the day, _gain is the camera's sensitivity, _own_body:0 puts reflections back that shine through the car, _az and _el turn the sun (azimuth from straight ahead to the right)
 		var s := take.get_slice("/", 0); st = plain.duplicate()
 		for kv in take.split("/").slice(1): st[kv.get_slice(":", 0)] = float(kv.get_slice(":", 1))
 		if sun_: sun_.light_energy = sun_power * float(st.get("_sun", 1.0)); sun_.visible = sun_.light_energy > 0.0
+		if sun_ and (st.has("_az") or st.has("_el")): var a2 := deg_to_rad(float(st.get("_az", su[0]))); var e2 := deg_to_rad(float(st.get("_el", su[1]))); sun_.look_at_from_position(Vector3.ZERO, -Vector3(sin(a2) * cos(e2), sin(e2), -cos(a2) * cos(e2)))
 		if physical: env.background_intensity = 4000.0 * float(st.get("_sky", 1.0)); (w.camera_attributes as CameraAttributesPhysical).exposure_sensitivity = 28.8 * float(st.get("_gain", 1.0))
 		for q: ReflectionProbe in find_children("*", "ReflectionProbe", true, false): q.position.y += 0.002          # moved: drawn anew in this light
 		env.ssr_enabled = float(st.get("_ssr", 1.0)) > 0.0
 		if car is PorscheCar:
 			_debug(car, int(st.get("_debug", 0)))
 			for q: ShaderMaterial in car._mats:
-				for k in ["coat", "coat_soft"]: if st.has("_" + k): q.set_shader_parameter(k, st["_" + k])
+				for k in ["coat", "coat_soft", "own_body"]: if st.has("_" + k): q.set_shader_parameter(k, st["_" + k])
 		var c: Array = SHOTS[s]; cam.fov = c[2]; cam.look_at_from_position(c[0], c[1])
 		for i in int(opt.get("frames", "14")):
 			car.drive(st, 1.0 / 30.0)

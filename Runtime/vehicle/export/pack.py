@@ -44,6 +44,29 @@ def calm(P, N, near=28, reach=.05, turn=4.0):
     return out
 
 
+def faces(P, N, I):
+    """Normals from the triangles round each corner, by their size."""
+    f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]).astype(float); s = np.zeros((len(P), 3)); L = np.linalg.norm(f, axis=1)
+    for i in range(3):
+        np.add.at(s, I[:, i], f * L[:, None])
+    k = np.linalg.norm(s, axis=1); return np.where(k[:, None] > 1e-14, s / np.maximum(k, 1e-14)[:, None], N).astype(N.dtype)
+
+
+def lean(P, N, T, I, block, rays=96, reach=.6):
+    """Which way the free half of each corner's sky lies: mean direction of the rays that get away, as its two parts along tangent and binormal (0 0: free all round, or shut alike on every side).
+    A reflection that points the other way meets the car's own body, not the horizon: without this the walls of the number plate's recess shone in the colour of the evening sky behind the car."""
+    from cull import G, init
+    init(block.astype(np.float32)); c = P[I].mean(1); near, k = np.zeros_like(P), np.zeros(len(P))
+    for i in range(3):
+        np.add.at(near, I[:, i], c); np.add.at(k, I[:, i], 1)
+    d = near / np.maximum(k, 1)[:, None] - P; o = (P + d * np.minimum(.25, .006 / np.maximum(np.linalg.norm(d, axis=1), 1e-9))[:, None] + N * .002).astype(np.float32)          # a little inside its triangles: a corner lies on the very fold it is asked about
+    t = T[:, :3]; b = np.cross(N, t) * T[:, 3:]; got = np.zeros((len(P), 3)); far = np.full(len(P), reach, np.float32); rot = np.random.default_rng(5).random((2, len(P)))
+    for j in range(rays):
+        u, v = (rot[0] + (j + .5) / rays) % 1, (rot[1] + j * .61803398875) % 1; s = np.sqrt(u); q = np.stack([s * np.cos(6.28318 * v), s * np.sin(6.28318 * v), np.sqrt(1 - u)], 1)
+        free = G["s"].run(o, (t * q[:, :1] + b * q[:, 1:2] + N * q[:, 2:]).astype(np.float32), dists=far, query="OCCLUDED") < 0; got += q * free[:, None]
+    L = np.linalg.norm(got, axis=1); return np.where(L[:, None] > 1.5, got[:, :2] / np.maximum(L, 1e-9)[:, None], 0.)
+
+
 def paint_colour(d, Q):
     """The paint is one colour, so the shader gets it as a number: small pieces of texture would bring in their neighbours at panel edges."""
     c = np.load(os.path.join(d, "B0_body_color.npy")); n = len(c); U = Q["P992_Body|paint|U"]; return np.median(c[((1 - U[:, 1]) * n).astype(int).clip(0, n - 1), (U[:, 0] * n).astype(int).clip(0, n - 1)].astype(float), 0).round(4).tolist()
@@ -116,6 +139,7 @@ def main(d, out):
     film = np.array([m["name"].startswith("Decal") for m in J["materials"]]); por, dirt = (np.array([m.get(k, 0) for m in J["materials"]]) for k in ("porosity", "dirt")); Ci = np.linalg.inv(C); off = np.eye(4); off[2, 3] = WB / 2; true = {}; known = os.path.exists(os.path.join(d, "raw.npz"))
     if not known:
         print("raw.npz is not here: normals only smoothed, reflections on the paint stay ragged (export/make.py final makes it)", flush=True)
+    Q = np.load(os.path.join(d, "U0.npz")); block = np.concatenate([Q[f"P992_Body|{c}|P"][Q[f"P992_Body|{c}|I"]] for c in ("paint", "carbon", "solid")]) @ C[:3, :3].T          # what shuts the body's own corners off
     with ProcessPoolExecutor(2) as ex:
         tex = [ex.submit(textures, d, out, l) for l in LEVELS]
         for lod in LEVELS:
@@ -126,10 +150,12 @@ def main(d, out):
                 for k in [k for k in keys if k.split("|")[0] == node]:
                     P, N, I, M, U = (Q[k + "|" + c] for c in "PNIMU"); cls = k.split("|")[1]
                     if cls in ("paint", "carbon", "glass") and len(P) > 100:
-                        if lod < 2 and known:                      # the levels seen near: the finished car's own normals, and in the chase camera's level more corners where a mirrored line would break
+                        if lod < 3 and known:                      # the finished car's own normals; in the chase camera's level more corners where a mirrored line would break, a few in level 2, which any other camera sees
                             if (node, cls) not in true:
                                 true[node, cls] = Truth(d, node, cls)
-                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls], rounds=5 if lod == 1 else 0, where=chased), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
+                            if lod == 2:                       # its corners melt panel and folded rim together: the big faces say where the panel looks
+                                N = faces(P, N, I)
+                            P, N, I, M, U = (x.astype(t) for x, t in zip(refine(P, N, I, M, U, true[node, cls], shift=SHIFT[cls] if lod < 2 else .05, rounds=(0, 5, 2)[lod], where=chased if lod < 2 else None, turn=30. if lod < 2 else 40., close=.003 if lod < 2 else .012), (P.dtype, N.dtype, I.dtype, M.dtype, U.dtype)))
                         else:
                             N = calm(P.astype(float), N.astype(float)).astype(N.dtype)
                     P = P + N * np.where(film[M], LIFT[lod], 0)[:, None]; h = (P @ W[2, :3] + W[2, 3]) / 1.4
@@ -137,7 +163,8 @@ def main(d, out):
                         h = np.full(len(P), .15)                     # turns: the same film all round
                     p, n = (P @ C[:3, :3].T).astype(np.float32), (N @ C[:3, :3].T).astype(np.float32); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
                     col = np.clip(np.stack([M / 255, por[M], dirt[M], h], 1) * 255 + .5, 0, 255).astype(np.uint8)
-                    prim.append(dict(attributes=dict(POSITION=G.acc(p, "VEC3", 34962), NORMAL=G.acc(n, "VEC3", 34962), TANGENT=G.acc(tangents(p, n, U, I).astype(np.float32), "VEC4", 34962), TEXCOORD_0=G.acc((U * [1, -1] + [0, 1]).astype(np.float32), "VEC2", 34962), COLOR_0=G.acc(col, "VEC4", 34962, True)),
+                    ta = tangents(p, n, U, I).astype(np.float32); two = dict(TEXCOORD_1=G.acc(lean(p.astype(float), n.astype(float), ta.astype(float), I, block).astype(np.float32), "VEC2", 34962)) if node == "P992_Body" and lod < 3 and cls in ("paint", "carbon", "solid") else {}
+                    prim.append(dict(attributes=dict(**two, POSITION=G.acc(p, "VEC3", 34962), NORMAL=G.acc(n, "VEC3", 34962), TANGENT=G.acc(ta, "VEC4", 34962), TEXCOORD_0=G.acc((U * [1, -1] + [0, 1]).astype(np.float32), "VEC2", 34962), COLOR_0=G.acc(col, "VEC4", 34962, True)),
                                      indices=G.acc(I.ravel().astype(np.uint32), "SCALAR", 34963), material=G.material(f"{cls}|{group(node)}"))); meshes.setdefault(node + "#", 0); meshes[node + "#"] += len(I)
                 G.j["meshes"].append(dict(name=node, primitives=prim)); meshes[node] = len(G.j["meshes"]) - 1
 
