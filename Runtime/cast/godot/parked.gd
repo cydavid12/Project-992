@@ -7,7 +7,7 @@ const REACH := 230.0                   # beyond it a car is 20 points wide on th
 const SIGHT := 200.0                   # nearer than this and inside the lens nothing appears by itself
 const KINDS := ["sedan", "sedan", "sedan", "suv", "suv", "suv", "hatch", "hatch", "estate", "compact", "suv_large", "van"]
 const EXTRA := ["exotic_gt", "exotic_mid", "exotic_open", "classic", "offroad", "scooter", "motorcycle", "delivery_van"]
-const BOX := {"compact": Vector2(1.75, 4.0), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.1), "van": Vector2(2.0, 5.3), "exotic_gt": Vector2(2.0, 4.8), "exotic_mid": Vector2(2.0, 4.6), "exotic_open": Vector2(2.0, 5.45), "classic": Vector2(2.0, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
+const BOX := {"compact": Vector2(1.8, 4.1), "hatch": Vector2(1.8, 4.3), "sedan": Vector2(1.85, 4.8), "estate": Vector2(1.85, 4.8), "suv": Vector2(1.9, 4.7), "suv_large": Vector2(2.0, 5.4), "van": Vector2(2.05, 6.0), "exotic_gt": Vector2(2.15, 4.8), "exotic_mid": Vector2(2.2, 4.6), "exotic_open": Vector2(2.25, 5.45), "classic": Vector2(2.1, 5.65), "offroad": Vector2(2.15, 5.4), "delivery_van": Vector2(2.2, 6.6)}
 const TWO := ["scooter", "motorcycle"]; const LEAN := 0.16          # nobody sits on a parked bike: it leans on its side stand (vehicles.py LEAN is the same angle), the bar turned to the left
 var fill := 0.78                       # bays the director does not know: car parks, courts
 var most := 84                         # bays in use at once, the nearest win; far cars are one coarse mesh each
