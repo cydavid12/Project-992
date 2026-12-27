@@ -468,7 +468,7 @@ func _effects(_delta: float, c: Dictionary) -> void:
 
 # ---------------------------------------------------------------- long after
 func _seek_after(traffic: Array) -> String:
-	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and absf(q.side - (_found[-1] as Vector2).x) < 2.4 and q.s > (370.0 if _sense < 0.0 else 310.0) and q.s < (500.0 if _sense < 0.0 else 440.0)): return "traffic stands there"
+	if _near(traffic).any(func(q: Dictionary) -> bool: return q.sense == _sense and q.s > (370.0 if _sense < 0.0 else 310.0) and q.s < (500.0 if _sense < 0.0 else 440.0)): return "traffic stands there"      # in every lane: looking at its own lane only, cars drove through it
 	var r := RandomNumberGenerator.new(); r.seed = seed_; var kinds := ["sedan", "suv", "hatch", "suv_large", "compact"]; var l: Vector2 = _found[-1]; var list := []; _d = {"ids": [], "own": []}; line.dirn = _sense; line.mid = 400.0; line.lift = PackedVector2Array(_found.map(func(q: Vector2) -> Vector2: return Vector2(absf(q.x), q.y)))
 	for k in 2: var kind: String = kinds[r.randi() % 5]; var id := r.randi() & 0x7fffffff; list.append({"id": id, "seed": id, "kind": kind, "role": ["a", "b"][k], "x": l.x * _sense, "z": [22.0, 0.0][k], "speed": 13.0, "length": KINDS[kind][0], "width": KINDS[kind][1]}); _d.own.append(true)
 	return _send("rear", list, _found, 0.0)
