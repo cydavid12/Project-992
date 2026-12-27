@@ -2,7 +2,7 @@ extends SceneTree
 ## Plays every special moment of Miami by hand, one after the other, on the real road graph with real traffic, the real cast and the chase camera, without drawing.
 ##   godot --headless --path Runtime/app -s tests/events_play.gd -- [--part=1/4] [--only=id,id] [--trace] [--scan=<file>] [--ears]
 ##   --ears: what venue/sound.gd hears of it: loudest moment (dB against its loop), nearest siren, highest and lowest pitch of the Doppler
-##   --scan writes cast/spots/miami.json anew: metres of the drive where each kind of scene has room. Needed after every new drive or city (25 s).
+##   --scan writes cast/spots/miami.json anew: metres of the drive where each kind of scene has room. Needed after every new drive or city (10 s). --scan-if-stale=<file>: only when the file belongs to another drive.
 ## Needs director/graphs/miami.p9g (or cache/director), cast/assets, vehicle/assets/traffic; with cache/worlds/miami/cast.p9ca also roofs, water and pavements of the real city.
 ## For each: did it begin, how far off, how long and how big was it in the picture (2940 x 1912, houses in the way counted by their roof edges), did it end by itself, is everything taken away,
 ## how near did any part of it come to the Porsche, and did the Porsche have to stand behind it.
@@ -45,6 +45,10 @@ func run() -> void:
 	if a.has("ears"): ears = load("res://venue/sound.gd").new(); ears.main = m; m.add_child(ears)
 	cast = Cast.new(); cast.main = m; cast.quiet = true; m.add_child(cast); cast.set_process(false)
 	start("x", 4.0); for i in 30: frame()
+	if a.has("scan-if-stale"):                          # tools/plug_in.sh: a new drive needs its places anew
+		var now := str(hash(cast.events._line)); var is_: Variant = JSON.parse_string(FileAccess.get_file_as_string(a["scan-if-stale"])) if FileAccess.file_exists(a["scan-if-stale"]) else null
+		if is_ is Dictionary and is_.get("line", "") == now: print("places of the events: belong to this drive"); quit(); return
+		a.scan = a["scan-if-stale"]; print("places of the events: made anew for this drive")
 	if a.has("scan"): var f := FileAccess.open(a.scan, FileAccess.WRITE); f.store_string(JSON.stringify(cast.events.scan("miami"))); f.close(); quit(); return
 	for id: String in list: await one(id)
 	print("events_play: ", list.size(), " played, ", "all passed" if bad == 0 else "%d FAILED" % bad); m.free(); await process_frame; quit(1 if bad else 0)

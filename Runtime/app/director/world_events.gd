@@ -3,7 +3,7 @@ extends RefCounted
 ## Only what can really be shown here and now is chosen: hour, date, weather, stretch of the drive, and what the player of the scenes says (`can`). Nothing comes twice within an hour;
 ## what has not been seen for longest is preferred, and two of one kind (`group`: road, air, water, sky, crash ..) seldom follow each other.
 const TIERS := ["common", "uncommon", "rare", "legendary"]
-const ODDS := [0.52, 0.415, 0.06, 0.005]
+const ODDS := [0.50, 0.400, 0.095, 0.005]
 const GAP := [60.0, 180.0]
 const REST := {"common": 3600.0, "uncommon": 3600.0, "rare": 21600.0, "legendary": 21600.0}      # seconds before the same id may come again; "secret" ones 30 days
 const SECRET := 30.0 * 86400.0

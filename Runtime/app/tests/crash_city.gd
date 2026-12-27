@@ -18,6 +18,7 @@ func run() -> void:
 	print("crash_city: ", list.size(), " accidents, houses ", cast.events._ledges.size(), ", people ", "yes" if not cast.people.crowd.info.is_empty() else "MISSING")
 	if a.has("brake"):
 		list = []; for far_: float in [420.0, 360.0]: brake(far_)
+	room = JSON.parse_string(FileAccess.get_file_as_string("res://cast/spots/miami.json")).stretches.wreck
 	for k: int in list: await crash(ids[k % ids.size()], k)
 	print("crash_city: %d of %d played %s; the Porsche never nearer than %.2f m; police came after %d of %d" % [all.played, list.size(), all.stories, all.near, all.police, all.calls])
 	if all.none * 5 > list.size(): bad += 1; print("FAIL %d found no place" % all.none)
@@ -33,7 +34,7 @@ func roll(dt: float) -> void:
 	if fast and "_act" in m.director.core: var c: Object = m.director.core; c._act = "dash"; c._act_t = 99.0; c._dash = 41.5; c._hard = 1.0      # one long burst, as fast as the road allows
 	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); m.rig.sun_dir = m.director.core.sky.sun.dir
 	m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); cast._process(dt); cast.parked.step(dt, cast.ctx)
-var k_only := false; var ticks := 0; var fast := false
+var room: Array = []; var k_only := false; var ticks := 0; var fast := false
 
 func scene() -> CastCrash:
 	for s: Dictionary in cast.events._on.values(): if s.do == "wreck" and is_instance_valid(s.scene): return s.scene
@@ -55,7 +56,7 @@ func brake(far_: float) -> void:
 func crash(id: String, k: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4000 + k; var why := {}
 	for go in 4:
-		var km: float = r.randf_range(0.3, 29.0) if go > 1 else [r.randf_range(3.6, 8.2), r.randf_range(20.9, 25.0)][k % 2]      # the causeways first: that is where it has room
+		var at_: Array = room[r.randi() % room.size()]; var km: float = r.randf_range(at_[0], at_[1]) / 1000.0      # where the app announces them: spots/miami.json, "wreck"
 		start(id, km); if k % 3 == 2: m.weather_fixed.rain = 0.6; m.weather_fixed.wetness = 0.9
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)

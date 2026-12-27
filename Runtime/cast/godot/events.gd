@@ -193,7 +193,7 @@ func _where_on_path() -> void:
 ## Which kind of stretch each scene needs: spots/<place>.json, made once per path by run.tscn --scan (metres from, metres to).
 ## The kind of street an event wants as well: director/busy.gd street_class(), "town" is all but causeways and open shore. From the same file.
 const WHERE := {"neon_wave": "ocean", "lowrider": "ocean|collins|wynwood|brickell_side|avenue", "pigeons_up": "town", "pigeons_burst": "town", "hydrant_jet": "town"}
-const NEEDS := {"lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
+const NEEDS := {"junction_bump": "wreck", "supercar_spin": "wreck", "load_shed": "wreck", "recovery_truck": "wreck", "lemon_truck": "lane", "hydrant_jet": "lane|road", "snowbank_slide": "lane", "ticker_parade": "lane|road", "cab_gridlock_parts": "lane", "ghost_tram": "lane", "villain_chase": "cross", "police_side_street": "cross", "drift_coupe_idles": "cross", "drift_meet": "cross",
 	"acrobat_lines": "tall", "cape_partner": "tall", "gliding_hero": "tall", "dolphins": "sea", "dolphins_bay": "sea", "orca_pod": "sea", "two_whales": "sea", "speedboat": "water", "airboat": "water", "flamingos": "water", "boat_aground": "water", "ferry": "water", "sailboats": "water", "fishing_boat": "water", "longship": "water", "fountain_show": "water",
 	"supercar_pass": "road", "supercar_convoy": "road", "supercar_parade": "road", "gold_supercar": "road", "convertible_alongside": "road", "police_passes_on_call": "road", "motorcyclist": "road", "light_trail_rider": "road", "supercar_falls_behind": "road",
 	"classic_racer": "lane", "classic_roadster": "lane", "vintage_line": "lane", "black_car": "lane", "black_car_again": "lane", "headlamp_flash": "lane", "hypercar_oncoming": "lane", "supercars_oncoming": "lane", "cyclists_pack": "lane", "supercar_pair": "road", "underglow_pass": "road", "scooters_beach": "lane", "classic_cruise": "lane", "police_oncoming": "lane", "motorcade": "lane", "riders_pass": "road", "bike_flies_by": "road", "night_race": "road", "police_chase": "road", "roadster_pair": "road", "ambulance_passes": "road", "police_crosses": "cross", "car_meet": "cross", "yacht_passes": "water", "powerboats": "water", "fishing_boat_home": "water", "cab_crosses": "lane", "scooters": "lane", "ski_bus": "lane", "snowplough": "lane", "lowrider": "lane"}
@@ -201,13 +201,15 @@ var _found := {}
 
 ## The kinds of stretch that exist here: metre by metre along the path, 20 m apart (tests only, a minute per place).
 func scan(slug: String) -> Dictionary:
-	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": [], "town": [], "ocean": [], "collins": [], "wynwood": [], "brickell_side": [], "avenue": [], "causeway": [], "other": []}; var n := _line.size(); var last := {}
+	var out := {"lane": [], "road": [], "spin": [], "two": [], "cross": [], "tall": [], "sea": [], "water": [], "town": [], "ocean": [], "collins": [], "wynwood": [], "brickell_side": [], "avenue": [], "causeway": [], "other": [], "wreck": []}; var n := _line.size(); var last := {}; var room := false
 	for m in range(0, n, 4):
 		var a := _line[m]; var b := _line[(m + 2) % n]; ctx.fwd = (b - a).normalized(); ctx.look = ctx.fwd; ctx.x = a.x; ctx.z = a.y; ctx.y = _height[m]; _ahead = []; _trail = []
 		for i in 68: var j := (m + i) % n; _ahead.append(Vector3(_line[j].x, _height[j], _line[j].y))
 		_ahead = _even(_ahead); var ok := {}; var at := ruler(48.0, 88.0); at = at + 32.0 if at > 0.0 else at; ok.two = at > 0.0 and two_towards(at - 20.0) and two_towards(at + 10.0) and two_towards(at + 32.0); ok.lane = at > 0.0 and absf(oncoming(at + 10.0)) >= 2.9 and absf(oncoming(at + 10.0)) <= 12.5; at = ruler(222.0, 96.0); ok.spin = at > 0.0 and beside(at + 40.0) != 0.0 and beside(at + 88.0) != 0.0 and beside(30.0) != 0.0; at = straight(150.0, 90.0, 0.08); ok.road = at > 0.0 and beside(at + 40.0) != 0.0 and beside(30.0) != 0.0; ok.cross = not crossing(45.0, 110.0).is_empty()
 		at = straight(60.0, 90.0, 0.09); ok.tall = at > 0.0 and _walled(way(at + 45.0)[0], 16.0); ok.sea = _sees(water_near(130.0, 260.0, 0.42)); ok.water = _sees(water_near(260.0, 900.0, 0.42))
-		var klass: String = CastParked.Busy.street_class(get_parent()._street_name(ctx.graph, ctx.x, ctx.z)); ok[klass] = true; ok.town = klass != "causeway" and not ok.water
+		var klass: String = CastParked.Busy.street_class(get_parent()._street_name(ctx.graph, ctx.x, ctx.z)); ok[klass] = true
+		if m % 20 == 0: room = _wreck_room(m)
+		ok.wreck = room; ok.town = klass != "causeway" and not ok.water
 		for k: String in out:
 			ok[k] = ok.get(k, false)
 			if ok[k] and last.get(k, false): out[k][-1][1] = m * 5 + 20
@@ -220,6 +222,23 @@ func scan(slug: String) -> Dictionary:
 			else: l.append(q)
 		out[k] = l
 	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
+
+## Whether other cars could have an accident from here on: a straight stretch with lanes beside ours and no junction near, as crash.gd asks for it. In town there is hardly any.
+class Along:
+	var ev: CastEvents; var m := 0
+	func route_ahead(far_: float, gap: float) -> PackedFloat64Array:
+		var o := PackedFloat64Array(); var n := ev._line.size()
+		for i in range(1, int(far_ / gap) + 1): var f := i * gap / 5.0; var a := (m + int(f)) % n; var b := (a + 1) % n; var q := ev._line[a].lerp(ev._line[b], f - int(f)); o.append_array([q.x, lerpf(ev._height[a], ev._height[b], f - int(f)), q.y])
+		return o
+func _wreck_room(m: int) -> bool:
+	var was: Variant = ctx.director; var way_ := Along.new(); way_.ev = self; way_.m = m; ctx.director = way_; var c := CastCrash.new(); c.ev = self; var good := 0
+	for turn in 8:
+		c._step = 0; c._turn = turn
+		for k in 4:
+			c._seek([])
+			if c._step == 0: break
+		good += int(c._step == 4)
+	c.free(); ctx.director = was; return good >= 2
 
 func _even(p: PackedVector3Array) -> PackedVector3Array:           # 5 m apart -> 4 m apart, as route_ahead gives them
 	var o := PackedVector3Array()

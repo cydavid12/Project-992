@@ -45,7 +45,7 @@ func _exit_tree() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
 	if ev and ev.people: ev.people.still = ev.people.still.filter(func(q: Dictionary) -> bool: return not String(q.key).begins_with("crash"))
 
-## False when it is over or finds no place in 15 minutes.
+## False when it is over or finds no place in five minutes: then the turn goes back and is offered again on the next stretch with room.
 func run(delta: float, traffic: Array) -> bool:
 	var was := state; var u := Time.get_ticks_usec(); var on := _run(delta, traffic); var ms := (Time.get_ticks_usec() - u) / 1000.0
 	(times["begin" if was != state and state == "play" else "ready" if was == "plan" else was] as Array).append(ms); return on
@@ -53,7 +53,7 @@ func _run(delta: float, traffic: Array) -> bool:
 	clock += delta
 	match state:
 		"look":
-			if clock > 900.0: why = "no fitting traffic in 15 minutes"; return false
+			if clock > 300.0: why = "no fitting traffic in 5 minutes"; return false
 			_ask -= delta
 			if _ask <= 0.0 or _step > 0:
 				if _step == 0: _ask = 0.35
