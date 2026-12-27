@@ -348,7 +348,7 @@ func _kerb(me: Array, o: PackedFloat64Array) -> void:
 	if k:
 		for i: Variant in k.parked._on:
 			var n: Node3D = k.parked._on[i]; var x := n.position.x + o[0]; var z := n.position.z + o[2]
-			if absf(x - _me.x) < 9.0 and absf(z - _me.z) < 9.0 and absf(n.position.y + o[1] - _me.y) < 1.9: _touch("k%s" % i, "a parked car", depth(me, [x, z, n.basis.get_euler().y, 4.6, 1.85]) > 0.0)
+			if absf(x - _me.x) < 9.0 and absf(z - _me.z) < 9.0 and absf(n.position.y + o[1] - _me.y) < 1.9: _touch("k%s" % i, "a parked %s" % n.get_meta("kind"), depth(me, [x, z, n.basis.get_euler().y, float(n._now.info.L), 0.7 if n._now.group == "bike" else float(n._now.info.W)]) > 0.0)
 	for q: Dictionary in main.director.parked(32.0):          # asked wide: the radius counts from the lane it belongs to, not from the car
 		if absf(q.y - _me.y) < 1.9: var s: Array = core.sim.KINDS.get(q.kind, [4.6, 1.85]); _touch(String(q.id), "a parked %s of the director" % q.kind, depth(me, [q.x, q.z, q.yaw, s[0], s[1]]) > 0.0)
 
@@ -360,6 +360,14 @@ func _all_cars(n: Node, out: Array, deep := 0) -> void:
 		if c is TrafficCar:
 			if not (c as TrafficCar)._now.is_empty(): out.append([c, n.name if n != main else "traffic"])
 		elif deep < 3: _all_cars(c, out, deep + 1)
+func _street_at(x: float, y: float, z: float) -> String:
+	var g: Object = core.graph; var best := 1e9; var out := ""
+	for e: int in g.edges_near(x, z, 30.0):
+		for l in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+			for u in 9:
+				var q: Vector3 = g.pos(l, g.lane_len[l] * u / 8.0); var d := Vector2(q.x - x, q.z - z).length() + 3.0 * absf(q.y - y)
+				if d < best: best = d; out = "%s (road %d)" % [String(g.names[g.edge_name[e]]) if g.edge_name[e] >= 0 else "no name", e]
+	return out
 func _drawn_cars() -> void:
 	var all: Array = []; _all_cars(main, all); var o: PackedFloat64Array = main.origin; var cells := {}; var B: Array = []; R.drawn_most = maxi(int(R.get("drawn_most", 0)), all.size())
 	for q: Array in all:
@@ -377,7 +385,7 @@ func _drawn_cars() -> void:
 					var deep := depth(a, b)
 					if deep <= 0.2: continue
 					var k := "%s|%s|%s|%s" % [a[8], a[7], b[8], b[7]]
-					if not _pairs.has(k): _pairs[k] = {"n": 0, "deep": 0.0, "t": main.elapsed, "km": _place_km(), "a": "%s of %s" % [a[6], a[8]], "b": "%s of %s" % [b[6], b[8]], "same": a[6] == b[6] and a[7] == b[7], "far": Vector2(a[0] + o[0] - _me.x, a[1] + o[2] - _me.z).length(), "born": _n}
+					if not _pairs.has(k): _pairs[k] = {"n": 0, "deep": 0.0, "t": main.elapsed, "km": _place_km(), "a": "%s of %s" % [a[6], a[8]], "b": "%s of %s" % [b[6], b[8]], "same": a[6] == b[6] and a[7] == b[7], "far": Vector2(a[0] + o[0] - _me.x, a[1] + o[2] - _me.z).length(), "born": _n, "x": a[0] + o[0], "z": a[1] + o[2], "street": _street_at(a[0] + o[0], a[5] + o[1], a[1] + o[2])}
 					_pairs[k].n += 1; _pairs[k].deep = maxf(_pairs[k].deep, deep); _pairs[k].last = main.elapsed
 
 ## Cars through cars, within sight. Two wrecks of a crash are meant to touch: they are guests and not in this list.
@@ -480,8 +488,11 @@ func _finish() -> void:
 	for k: String in _pairs.keys(): if String(_pairs[k].a).ends_with(" of Crash") and String(_pairs[k].b).ends_with(" of Crash"): _pairs.erase(k)      # wrecks are meant to
 	var twice := _pairs.values().filter(func(q: Dictionary) -> bool: return q.same).size(); R.drawn_pairs = _pairs.size(); R.drawn_twice = twice
 	var list := _pairs.values(); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.same and not b.same or a.same == b.same and a.deep > b.deep)
-	for q: Dictionary in list.slice(0, 14): R.faults.append({"kind": "drawn", "what": "km %.2f, %.0f m away: %s%s and %s, %.2f m in each other, %d pictures, %.1f s" % [q.km, q.far, "THE SAME CAR TWICE, " if q.same else "", q.a, q.b, q.deep, q.n, q.last - q.t]})
-	if list.size() > 14: R.faults.append({"kind": "drawn", "what": "%d pairs in all, %d the same car twice" % [list.size(), twice]})
+	var by := {}
+	for q: Dictionary in list: by[q.street] = int(by.get(q.street, 0)) + 1
+	R.drawn_streets = by
+	for q: Dictionary in list.slice(0, 40): R.faults.append({"kind": "drawn", "what": "km %.2f, %s at %.0f %.0f, %.0f m away: %s%s and %s, %.2f m in each other, %d pictures, %.1f s" % [q.km, q.street, q.x, q.z, q.far, "THE SAME CAR TWICE, " if q.same else "", q.a, q.b, q.deep, q.n, q.last - q.t]})
+	if list.size() > 40: R.faults.append({"kind": "drawn", "what": "%d pairs in all, %d the same car twice" % [list.size(), twice]})
 	for sort: String in _spots:
 		for q: Dictionary in _spots[sort]: R.faults.append({"kind": "camera", "what": "km %.2f to %.2f, %s: %d vehicles (%s), least gap %.2f m, up to %d km/h" % [q.km, q.to, sort, q.who.size(), ", ".join(q.kinds.keys()), q.gap, q.kmh]})
 	var f := FileAccess.open(String(A.out).path_join(A.drive + ".json"), FileAccess.WRITE); f.store_string(JSON.stringify(R, "\t")); f.close()

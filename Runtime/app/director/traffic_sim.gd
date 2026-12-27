@@ -991,33 +991,47 @@ func _never_touch() -> void:
 		stat["held_off_fastest"] = maxf(stat.get("held_off_fastest", 0.0), fast_)
 
 
+## Every pair of vehicles near the Porsche, whatever lanes they are in: where two lanes lie closer than a car is wide, merge without a rule or cross, they count as one.
+## (The owner, 27 December: "cars go inside of each other on one street".)
 ## Buses and lorries near the Porsche swing wide in a turn, and two lanes that turn side by side run together there: a van stood 0.2 m inside a bus. The step that would bring
 ## them together is taken back, that of the one further behind, until the other has gone by; after ten seconds it goes on all the same when that one waits for it in turn.
+var _off_eye := PackedFloat32Array()      # metres from the Porsche, a few times a second
 func _long_ones() -> void:
-	var at := {}                                              # their boxes, worked out at most once
+	if _off_eye.size() < CAP:
+		_off_eye.resize(CAP)
+	var at := {}                                              # their boxes
+	var cells := {}                                           # who is in which 14 m square: only neighbours are compared
 	for i in range(1, CAP):
-		if on[i] == 0 or far[i] == 1 or ln[i] < 6.5:
+		if on[i] == 0 or _off_eye[i] > 330.0:
 			continue
-		for j in range(1, CAP):
-			if on[j] == 0 or far[j] == 1 or j == i or (j < i and ln[j] >= 6.5) or v[i] + v[j] < 0.01:
-				continue
-			for k in [i, j]:
-				if not at.has(k):
-					at[k] = _box(k, odo[k])
-			var a: Array = at[i]
-			var b: Array = at[j]
-			if (a[0] - b[0]).length_squared() > pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) or not _meet(a, ln[i], wd[i], b, ln[j], wd[j]):
-				continue
-			if _meet(_stood(i), ln[i], wd[i], _stood(j), ln[j], wd[j]):      # they were together before: only moving on takes them apart
-				continue
-			var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
-			if v[k] < 0.01 and v0[k] < 0.01:                  # it stands: then it is the other one that drives into it
-				k = i + j - k
-			if still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
-				continue
-			_undo(k)
-			at[k] = _box(k, odo[k])
-			stat["kept_apart"] = stat.get("kept_apart", 0) + 1
+		var b := _box(i, odo[i])
+		at[i] = b
+		cells.get_or_add(Vector2i(floori(b[0].x / 14.0), floori(b[0].y / 14.0)), []).append(i)
+	for i: int in at:
+		var c := Vector2i(floori(at[i][0].x / 14.0), floori(at[i][0].y / 14.0))
+		for n in 9:
+			for j: int in cells.get(c + Vector2i(n % 3 - 1, n / 3 - 1), []):
+				if j > i and on[i] == 1 and on[j] == 1 and at[i][0].distance_squared_to(at[j][0]) < pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) and _meet(at[i], ln[i], wd[i], at[j], ln[j], wd[j]):
+					_part(i, j, at)
+
+
+func _part(i: int, j: int, at: Dictionary) -> void:
+	var a: Array = at[i]
+	var b: Array = at[j]
+	var before := _meet(_stood(i), ln[i], wd[i], _stood(j), ln[j], wd[j])      # they were together before: only moving on takes them apart
+	var k := i if (b[0] - a[0]).dot(a[1]) > (a[0] - b[0]).dot(b[1]) else j           # the other one lies further ahead of it
+	if v[k] < 0.01 and v0[k] < 0.01:                          # it stands: then it is the other one that drives into it
+		k = i + j - k
+	if before or still[k] > (10.0 if why[i + j - k].contains("[%d," % k) else 90.0):      # the other one waits for this one: they would stand there for good
+		var h: Vector2 = g.dir(lane_of(0), s_of(0))
+		var out := i if _off_eye[i] > _off_eye[j] else j      # nobody sees it: the one further off is taken away
+		if _off_eye[out] > 60.0 and not visible_from(at[out][0], ego_xy(), h, false):
+			remove(out)
+			stat["taken_off"] = stat.get("taken_off", 0) + 1
+		return
+	_undo(k)
+	at[k] = _box(k, odo[k])
+	stat["kept_apart"] = stat.get("kept_apart", 0) + 1
 
 
 ## Its box one tick ago, also sideways.
@@ -1863,6 +1877,7 @@ func _populate() -> void:
 		var xy := Vector2(q.x, q.z)
 		var r := xy.distance_to(at)
 		far[i] = 1 if r > 140.0 else 0
+		if i < _off_eye.size(): _off_eye[i] = r
 		if still[0] > 180.0 and still[i] > 150.0 and lane_of(i) >= g.nl:      # last resort against a knot nobody gets out of: longer than any red light, and it stands in the junction. Better one car gone in sight than a street shut for good
 			stat["cleared"] = stat.get("cleared", 0) + 1
 			remove(i)
