@@ -103,6 +103,8 @@ func _run() -> void:
 	if comp: comp.compositor_effects = comp.compositor_effects + [Mark.new()]
 	for i in 3: await RenderingServer.frame_post_draw
 	var vp := get_viewport(); var spots := chosen(main.opt)
+	# The preset was set while the window was still small, where no fewer than 1700 pixels across means full size. Once more, for the size that is measured.
+	if not main.opt.has("scale"): vp.scaling_3d_scale = Presets.clamped(Presets.TABLE[main.preset_name].scale, vp.scaling_3d_mode, vp.get_visible_rect().size.x)
 	report = {"schema": "p992.profile/1", "complete": false, "app": ProjectSettings.get_setting("application/config/version"), "engine": Engine.get_version_info().string, "os": OS.get_name() + " " + OS.get_version(),
 		"cpu": OS.get_processor_name(), "cores": OS.get_processor_count(), "memory_mb": roundi(OS.get_memory_info().physical / 1048576.0), "gpu": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"software_renderer": RenderingServer.get_video_adapter_name().contains("llvmpipe"), "preset": main.preset_name, "picture": [vp.get_visible_rect().size.x, vp.get_visible_rect().size.y], "scale": snappedf(vp.scaling_3d_scale, 0.001), "upscaler": vp.scaling_3d_mode,

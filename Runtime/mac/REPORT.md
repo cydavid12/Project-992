@@ -21,6 +21,9 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - Flashing cannot be judged from pictures 20 s apart. By day only km 5.5 and 11.6 were seen (step 3).
   - The window was hidden for 5, 34 and 36 s in the last drive; the car went on at the same place, so the Round 5 repair is now seen in a drawn drive.
   - **Repair of my own fault:** since Round 5 the place kept from the last time won over `--km` and `--at`; now they win again (`main.gd`). Seen: `--km=10.4` and `--km=17` start there. `run.gd` 330 checks, 0 failed.
+- **Step 6, speed** (app quit; preset balanced, 2940 x 1912, render scale 0.67; `speed/profile.md`). Frame ms, round 3 in brackets: ocean-day 35.5 (32 to 36), ocean-night 38.4 (41 to 45), ocean-rain 42.4 (49), Brickell 39.9 (44). That is 24 to 28 pictures per second; 33.3 ms are needed for 30.
+  - Saved by a switch, frame ms, day / night / rain / Brickell: last rung of the governor 8.5 / 6.7 / 7.5 / 9.2; no SSAO, SSR and depth pre-pass 6.5 / 4.2 / 6.8 / 8.1; render scale 0.58 5.2 / 5.4 / 5.5 / 5.7. `cut_ssr`, `cut_dark`, `cut_dark_leaves` change 0 to 3 ms: about the noise. A reflection probe being redrawn costs 2 to 7 ms. With the last rung day, night and Brickell come under 33.3 ms, rain (35.0) does not.
+  - **Repair first:** `profile.gd` measured at scale 1.0 instead of 0.67 (45 / 69 / 74 / 62 ms, thrown away): the preset was set while the window was small, where the new lower limit of 1700 pixels means full size. The scale is now set again for the size that is measured. **The frame times of step 3 (`jump_report.json`: 62, 54, 94 ms) have the same fault and must not be compared.** The installed app is not affected (0.58 to 0.67 in its self tests).
 
 **Round 5 was stopped in step 3 and replaced by Round 6.**
 

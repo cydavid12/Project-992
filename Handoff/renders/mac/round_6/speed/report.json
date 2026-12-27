@@ -1,0 +1,1732 @@
+{
+  "app": "0.1.0",
+  "complete": true,
+  "cores": 10,
+  "cpu": "Apple M5",
+  "driver": "metal",
+  "engine": "4.8-stable (official)",
+  "gpu": "Apple M5 (Apple9)",
+  "limit_s": 400.0,
+  "memory_mb": 16384,
+  "os": "macOS 27.2.1",
+  "picture": [
+    2940.0,
+    1912.0
+  ],
+  "preset": "balanced",
+  "scale": 0.67,
+  "schema": "p992.profile/1",
+  "seconds": 75.7,
+  "seed": 992,
+  "software_renderer": false,
+  "speed_cuts": [
+    "no_dof",
+    "light_finish",
+    "plain_glow",
+    "no_contact",
+    "dry_ssr",
+    "fewer_lamps",
+    "far_plain",
+    "once",
+    "one_split",
+    "slow_clouds",
+    "thin_sun",
+    "dark_plain",
+    "dark_leaves"
+  ],
+  "spots": [
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.1,
+          "frame": 35.35,
+          "frame_spread": 0.13,
+          "frames": 30,
+          "gpu": 33.15,
+          "shadow": {
+            "draws": 483,
+            "objects": 498,
+            "triangles": 709564
+          },
+          "spread": 0.13,
+          "visible": {
+            "draws": 1070,
+            "objects": 1121,
+            "triangles": 1491859
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.17,
+          "frame": 35.62,
+          "frame_spread": 0.15,
+          "frames": 30,
+          "gpu": 33.11,
+          "shadow": {
+            "draws": 469,
+            "objects": 484,
+            "triangles": 717067
+          },
+          "spread": 0.1,
+          "visible": {
+            "draws": 1065,
+            "objects": 1116,
+            "triangles": 1489382
+          }
+        }
+      ],
+      "camera": [
+        3127.3,
+        3.48,
+        -429.58
+      ],
+      "drift_gpu_ms": -0.04,
+      "frame_ms": 35.48,
+      "gpu_ms": 33.13,
+      "id": "ocean-day",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2717.9,
+        "buffers": 343.0,
+        "cast": {
+          "only_here": 122.7,
+          "used": 122.7
+        },
+        "city": {
+          "only_here": 308.4,
+          "used": 317.0
+        },
+        "driver_extra": 1080.4,
+        "engine_own": 750.3,
+        "facade_parts": {
+          "only_here": 6.3,
+          "used": 9.6
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            22.0,
+            "city",
+            "t_signs.res 4096 x 5632"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "city",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ],
+          [
+            4.1,
+            "porsche",
+            "car_L2.glb::ArrayMesh_fl1mr "
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 6.7,
+          "used": 64.0
+        },
+        "plants": {
+          "only_here": 222.4,
+          "used": 226.4
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1294.5,
+        "tiles_may_use": 1029.4,
+        "traffic": {
+          "only_here": 1.8,
+          "used": 59.1
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "frame_ms": 35.57,
+          "frames": 30,
+          "gpu_ms": 33.01,
+          "id": "cut_ssr",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.13,
+          "picture_change": 2,
+          "saved_frame_ms": -0.09,
+          "saved_gpu_ms": 0.13,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now on)"
+        },
+        {
+          "frame_ms": 28.95,
+          "frames": 30,
+          "gpu_ms": 26.5,
+          "id": "cut_prepass",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.13,
+          "picture_change": 14,
+          "saved_frame_ms": 6.53,
+          "saved_gpu_ms": 6.63,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no SSAO, no SSR, no depth pre-pass (now off)"
+        },
+        {
+          "frame_ms": 34.86,
+          "frames": 30,
+          "gpu_ms": 32.41,
+          "id": "cut_dark",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.13,
+          "picture_change": 3,
+          "saved_frame_ms": 0.63,
+          "saved_gpu_ms": 0.73,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark no SSAO, on dry streets no depth pre-pass (now on)"
+        },
+        {
+          "frame_ms": 34.53,
+          "frames": 30,
+          "gpu_ms": 32.11,
+          "id": "cut_dark_leaves",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.13,
+          "picture_change": 2,
+          "saved_frame_ms": 0.96,
+          "saved_gpu_ms": 1.03,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark coarser plants a quarter nearer (now on)"
+        },
+        {
+          "frame_ms": 26.96,
+          "frames": 30,
+          "gpu_ms": 24.74,
+          "id": "rung",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.19,
+          "picture_change": 170,
+          "saved_frame_ms": 8.52,
+          "saved_gpu_ms": 8.4,
+          "shadow": {
+            "draws": 210,
+            "objects": 217,
+            "triangles": 193931
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 3,
+            "objects": 3,
+            "triangles": 4022
+          },
+          "what": "the governor's last rung (everything given but render size)"
+        },
+        {
+          "frame_ms": 30.33,
+          "frames": 30,
+          "gpu_ms": 28.68,
+          "id": "scale_058",
+          "noise_frame_ms": 0.27,
+          "noise_gpu_ms": 0.22,
+          "picture_change": 262,
+          "saved_frame_ms": 5.15,
+          "saved_gpu_ms": 4.45,
+          "shadow": {
+            "draws": 14,
+            "objects": 14,
+            "triangles": -7503
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 5,
+            "objects": 5,
+            "triangles": 2477
+          },
+          "what": "render scale 0.58 (1705 pixels wide)"
+        },
+        {
+          "frame_ms": 37.7,
+          "frames": 30,
+          "gpu_ms": 31.59,
+          "id": "probe_draw",
+          "noise_frame_ms": 0.61,
+          "noise_gpu_ms": 0.3,
+          "picture_change": 58,
+          "saved_frame_ms": -2.08,
+          "saved_gpu_ms": 1.52,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "while a reflection probe is being redrawn"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 13.41,
+        "lamps_lit": 1,
+        "lamps_with_shadow": 0,
+        "parked": 71,
+        "people": 213,
+        "probes": 7,
+        "sky_klux": 9.98,
+        "sun_klux": 71.7,
+        "sun_or_moon": true,
+        "tiles": 91,
+        "traffic": 78
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.7
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 4.24,
+          "frame": 37.42,
+          "frame_spread": 0.08,
+          "frames": 30,
+          "gpu": 35.58,
+          "shadow": {
+            "draws": 278,
+            "objects": 285,
+            "triangles": 603057
+          },
+          "spread": 0.07,
+          "visible": {
+            "draws": 1099,
+            "objects": 1132,
+            "triangles": 1444346
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.82,
+          "frame": 39.28,
+          "frame_spread": 0.15,
+          "frames": 30,
+          "gpu": 37.46,
+          "shadow": {
+            "draws": 278,
+            "objects": 285,
+            "triangles": 603057
+          },
+          "spread": 0.16,
+          "visible": {
+            "draws": 1099,
+            "objects": 1132,
+            "triangles": 1444346
+          }
+        }
+      ],
+      "camera": [
+        3127.29,
+        3.48,
+        -429.52
+      ],
+      "drift_gpu_ms": 1.88,
+      "frame_ms": 38.35,
+      "gpu_ms": 36.52,
+      "id": "ocean-night",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2782.9,
+        "buffers": 346.4,
+        "cast": {
+          "only_here": 122.3,
+          "used": 122.3
+        },
+        "city": {
+          "only_here": 308.4,
+          "used": 317.0
+        },
+        "driver_extra": 1130.9,
+        "engine_own": 761.6,
+        "facade_parts": {
+          "only_here": 6.3,
+          "used": 9.6
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            22.0,
+            "city",
+            "t_signs.res 4096 x 5632"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "city",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ],
+          [
+            4.1,
+            "porsche",
+            "car_L2.glb::ArrayMesh_fl1mr "
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 6.7,
+          "used": 62.2
+        },
+        "plants": {
+          "only_here": 222.4,
+          "used": 226.4
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1305.6,
+        "tiles_may_use": 1014.9,
+        "traffic": {
+          "only_here": 7.1,
+          "used": 62.7
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "frame_ms": 38.69,
+          "frames": 30,
+          "gpu_ms": 36.78,
+          "id": "cut_ssr",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 3,
+          "saved_frame_ms": -0.34,
+          "saved_gpu_ms": -0.26,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now on)"
+        },
+        {
+          "frame_ms": 34.19,
+          "frames": 30,
+          "gpu_ms": 32.41,
+          "id": "cut_prepass",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 1,
+          "saved_frame_ms": 4.16,
+          "saved_gpu_ms": 4.1,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no SSAO, no SSR, no depth pre-pass (now off)"
+        },
+        {
+          "frame_ms": 37.82,
+          "frames": 30,
+          "gpu_ms": 36.06,
+          "id": "cut_dark",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 0,
+          "saved_frame_ms": 0.53,
+          "saved_gpu_ms": 0.45,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark no SSAO, on dry streets no depth pre-pass (now on)"
+        },
+        {
+          "frame_ms": 38.61,
+          "frames": 30,
+          "gpu_ms": 36.87,
+          "id": "cut_dark_leaves",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 57,
+          "saved_frame_ms": -0.26,
+          "saved_gpu_ms": -0.36,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "acts, time below the noise",
+          "switched": 1,
+          "visible": {
+            "draws": -33,
+            "objects": -33,
+            "triangles": -72450
+          },
+          "what": "speed cut turned round: after dark coarser plants a quarter nearer (now on)"
+        },
+        {
+          "frame_ms": 31.69,
+          "frames": 30,
+          "gpu_ms": 30.02,
+          "id": "rung",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 41,
+          "saved_frame_ms": 6.66,
+          "saved_gpu_ms": 6.5,
+          "shadow": {
+            "draws": 121,
+            "objects": 121,
+            "triangles": 274836
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": -16,
+            "objects": -16,
+            "triangles": -2679
+          },
+          "what": "the governor's last rung (everything given but render size)"
+        },
+        {
+          "frame_ms": 32.92,
+          "frames": 30,
+          "gpu_ms": 31.04,
+          "id": "scale_058",
+          "noise_frame_ms": 1.86,
+          "noise_gpu_ms": 1.88,
+          "picture_change": 206,
+          "saved_frame_ms": 5.43,
+          "saved_gpu_ms": 5.48,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "render scale 0.58 (1705 pixels wide)"
+        },
+        {
+          "frame_ms": 42.53,
+          "frames": 30,
+          "gpu_ms": 37.09,
+          "id": "probe_draw",
+          "noise_frame_ms": 0.28,
+          "noise_gpu_ms": 0.18,
+          "picture_change": 41,
+          "saved_frame_ms": -3.25,
+          "saved_gpu_ms": 0.36,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "while a reflection probe is being redrawn"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 3.37,
+        "lamps_lit": 20,
+        "lamps_with_shadow": 3,
+        "parked": 74,
+        "people": 192,
+        "probes": 7,
+        "sky_klux": 0.01,
+        "sun_klux": 0.0,
+        "sun_or_moon": true,
+        "tiles": 91,
+        "traffic": 70
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -45.3,
+      "time": "21:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 0.7,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 5.16,
+          "frame": 41.15,
+          "frame_spread": 0.06,
+          "frames": 30,
+          "gpu": 37.35,
+          "shadow": {
+            "draws": 260,
+            "objects": 267,
+            "triangles": 612349
+          },
+          "spread": 0.04,
+          "visible": {
+            "draws": 1104,
+            "objects": 1142,
+            "triangles": 1475852
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.89,
+          "frame": 43.74,
+          "frame_spread": 0.44,
+          "frames": 30,
+          "gpu": 39.68,
+          "shadow": {
+            "draws": 273,
+            "objects": 280,
+            "triangles": 624293
+          },
+          "spread": 0.43,
+          "visible": {
+            "draws": 1088,
+            "objects": 1126,
+            "triangles": 1432970
+          }
+        }
+      ],
+      "camera": [
+        3127.28,
+        3.48,
+        -429.46
+      ],
+      "drift_gpu_ms": 2.34,
+      "frame_ms": 42.44,
+      "gpu_ms": 38.52,
+      "id": "ocean-rain",
+      "loaded": true,
+      "memory_mb": {
+        "all": 2782.9,
+        "buffers": 347.3,
+        "cast": {
+          "only_here": 123.1,
+          "used": 123.1
+        },
+        "city": {
+          "only_here": 308.4,
+          "used": 317.0
+        },
+        "driver_extra": 1106.5,
+        "engine_own": 787.5,
+        "facade_parts": {
+          "only_here": 6.3,
+          "used": 9.6
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            22.0,
+            "city",
+            "t_signs.res 4096 x 5632"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            12.0,
+            "city",
+            "fronts_a.res 4096 x 3072"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "city",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ],
+          [
+            4.1,
+            "porsche",
+            "car_L2.glb::ArrayMesh_fl1mr "
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 5.2,
+          "used": 60.0
+        },
+        "plants": {
+          "only_here": 222.4,
+          "used": 226.4
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 20.9,
+          "used": 22.2
+        },
+        "textures": 1329.1,
+        "tiles_may_use": 990.6,
+        "traffic": {
+          "only_here": 7.1,
+          "used": 61.9
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "frame_ms": 41.36,
+          "frames": 30,
+          "gpu_ms": 37.52,
+          "id": "cut_ssr",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 0,
+          "saved_frame_ms": 1.09,
+          "saved_gpu_ms": 1.0,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now on)"
+        },
+        {
+          "frame_ms": 35.65,
+          "frames": 30,
+          "gpu_ms": 31.8,
+          "id": "cut_prepass",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 72,
+          "saved_frame_ms": 6.79,
+          "saved_gpu_ms": 6.72,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no SSAO, no SSR, no depth pre-pass (now off)"
+        },
+        {
+          "frame_ms": 42.21,
+          "frames": 30,
+          "gpu_ms": 38.45,
+          "id": "cut_dark",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 2,
+          "saved_frame_ms": 0.24,
+          "saved_gpu_ms": 0.06,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark no SSAO, on dry streets no depth pre-pass (now on)"
+        },
+        {
+          "frame_ms": 42.59,
+          "frames": 30,
+          "gpu_ms": 38.63,
+          "id": "cut_dark_leaves",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 44,
+          "saved_frame_ms": -0.15,
+          "saved_gpu_ms": -0.11,
+          "shadow": {
+            "draws": -13,
+            "objects": -13,
+            "triangles": -11944
+          },
+          "status": "acts, time below the noise",
+          "switched": 1,
+          "visible": {
+            "draws": -31,
+            "objects": -31,
+            "triangles": -30339
+          },
+          "what": "speed cut turned round: after dark coarser plants a quarter nearer (now on)"
+        },
+        {
+          "frame_ms": 34.99,
+          "frames": 30,
+          "gpu_ms": 31.13,
+          "id": "rung",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 99,
+          "saved_frame_ms": 7.45,
+          "saved_gpu_ms": 7.39,
+          "shadow": {
+            "draws": 107,
+            "objects": 107,
+            "triangles": 269598
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 8,
+            "objects": 8,
+            "triangles": 39778
+          },
+          "what": "the governor's last rung (everything given but render size)"
+        },
+        {
+          "frame_ms": 36.9,
+          "frames": 30,
+          "gpu_ms": 32.92,
+          "id": "scale_058",
+          "noise_frame_ms": 2.59,
+          "noise_gpu_ms": 2.34,
+          "picture_change": 142,
+          "saved_frame_ms": 5.54,
+          "saved_gpu_ms": 5.6,
+          "shadow": {
+            "draws": -13,
+            "objects": -13,
+            "triangles": -11944
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 16,
+            "objects": 16,
+            "triangles": 42882
+          },
+          "what": "render scale 0.58 (1705 pixels wide)"
+        },
+        {
+          "frame_ms": 49.57,
+          "frames": 30,
+          "gpu_ms": 41.38,
+          "id": "probe_draw",
+          "noise_frame_ms": 0.45,
+          "noise_gpu_ms": 0.43,
+          "picture_change": 1,
+          "saved_frame_ms": -5.83,
+          "saved_gpu_ms": -1.69,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured, same picture",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "while a reflection probe is being redrawn"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 0.0,
+        "enclosed": 0.0,
+        "ev": 3.95,
+        "lamps_lit": 21,
+        "lamps_with_shadow": 3,
+        "parked": 70,
+        "people": 102,
+        "probes": 7,
+        "sky_klux": 0.02,
+        "sun_klux": 0.0,
+        "sun_or_moon": false,
+        "tiles": 91,
+        "traffic": 78
+      },
+      "street_expected": "Ocean Drive",
+      "sun_height_deg": -25.5,
+      "time": "19:30",
+      "weather": "rain",
+      "where": {
+        "above_road_m": 0.01,
+        "km": 0.69,
+        "street": "Ocean Drive",
+        "x": 3125.9,
+        "y": 1.88,
+        "z": -422.6
+      }
+    },
+    {
+      "asked_km": 11.6,
+      "baselines": [
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.49,
+          "frame": 38.07,
+          "frame_spread": 0.38,
+          "frames": 30,
+          "gpu": 35.25,
+          "shadow": {
+            "draws": 309,
+            "objects": 311,
+            "triangles": 811629
+          },
+          "spread": 0.4,
+          "visible": {
+            "draws": 761,
+            "objects": 776,
+            "triangles": 1747079
+          }
+        },
+        {
+          "compiled_while_measuring": 0,
+          "cpu": 2.44,
+          "frame": 41.81,
+          "frame_spread": 0.29,
+          "frames": 30,
+          "gpu": 38.77,
+          "shadow": {
+            "draws": 309,
+            "objects": 311,
+            "triangles": 811629
+          },
+          "spread": 0.3,
+          "visible": {
+            "draws": 761,
+            "objects": 776,
+            "triangles": 1746916
+          }
+        }
+      ],
+      "camera": [
+        -2941.28,
+        3.92,
+        1300.17
+      ],
+      "drift_gpu_ms": 3.52,
+      "frame_ms": 39.94,
+      "gpu_ms": 37.01,
+      "id": "brickell",
+      "loaded": true,
+      "memory_mb": {
+        "all": 3038.9,
+        "buffers": 369.3,
+        "cast": {
+          "only_here": 122.4,
+          "used": 122.4
+        },
+        "city": {
+          "only_here": 372.2,
+          "used": 384.8
+        },
+        "driver_extra": 1280.0,
+        "engine_own": 807.3,
+        "facade_parts": {
+          "only_here": 0.2,
+          "used": 3.4
+        },
+        "largest": [
+          [
+            48.0,
+            "city",
+            "road_ah.res 2048 x 2048"
+          ],
+          [
+            48.0,
+            "city",
+            "road_nra.res 2048 x 2048"
+          ],
+          [
+            43.0,
+            "cast",
+            "Texture2DArray 1024 x 1536"
+          ],
+          [
+            42.7,
+            "shared",
+            "lines.png 1024 x 1024"
+          ],
+          [
+            42.2,
+            "city",
+            "murals_a.res 4128 x 10724"
+          ],
+          [
+            37.7,
+            "cast",
+            "Texture2DArray 93 x 1235"
+          ],
+          [
+            34.4,
+            "ocean",
+            "ImageTexture 4750 x 3800"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            26.7,
+            "city",
+            "Texture2DArray 1024 x 1024"
+          ],
+          [
+            22.0,
+            "city",
+            "t_signs.res 4096 x 5632"
+          ],
+          [
+            21.5,
+            "cast",
+            "Texture2DArray 512 x 768"
+          ],
+          [
+            16.0,
+            "street_parts",
+            "signs.res 4096 x 4096"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_ah.res 1024 x 1024"
+          ],
+          [
+            13.3,
+            "city",
+            "pave_nra.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "city",
+            "walls_p.res 1024 x 1024"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
+            "car_L1_body_orm.png 4096 x 4096"
+          ],
+          [
+            10.1,
+            "porsche",
+            "car_L1.glb::ArrayMesh_iyvsc "
+          ],
+          [
+            7.1,
+            "ocean",
+            "Texture2DArrayRD 768 x 304"
+          ],
+          [
+            7.1,
+            "cast",
+            "ImageTexture 5400 x 86"
+          ],
+          [
+            6.0,
+            "city",
+            "shops_a.res 4096 x 1536"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_F_normal.png 2048 x 2048"
+          ],
+          [
+            5.3,
+            "porsche",
+            "car_L1_wheel_R_normal.png 2048 x 2048"
+          ],
+          [
+            4.3,
+            "ocean",
+            "ImageTexture 1187 x 950"
+          ],
+          [
+            4.1,
+            "porsche",
+            "car_L2.glb::ArrayMesh_fl1mr "
+          ]
+        ],
+        "ocean": {
+          "only_here": 56.0,
+          "used": 56.0
+        },
+        "parked": {
+          "only_here": 0.0,
+          "used": 61.8
+        },
+        "plants": {
+          "only_here": 222.7,
+          "used": 230.7
+        },
+        "porsche": {
+          "only_here": 76.1,
+          "used": 76.1
+        },
+        "street_parts": {
+          "only_here": 21.3,
+          "used": 22.6
+        },
+        "textures": 1389.6,
+        "tiles_may_use": 948.8,
+        "traffic": {
+          "only_here": 6.4,
+          "used": 68.2
+        }
+      },
+      "right_place": true,
+      "rows": [
+        {
+          "frame_ms": 39.49,
+          "frames": 30,
+          "gpu_ms": 36.73,
+          "id": "cut_ssr",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 1,
+          "saved_frame_ms": 0.45,
+          "saved_gpu_ms": 0.28,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: SSR on wet streets only (now on)"
+        },
+        {
+          "frame_ms": 31.86,
+          "frames": 30,
+          "gpu_ms": 29.12,
+          "id": "cut_prepass",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 34,
+          "saved_frame_ms": 8.08,
+          "saved_gpu_ms": 7.89,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: no SSAO, no SSR, no depth pre-pass (now off)"
+        },
+        {
+          "frame_ms": 37.14,
+          "frames": 30,
+          "gpu_ms": 34.28,
+          "id": "cut_dark",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 2,
+          "saved_frame_ms": 2.8,
+          "saved_gpu_ms": 2.73,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark no SSAO, on dry streets no depth pre-pass (now on)"
+        },
+        {
+          "frame_ms": 37.55,
+          "frames": 30,
+          "gpu_ms": 34.64,
+          "id": "cut_dark_leaves",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 0,
+          "saved_frame_ms": 2.39,
+          "saved_gpu_ms": 2.37,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "no effect",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "speed cut turned round: after dark coarser plants a quarter nearer (now on)"
+        },
+        {
+          "frame_ms": 30.76,
+          "frames": 30,
+          "gpu_ms": 28.29,
+          "id": "rung",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 528,
+          "saved_frame_ms": 9.18,
+          "saved_gpu_ms": 8.72,
+          "shadow": {
+            "draws": 132,
+            "objects": 131,
+            "triangles": 315353
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": -23,
+            "objects": -23,
+            "triangles": 123904
+          },
+          "what": "the governor's last rung (everything given but render size)"
+        },
+        {
+          "frame_ms": 34.25,
+          "frames": 30,
+          "gpu_ms": 31.88,
+          "id": "scale_058",
+          "noise_frame_ms": 3.74,
+          "noise_gpu_ms": 3.52,
+          "picture_change": 289,
+          "saved_frame_ms": 5.69,
+          "saved_gpu_ms": 5.14,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": -42,
+            "objects": -42,
+            "triangles": 163
+          },
+          "what": "render scale 0.58 (1705 pixels wide)"
+        },
+        {
+          "frame_ms": 46.77,
+          "frames": 30,
+          "gpu_ms": 38.02,
+          "id": "probe_draw",
+          "noise_frame_ms": 0.43,
+          "noise_gpu_ms": 0.3,
+          "picture_change": 274,
+          "saved_frame_ms": -4.96,
+          "saved_gpu_ms": 0.75,
+          "shadow": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "status": "measured",
+          "switched": 1,
+          "visible": {
+            "draws": 0,
+            "objects": 0,
+            "triangles": 0
+          },
+          "what": "while a reflection probe is being redrawn"
+        }
+      ],
+      "seen": {
+        "cloud_shade": 1.0,
+        "enclosed": 0.0,
+        "ev": 12.92,
+        "lamps_lit": 0,
+        "lamps_with_shadow": 0,
+        "parked": 88,
+        "people": 89,
+        "probes": 7,
+        "sky_klux": 9.97,
+        "sun_klux": 71.4,
+        "sun_or_moon": true,
+        "tiles": 96,
+        "traffic": 51
+      },
+      "street_expected": "Brickell Avenue",
+      "sun_height_deg": 30.7,
+      "time": "10:00",
+      "weather": "clear",
+      "where": {
+        "above_road_m": -0.04,
+        "km": 11.61,
+        "street": "Brickell Avenue",
+        "x": -2943.0,
+        "y": 2.32,
+        "z": 1307.2
+      }
+    }
+  ],
+  "stand_ins": [],
+  "start_s": 3.9,
+  "time_marks": false,
+  "upscaler": 4,
+  "world": "miami"
+}
