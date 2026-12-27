@@ -64,7 +64,7 @@ func _boot(W: GDScript) -> void:
 func _power(W: GDScript) -> void:
 	var run := PowerPolicy.Mode.RUN; var reduced := PowerPolicy.Mode.REDUCED; var paused := PowerPolicy.Mode.PAUSED
 	ok(W.pressure_rank(1) == 0 and W.pressure_rank(2) == 1 and W.pressure_rank(4) == 3 and W.pressure_rank(-1) == -1 and W.pressure_rank(5) == -1, "1 normal, 2 warning, 4 critical, others unknown")
-	ok(W.pressure_mode(run, 1) == reduced and W.pressure_mode(reduced, 1) == reduced and W.pressure_mode(run, 3) == paused, "warning reduces, critical pauses")
+	ok(W.pressure_mode(run, 1) == run and W.pressure_mode(reduced, 1) == reduced and W.pressure_mode(run, 3) == paused, "a warning leaves the picture alone, critical pauses")
 	ok(W.pressure_mode(run, 0) == run and W.pressure_mode(paused, 1) == paused, "healthy or already paused: leave it")
 	ok(W.focus_quiet(1.0) and not W.focus_quiet(0.0) and not W.focus_quiet(-1.0), "Focus is quiet only when the helper says it is on")
 
