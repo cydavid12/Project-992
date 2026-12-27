@@ -55,7 +55,8 @@ def eyes(p, h, c, ds=.5):
         d, r = np.hypot(*(e - q).T), np.stack([np.roll(h, k, 0)[:, 1], -np.roll(h, k, 0)[:, 0]], 1)
         w = (d < best) & (np.arange(n) >= k)
         best[w], side[w], to[w] = d[w], ((e - q) * r).sum(1)[w], r[w]
-    e = e + to * (.04 * np.log1p(np.exp(np.clip((-c["lane"] - side) / .04, -20, 80))))[:, None]
+    soft = lambda x: .04 * np.log1p(np.exp(np.clip(x / .04, -20, 80)))
+    e = e + to * (soft(-max(c["lane"], .05 - c["side"]) - side) - soft(side - c["lane"]))[:, None]
     return np.c_[e, p[:, 2] + c["height"]]
 
 
