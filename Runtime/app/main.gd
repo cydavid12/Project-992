@@ -344,7 +344,7 @@ func _frame(delta: float, eager: bool) -> void:
 	_rebase(e)
 	rig.update(_clock().utc, float(place.lat), float(place.lon), w, delta)
 	e.night = maxf(rig.night, rig.car_lamps); weather_on(e, w)
-	car.transform = pose(e)
+	car.transform = pose(e); if "eye" in car: car.eye = rig.kcd_to_picture() / 1000.0
 	if car.has_method("drive"): car.drive(e, delta)
 	_place_traffic(delta)
 	cam.look_round(self, delta)

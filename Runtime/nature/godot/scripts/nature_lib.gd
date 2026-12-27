@@ -99,7 +99,7 @@ static func impostor_mesh(sp: String, v: int) -> Mesh:
 		m.set_shader_parameter("tex_a", load(HOME + "tex/imp_%s_%d_a.res" % [sp, v])); m.set_shader_parameter("tex_n", load(HOME + "tex/imp_%s_%d_n.res" % [sp, v])); m.set_shader_parameter("tex_s", load(HOME + "tex/imp_%s_%d_s.res" % [sp, v])); m.set_shader_parameter("size", Vector2(d["w"], d["h"]))
 		var far: ArrayMesh = load(HOME + "mesh/%s_%d_2.res" % [sp, v]); for s in far.get_surface_count(): var mat: Dictionary = info()["_materials"].get(far.surface_get_name(s), {}); if mat.get("shader") == "leaf": m.set_shader_parameter("through", mat.p.get("through", .5)); break
 		m; m.set_shader_parameter("mid", d["y"])
-		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); m.set_shader_parameter("lod_least", Vector2(info()[sp].get("least", 0.), 0.)); m.set_shader_parameter("rows", float(d.get("rows", 4))); m.set_shader_parameter("turn_mix", .3 if d.get("rows", 4) == 4 else .12); q.surface_set_material(0, m); _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
+		m.set_shader_parameter("lod_range", Vector2(ranges(sp)[2], 0.)); m.set_shader_parameter("lod_least", Vector2(info()[sp].get("least", 0.), 0.)); m.set_shader_parameter("rows", float(d.get("rows", 4))); m.set_shader_parameter("thin", 1. if sp.begins_with("palm") else 0.); m.set_shader_parameter("turn_mix", .3 if d.get("rows", 4) == 4 else .12); q.surface_set_material(0, m); _cut[m] = "impostor"; q.custom_aabb = AABB(Vector3(-d["w"] / 2, 0, -d["w"] / 2), Vector3(d["w"], d["h"], d["w"])); _mesh[key] = q
 	return _mesh[key]
 
 ## The card of a far plant, cut to the outline of its pictures: [top, bottom, half width] per band, as parts of the picture

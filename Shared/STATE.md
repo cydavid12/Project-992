@@ -885,3 +885,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - **The Mac drove with a road graph of 25 December in the new city** (its find, 4493661): probably the cause of driving through a building and of cars in each other. `fresh.py` now checks the graph; taken over. The Mac builds again from step 4.
 - Mac, small window: day and night drives of 5 minutes steady at 33.3 ms, one stop of 1.5 s (7 programs prepared).
 - Owner: lighting and sunsets better: job **dusk** (fin/dusk).
+
+### 27 Dec 2026, 07:30 UTC (fin/next)
+- Merged **greens** part 2 (65ba30d: hollow sabal palms cured; files: rsync from wt/greens/cache/nature after the build) and **look** (632ac81: tail light, spray, barriers with own shader, road, broomed pavement scan). Lead: shutter 0.12 (1/250 s) instead of 0.06, for the feeling of speed. After the build: `fetch.py --only pave`, `prepare.sh bptc 2048 pave`, material pack P992_MATS=1.
+- Still running: lanes, freeze, real, dusk; build7.

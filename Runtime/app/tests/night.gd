@@ -162,6 +162,7 @@ func _dusk(cam: Camera3D, at: Array[Transform3D], sz: PackedStringArray) -> void
 		var utc := 1766620800.0 + (float(a.get("day", "0")) * 24.0 + 5.0 + float(time.get_slice(":", 0)) + float(time.get_slice(":", 1)) / 60.0) * 3600.0
 		for i in int(a.frames):
 			rig.update(utc + i / 30.0, 25.78, -80.13, {"cloud": float(a.get("cloud", "0.35")), "rain": 0.0, "fog": 0.0, "humidity": 0.55, "wetness": float(a.wet)}, 0.0 if i < 3 else 0.033)
+			if "eye" in car: car.eye = rig.kcd_to_picture() / 1000.0
 			car.drive({"speed": 13.0, "night": maxf(rig.night, rig.car_lamps) if "car_lamps" in rig else rig.night, "wetness": float(a.wet)}, 1.0 / 30.0); rig.lamps.update(cam, rig.lamp_level, rig); await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [a.out, a.names, time.replace(":", "")], 0.9); print("DUSK ", time, " sun ", snappedf(rad_to_deg(rig.state.sun_alt), 0.1), " EV ", snappedf(rig.ev, 0.01), " cirrus ", snappedf(rig.weather.ci_cover, 0.01), " beams ", car.channels.head)
