@@ -913,3 +913,7 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - All jobs of the night in: design, bcollins, downtown, surface, real, greens, look, lanes, freeze, events, dusk. Finished city here (build9), pictures z_* looked at: Design District day and night, Brickell, Collins, Ocean Drive dusk and rain, causeway dusk. Lead: burning clouds no longer paint the street pink (sky.gdshader, light on things only).
 - crash_city 24 tries: 11 played, 13 found no place (the Porsche is faster now), 2 FAIL (blow seen 1.5 and 0.0 s of 2.5), never nearer than 1.32 m.
 - Not proven: everything on the Mac with this version; tiles at 170 km/h; start time with the programs; night roads between lamps still dark; single windows; 73 m of open wall feet.
+
+### 27 Dec 2026, 14:25 UTC: SAVING MODE
+- Owner: 22 percent of the week LEFT (not used). No workers, no picture schedule (paused), no Fable. Only: what the Mac reports in Round 7 and faults the owner names. Evening: final version = Round 7 plus those repairs, scripts only if possible (no second full build). Mac Round 6 night: 4 h 22 min, 156 km, 30.0 fps, no crash, 18 stops; Round 7 building since 14:03 UTC.
+- Not to be started unasked: single windows, night roads, crash places, walls at km 8.75.
