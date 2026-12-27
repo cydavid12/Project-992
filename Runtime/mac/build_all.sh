@@ -16,7 +16,7 @@ city() { rm -f cache/worldgen/miami/plants.json; NORAYS=1 Runtime/worldgen/build
 people() { Runtime/cast/install.sh miami; [ cache/worlds/miami/cast.p9ca -nt "$L/mac_start" ]; }      # without this file nobody walks and no car is parked
 drips() { "$G" --headless --path Runtime/app -s tools/drips.gd -- user://worlds/miami; }
 plug() { Runtime/app/tools/plug_in.sh; "$G" --headless --path Runtime/app --import; Runtime/app/tools/plug_in.sh --status | tail -1 | grep -q '^0 parts missing'; }
-tests() { Runtime/app/tests/all_scripts.sh && "$G" --headless --path Runtime/app -s tests/run.gd && "$G" --headless --path Runtime/app -s tests/steady.gd && "$G" --headless --path Runtime/app -s tests/first_start.gd; }
+tests() { python3 Runtime/director/fresh.py miami && cmp cache/director/miami.p9g cache/worlds/miami/director.p9g && Runtime/app/tests/all_scripts.sh && "$G" --headless --path Runtime/app -s tests/run.gd && "$G" --headless --path Runtime/app -s tests/steady.gd && "$G" --headless --path Runtime/app -s tests/first_start.gd; }
 [ -f "$L/mac_start" ] && [ "$(cat "$L/mac_start")" = "$head" ] || echo "$head" > "$L/mac_start"
 step streets  Runtime/streets/prepare.sh bptc 2048
 step plants   Runtime/nature/build_all.sh

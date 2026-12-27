@@ -106,6 +106,7 @@ func _verdict() -> String:
 	if worst > 9.5: return "too hard for people to walk away from"
 	if story == "spin" and cars[0].turned < 1.3: return "caught it"
 	if story == "shed" and debris.is_empty(): return "kept its load"
+	var low := energy[0]; for e in energy: low = minf(low, e); if e - low > energy[0] * 0.003: return "the sum of its motion does not come out"      # a contact too stiff for the step: another variation is right
 	return ""
 
 # ---------------------------------------------------------------- drivers

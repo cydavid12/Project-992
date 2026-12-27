@@ -25,21 +25,24 @@ def draw(e):
         from PIL import Image
         i = Image.open(png).convert('RGB'); done['size'] = list(i.size); OUT.mkdir(parents=True, exist_ok=True); i.save(OUT / (e['id'] + '.jpg'), quality=93, subsampling=0); png.unlink()
     return done
+def publish(new, seen):
+    OUT.mkdir(parents=True, exist_ok=True); (OUT / 'results.json').write_text(json.dumps([{k: v for k, v in s.items() if k != 'key'} for s in seen.values()], indent=1))
+    sh('git', 'add', 'Handoff/renders/mac'); sh('git', 'commit', '-q', '-m', 'Mac pictures: ' + ', '.join(r['id'] for r in new)[:180]); p = sh('git', 'push', '-q', 'origin', 'HEAD:rt/mac'); print('push', p.returncode, flush=True)
 def main():
     C.mkdir(parents=True, exist_ok=True); book = C / 'done.json'; seen = json.loads(book.read_text()) if book.exists() else {}
     while not (C / 'stop').exists():
         sh('git', 'fetch', '-q', 'origin', 'main'); head = sh('git', 'rev-parse', 'origin/main:Runtime').stdout.strip()
         try: orders = json.loads(sh('git', 'show', 'origin/main:Runtime/mac/shots_2.json').stdout or '[]')
         except ValueError: orders = []
-        new = []
-        for raw in orders[:60]:
+        new = []; pushed = False
+        for raw in orders[:120]:
             e = checked(raw)
             if not e or not plugged(): continue
             key = hashlib.sha256((json.dumps(e, sort_keys=True) + (head if raw.get('again') is True else '')).encode()).hexdigest()
-            if seen.get(e['id'], {}).get('key') == key: continue
-            r = draw(e); r['code'] = sh('git', 'rev-parse', '--short', 'HEAD').stdout.strip(); seen[e['id']] = {**r, 'key': key}; new.append(r); print(r, flush=True); book.write_text(json.dumps(seen, indent=1))
-        if new:
-            OUT.mkdir(parents=True, exist_ok=True); (OUT / 'results.json').write_text(json.dumps([{k: v for k, v in s.items() if k != 'key'} for s in seen.values()], indent=1))
-            sh('git', 'add', 'Handoff/renders/mac'); sh('git', 'commit', '-q', '-m', 'Mac pictures: ' + ', '.join(r['id'] for r in new)[:180]); p = sh('git', 'push', '-q', 'origin', 'HEAD:rt/mac'); print('push', p.returncode, flush=True)
+            old = seen.get(e['id'], {})
+            if old.get('key') == key and (old.get('ok') or old.get('tries', 1) >= 3): continue      # a picture that did not come (window hidden) is tried three times
+            r = draw(e); r['tries'] = old.get('tries', 1) + 1 if old.get('key') == key else 1; r['code'] = sh('git', 'rev-parse', '--short', 'HEAD').stdout.strip(); seen[e['id']] = {**r, 'key': key}; new.append(r); print(r, flush=True); book.write_text(json.dumps(seen, indent=1))
+            if len(new) == (12 if pushed else 6): publish(new, seen); new = []; pushed = True      # six first, then twelve at a time
+        if new: publish(new, seen)
         time.sleep(120)
 if __name__ == '__main__': main()
