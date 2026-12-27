@@ -3,7 +3,7 @@
 # on 26 December a stray indent in cast/godot/actor.gd took people, events and sky shows out of the app unnoticed. A throwaway project with the code of all tracks, no assets.
 # And does every shader compile, and is it free of what only Metal trips over (tests/shader_check.py, 4 seconds)?
 #   Runtime/app/tests/all_scripts.sh        exit 0: all good. About half a minute.
-set -uo pipefail; cd "$(dirname "$0")/../../.."; R=$PWD; python3 Runtime/app/tests/shader_check.py; metal=$?; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+set -uo pipefail; cd "$(dirname "$0")/../../.."; R=$PWD; python3 Runtime/app/tests/shader_check.py; metal=$?; if grep -rnE 'PROJECTION_MATRIX\[1\]\[1\]' Runtime --include=*.gdshader --include=*.gdshaderinc --include=*.inc | grep -vE 'abs\(PROJECTION_MATRIX\[1\]\[1\]\)|/test/'; then echo "FAIL PROJECTION_MATRIX[1][1] is NEGATIVE in the engine (its picture stands on its head): abs() round it. A neon tube became 200 m wide by this"; metal=1; fi; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 code() { mkdir -p "$T/$2"; rsync -a --include '*/' --include '*.gd' --include '*.gdshader' --include '*.gdshaderinc' --include '*.glsl' --include '*.tscn' --include '*.json' --exclude '*' "$R/$1/" "$T/$2/"; }
 code Runtime/app .; for d in cast venue vehicle nature streets light skyline world package build; do rm -rf "${T:?}/$d"; done; cp Runtime/app/project.godot "$T/"; rm -rf "$T/native"
 code Runtime/cast/godot cast; code Runtime/venue/godot venue; code Runtime/vehicle/godot vehicle; code Runtime/nature/godot nature; code Runtime/streets/godot/streets streets; code Runtime/light/p992_light light; code Runtime/skyline skyline; rm -rf "$T/skyline/light" "$T/skyline/test"
