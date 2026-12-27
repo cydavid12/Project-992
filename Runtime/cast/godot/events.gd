@@ -427,6 +427,7 @@ func _open_car(s: Dictionary) -> String:
 		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 25.0, 50.0, 80.0, 110.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
 		if left == 0.0: return "no lane beside ours"
 	if s.way == "oncoming" and (on == 0.0 or absf(on) > 12.5): return "wait"      # beyond a wide median nobody would notice them
+	if s.way == "oncoming": for m: float in [60.0, 120.0]: var q: Vector3 = way(m)[0]; if absf(Vector2(q.x - ctx.x, q.z - ctx.z).angle_to(ctx.look)) > 0.21: return "wait"      # out of a bend they would be past before they are seen
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
 	s.side = on if s.way == "oncoming" else left; s.cars = [] ; var k := 0
 	for n: String in SCENES[s.id].cars:
