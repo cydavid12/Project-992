@@ -875,3 +875,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 06:20 UTC (fin/next)
 - Merged **events** (ed5ed90): conflicts with design solved: places by kind of street (events), length of the drive measured (design), rare parked cars 1 in 25 Ocean Drive, 1 in 8 Design District, 1 in 100 elsewhere. OPEN: accidents not proven in the last version: `tests/crash_city.gd -- --n=24` on a free machine; spots/miami.json is made anew by plug_in after the new graph; no wedding in 14 laps.
 - **Mac step 5**: 84 pictures over km 0.7 to 11.6 and 17 to 19 at night in rain: no house in the road, no person in a wall, camera straight, wheels on, 0 to 29 m/s, no overlap in the simulation. Found: hollow palms km 3.46 (greens has it), white treads of other cars, spray red when braking (look), yellow line with a kink km 4.35, Porsche beyond the stop line km 9.95 and right indicator on for 700 m from km 7.1 (open).
+
+### 27 Dec 2026, 06:30 UTC: SPEED ON THE MAC (round 6 step 6, balanced, 2940 x 1912, 0.67)
+- Frame ms (round 3): ocean-day 35.5 (32 to 36), night 38.4 (41 to 45), rain 42.4 (49), Brickell 39.9 (44). Saves: no SSAO, SSR, pre-pass 6.5 / 4.2 / 6.8 / 8.1; last rung 8.5 / 6.7 / 7.5 / 9.2; size 0.58 5.2 to 5.7; a probe redrawn costs 2 to 7.
+- The app shows about 20 because `governor.even()` goes to whole refreshes (33 to 50 ms gives 50) and because short memory holds the lowest preset. PLAN: job real bakes the shade, then `bare` for good (no SSAO, no pre-pass), then 3 to 5 ms more for night and rain (probes, spray, plants).
+- CORRECTION: the installed app was NOT drawing full size (0.58 to 0.67 in its self tests, says the Mac); only the measuring run was.
