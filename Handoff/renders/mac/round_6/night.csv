@@ -1,2 +1,11 @@
 time,running,memory_mb,fps,km,preset,scale,long_frames,why,power,pressure,swap_mb
 03:39,yes,4226,0.0,0.62,battery,0.67,0,,AC,1,8829
+04:10,yes,4839,29.8,16.72,battery,0.58,11,,AC,1,8821
+04:40,yes,4856,30.0,8.36,battery,0.58,13,,AC,1,8813
+05:10,yes,4872,30.0,23.11,battery,0.58,13,,AC,1,8797
+05:40,yes,4907,30.0,10.94,battery,0.58,14,,AC,1,8773
+06:10,yes,4949,30.0,1.33,battery,0.58,14,,AC,1,8757
+06:40,yes,4959,30.0,17.20,battery,0.58,16,,AC,1,8749
+07:10,yes,4962,30.0,8.17,battery,0.58,17,,AC,1,8741
+07:40,yes,4946,30.0,26.24,battery,0.58,17,,AC,1,8741
+08:00,yes,4950,30.0,8.91,battery,0.58,17,,AC,1,8741

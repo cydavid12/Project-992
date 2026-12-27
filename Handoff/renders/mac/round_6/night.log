@@ -1,0 +1,80 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+P992 streamer: 88 tiles at once, spread over 7 frames, at most 40 MB in one
+P992 streamer: 54 tiles at once, spread over 7 frames, at most 23 MB in one
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+P992 run fps 0.0 over 1 s, km 0.62, 2667 MB, preset battery, scale 0.67, 0 long frames
+P992 drawing again after 4 s without a picture
+P992 run fps 29.9 over 300 s, km 2.85, 4269 MB, preset battery, scale 0.58, 0 long frames
+P992 run fps 30.0 over 301 s, km 7.03, 4338 MB, preset battery, scale 0.58, 0 long frames
+P992 hitch 293 ms at km 7.91 (666 s): scripts 22, drawing 271, waiting 0 | gpu 20 | specialised 2 | prepared 7
+P992 hitch 762 ms at km 9.13 (771 s): scripts 13, drawing 749, waiting 0 | gpu 21 | prepared 18 | tile (-8, 0) step 3, shown | a tile freed
+P992 hitch 6901 ms at km 9.13 (778 s): scripts 13, drawing 6887, waiting 0 | gpu 23 | prepared 3 | tile (-15, 0) step 0
+P992 hitch 2825 ms at km 9.13 (781 s): scripts 26, drawing 2799, waiting 0 | gpu 23 | tile (-15, 0) step 1 | +161 nodes | 1 cars came
+P992 hitch 3934 ms at km 9.13 (784 s): scripts 20, drawing 3913, waiting 0 | gpu 26 | prepared 14 | tile (-15, 0) step 2 | 2 rows came | +11 MB textures, +0 MB buffers | +30 nodes
+P992 hitch 395 ms at km 9.13 (785 s): scripts 10, drawing 386, waiting 0 | gpu 20 | prepared 4 | tile (-15, 0) step 3, shown | a tile freed
+P992 hitch 2866 ms at km 9.13 (788 s): scripts 7, drawing 2858, waiting 0 | gpu 20 | specialised 4
+P992 run fps 28.2 over 301 s, km 9.29, 4783 MB, preset battery, scale 0.58, 7 long frames
+P992 hitch 300 ms at km 9.58 (957 s): scripts 6, drawing 294, waiting 0 | gpu 28 | prepared 8 | tile (-14, 2) step 0
+P992 run fps 29.5 over 301 s, km 12.40, 4787 MB, preset battery, scale 0.58, 8 long frames
+P992 hitch 216 ms at km 13.97 (1425 s): scripts 4, drawing 212, waiting 0 | gpu 16 | prepared 8
+P992 run fps 30.0 over 301 s, km 13.99, 4800 MB, preset battery, scale 0.58, 9 long frames
+P992 hitch 214 ms at km 15.63 (1702 s): scripts 4, drawing 210, waiting 0 | gpu 21 | prepared 3 | tile (-14, -5) step 0
+P992 hitch 157 ms at km 15.87 (1731 s): scripts 8, drawing 149, waiting 0 | gpu 23 | +1 MB textures, +2 MB buffers
+P992 run fps 29.8 over 300 s, km 16.72, 4839 MB, preset battery, scale 0.58, 11 long frames
+P992 hitch 286 ms at km 18.42 (1974 s): scripts 282, drawing 3, waiting 0 | gpu 21 | prepared 7 | +33 MB textures, +5 MB buffers
+P992 run fps 29.8 over 301 s, km 19.86, 4833 MB, preset battery, scale 0.58, 12 long frames
+P992 run fps 30.0 over 301 s, km 25.44, 4844 MB, preset battery, scale 0.58, 12 long frames
+P992 hitch 1851 ms at km 26.89 (2545 s): scripts 39, drawing 1812, waiting 0 | gpu 29 | specialised 1 | prepared 4 | +20 nodes
+P992 run fps 29.7 over 301 s, km 28.65, 4848 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 1.23, 4849 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 300 s, km 3.06, 4846 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 8.36, 4852 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 300 s, km 11.00, 4847 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 300 s, km 12.77, 4850 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 14.65, 4862 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 17.43, 4854 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 19.65, 4855 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 300 s, km 23.11, 4870 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 27.56, 4873 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 29.46, 4866 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 1.43, 4869 MB, preset battery, scale 0.58, 13 long frames
+P992 run fps 30.0 over 301 s, km 3.32, 4876 MB, preset battery, scale 0.58, 13 long frames
+P992 hitch 2302 ms at km 3.49 (6642 s): scripts 10, drawing 2292, waiting 0 | gpu 16 | specialised 4
+P992 run fps 29.8 over 300 s, km 7.96, 4904 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 300 s, km 10.94, 4901 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 300 s, km 13.84, 4900 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 300 s, km 16.81, 4912 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 300 s, km 20.48, 4912 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 300 s, km 25.58, 4946 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 29.9 over 300 s, km 28.90, 4947 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 301 s, km 1.33, 4950 MB, preset battery, scale 0.58, 14 long frames
+P992 run fps 30.0 over 301 s, km 3.44, 4948 MB, preset battery, scale 0.58, 14 long frames
+P992 hitch 234 ms at km 6.02 (9495 s): scripts 9, drawing 225, waiting 0 | gpu 17 | prepared 4 | tile (-1, -4) step 3, shown
+P992 hitch 2330 ms at km 6.03 (9498 s): scripts 7, drawing 2324, waiting 0 | gpu 16 | specialised 1
+P992 run fps 29.8 over 301 s, km 8.22, 4953 MB, preset battery, scale 0.58, 16 long frames
+P992 run fps 30.0 over 300 s, km 10.72, 4950 MB, preset battery, scale 0.58, 16 long frames
+P992 run fps 30.0 over 300 s, km 13.16, 4961 MB, preset battery, scale 0.58, 16 long frames
+P992 run fps 30.0 over 301 s, km 14.71, 4958 MB, preset battery, scale 0.58, 16 long frames
+P992 run fps 30.0 over 300 s, km 17.20, 4964 MB, preset battery, scale 0.58, 16 long frames
+P992 run fps 30.0 over 300 s, km 19.94, 4960 MB, preset battery, scale 0.58, 16 long frames
+P992 hitch 3258 ms at km 19.95 (11184 s): scripts 12, drawing 3246, waiting 0 | gpu 23 | specialised 1 | prepared 3
+P992 run fps 29.7 over 301 s, km 25.09, 4967 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 301 s, km 27.15, 4967 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 0.59, 4961 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 3.28, 4961 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 8.17, 4968 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 301 s, km 10.06, 4914 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 301 s, km 12.70, 4970 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 301 s, km 15.12, 4934 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 18.35, 4982 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 23.31, 4943 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 26.24, 4939 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 29.51, 4940 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 1.40, 4938 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 301 s, km 3.49, 4945 MB, preset battery, scale 0.58, 17 long frames
+P992 run fps 30.0 over 300 s, km 8.91, 4988 MB, preset battery, scale 0.58, 17 long frames
+P992 hitch 1020 ms at km 9.69 (15694 s): scripts 11, drawing 1008, waiting 2 | gpu 17 | tile (-13, 2) step 0 | +0 MB textures, +1 MB buffers
+P992 no picture is being drawn (window covered, display off or paused): the drive is held, nothing is sent to the graphics chip
+P992 run fps 6.2 over 300 s, km 9.69, 4778 MB, preset battery, scale 0.58, 18 long frames, Paused: display off

@@ -1,8 +1,17 @@
-# Mac session report (rt/mac), 25 December 2026
+# Mac session report (rt/mac)
+
+**For the owner, 27 December, 08:10**
+1. **Installed and running.** Project 992 is in Applications and drove as the wallpaper all night. Your Pause is still saved: after the next start, open its window and press Resume.
+2. **Frame rate:** 30.0 per second through the night, on every part of the drive, at the lowest quality step. At normal quality in a short test: Ocean Drive in rain 30, causeway 42, Brickell 36.
+3. **Better:** the car drives the right route now. Until 2 o'clock an old road map led it through a bridge wall; that was also so in Round 5. No house in the road, no wall through the car, nobody in a wall, camera straight. The picture is there seconds after the start instead of minutes, and the stop every second is gone.
+4. **Still looks fake:** palms at middle distance (short trunk, loose leaves), pale tyres on other cars, red clouds behind the Porsche when it brakes in the rain, some very dark stretches at night, walls that end abruptly at km 8.75.
+5. **Crashes:** none in the night (4 hours 22 minutes). One before, at 00:23, when the installer changed the app while it was open; it no longer does that. 17 short stops in the night, the longest 6.9 seconds, most of them in the first quarter of an hour.
+
+---
 
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
-## Round 6, 26 December, evening (in progress)
+## Round 6, 26 December, evening, to 27 December, 08:10 (done)
 **The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.
 - **Step 1, merge:** Round 5 stopped on the owner's word, its crash test not repeated. `origin/main` eefa71e3 merged without a conflict; kept: the `--km` repair in `main.gd`, the plate font in `vehicle/export/lines.py`.
 - **Step 2, build (done):** BUILD READY after 72 minutes, no step stopped. City 767 tiles, drips 3841 edges, 57 cast assets. On the set path of the car: 0 things, 0 walls.
@@ -36,7 +45,10 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - **Install: READY**, 30.0 pictures per second, picture after 2.7 s, 294 m driven, 4.0 GB, 0 engine messages. One install before it stopped with `the car did not drive`: Pause had been pressed in the panel, and the self test obeyed the saved setting. The self test, and a start with `-- --run`, now drive although Pause was left on; the setting stays.
   - **Drives again** (`drives_new_map.log`): km 0.7 to 3, 9 to 11.0, 13.6 to 14.2, 26.1 to 26.8 by day in clear weather, 17 to 19 at night, 7.7 km, 62 pictures, each looked at: no house in the road, no wall through the car (km 26.5: `finds/km26.51_new_map_no_fault.jpg`), nobody in a wall, camera straight, 0 jumps, 0 cars overlapping ours, 2 long frames. The Porsche waits behind the stop line at km 9.94. Both drawbridges opened (`finds/km13.98_drawbridge.jpg`). Not reached: km 11.15 (one of the two contacts of `through.py`), km 11 to 12. Very dark road at night at km 18.67. No rain, so the red spray was not seen again; palms and tyres of finds (1) and (2) were not looked for again.
   - **Pictures again:** 65 of 66, 0 script errors. `r6_sv_km29_75` cannot be drawn: the drive is 29.64 km long; its old picture is taken away. Seen: km 8.75, two walls end abruptly on the grass left and right of the lane.
-- **Step 8, night:** the installed app started again at 03:38 with `-- --run`, sound off; `night.csv` has a line every 30 minutes until 8.
+- **Step 8, night:** the installed app started again at 03:38 with `-- --run`, sound off; `night.csv` has a line every 30 minutes until 8, `night.log` every 5 minutes.
+  - 03:38 to 08:00, never gone: 52 lines of 5 minutes, median 30.0 pictures per second, lowest 28.2 and 29.5; preset battery, scale 0.58 all night. Memory 4.8 GB at 04:10, 4.95 GB from 06:10 on: it rises by about 0.1 GB and then stands. 17 long frames, 1.8 to 6.9 s the eight longest, nearly all of it drawing, most with programs of the graphics chip being prepared; one after 04:40 and before 06:00.
+  - 08:00 display to sleep, 08:01 awake: the app kept running, no crash. The Mac asked for the password (screen locked) and the display went off again after 30 s; the app stood still behind the lock, as it should. Whether it drives on after unlocking could not be seen without the owner.
+  - **Not done:** speed and stutter of step 6 were not measured again on the new map (only the crash test and the night); flashing plants, rain on the new map, km 11.15.
 
 **Round 5 was stopped in step 3 and replaced by Round 6.**
 
