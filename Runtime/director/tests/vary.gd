@@ -56,9 +56,10 @@ func _look(D: World) -> Dictionary:
 	return {"km": D._km() / 1000.0, "lap": D.lap, "taste": int(D.story.plan.taste), "state": w.state, "coming": w.coming, "cloud": w.cloud, "rain": w.rain, "wet": w.wet, "vis": w.visibility, "wind": w.wind, "temp": w.temperature}
 
 
+## Ten seconds pass between the two: that much rain has fallen meanwhile.
 func _alike(a: Dictionary, b: Dictionary, what: String, times := 1.0) -> void:
 	ok(a.lap == b.lap and a.taste == b.taste and absf(a.km - b.km) < 0.05, "%s: the same lap goes on at the same place (km %.2f, %.2f)" % [what, a.km, b.km])
-	ok(a.state == b.state and absf(a.cloud - b.cloud) < 0.03 * times and absf(a.rain - b.rain) < 0.3 * times + a.rain * 0.05 * times and absf(a.wet - b.wet) < 0.03 * times and absf(a.wind - b.wind) < 0.4 * times and absf(a.temp - b.temp) < 0.3 * times and absf(log(a.vis / b.vis)) < 0.05 * times, "%s: the same sky (%s cloud %.2f rain %.1f wet %.2f, then %s %.2f %.1f %.2f)" % [what, a.state, a.cloud, a.rain, a.wet, b.state, b.cloud, b.rain, b.wet])
+	ok(a.state == b.state and absf(a.cloud - b.cloud) < 0.03 * times and absf(a.rain - b.rain) < 0.3 * times + a.rain * 0.05 * times and absf(a.wet - b.wet) < 0.03 * times + 0.0009 * a.rain * 12.0 and absf(a.wind - b.wind) < 0.4 * times and absf(a.temp - b.temp) < 0.3 * times and absf(log(a.vis / b.vis)) < 0.05 * times, "%s: the same sky (%s cloud %.2f rain %.1f wet %.2f, then %s %.2f %.1f %.2f)" % [what, a.state, a.cloud, a.rain, a.wet, b.state, b.cloud, b.rain, b.wet])
 
 
 ## Closed and opened again as the app does it: a fresh start with its own seed first, then the saved state on top (main.gd, director.gd load_state).
