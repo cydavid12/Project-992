@@ -833,3 +833,10 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 01:25 UTC
 - Owner: "keep going until the whole route is photorealistic", and Brickell, the Design District and the bridge between Miami and Miami Beach shall be in. Brickell (km 10.9 to 14.2) and both causeways (MacArthur into the skyline km 3.5 to 8.8, Julia Tuttle back km 20.8 to 25.4) are; the **Design District** gets a piece of route and its own houses: job **design** (fin/design), for the round of 27 December. Survey of 13 more places of the new city is being drawn (city/w_*.png). Job **carfix** runs (line on the bumper, sparks on the lid, smeared clouds, lawn).
 - The Mac starts Round 6 at about 02:15 UTC.
+
+### 27 Dec 2026, 01:45 UTC
+- Merged **lanes** part 2 (0b43fd7): speed by hour (lap 38 min at 3 h, 56 in the rush, 59 in rain; top 94 to 148 km/h), longest stand 66 s in the last laps, every lap its own plan, sky over a restart. run 300, all others 0 failed; slow.gd not finished in 60 s here. Open: visitors of the cast touch the Porsche at km 1.49, 2.64, 12.69; avenues` median 34 to 56 instead of 60 to 80. **surface**: glass better by day, white dots at night: not in tonight`s round.
+- Survey: km 28.2 and 13.4 seen, both good.
+
+### 27 Dec 2026, 02:10 UTC: FREEZE FOR ROUND 6
+- Merged **carfix** (1168263): the line beside the plate was the lit wall of its recess, now shaded; side views show the whole car; splashes on the lid a third as strong; clouds no longer smeared behind corners; lawn green instead of 59 percent bare soil. run 300, vehicle ALL PASS, check_car 0 faults, all others 0 failed. Still pictures here use a coarse cloud map (P992_LIGHT=test): judge skies with P992_LIGHT=medium.
