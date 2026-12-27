@@ -339,7 +339,7 @@ static func outside(b: Array, p: Vector3) -> float:
 
 ## Trunks, posts, rails, walls and parked cars that the city gave to director/solids.gd.
 func _solid(s: Object) -> void:
-	var near: Dictionary = s.nearest_ahead(Vector2(_me.x, _me.z), Vector2(-sin(_me.yaw), -cos(_me.yaw)), LONG * 0.5, WIDE * 0.5 - 0.05)
+	var near: Dictionary = s.nearest_ahead(Vector2(_me.x, _me.z), Vector2(-sin(_me.yaw), -cos(_me.yaw)), LONG * 0.5, WIDE * 0.5 - 0.05, _me.y)
 	_touch("solid", "a solid thing of the city: %s" % str(near).left(120), not near.is_empty() and float(near.d) < LONG * 0.5 - 0.05)
 
 ## Cars that stand at the kerb: those the cast draws, else those the traffic counts with.
@@ -360,6 +360,9 @@ func _all_cars(n: Node, out: Array, deep := 0) -> void:
 		if c is TrafficCar:
 			if not (c as TrafficCar)._now.is_empty(): out.append([c, n.name if n != main else "traffic"])
 		elif deep < 3: _all_cars(c, out, deep + 1)
+func _guest_at(a: Array, o: PackedFloat64Array) -> String:
+	for q: Dictionary in core.sim.guests: if absf(q.x - a[0] - o[0]) < 1.5 and absf(q.z - a[1] - o[2]) < 1.5: return " (guest %s, %s, %.1f m/s)" % [q.get("id", ""), "stands in the way" if q.get("hazard", false) else "drives", float(q.get("speed", 0.0))]
+	return ""
 func _street_at(x: float, y: float, z: float) -> String:
 	var g: Object = core.graph; var best := 1e9; var out := ""
 	for e: int in g.edges_near(x, z, 30.0):
@@ -385,7 +388,7 @@ func _drawn_cars() -> void:
 					var deep := depth(a, b)
 					if deep <= 0.2: continue
 					var k := "%s|%s|%s|%s" % [a[8], a[7], b[8], b[7]]
-					if not _pairs.has(k): _pairs[k] = {"n": 0, "deep": 0.0, "t": main.elapsed, "km": _place_km(), "a": "%s of %s" % [a[6], a[8]], "b": "%s of %s" % [b[6], b[8]], "same": a[6] == b[6] and a[7] == b[7], "far": Vector2(a[0] + o[0] - _me.x, a[1] + o[2] - _me.z).length(), "born": _n, "x": a[0] + o[0], "z": a[1] + o[2], "street": _street_at(a[0] + o[0], a[5] + o[1], a[1] + o[2])}
+					if not _pairs.has(k): _pairs[k] = {"n": 0, "deep": 0.0, "t": main.elapsed, "km": _place_km(), "a": "%s of %s" % [a[6], a[8]] + _guest_at(a, o), "b": "%s of %s" % [b[6], b[8]] + _guest_at(b, o), "same": a[6] == b[6] and a[7] == b[7], "far": Vector2(a[0] + o[0] - _me.x, a[1] + o[2] - _me.z).length(), "born": _n, "x": a[0] + o[0], "z": a[1] + o[2], "street": _street_at(a[0] + o[0], a[5] + o[1], a[1] + o[2])}
 					_pairs[k].n += 1; _pairs[k].deep = maxf(_pairs[k].deep, deep); _pairs[k].last = main.elapsed
 
 ## Cars through cars, within sight. Two wrecks of a crash are meant to touch: they are guests and not in this list.
@@ -485,7 +488,7 @@ func _finish() -> void:
 	_over = true; R.cars = _ids.size(); R.frames = _n; R.km = snappedf(R.km, 0.01); R.ground_checks = _asked; R.most_off_road_m = _off; R.roads = _roads.size(); R.red_stops = _stands; R.cpu_s = snappedf(_cpu(), 0.1)
 	for k: String in R.count: if int(R.count[k]) > 6: R.faults.append({"kind": k, "what": "%d times in all" % int(R.count[k])})
 	for k: String in _pairs.keys(): if _pairs[k].far > 350.0 and not _pairs[k].same: R.drawn_far = int(R.get("drawn_far", 0)) + 1; _pairs.erase(k)      # farther than a car can be told from a car
-	for k: String in _pairs.keys(): if String(_pairs[k].a).ends_with(" of Crash") and String(_pairs[k].b).ends_with(" of Crash"): _pairs.erase(k)      # wrecks are meant to
+	for k: String in _pairs.keys(): if " of Crash" in _pairs[k].a and " of Crash" in _pairs[k].b: _pairs.erase(k)      # wrecks are meant to
 	var twice := _pairs.values().filter(func(q: Dictionary) -> bool: return q.same).size(); R.drawn_pairs = _pairs.size(); R.drawn_twice = twice
 	var list := _pairs.values(); list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.same and not b.same or a.same == b.same and a.deep > b.deep)
 	var by := {}

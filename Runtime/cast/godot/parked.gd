@@ -87,15 +87,17 @@ func _space(i: int, sim) -> Array:
 			for u in g.lane_pn[k] - 1:
 				var a: int = g.lane_p0[k] + u
 				if absf(g.py[a] - _p[i].y) < 2.5: room = minf(room, here.distance_to(Geometry2D.get_closest_point_to_segment(here, Vector2(g.px[a], g.pz[a]), Vector2(g.px[a + 1], g.pz[a + 1]))))
-			for c in range(g.lane_conn0[k], g.lane_conn0[k + 1]):      # and in a turn, where the tail of a bus swings out by half a metre
-				var q_: int = g.nl + c
-				for u in 9:
-					var at_: Vector3 = g.pos(q_, g.lane_len[q_] * u / 8.0)
-					if absf(at_.y - _p[i].y) < 2.5: room = minf(room, here.distance_to(Vector2(at_.x, at_.z)) - 0.5)
 		for n: int in sim.spaces(e):
 			var s: float = clampf(sim.space_s(e, n) - 2.4, 0.0, g.lane_len[l]); var q: Vector3 = g.pos(l, s); var t: Vector2 = g.dir(l, s); q += Vector3(-t.y, 0.0, t.x) * sim.kerb_off(e, n) * (-1.0 if g.left else 1.0)
 			var far := Vector2(q.x - _p[i].x, q.z - _p[i].z).length()
 			if far < best and absf(q.y - _p[i].y) < 2.5: best = far; out = [e, n]
+	for e: int in g.edges_near(_p[i].x, _p[i].z, 120.0):       # and in the turns, some of them a hundred metres long; the tail of a bus swings out there by half a metre
+		for k in range(g.edge_lane0[e], g.edge_lane0[e] + g.edge_lanes[e]):
+			for c in range(g.lane_conn0[k], g.lane_conn0[k + 1]):
+				var a: int = g.lane_p0[g.nl + c]; var z: int = a + g.lane_pn[g.nl + c] - 1
+				if here.distance_to(Vector2(g.px[a], g.pz[a])) + here.distance_to(Vector2(g.px[z], g.pz[z])) > g.lane_len[g.nl + c] + 8.0: continue
+				for u in range(a, z):
+					if absf(g.py[u] - _p[i].y) < 2.5: room = minf(room, here.distance_to(Geometry2D.get_closest_point_to_segment(here, Vector2(g.px[u], g.pz[u]), Vector2(g.px[u + 1], g.pz[u + 1]))) - 0.4)
 	_room[i] = room
 	if out[0] >= 0:                                            # one space of the director, one bay: two bays beside it both showed its car, the same one twice and half in each other
 		var k := int(out[0]) * 256 + int(out[1])

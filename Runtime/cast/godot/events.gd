@@ -146,6 +146,7 @@ func _waters(from: float, to: float) -> Array:
 func _failed(id: String) -> void: if _plan and _plan.has_method("failed"): _plan.failed(id, ctx.now)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
+	_dir = director
 	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
 	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
@@ -365,7 +366,9 @@ static func car_ready(n: String) -> bool:
 	return all
 
 func _car(kind: String, sd: int) -> TrafficCar:
-	var c := TrafficCar.new(); var all := ["wedge", "hyper", "gt", "roadster"]; c.kinds = PackedStringArray([all[absi(sd) % 4] if kind == "exotic" else kind]); add_child(c); return c
+	var c := TrafficCar.new(); var all := ["wedge", "hyper", "gt", "roadster"]; c.kinds = PackedStringArray([all[absi(sd) % 4] if kind == "exotic" else kind])
+	if TrafficCar.GONE.get(c.kinds[0], c.kinds[0]) == "wedge" and kind == "exotic": c.kinds = PackedStringArray(["wedge", "concept"])      # as the traffic has them: so one can become the other (_hand_over)
+	add_child(c); return c
 
 ## The lane beside ours in our direction at s metres (behind if negative), on that side (-1 left, 1 right): its distance, 0 if there is none.
 func lane_at(s: float, sign_: float) -> float:
@@ -437,9 +440,21 @@ func _bend(c: Dictionary, towards: bool) -> float:
 	for k in 3: var b: Vector3 = way(x + (k + 1) * (-9.0 if towards else 9.0))[1]; var turn := absf(a.signed_angle_to(b, Vector3.UP)); if turn > 0.04: most = minf(most, sqrt(2.8 * 9.0 / turn + 5.0 * 9.0 * k)); a = b
 	return maxf(most, 3.0)
 
+## A visitor that cannot go on as it was meant to becomes an ordinary car of the traffic, the same one in the same place: that keeps its distance, waits at lamps and turns off by itself.
+const AS := {"gt": "exotic_gt", "wedge": "exotic_mid", "concept": "exotic_mid", "tourer": "exotic_open", "suv": "suv", "van": "van", "compact": "compact", "hatch": "hatch", "pickup": "pickup", "classic": "classic", "offroad": "offroad"}
+var _dir: Node
+func _hand_over(s: Dictionary, c: Dictionary) -> bool:
+	if _dir == null or not _dir.has_method("give") or not c.has("at") or not (c.get("look", {}) as Dictionary).is_empty() or s.has("paint") or s.get("trail", false) or s.get("hop", false): return false
+	var k: String = AS.get(String((c.n._now.root as Node).name), ""); var core: Object = ctx.get("core"); var p: Vector3 = c.at[0]
+	if k == "" or core == null or core.sim == null or not core.sim.KINDS.has(k) or _to_us(p, c.at[1], 5.0, 2.0) < 1.0: return false
+	if not _dir.give({"id": int(c.id), "kind": k, "x": p.x, "y": p.y, "z": p.z, "yaw": c.at[1], "speed": c.v}): return false
+	c.gone = true; handed_over += 1; return true
+var handed_over := 0
+
 func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var alive := false; var me: float = ctx.speed; var before := 1e9
 	for c: Dictionary in s.cars:
+		if c.get("gone", false): c.n.visible = false; continue
 		var want: float
 		match s.way:
 			"pass": want = me + (7.5 if c.s < 30.0 else 5.0 if s.t < 60.0 else 9.0) + float(s.get("rush", 0.0))
@@ -473,6 +488,13 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0))
 		var L := float(n._now.info.L); var W := float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9
+		if s.way == "oncoming" and c.has("at") and c.s > 32.0 and c.s < 130.0 and not c.has("asked_") and (way(c.s - 28.0)[1] as Vector3).dot(way(c.s)[1]) < 0.8:
+			c.asked_ = true; if _hand_over(s, c): n.visible = false; continue              # we turn off there: it does not come round our corner through the queue
+		if c.has("at") and (float(c.get("waits", 0.0)) > 3.0 or c.get("stopped", false)) and _hand_over(s, c): n.visible = false; continue
+		if c.has("at") and c.v > 1.0:                             # somebody will be where it will be: it brakes in time, a stop from full speed is no stop
+			var f_ := Vector3(-sin(c.yaw), 0.0, -cos(c.yaw)); var soon := traffic.map(func(t: Dictionary) -> Dictionary: return {"x": t.x - sin(t.yaw) * float(t.speed) * 0.8, "z": t.z - cos(t.yaw) * float(t.speed) * 0.8, "y": t.y, "yaw": t.yaw, "kind": t.kind}) if int(s.t * 10.0) != int((s.t - delta) * 10.0) else []
+			if not soon.is_empty(): c.near_ = _to_others(p + f_ * (c.v * 0.8 + c.v * c.v / 16.0), c.yaw, L, W, soon, [], c) < 0.4
+			if c.get("near_", false): c.v = maxf(c.v - 9.0 * delta, 0.0)
 		if not c.has("at") and _to_others(p, c.yaw, L, W, traffic, s.cars, c) < 0.8:      # somebody is where it would begin: it begins further off, and nobody sees it before
 			c.s += 6.0 if s.way == "oncoming" else -6.0; c.erase("was"); c.yaw = null; n.visible = false; alive = true; continue
 		if c.has("at"):
@@ -488,6 +510,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 				var t: Array = c.trail[-1]; var d_: Vector3 = (t[0] as Vector3) - (c.at[0] as Vector3); var go := 1.3 * delta; c.v = 0.0; c.blocked = true
 				if d_.length() <= go: p = t[0]; c.yaw = t[1]; c.trail.pop_back()
 				else: p = (c.at[0] as Vector3) + d_.normalized() * go; c.yaw = lerp_angle(c.at[1], t[1], go / d_.length())
+				var now_ := _to_us(p, c.yaw, L, W); if now_ < 0.12 and now_ < _to_us(c.at[0], c.at[1], L, W): p = c.at[0]; c.yaw = c.at[1]      # its nose swings towards us: not that way
 			elif c.v > 0.3 and ((c.get_or_add("trail", []) as Array).is_empty() or (c.trail[-1][0] as Vector3).distance_to(p) > 0.5): c.trail.append([p, c.yaw]); if c.trail.size() > 40: c.trail.pop_front()
 			if c.blocked or c.get("stopped", false):
 				var u := way(c.s); var e: Vector3 = p - u[0]; c.s += e.dot(u[1]); u = way(c.s); c.off = (p - (u[0] as Vector3)).dot(Vector3(-u[1].z, 0.0, u[1].x)) - c.aside; c.was = [u[0], c.s]

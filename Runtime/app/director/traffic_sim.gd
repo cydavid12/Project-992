@@ -1013,6 +1013,20 @@ func _long_ones() -> void:
 			for j: int in cells.get(c + Vector2i(n % 3 - 1, n / 3 - 1), []):
 				if j > i and on[i] == 1 and on[j] == 1 and at[i][0].distance_squared_to(at[j][0]) < pow((ln[i] + ln[j]) * 0.5 + 2.0, 2.0) and _meet(at[i], ln[i], wd[i], at[j], ln[j], wd[j]):
 					_part(i, j, at)
+	for k in mini(guests.size(), GUESTS):                     # and nobody drives into what the cast has standing or driving there
+		var q: Dictionary = guests[k]
+		var c := Vector2i(floori(q.x / 14.0), floori(q.z / 14.0))
+		var b := [Vector2(q.x, q.z), Vector2(-sin(q.yaw), -cos(q.yaw)), float(q.get("y", 1e9))]
+		for n in 9:
+			for j: int in cells.get(c + Vector2i(n % 3 - 1, n / 3 - 1), []):
+				if on[j] == 1 and b[2] < 1e8 and _meet(at[j], ln[j], wd[j], b, float(q.get("length", 4.6)), float(q.get("width", 1.9))):
+					if _meet(_stood(j), ln[j], wd[j], b, float(q.get("length", 4.6)), float(q.get("width", 1.9))):      # it was there first: a scene far ahead was set up over it
+						if _off_eye[j] > 250.0 or _off_eye[j] > 60.0 and not visible_from(at[j][0], ego_xy(), g.dir(lane_of(0), s_of(0)), false):
+							remove(j)
+							stat["taken_off"] = stat.get("taken_off", 0) + 1
+						continue
+					_undo(j)
+					at[j] = _box(j, odo[j])
 
 
 func _part(i: int, j: int, at: Dictionary) -> void:
@@ -1502,7 +1516,7 @@ func _seat_guests() -> void:
 				var half := (ln[i] * sqrt(maxf(1.0 - c * c, 0.0)) + wd[i] * c) * 0.5
 				var along := (ln[i] * c + wd[i] * sqrt(maxf(1.0 - c * c, 0.0))) * 0.5
 				var hz: bool = q.get("hazard", false)
-				if absf(r.cross(t)) > half + (1.15 if hz else 0.7) or (not hz and h.dot(t) < 0.5):
+				if absf(r.cross(t)) > half + (1.15 if hz else 0.95) or (not hz and h.dot(t) < 0.5):
 					continue
 				if not occ.has(l):
 					occ[l] = []
