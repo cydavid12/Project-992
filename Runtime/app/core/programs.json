@@ -18,6 +18,10 @@
 ["$W/facades/s_vitrine.res","34896613439",3,"-1",0,0],
 ["$W/facades/s_window.res","34896613439",3,"-1",1,0],
 ["$W/shared/awning_shader.res","34896613407",3,"-1",0,0],
+["$W/shared/barrier_l1_shader.res","34359799935",3,"-1",0,0],
+["$W/shared/barrier_l2_shader.res","34359799935",3,"-1",0,0],
+["$W/shared/barrier_l3_shader.res","34359799935",3,"-1",0,0],
+["$W/shared/barrier_shader.res","34359799935",3,"-1",0,0],
 ["$W/shared/dd_skin_shader.res","34896670847",3,"-1",0,0],
 ["$W/shared/deck_inside_shader.res","34896670847",3,"-1",0,0],
 ["$W/shared/facade_l1_shader.res","34896670847",3,"-1",0,0],
@@ -124,11 +128,11 @@
 ["res://vehicle/shaders/traffic.gdshader","34359742495",3,"34359742465",0,0],
 ["res://vehicle/shaders/traffic_glass.gdshader","34359742495",3,"34359742465",0,0],
 ["res://venue/shaders/card.gdshader","34359742487",3,"-1",0,0],
-["std:StandardMaterial3D","34359742487",3,"-1",0,0],
-["std:StandardMaterial3D;cull_mode=2","34359742487",3,"-1",0,0],
 ["std:StandardMaterial3D;cull_mode=2;shading_mode=0","34359742465",3,"-1",0,0],
 ["std:StandardMaterial3D;cull_mode=2;vertex_color_use_as_albedo=1","34359738383",3,"-1",0,0],
+["std:StandardMaterial3D;cull_mode=2","34359742487",3,"-1",0,0],
 ["std:StandardMaterial3D;shading_mode=0","34359742487",3,"-1",0,0],
 ["std:StandardMaterial3D;transparency=1;diffuse_mode=2;specular_mode=2;vertex_color_use_as_albedo=1;billboard_mode=3;proximity_fade_enabled=1","34359742487",3,"-1",0,0],
-["std:StandardMaterial3D;vertex_color_use_as_albedo=1","34359738383",3,"-1",0,0]
+["std:StandardMaterial3D;vertex_color_use_as_albedo=1","34359738383",3,"-1",0,0],
+["std:StandardMaterial3D","34359742487",3,"-1",0,0]
 ]}
