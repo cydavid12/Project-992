@@ -392,6 +392,7 @@ def tile(ij):
             style.tile(K, b, i, j, lod)
         if b.parts:
             nodes["houses_own"] = b                                         # what the place adds, throws its own shadow
+        b = nodes.get("houses") or C.Mesh()                                 # the houses themselves: the node of the additions once took their place, and at level 1 every house of such a tile was gone
         inst = PR.tile(i, j, lod) if PR and detail else {}
         if SEEN is not None:
             both = cells.get("ground", np.zeros((16, 16), bool)) | cells.get("deck", False)
