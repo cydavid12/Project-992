@@ -9,7 +9,7 @@ varying vec3 ln; varying flat float kd;
 void vertex() { ln = NORMAL; kd = floor(COLOR.a * 8.0 + 0.5); }
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b) - clamp(x - w * 0.5, a, b)) / w; }
-float lines(float x, float s, float h, float w) { x /= s; w /= s; h /= s; float t = fract(x + 0.5) - 0.5; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.3, 0.7, w)); }
+float lines(float x, float s, float h, float w) { x /= s; w /= s; h /= s; float t = fract(x + 0.5) - 0.5; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.25, 0.55, w)); }
 void fragment() {
 	int k = int(kd); vec2 m = UV; vec2 w = fwidth(m) + 1e-4; float px = max(w.x, w.y); vec4 a = texture(noise_t, m * 0.061 + 0.17); vec4 b = texture(noise_t, vec2(m.x * 0.33, m.y * 0.09)); vec3 c = COLOR.rgb; float r = 0.82, metal = 0.0, spec = 0.4;
 	vec2 g1 = dFdx(m), g2 = dFdy(m);

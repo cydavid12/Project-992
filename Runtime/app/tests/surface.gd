@@ -18,5 +18,5 @@ func _go() -> void:
 	ok("walls carry their shade in the colour", "ALBEDO = c * mix(1.0, open" in _text("worldgen/godot/shaders/wall.gdshader") and "ALBEDO *= mix(1.0, AO" in _text("worldgen/godot/shaders/facade.gdshader"))
 	ok("wall and window wall of a house wear the same paint", "house_paint(COLOR.rgb, wall_house())" in _text("worldgen/godot/shaders/wall.gdshader") and "house_paint(COLOR.rgb, wall_house())" in _text("worldgen/godot/shaders/facade.gdshader"))
 	for f in ["facades/godot/shaders/tower_face", "facades/godot/shaders/tower_solid", "facades/godot/shaders/tower_rail"]:
-		ok(f.get_file() + ": lines of under three pixels are their mean", "smoothstep(0.3, 0.7, w)" in _text(f + ".gdshader") and not "smoothstep(0.5, 1.2, w)" in _text(f + ".gdshader"))
+		ok(f.get_file() + ": lines of under three pixels are their mean", "smoothstep(0.25, 0.55, w)" in _text(f + ".gdshader") and not "smoothstep(0.5, 1.2, w)" in _text(f + ".gdshader"))
 	print("P992 surface: ", n, " checks, ", bad, " failed"); quit(1 if bad else 0)

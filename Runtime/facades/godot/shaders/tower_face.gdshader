@@ -47,8 +47,8 @@ vec4 lamps(vec3 at, bool office, float share, float blur) {
 // END LAMPS
 vec3 h3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float cut(float x, float a, float b, float w) { return (clamp(x + w * 0.5, a, b) - clamp(x - w * 0.5, a, b)) / w; }      // share of a pixel w wide that lies in a..b
-float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.3, 0.7, w)); }      // the same for a pattern that repeats
-float lines(float x, float n, float half_, float w) { float t = fract(x * n + 0.5) - 0.5; w *= n; float h = half_ * n; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.3, 0.7, w)); }
+float part(float x, float a, float b, float w) { return mix(cut(x, a, b, w) + cut(x - 1.0, a, b, w) + cut(x + 1.0, a, b, w), b - a, smoothstep(0.25, 0.55, w)); }      // the same for a pattern that repeats
+float lines(float x, float n, float half_, float w) { float t = fract(x * n + 0.5) - 0.5; w *= n; float h = half_ * n; return mix(cut(t, -h, h, w), min(2.0 * h, 1.0), smoothstep(0.25, 0.55, w)); }
 void fragment() {
 	float mode = mod(r7.w, 2.0), led = floor(r7.w * 0.5 + 0.01) * 0.1; vec2 bay = r0.xy; float D = r0.z, rec = r0.w; vec2 f = fract(UV), id = floor(UV);
 	vec2 fw = vec2(length(vec2(dFdx(UV.x), dFdy(UV.x))), length(vec2(dFdx(UV.y), dFdy(UV.y)))) + 1e-4;
@@ -57,7 +57,7 @@ void fragment() {
 	// the opening on the wall, then the same opening rec metres deeper: what is left between both is the reveal
 	vec2 op = vec2(r1.y - r1.x, r1.w - r1.z); bool wide = op.x > 0.995, tall = op.y > 0.995;
 	float open = (wide ? 1.0 : part(f.x, r1.x, r1.y, fw.x)) * (tall ? 1.0 : part(f.y, r1.z, r1.w, fw.y));
-	vec2 qf = f + slope * rec; vec2 big = smoothstep(vec2(0.25), vec2(0.6), fw);
+	vec2 qf = f + slope * rec; vec2 big = smoothstep(vec2(0.22), vec2(0.55), fw);
 	float ix = wide ? 1.0 : mix(cut(qf.x, r1.x, r1.y, fw.x), clamp(1.0 - abs(slope.x) * rec / max(op.x, 0.01), 0.0, 1.0), big.x);
 	float iy = tall ? 1.0 : mix(cut(qf.y, r1.z, r1.w, fw.y), clamp(1.0 - abs(slope.y) * rec / max(op.y, 0.01), 0.0, 1.0), big.y);
 	float glass = open * ix * iy; float reveal = open - glass;
@@ -106,7 +106,7 @@ void fragment() {
 			if (tc < t && ch.x > 0.35 && cp.y < 1.45 + 0.35 * step(0.7, ch.y) - 0.9 * smoothstep(0.55, 0.95, cx)) { c = mix(c, vec3(0.03 + 0.30 * ch.z * ch.z) * (0.5 + 0.5 * dead) * (cp.y > 1.0 ? 0.35 : 1.0), see); glow *= 1.0 - see; }
 		}
 		// the lamps hang from the ceiling: walls are washed from above, not evenly
-		vec3 lc = use == 3 ? vec3(0.9, 1.0, 0.92) : mix(K3000, K3500, k.x) * 0.9; c = mix(vec3(0.33), c, see); glow *= see;
+		vec3 lc = use == 3 ? K4200 * 0.85 : mix(K3000, K3500, k.x) * 0.9; c = mix(vec3(0.33), c, see); glow *= see;
 		day = c * mix(0.34, 0.03, clamp(z * 1.6, 0.0, 1.0)) * (use == 3 ? 0.7 : 0.5); c *= t == tt.y ? 1.0 : mix(0.62, 1.15, clamp(q.y / bay.y, 0.0, 1.0)) * (0.88 + 0.12 * cos((t == tt.z ? q.x / 2.4 : q.z / 1.9) * 6.28318) * see); lamp = lc * (c * (1.25 - 0.5 * z) + glow); if (p992_night > 0.0) power = lit * (use == 3 ? 7.0 : 15.0); bl = 0.0;
 	}
 	// what the pane mirrors: open sky, dark under the balcony above, darker where a neighbour stands against the sky

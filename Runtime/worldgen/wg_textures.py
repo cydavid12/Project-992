@@ -127,7 +127,7 @@ LIFT = {0: .75, 1: .5, 2: .75, 3: .8, 4: .6, 5: .5, 6: .8}
 
 def lift(l, s, much):
     """Raise weak octaves of brightness l and slope s to a target, never lower a strong one; the picture stays the scan's own."""
-    n = l.shape[0]; edge = [0, 1, 2, 4, 8, 16, 32, 64]; light = [.05, .055, .06, .06, .05, .035, .02]; lean = [.10, .13, .13, .10, .06, .035, .02]
+    n = l.shape[0]; edge = [0, 1, 2, 4, 8, 16, 32, 64]; light = [.05, .055, .06, .05, .034, .022, .016]; lean = [.10, .13, .13, .09, .045, .025, .015]
     def octaves(x, want, size):
         low = [x] + [blur(x, e) for e in edge[1:]]; out = low[-1]
         for i, w in enumerate(want):

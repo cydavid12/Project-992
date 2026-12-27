@@ -1,15 +1,17 @@
 extends SceneTree
 ## Facade pack: cache/facades/<slug>/*.glb + *.json -> <out>/<slug>/facades/*.scn, and each building added to worldgen's packed tile scenes
 ## as child "fx_<id8>" at every level of detail. Run after worldgen's pack; safe to run again.
-##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> [cache/facades] [out, default user://worlds]
+##   godot --headless --path Runtime/app --script <abs>/pack.gd -- <slug> [cache/facades] [out, default user://worlds] [--mats: shaders and materials alone, half a minute]
 var slug := ""; var src := ""; var out := ""; var here := ""; var scans := ""; var mats := {}; var objs := {}; var obj_bytes := {}; var _png := {}
 
 func _init() -> void:
-	var a := OS.get_cmdline_user_args(); slug = a[0]; here = (get_script() as Script).resource_path.get_base_dir()
+	var a := OS.get_cmdline_user_args(); var only := a.has("--mats"); if only: a.remove_at(a.find("--mats"))
+	slug = a[0]; here = (get_script() as Script).resource_path.get_base_dir()
 	var top := here.path_join("../../..").simplify_path()
 	src = (a[1] if a.size() > 1 else top.path_join("cache/facades")).path_join(slug); out = (a[2] if a.size() > 2 else "user://worlds").path_join(slug)
 	scans = top.path_join("cache/scans/out"); DirAccess.make_dir_recursive_absolute(out.path_join("facades"))
 	_materials()
+	if only: print("facades: materials alone packed"); quit(); return
 	var wj := out.path_join("world.json"); var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(wj)); var n := 0; var infos: Array = []
 	for f in DirAccess.get_files_at(src):
 		if not f.ends_with(".json"): continue
