@@ -6,14 +6,17 @@ const ON := false
 const EYE := 1.5
 const WALL_X := 5.2
 const WALL_H := 2.6
-const SEA := [[2560.0, 2600.0], [3400.0, 7900.0], [7620.0, 18780.0], [18980.0, 25620.0]]
-const BEACH := [[0.0, 1400.0], [26500.0, 29815.0]]
-const TOWN := [[0.0, 2200.0], [8900.0, 14000.0], [26500.0, 29815.0]]
+## Metres along the drive; below zero: before its end (LOOP, set from the line of the drive), so that they stay in place when it grows in the middle.
+const SEA := [[2560.0, 2600.0], [3400.0, 7900.0], [7620.0, 18780.0], [-9900.0, -4020.0]]
+const BEACH := [[0.0, 1400.0], [-3140.0, 0.0]]
+const TOWN := [[0.0, 2200.0], [8900.0, 14000.0], [-3140.0, 0.0]]
+static var loop := 29640.0
 const LEAP := [1.5008, 3.6508, 5.8008] ## phases so one dolphin is at the top of the arc near t = 0.05
 
 static func band(km: float, rows: Array) -> bool:
 	for b in rows:
-		if km >= float(b[0]) and km <= float(b[1]):
+		var o := loop if float(b[0]) < 0.0 else 0.0
+		if km >= float(b[0]) + o and km <= float(b[1]) + o:
 			return true
 	return false
 

@@ -143,6 +143,15 @@ def build(slug, ban=frozenset(), turn_ban=frozenset(), depth=0):
     for wa, wb, lb in PT.get("extra_turns", []):              # a turn drivers make into the further lane, because the lane they need next begins right there
         for c in sorted((c for c in C if (E[c["a"]]["way"], E[c["b"]]["way"]) == (wa, wb)), key=lambda c: abs(c["lb"] - lb))[:1]:
             if lb < len(E[c["b"]]["lanes"]) and not any((o["a"], o["b"], o["lb"]) == (c["a"], c["b"], lb) for o in C): C.append(dict(c, lb=lb))
+    # right turns the law allows and the map does not forbid, lost by netconvert where the kerb lane carries no arrow ("left|none|none"): [road, next road] as OpenStreetMap ways. They run with the straight traffic of the same lane
+    for wa, wb in PT.get("right_turns", []):
+        L = [(a, b) for a, e in enumerate(E) if e["way"] == wa for b, o in enumerate(E) if o["way"] == wb and e["b"] == o["a"]]; got = 0
+        for a, b in L:
+            t, u = tangent(E[a]["lanes"][0], 1), tangent(E[b]["lanes"][0], 0)
+            if (t[0] * u[1] - t[1] * u[0]) * left > -0.5 or any((c["a"], c["b"]) == (a, b) for c in C): continue      # a right turn, and a new one
+            m = [c for c in C if c["a"] == a and c["la"] == 0 and c["dir"] == 0]
+            if m: C.append(dict(m[0], b=b, lb=0, dir=2)); got += 1
+        assert got == 1, ("right_turns", wa, wb, got)
     # ---- portals: through roads cut at the edge of the place continue in a tunnel
     into, outof = collections.Counter(c["b"] for c in C), collections.Counter(c["a"] for c in C)
     rank = lambda e: CLASS.index(e["kind"]) if e["kind"] in CLASS else 99

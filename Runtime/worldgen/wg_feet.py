@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wg_common as C                                                      # noqa: E402
 
 T = 256
-WALL = {"wall", "facade", "mural", "concrete", "corrugated", "stucco", "coast", "tower_solid", "tower_face"}
+WALL = {"wall", "facade", "mural", "dd_skin", "concrete", "corrugated", "stucco", "coast", "tower_solid", "tower_face"}
 LOOSE = {"paint", "grime"}
 TOL, HIGH, NEAR = .03, 1.6, .6
 

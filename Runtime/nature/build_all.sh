@@ -24,8 +24,8 @@ do_bake() {       # one Godot run per kind, so a stopped run goes on where it wa
   if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}" ]; then d=$((300 + $$ % 600)); Xvfb :$d -screen 0 1280x800x24 >/dev/null 2>&1 & X=$!; sleep 1; export DISPLAY=:$d; fi
   for s in $(python3 species.py imp); do
     K=$(python3 species.py key $s); [ "$(cat "$S/bake_$s" 2>/dev/null)" = "$K" ] && continue
-    # an empty stamp is of the time before 26 December. Its picture is still right if everything was finished with the scripts of that day, and only the palms have changed since
-    [ -f "$S/bake_$s" ] && [ ! -s "$S/bake_$s" ] && [ "$(cat "$S/bake" 2>/dev/null)" = $OLD ] && [ "${s#palm}" = "$s" ] && { echo "$K" > "$S/bake_$s"; continue; }
+    # an empty stamp is of the time before 26 December. Its picture is still right if everything was finished with the scripts of that day, and only the palms and Miami's own broad leaves have changed since
+    [ -f "$S/bake_$s" ] && [ ! -s "$S/bake_$s" ] && [ "$(cat "$S/bake" 2>/dev/null)" = $OLD ] && [[ ! $s =~ ^(palm.*|seagrape|liveoak|maquis|bougainvillea|heath)$ ]] && { echo "$K" > "$S/bake_$s"; continue; }
     (cd test && "$G" --path . ${T[@]+"${T[@]}"} --audio-driver Dummy res://bake.tscn -- "$s") > "$L" 2>&1 & local P=$! i=0; while kill -0 $P 2>/dev/null && [ $i -lt "${NATURE_BAKE_LIMIT:-600}" ] && ! grep -q 'SCRIPT ERROR' "$L"; do sleep 1; i=$((i + 1)); done
     if kill -0 $P 2>/dev/null || ! grep -q "$s 3" "$L"; then pkill -P $P 2>/dev/null; kill $P 2>/dev/null; grep -m3 ERROR "$L"; [ -n "$X" ] && kill $X; return 1; fi; echo "$K" > "$S/bake_$s"; echo "$s" >> "$S/fresh"; done
   [ -n "$X" ] && kill $X; rm -f "$L"; }
