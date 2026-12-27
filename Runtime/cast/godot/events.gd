@@ -531,8 +531,6 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
 		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0))
 		var L := float(n._now.info.L); var W := float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9
-<<<<<<< HEAD
-=======
 		if s.way == "oncoming" and c.has("at") and c.s > 32.0 and c.s < 130.0 and not c.has("asked_") and (way(c.s - 28.0)[1] as Vector3).dot(way(c.s)[1]) < 0.8:
 			c.asked_ = true; if _hand_over(s, c): n.visible = false; continue              # we turn off there: it does not come round our corner through the queue
 		if c.has("at") and (float(c.get("waits", 0.0)) > 3.0 or c.get("stopped", false)) and _hand_over(s, c): n.visible = false; continue
@@ -546,7 +544,6 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			var gap_ := _to_others(p, c.yaw, L, W, traffic, s.cars, c)
 			if gap_ < 0.35 and gap_ < _to_others(c.at[0], c.at[1], L, W, traffic, s.cars, c) - 0.001: p = c.at[0]; c.yaw = c.at[1]; c.v = 0.0; c.stopped = true
 			else: c.stopped = false
->>>>>>> fin/lanes-on-design
 		c.blocked = false
 		if c.has("at") and absf(p.y - float(ctx.y)) < 2.5:
 			var gap := _to_us(p, c.yaw, L, W)
@@ -556,14 +553,9 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 				var t: Array = c.trail[-1]; var d_: Vector3 = (t[0] as Vector3) - (c.at[0] as Vector3); var go := 1.3 * delta; c.v = 0.0; c.blocked = true
 				if d_.length() <= go: p = t[0]; c.yaw = t[1]; c.trail.pop_back()
 				else: p = (c.at[0] as Vector3) + d_.normalized() * go; c.yaw = lerp_angle(c.at[1], t[1], go / d_.length())
-<<<<<<< HEAD
-			elif c.v > 0.3 and ((c.get_or_add("trail", []) as Array).is_empty() or (c.trail[-1][0] as Vector3).distance_to(p) > 0.5): c.trail.append([p, c.yaw]); if c.trail.size() > 40: c.trail.pop_front()
-			if c.blocked:
-=======
 				var now_ := _to_us(p, c.yaw, L, W); if now_ < 0.12 and now_ < _to_us(c.at[0], c.at[1], L, W): p = c.at[0]; c.yaw = c.at[1]      # its nose swings towards us: not that way
 			elif c.v > 0.3 and ((c.get_or_add("trail", []) as Array).is_empty() or (c.trail[-1][0] as Vector3).distance_to(p) > 0.5): c.trail.append([p, c.yaw]); if c.trail.size() > 40: c.trail.pop_front()
 			if c.blocked or c.get("stopped", false):
->>>>>>> fin/lanes-on-design
 				var u := way(c.s); var e: Vector3 = p - u[0]; c.s += e.dot(u[1]); u = way(c.s); c.off = (p - (u[0] as Vector3)).dot(Vector3(-u[1].z, 0.0, u[1].x)) - c.aside; c.was = [u[0], c.s]
 		c.at = [p, c.yaw]; n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
