@@ -132,5 +132,5 @@ func follow(car: Transform3D, speed: float, accel: float, delta: float) -> void:
 	_pull = lerpf(_pull, clampf(accel * 0.07, -0.5, 0.5), 1.0 - exp(-delta * 1.8))
 	var b := Basis(Vector3.UP, _yaw)
 	var eye := car.origin + b * Vector3(_at if make_room else side, height, (_reach if make_room else distance) + _pull * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0) + 0.35 * _fast * clampf((_reach - CLOSE) / 1.5 if make_room else 1.0, 0.0, 1.0))
-	var fix := _back_in_lane(eye); _fix = fix if delta <= 0.0 or _cut else _fix.lerp(fix, 1.0 - exp(-delta * 7.0)); _cut = false; eye += _fix      # glides: where the line it came along begins anew it jumped six metres
+	var fix := _back_in_lane(eye); _fix = fix if delta <= 0.0 or _cut else _fix.lerp(fix, 1.0 - exp(-delta * 24.0)); _cut = false; eye += _fix      # glides: where the line it came along begins anew it jumped six metres
 	look_at_from_position(eye, car.origin + b * Vector3(-0.2 * side, 0.95, -0.5))

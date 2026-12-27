@@ -902,7 +902,7 @@ func _follow() -> void:
 func astray() -> bool:
 	if path.is_empty() or leaving or _edge < 0:
 		return false
-	return not on_drive(_edge) or sim.must_change and sim.still[0] > 50.0 and graph.lane_len[sim.lane_of(0)] - sim.s_of(0) < 13.0      # or at a line in a lane its way does not leave from, and no room left to change
+	return not on_drive(_edge) or sim.must_change and sim.still[0] > 50.0 and graph.lane_len[sim.lane_of(0)] - sim.s_of(0) < 13.0 or sim.still[0] > 150.0      # or at a line in a lane its way does not leave from, and no room left to change
 
 
 ## Puts the car on the drive again, on the next road long enough to begin on. Whoever calls this hides the picture meanwhile (core/back_on_way.gd).
