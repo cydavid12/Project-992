@@ -665,11 +665,12 @@ func _drive(i: int, dt: float) -> void:
 				if o != null:
 					for w in range(0, o.size(), 3):
 						var j: int = o[w]
-						if j != i and o[w + 2] < g.sib_d[x] and (m > k or o[w + 2] > s - 0.5 or (o[w + 1] > s and s < g.sib_d[x] and v[j] >= vi)):
+						if j != i and o[w + 2] < g.sib_d[x] + (EYE if j == 0 else 0.0) and (m > k or o[w + 2] > s - 0.5 or (o[w + 1] > s and s < g.sib_d[x] and v[j] >= vi)):
 							var d: float = maxf(off + o[w + 2], 0.4 if v[j] >= vi else -9.0)
 							if d < foe_gap:
 								foe_gap = d
 								gv = v[j]
+								behind_ego = j == 0                # its camera hangs over the other way as well (km 1.41)
 		if m > k and off > 0.0:
 			var en := g.lane_edge[p[m]] if p[m] < g.nl else g.lane_edge[g.conn_to[p[m] - g.nl]]
 			var vn := minf((g.lane_speed[p[m]] * fast[i] * others * brisk.get(en, 1.0) if not ego else own_speed(en, g.lane_speed[p[m]])) * pace, g.comfort(p[m], 0.0) * grip)
