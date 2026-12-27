@@ -880,3 +880,8 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 - Frame ms (round 3): ocean-day 35.5 (32 to 36), night 38.4 (41 to 45), rain 42.4 (49), Brickell 39.9 (44). Saves: no SSAO, SSR, pre-pass 6.5 / 4.2 / 6.8 / 8.1; last rung 8.5 / 6.7 / 7.5 / 9.2; size 0.58 5.2 to 5.7; a probe redrawn costs 2 to 7.
 - The app shows about 20 because `governor.even()` goes to whole refreshes (33 to 50 ms gives 50) and because short memory holds the lowest preset. PLAN: job real bakes the shade, then `bare` for good (no SSAO, no pre-pass), then 3 to 5 ms more for night and rain (probes, spray, plants).
 - CORRECTION: the installed app was NOT drawing full size (0.58 to 0.67 in its self tests, says the Mac); only the measuring run was.
+
+### 27 Dec 2026, 07:05 UTC (fin/next)
+- **The Mac drove with a road graph of 25 December in the new city** (its find, 4493661): probably the cause of driving through a building and of cars in each other. `fresh.py` now checks the graph; taken over. The Mac builds again from step 4.
+- Mac, small window: day and night drives of 5 minutes steady at 33.3 ms, one stop of 1.5 s (7 programs prepared).
+- Owner: lighting and sunsets better: job **dusk** (fin/dusk).
