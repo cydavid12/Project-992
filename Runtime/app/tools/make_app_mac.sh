@@ -91,6 +91,8 @@ if [ -n "$mac" ] && [ -n "$test" ]; then
   note=$(cat "$L/verdict.txt")
 elif [ -n "$mac" ]; then note="not started: --no-test"; else note="not started: this is not a Mac"; fi
 if [ -n "$install" ] && [ -n "$mac" ]; then
+  # Opened by hand or by its guard meanwhile: its files must not be changed under it (27 December: it read the new ones with the old places and crashed).
+  pgrep -x "Project 992" >/dev/null 2>&1 && stop "Project 992 was opened while this ran: open it again, choose Quit, then start this script again"
   D=/Applications; [ -w "$D" ] || { D="$HOME/Applications"; mkdir -p "$D"; }
   rm -rf "$D/.Project 992.new"; cp -Rc "$A" "$D/.Project 992.new" 2>/dev/null || { rm -rf "$D/.Project 992.new"; cp -R "$A" "$D/.Project 992.new"; } || stop "copying to $D failed"
   rm -rf "$D/Project 992.app"; mv "$D/.Project 992.new" "$D/Project 992.app" && open "$D/Project 992.app" || stop "the installed app did not open"
