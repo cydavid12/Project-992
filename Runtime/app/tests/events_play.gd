@@ -26,6 +26,7 @@ class Opt:
 class Stage extends Node3D:
 	var director: Node; var slug := "miami"; var elapsed := 0.0; var opt := Opt.new(); var weather_fixed := {}; var origin := PackedFloat64Array([0.0, 0.0, 0.0]); var cam := ChaseCamera.new(); var rig := Rig.new(); var place := {"sea_level": 0.0}; var preset_name := "high"; var tiles := Tiles.new(); var _traffic := {}; var civil := 0.0; var car := Node3D.new()
 	func _clock() -> Dictionary: return {"civil_unix": civil, "second_of_day": fposmod(civil, 86400.0), "night": rig.night}
+var hours := -1.0                        # another hour than the list says (tests that build on this one)
 var ears: Node; var heard := {}
 var bad := 0; var m: Stage; var cast: Cast; var trace := false; var worst := 0.0
 
@@ -50,7 +51,7 @@ func run() -> void:
 
 func start(id: String, km: float) -> void:
 	if m.director: m.director.free()
-	var day: String = DATES.get(id, "2026-06-12"); var hour: float = HOURS.get(id, 22.0 if id in NIGHT else 14.0); m.civil = Time.get_unix_time_from_datetime_string(day + "T00:00:00") + hour * 3600.0
+	var day: String = DATES.get(id, "2026-06-12"); var hour: float = hours if hours >= 0.0 else HOURS.get(id, 22.0 if id in NIGHT else 14.0); m.civil = Time.get_unix_time_from_datetime_string(day + "T00:00:00") + hour * 3600.0
 	m.director = load("res://director/director.gd").new(); m.add_child(m.director)
 	if not m.director.setup({"slug": "miami", "world_dir": "", "seed": 11, "civil_unix": m.civil}): print("FAIL no drive: ", m.director.failed); quit(1); return
 	if not "--no-solids" in OS.get_cmdline_user_args(): m.director.core.solid_tiles.open(ProjectSettings.globalize_path("res://").path_join("../../cache/worlds/miami/solids.p9s"))      # trunks, posts, walls and houses of the real city, when it is built here
@@ -58,9 +59,9 @@ func start(id: String, km: float) -> void:
 	m.weather_fixed = {"cloud": 0.3, "rain": 0.0, "wetness": 0.3 if id == "partial_rainbow" else 0.0, "state": "clear", "wind_x": 4.0, "wind_z": 1.0, "temperature": 27.0}
 	var e: Dictionary = m.director.ego(); m.origin = PackedFloat64Array([snappedf(e.x, 256.0), 0.0, snappedf(e.z, 256.0)]); m.cam.cut(); cast._world = "?"
 
-func frame() -> void:
-	m.elapsed += STEP; m.civil += STEP; m.director.step(STEP, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
-	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, STEP); var t := Time.get_ticks_usec(); cast._process(STEP); worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
+func frame(dt := STEP) -> void:
+	m.elapsed += dt; m.civil += dt; m.director.step(dt, m._clock()); var e: Dictionary = m.director.ego(); var s: Dictionary = m.director.core.sky.sun
+	m.rig.sun_dir = s.dir; m.rig.night = smoothstep(0.05, -0.12, s.dir.y); m.car.transform = Transform3D(Basis.from_euler(Vector3(e.pitch, e.yaw, e.roll)), Vector3(e.x - m.origin[0], e.y - m.origin[1], e.z - m.origin[2])); m.cam.follow(m.car.transform, e.speed, e.accel, dt); var t := Time.get_ticks_usec(); cast._process(dt); worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
 	if ears: listen()
 
 ## Kilometres where this kind of scene has its place, spread over the drive.
@@ -87,18 +88,21 @@ func one(id: String) -> void:
 		heard = {}
 		x.t1 = minf(x.t1, x.t0 + 150.0)                    # the lights of the feast days last ten minutes and more: here two and a half
 		var can := ev.can(id); var began := -1.0; var s := {}; var seen := 0.0; var big := 0.0; var near := 1e9; var first := -1.0; var gap := 1e9; var stood := 0.0; var t := 0.0; var over := false; var v0: float = m.director.ego().speed
-		while t < 420.0:
-			if int(t / STEP) % 30 == 0: await process_frame         # loading threads and freed nodes
-			frame(); t += STEP
+		var hit := 0.0; var strike := -1.0; var n := 0           # a wreck: seconds the bodies that strike are readable within 0.5 s before and 2 s after the first blow
+		while t < (began + 420.0 if began >= 0.0 else 960.0):
+			n += 1; if n % 30 == 0: await process_frame         # loading threads and freed nodes
+			var dt := STEP; for k: String in ev._on: if ev._on[k].id == id and ev._on[k].get("wait", false) and ev._on[k].scene.state == "look": dt = 0.1      # quicker while an accident only looks for its place
+			frame(dt); t += dt
 			if began < 0.0:
-				for k: String in ev._on: if ev._on[k].id == id: began = t; s = ev._on[k]
+				for k: String in ev._on: if ev._on[k].id == id and not ev._on[k].get("wait", false): began = t; s = ev._on[k]
 				if began < 0.0:
-					if ev.missed.has(id) and not ev._pending.keys().any(func(k: String) -> bool: return k.begins_with(id + "@")): break
+					if ev.missed.has(id) and not ev._on.values().any(func(q: Dictionary) -> bool: return q.id == id) and not ev._pending.keys().any(func(k: String) -> bool: return k.begins_with(id + "@")): break
 					continue
 			var on := false; for k: String in ev._on: on = on or ev._on[k].id == id
 			if not on: over = true; break
 			var l := look(s); if first < 0.0 and l[1] < 1e8: first = l[1]
 			if l[0] >= READABLE: seen += STEP; big = maxf(big, l[0])
+			if s.do == "wreck" and not s.scene.after: strike = s.scene.plan.first; hit += STEP if l[0] >= READABLE and absf(s.scene.t - strike - 0.75) < 1.25 else 0.0
 			near = minf(near, l[1]); gap = minf(gap, gap_to(ev.guests)); if m.director.ego().speed < 0.3 and ev.guests.any(func(g: Dictionary) -> bool: return g.hazard and g.ahead_m > 0.0 and g.ahead_m < 25.0): stood += STEP
 			if trace and int(t / STEP) % 30 == 0: print("   %5.1f s  %6.0f px  %6.0f m  v %.1f  gap %.1f  at %d" % [t - began, l[0], l[1], m.director.ego().speed, gap, ev.at_m])
 		if began < 0.0: say = "%s (can: %s)" % [ev.missed.get(id, "never began"), can]; continue
@@ -109,10 +113,11 @@ func one(id: String) -> void:
 		if not over: faults.append("never ended")
 		if not clean: faults.append("%d nodes left" % left)
 		if gap < 0.35: faults.append("TOUCHED %.2f m" % gap)
+		if strike >= 0.0 and hit < 1.5: faults.append("the blow itself in the picture for %.1f of 2.5 s" % hit)
 		if stood > 61.0: faults.append("stood %.0f s" % stood)
 		if seen < BRIEF.get(id, 2.5): faults.append("seen only %.1f s" % seen)
 		if not faults.is_empty(): bad += 1
-		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s, script %4.1f ms at worst%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, worst, "  <- " + ", ".join(faults) if not faults.is_empty() else ""])
+		print("%s %-24s km %5.2f, after %4.1f s, from %6.0f m, in the picture %5.1f of %5.1f s, up to %4.0f px, gap %s, stood %2.0f s, script %4.1f ms at worst%s%s" % ["FAIL" if not faults.is_empty() else "PASS", id, km, began, first, seen, t - began, big, "%.1f m" % gap if gap < 1e8 else "-", stood, worst, ", the blow %.1f of 2.5 s" % hit if strike >= 0.0 else "", "  <- " + ", ".join(faults) if not faults.is_empty() else ""])
 		for h: String in heard: print("       heard %-16s loudest %5.1f dB, nearest %4.0f m, pitch %.3f to %.3f" % [h, linear_to_db(maxf(heard[h][0], 1e-5)), heard[h][1], heard[h][3], heard[h][2]])
 		return
 	bad += 1; print("FAIL %-24s did not begin at %s: %s" % [id, places, say])
@@ -135,6 +140,7 @@ func look(s: Dictionary) -> Array:
 		var pts: Array = []; var size := 2.0; var node := n as Node3D; var figure := false
 		if node is CastFx.Points: pts = lights(node); figure = true
 		elif node is CastActor: pts = parts(node, s); figure = "flock" in String((node as CastActor).info.name) or "bats" in String((node as CastActor).info.name); var b: Array = (node as CastActor).info.box; size = maxf(maxf(float(b[1][0]) - float(b[0][0]), float(b[1][1]) - float(b[0][1])), float(b[1][2]) - float(b[0][2])) * node.scale.x if not s.do in ["pass", "sea", "crash", "cross"] else {"sea": 2.4, "pass": 1.2}.get(s.do, 4.5)
+		elif node is CastCrash: size = 1.9; pts = strikers(node)
 		elif node is TrafficCar: pts = [node.global_position + Vector3(0, 0.7, 0)]; size = 1.9
 		elif node is GPUParticles3D: pts = [node.global_position + Vector3(0, 1, 0)]; var q: Vector2 = ((node as GPUParticles3D).draw_pass_1 as QuadMesh).size; size = maxf(q.x, 1.0) if s.do != "bank" else 260.0
 		elif node is CastSkyShow:
@@ -151,6 +157,12 @@ func look(s: Dictionary) -> Array:
 			else: best = maxf(best, size / d * k)
 		if figure and hi.x > lo.x: best = maxf(best, maxf(maxf(hi.x - lo.x, hi.y - lo.y), 8.0))
 	return [best, near]
+## The cars that strike each other (not those that only drive by), and what stands there long after.
+func strikers(c: CastCrash) -> Array:
+	var out := []
+	if c.plan == null or c.state != "play": return out
+	for i in c.cars.size(): if c.cars[i].visible and (c.plan.cars[i].role != "by" or c.plan.cars[i].hit_t >= 0.0): out.append(c.cars[i].global_position + Vector3(0, 0.7, 0))
+	return out
 func lights(q: CastFx.Points) -> Array: return q.kept.values().filter(func(x: Array) -> bool: return x[1] > 0.01 and (x[2] as Color).get_luminance() > 0.01 and x[0].y > -500.0).map(func(x: Array) -> Vector3: return q.global_transform * (x[0] as Vector3))
 func parts(a: CastActor, s: Dictionary) -> Array:
 	if s.do != "pass" and s.do != "crash" and s.do != "cross": return [a.global_position + Vector3(0, 0.6, 0)]

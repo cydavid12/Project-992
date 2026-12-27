@@ -60,7 +60,7 @@ func crash(id: String, k: int) -> void:
 		for i in 60: roll(0.1)
 		var core: Object = m.director.core; var ev: CastEvents = cast.events; ev.missed.clear(); await process_frame; var before := count(); var objects := Performance.get_monitor(Performance.OBJECT_COUNT); var orphans := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 		var x: Dictionary = core.events.play(id, core.local); x.seed = 77 + k * 13 + go
-		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var top_v := 0.0; var quickest := 0.0; var times := {}
+		var t := 0.0; var sc: CastCrash = null; var on := false; var near := 1e9; var inside_ := 0.0; var what := ""; var slow := 99.0; var stood := 0.0; var bodies := 0; var gone := PackedStringArray(); var plan: CrashPlan; var given := 0; var at := 0.0; var look_ms := 0.0; var over := false; var first_gap := 1e9; var folk := 0; var who := ""; var top_v := 0.0; var quickest := 0.0; var times := {}; var blow := 0.0; var lens := 0.0; var big := 0.0
 		while t < (600.0 if on else 150.0):
 			ticks += 1; if ticks % 15 == 0: await process_frame
 			var dt := STEP if on or sc != null and sc.state != "look" else 0.1      # quicker while nothing is on
@@ -81,10 +81,13 @@ func crash(id: String, k: int) -> void:
 			if l < 60.0: slow = minf(slow, e.speed)
 			if e.speed < 0.3 and l < 60.0: stood += STEP
 			bodies = maxi(bodies, ev.guests.size()); folk = maxi(folk, cast.people.still.filter(func(q: Dictionary) -> bool: return String(q.key).begins_with("crash")).size())
+			var px: float = look({"nodes": [sc], "do": "wreck"})[0]; big = maxf(big, px)
+			if px >= READABLE: lens += STEP; blow += STEP if absf(sc.t - plan.first - 0.75) < 1.25 else 0.0
 			if sc.t > plan.seconds() + 1.0 and ticks % 15 == 0: var b := standing(sc); if b[0] > inside_: inside_ = b[0]; what = b[1]
 			if trace and int(t / STEP) % 30 == 0: print("   %5.1f s  t %5.1f  v %4.1f  nearest %5.1f m  gap %.2f  in %.2f %s" % [t - at, sc.t, e.speed, l, near, inside_, what])
 			given = Array(sc._gone).filter(func(q: int) -> bool: return q > 0).size()
 		if not on: continue
+		var sc_after := id == "recovery_truck"
 		for i in 60: frame(); if i % 10 == 0: await process_frame
 		var left := count() - before; var more := int(Performance.get_monitor(Performance.OBJECT_COUNT) - objects); var faults := PackedStringArray(); var gain := 0.0; var low := 1e18
 		for e in plan.energy: low = minf(low, e); gain = maxf(gain, e - low)
@@ -95,6 +98,8 @@ func crash(id: String, k: int) -> void:
 		if inside_ > 0.05: faults.append("%.2f m2 inside %s" % [inside_, what])
 		if gain > 0.004: faults.append("energy grew %.2f %%" % (gain * 100.0))
 		if stood > 60.0: faults.append("stood %.0f s" % stood)
+		if not sc_after and blow < 1.5: faults.append("the blow itself in the picture for %.1f of 2.5 s" % blow)
+		if lens < 2.5: faults.append("seen only %.1f s" % lens)
 		if not faults.is_empty(): bad += 1
 		for q: String in times: all[q].append_array(Array(times[q]))
 		all.played += 1; all.near = minf(all.near, near); all.stories[plan.story] = int(all.stories.get(plan.story, 0)) + 1
@@ -107,7 +112,7 @@ func crash(id: String, k: int) -> void:
 				if ev.played.has("police_oncoming"): police = "after %.0f s" % (i * 0.1); all.police += 1; break
 			all.calls += 1
 		var top := 0.0; for h: Dictionary in plan.hits: top = maxf(top, h.dv)
-		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), from %4.1f (at most %4.1f) slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, plan.cars.size(), plan.hits.size(), top, near, who, top_v, quickest, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
+		print("%s %2d %-14s %-5s km %5.2f after %3.0f s, in the picture %4.1f s, the blow %.1f of 2.5 s, up to %3.0f px, %d cars, %d impacts up to %.1f m/s, gap %5.2f m (%s), from %4.1f (at most %4.1f) slowest past it %4.1f m/s, given back %d, people %d, %3.0f s, ms %s, objects %+d, police %s%s" % ["FAIL" if not faults.is_empty() else "PASS", k, id, plan.story, km, at, lens, blow, big, plan.cars.size(), plan.hits.size(), top, near, who, top_v, quickest, slow, given, folk, t - at, share(Array(times.play)), more, police, "  <- " + ", ".join(faults) if not faults.is_empty() else ""]); return
 	all.none += 1; print("none %2d %-14s found no fitting traffic in ten minutes and hands its turn back: %s" % [k, id, why])
 
 ## Square metres of a standing wreck inside something else, and what that is: another wreck, the traffic, a parked car, a house.

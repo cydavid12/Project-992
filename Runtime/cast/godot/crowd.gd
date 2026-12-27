@@ -30,7 +30,7 @@ class Pool:
 			else: i = free.pop_back()
 			slots[key] = i
 		seen[i] = now; n += 1; var o := i * STRIDE
-		buf[o] = c; buf[o + 1] = 0.0; buf[o + 2] = s; buf[o + 3] = p.x; buf[o + 4] = 0.0; buf[o + 5] = size; buf[o + 6] = 0.0; buf[o + 7] = p.y; buf[o + 8] = -s; buf[o + 9] = 0.0; buf[o + 10] = c; buf[o + 11] = p.z
+		buf[o] = c; buf[o + 2] = s; buf[o + 3] = p.x; buf[o + 5] = size; buf[o + 7] = p.y; buf[o + 8] = -s; buf[o + 10] = c; buf[o + 11] = p.z      # 1, 4, 6 and 9 are nought in every row, as resize() leaves them
 		buf[o + 12] = a; buf[o + 13] = b; buf[o + 14] = share; buf[o + 15] = who; return o
 
 	func send() -> void:
