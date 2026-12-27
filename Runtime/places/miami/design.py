@@ -26,11 +26,11 @@ KITS = {
     "bronze": (FIN, ["6a4c33", "7a5a3c"], .38, ["cfc2ae", "33302c"], STONE, "5a4330", .52),
     "lace": (HOLES, ["f1efea", "e8e4da"], .40, ["f0ede6"], PLAIN, "2b2a28", .125),
     "copper": (HOLES, ["b77a52", "a96b46"], .34, ["2f2c29", "d8cbb8"], STONE, "3a2c22", .16),
-    "ink": (HOLES, ["31373d", "24323f"], .36, ["e2ddd3"], STONE, "c2a66e", .14),
+    "ink": (HOLES, ["31373d", "24323f"], .36, ["e2ddd3"], STONE, "8f7c58", .14),
     "bubbles": (BUBBLE, ["f4f2ee"], .35, ["f1eee8"], PLAIN, "b9bcbd", 1.15),
     "mirror": (MIRROR, ["b7c6cc", "c9cdc9"], .05, ["1f2123", "d6d0c4"], STONE, "17181a", 1.45),
     "flutes": (RIB, ["dcd3c4", "cfc4b2", "e2c9b9"], .82, ["d6ccbb", "e6ddd0"], RIB, "3b322a", .24),
-    "folds": (FOLD, ["efece6", "d8c49c", "e7d9d2"], .32, ["f0ece4", "38342f"], PLAIN, "a88a55", 1.05),
+    "folds": (FOLD, ["efece6", "d8c49c", "e7d9d2"], .32, ["f0ece4", "38342f"], PLAIN, "857049", 1.05),
     "slab": (STONE, ["e4dccd", "4a4742", "d3bfa6"], .62, ["e4dccd"], STONE, "8d7350", .95),
 }
 NAMES = ["VEYRAULT", "ONDELLE", "CASA BRISEL", "MARROWE", "SOLENNE AUBE", "TAVIRELL", "LINDQVARN", "KESTREL VANE", "DORELLE", "FIORAVENTE", "HALVENROOD", "NOORVIK", "OSTREA BLUE", "SERAVINO", "THE QUIET ROOM", "MIRELLANE", "VOLTERRANE",
