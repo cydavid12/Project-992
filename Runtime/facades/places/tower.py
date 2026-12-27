@@ -246,7 +246,7 @@ def condo(H, r, P):
         if lv is None: H.closed(c, H.z0 + H.g, H.top, white); continue
         nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; long_ = c.L > 13
         G = dict(rec=0.10, lo=0.0, hi=hd, n=2 if bw < 3.2 else 3, mull=0.05, F=F, rough=0.05, frame=fr, slab=th, streak=0.35)
-        rB = row(bw, fh, D=D, rail=0, **G); rBf = row(bw, fh, D=D, rail=rail, **G); rG = row(bw, fh, **G); rP = row(bw, fh, a=0.5, b=0.5, lo=1.0, hi=1.0, panel=(0, 0), streak=0.0); rN = row(bw, fh, a=0.38, b=0.62, lo=1.1, hi=2.35, rec=0.16, n=1, F=F, frame=fr, streak=0.6)      # bath and stair: a small window, never a closed field from top to bottom
+        rB = row(bw, fh, D=D, rail=0, **G); rBf = row(bw, fh, D=D, rail=rail, **G); rG = row(bw, fh, **G); rP = row(bw, fh, a=0.5, b=0.5, lo=1.0, hi=1.0, panel=(0, 0), streak=0.0); rN = row(bw, fh, a=0.34, b=0.66, lo=1.1, hi=2.35, rec=0.16, n=1, F=F, frame=fr, streak=0.6)      # bath and stair: a small window, never a closed field from top to bottom
         rW = row(bw, fh, a=0.2, b=0.8, lo=0.75, hi=2.4, rec=0.18, n=2, F=F, frame=fr, streak=0.8, second=acc, mode=0.5 if P.get("band") else 0.0)
         kinds = ["B"] * nb if ribbon and c.L > 2 else (spread(pat if long_ else pat2, nb) if c.L > 5.5 else ["G" if new else "P"] * nb); i = 0
         while i < nb:
@@ -345,7 +345,7 @@ def masonry(H, r, P):
 
 def parking(H, r, P, below=None):
     """Parking decks, the foot of most Brickell towers. What hangs before the decks changes from house to house: louvres in fields that are not all alike, upright blades, folded sheets of metal, troughs with green on every edge, or open decks with cables."""
-    con = lin(r.choice(["#cfcbc2", "#dedbd3", "#b9b5ab", "#e9e7e1"])) if below is None else below; fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(7.5, 9.0); fr = lin(r.choice(["#b4b8b8", "#8f9496", "#d9d6cc", "#7d8a86", "#a8926c"])); q_ = rnd(H.K.seed, round(g0, 1), "decks"); look = q_.choice(["louvres", "blades", "blades", "folded", "green", "open"] if below is not None else ["open", "open", "louvres", "blades", "green"]); far_off = min(H.near) > 130; look = "louvres" if far_off and look in ("blades", "folded", "green") else look; met = lin(q_.choice(["#c9cbc8", "#8f9496", "#b08d5e", "#e9e6de", "#6f7a7a", "#5a4636"]))
+    con = lin(r.choice(["#cfcbc2", "#dedbd3", "#b9b5ab", "#e9e7e1"])) if below is None else below; fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(7.5, 9.0); fr = lin(r.choice(["#b4b8b8", "#8f9496", "#d9d6cc", "#7d8a86", "#a8926c"])); q_ = rnd(H.K.seed, round(g0, 1), "decks"); look = q_.choice(["louvres", "blades", "blades", "folded", "green", "open"] if below is not None else ["open", "louvres", "louvres", "blades", "green"]); far_off = min(H.near) > 90; look = "louvres" if far_off and look in ("blades", "folded", "green") else look; met = lin(q_.choice(["#c9cbc8", "#8f9496", "#b08d5e", "#e9e6de", "#6f7a7a", "#5a4636"]))
     for c in H.ch:
         lv = H.level(c)
         if lv is None: H.closed(c, g0, H.top, con); continue
@@ -364,10 +364,10 @@ def parking(H, r, P, below=None):
         K.m.lod = NEAR
         if look == "louvres": [K.block(c, max(x - 0.2, 0), min(x + 0.2, c.L), g0, H.roof, 0.0, 0.25, kind(con, PAINT), "fe") for x in np.arange(nb + 1) * bw]
         elif look == "blades":      # upright blades, closer and wider apart in waves, from the shops to the pool deck
-            x, k = 0.25, 0; ph = q_.uniform(0, 6); gap = max(0.62 if near < 45 else 0.95, c.L / 44)
+            x, k = 0.25, 0; ph = q_.uniform(0, 6); gap = max(0.62 if near < 45 else 0.95, c.L / 38)
             while x < c.L - 0.2: d = 0.42 + 0.16 * math.sin(x * 0.21 + ph); K.block(c, x - 0.035, x + 0.035, g0 + 0.1, H.roof - 0.05, 0.03, d, kind(met, METAL), "fe"); x += gap * (1.0 + 0.45 * math.sin(x * 0.13 + ph)); k += 1
             K.block(c, 0, c.L, zs[1::2] - 0.06, zs[1::2] + 0.06, 0.0, 0.2, kind(met, METAL), "fb")
-        elif look == "folded" and H.n * nb < 90:      # sheets bent along their middle, every one of its own tone
+        elif look == "folded" and H.n * nb < 64:      # sheets bent along their middle, every one of its own tone
             m = max(2, int(round(bw / 2.8))); w = bw / m; tone = [kind([v * k for v in met[:3]], METAL) for k in (0.82, 1.0, 1.12)]
             for z in zs:
                 for i in range(nb * m):
@@ -375,7 +375,7 @@ def parking(H, r, P, below=None):
                     x0, x1 = i * w + 0.04, (i + 1) * w - 0.04; hi = 0.34 if (i + int(z)) % 2 else 0.16; K.sheet(c, "tower_solid", x0, x1, z + 0.35, z + fh - 0.3, lambda s, z_, a=x0, b=x1, e=hi: 0.06 + e * (s - a) / (b - a), q_.choice(tone)); K.cheek(c, "tower_solid", x1, z + 0.35, z + fh - 0.3, 0.02, 0.06 + hi, tone[0], 1)
         elif look == "green":
             for z in zs:      # a trough on the edge of every deck; the green hangs over it, thick here and thin there
-                K.m.lod = NEAR; K.block(c, 0, c.L, z + 0.2, z + 0.85, 0.0, 0.5, kind(con, PRECAST), "fb"); x = 0.3 if z - g0 < 13 or c.L < 25 else c.L
+                K.m.lod = NEAR; K.block(c, 0, c.L, z + 0.2, z + 0.85, 0.0, 0.5, kind(con, PRECAST), "fb"); x = 0.3 if z - g0 < 9 or c.L < 25 else c.L
                 while x < c.L - 1.2:
                     w = min(q_.uniform(2.0, 7.0), c.L - 0.3 - x)
                     if q_.random() < 0.8: drop = q_.uniform(0.05, 0.75); K.block(c, x, x + w, z + 0.85 - drop, z + 1.1 + q_.uniform(0, 0.45), 0.12, 0.58 + q_.uniform(0, 0.14), lin(q_.choice(["#3f6a25", "#4d7030", "#35501f"]))[:3] + [1.0], "fte", mat="leaf")

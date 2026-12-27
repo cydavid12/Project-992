@@ -30,7 +30,7 @@ def openings(m, org, yaw):
     for q in m.parts:
         mat, (lo, hi), V, N, UV, U2, C, I = q[0], q[1], *(np.asarray(v, float) for v in q[2:7]), np.asarray(q[7], int)
         if lo >= 1: continue
-        if mat in OPEN or mat == "rail" and abs(C[0][3] - .8) < .05 or mat == "solid_matt" and C[0][:3].max() < .05: P = V[I][:, [0, 1, 2, 0]]
+        if mat in OPEN or mat == "rail" and abs(C[0][3] - .8) < .05 or mat == "solid_matt" and C[0][:3].max() < .05 or mat == "tower_solid" and abs(C[0][3] - .875) < .02 and abs(N[0][1]) < .3 and np.ptp(V[:, 1]) > .5: P = V[I][:, [0, 1, 2, 0]]
         elif mat == "metal" and np.ptp(V[:, 1]) > 1.9 and len(I) == 2: P = V[I][:, [0, 1, 2, 0]]      # steel doors
         elif mat == "tower_face":
             P = []; C = np.broadcast_to(C, (len(V), 4))
