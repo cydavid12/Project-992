@@ -14,18 +14,18 @@ hexc = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.)
 # Miami's own (live oak, sea grape, ficus hedge, low shrubs, bougainvillea): hue is what ONE leaf reflects in the sun after the shader's 1.35 and mean tone, about .06 .09 .035 (linear), waxed and a little grey, not
 # the colour of a photographed crown with the light behind it. depth: how much darker a leaf lies under others (written into the colour, so every level and the far picture have it); roll: how differently the leaves are turned; aged: share of old leaves.
 T = {
-    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="3d4d35", old="5c4d33", var=.17, depth=.55, roll=1.3, aged=(.03, .4)),
-    "seagrape": dict(disc=True, m=.75, leaf=.165, wide=1.0, n=27, shoots=4, hue="425437", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),
-    "seagrape_far": dict(disc=True, m=1.29, leaf=.165, wide=1.0, n=80, shoots=7, hue="425437", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),      # the third level's cards are 1.72 times as large: with the same shoot their leaves were 30 to 40 cm wide, like paper
-    "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="3b4d31", old="6a6636", var=.16, depth=.6, roll=1.4, aged=(.02, .3)),
+    "liveoak":  dict(set="LeafSet022", rot=0, m=.42, leaf=.066, wide=.95, n=95, shoots=7, hue="415733", old="5c4d33", var=.17, depth=.55, roll=1.3, aged=(.03, .4)),
+    "seagrape": dict(disc=True, m=.75, leaf=.165, wide=1.0, n=27, shoots=4, hue="455e35", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),
+    "seagrape_far": dict(disc=True, m=1.29, leaf=.165, wide=1.0, n=80, shoots=7, hue="455e35", old="74482f", var=.15, depth=.6, roll=1.5, aged=(.012, .16)),      # the third level's cards are 1.72 times as large: with the same shoot their leaves were 30 to 40 cm wide, like paper
+    "ficus":    dict(set="LeafSet022", rot=0, m=.30, leaf=.058, wide=.9, n=80, shoots=7, hue="3b562f", old="6a6636", var=.16, depth=.6, roll=1.4, aged=(.02, .3)),
     "locust":   dict(set="LeafSet002", rot=0, m=.55, leaf=.15, wide=.75, n=44, shoots=6, hue="70893c", old="b09a35", var=.2),
     "plane":    dict(set="LeafSet010", rot=0, m=.80, leaf=.19, wide=1.05, n=30, shoots=5, hue="64803a", old="9a7a3a", var=.2),
     "birch":    dict(set="LeafSet014", rot=0, m=.42, leaf=.052, wide=1.0, n=75, shoots=6, hue="6b8439", old="b49838", var=.22, droop=.5),
     "lemon":    dict(set="LeafSet022", rot=0, m=.45, leaf=.095, wide=1.0, n=46, shoots=5, hue="58743a", old="9c9340", var=.25),
     "olive":    dict(set="LeafSet013", rot=0, m=.40, leaf=.062, wide=.62, n=85, shoots=6, hue="75805f", old="8a7f55", var=.22),
-    "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="405034", old="65573c", var=.2, depth=.5, roll=1.3, aged=(.03, .4)),
+    "maquis":   dict(set="LeafSet003", rot=0, m=.32, leaf=.045, wide=.62, n=120, shoots=8, hue="455a33", old="65573c", var=.2, depth=.5, roll=1.3, aged=(.03, .4)),
     "zelkova":  dict(set="LeafSet014", rot=0, m=.45, leaf=.065, wide=.8, n=70, shoots=6, hue="5d7836", old="a07038", var=.2),
-    "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="475a35", old="6f673c", var=.17, depth=.45, roll=1.2, aged=(.03, .4), bract="b02a68", bn=95),
+    "bougain":  dict(set="LeafSet018", rot=0, m=.36, leaf=.050, wide=1.05, n=75, shoots=6, hue="485f33", old="6f673c", var=.17, depth=.45, roll=1.2, aged=(.03, .4), bract="b02a68", bn=95),
     "ginkgo":   dict(fan=True, m=.42, leaf=.066, wide=1.15, n=62, shoots=5, hue="7c9440", old="d2b038", var=.15),
     "cypress":  dict(set="LeafSet019", rot=90, m=.42, leaf=.15, wide=1.2, n=34, shoots=6, hue="46573a", old="6b5a3a", var=.25, up=1),
     "cedar":    dict(needle="tuft", m=.55, leaf=.032, n=80, shoots=8, hue="566a4c", old="75684a", var=.2, w=.0016),
