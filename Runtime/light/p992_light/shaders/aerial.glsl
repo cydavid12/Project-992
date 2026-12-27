@@ -13,7 +13,7 @@ layout(push_constant, std430) uniform C {
 	vec4 esun;         // sun on a square surface at the camera without cloud, klux rgb; w = shade at the camera now in use
 	vec4 esky;         // sky light on level ground klux rgb; w = kcd/m2 to picture value
 	vec4 size;         // picture size, shade strength, 1: there are no normals, take them from the depth
-	vec4 sun_view;     // direction to the light in view axes
+	vec4 sun_view;     // direction to the light in view axes; w = how deep the sky is shown (sky.gdshader, show.x)
 } c;
 float path(float h0, float vy, float d, float H) {
 	float a = exp(-max(h0, 0.0) / H), k = d * vy / H;
@@ -54,5 +54,6 @@ void main() {
 	t.yz = (t.yz * (ts.yz - 1.0) + 0.5) / ts.yz;
 	vec3 L = textureLod(air_t, t, 0.0).rgb;
 	L *= min(1.0, sqrt(d / (AP_FAR / ((ts.z - 1.0) * (ts.z - 1.0)))));   // before the table's second slice (62 m) its straight line in sqrt(d) gave near paint up to 6 times the air it has
+	L *= mix(1.0, c.sun_view.w, smoothstep(200.0, 5000.0, d));     // far air ends in the sky and must have its depth
 	imageStore(img, px, vec4(col * exp(-od) + L * c.esky.w, imageLoad(img, px).a));     // alpha carries the engine's skin scattering strength: 1.0 here blurred the whole street
 }

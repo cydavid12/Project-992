@@ -1,6 +1,7 @@
 extends SceneTree
 ## A made-up street at night to judge lamp light without the city: posts, parked cars, people, palms, plain house fronts, and a car with its beams on.
 ##   Tools/draw --path Runtime/app -s tests/night.gd -- out=DIR [size=1280x720] [post=post_top|led_warm] [shots=drive,side,far] [real=170: metres of real lamps] [only=scene|count] [wet=0] [names=old,new]
+##   ... -- only=dusk out=DIR times=17:12,18:04 [turn=250: the road's heading] [cloud=0.35] [day=0: days after 25 December 2026] [wet=0]      the same street with the real Porsche and the app's own light, weather and evening
 ## count: per picture pixel, how many real lamps compute it (every light's share is added up as 1), as COUNT mean / 95th percentile / most.
 var a := {"out": "/tmp/night", "names": "new", "size": "1280x720", "post": "post_top", "shots": "drive,side,far", "only": "scene", "wet": "0", "frames": "10"}
 const SHOTS := {"drive": [Vector3(-0.2, 2.15, 6.4), Vector3(-0.2, 1.1, -8.0), 58.0], "side": [Vector3(-1.2, 1.7, -1.5), Vector3(5.6, 0.5, -7.4), 48.0], "far": [Vector3(0.0, 2.1, 4.0), Vector3(-3.0, 3.0, -100.0), 24.0]}
@@ -61,12 +62,13 @@ func _init() -> void:
 			var s := SphereMesh.new(); s.radius = 0.17; s.height = 0.42; _add(s, glass, p + Vector3.UP * (high), P992Light.LAYER_EYE).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			at.append(Transform3D(Basis.looking_at(Vector3(signf(x), 0, 0)), p + Vector3.UP * high))
 	for i in 16: _palm(Vector3(-10.6 if i % 2 else 10.8, 0.15, 4.0 - i * 11.0))
-	_car(Vector3(0, 0, 0), Color(0.62, 0.63, 0.65), 2)
+	if a.only != "dusk": _car(Vector3(0, 0, 0), Color(0.62, 0.63, 0.65), 2)
 	var paints := [Color(0.85, 0.85, 0.86), Color(0.75, 0.13, 0.03), Color(0.02, 0.02, 0.025), Color(0.1, 0.16, 0.3), Color(0.5, 0.5, 0.52)]
 	for i in 12: _car(Vector3(5.7, 0, -7.0 - i * 6.1), paints[i % 5])
 	_car(Vector3(-0.4, 0, -21.0), Color(0.8, 0.8, 0.8)); _box(Vector3(0.6, 0.95, 0.6), _mat(Color(0.05, 0.05, 0.05), 0.5), Vector3(-7.9, 0.6, -6.0)); _box(Vector3(1.6, 0.45, 0.5), _mat(Color(0.3, 0.2, 0.12), 0.7), Vector3(-8.6, 0.4, -9.5))
 	for p in [Vector3(-8.4, 0, -11.5), Vector3(-9.2, 0, -13.0), Vector3(8.0, 0, -4.4), Vector3(8.8, 0, -10.0), Vector3(-2.6, -0.15, -13.0), Vector3(9.0, 0, -19.0), Vector3(-8.6, 0, -26.0)]:
 		_cyl(0.17, 0.85, _mat(Color(0.05, 0.06, 0.1), 0.9), p + Vector3(0, 0.15, 0)); _cyl(0.2, 0.6, _mat(Color(0.7, 0.68, 0.65), 0.9), p + Vector3(0, 0.98, 0)); var h := SphereMesh.new(); h.radius = 0.12; h.height = 0.27; _add(h, _mat(Color(0.45, 0.3, 0.22), 0.6), p + Vector3(0, 1.72, 0))
+	if a.only == "dusk": rig.free(); await _dusk(cam, at, sz); quit(); return
 	await process_frame
 	root.size = Vector2i(int(sz[0]), int(sz[1])); root.scaling_3d_scale = 1.0; root.use_taa = false; root.msaa_3d = Viewport.MSAA_2X; root.use_debanding = false
 	root.positional_shadow_atlas_size = 2048; for q in 4: root.set_positional_shadow_atlas_quadrant_subdiv(q, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
@@ -146,3 +148,21 @@ func _old_beams() -> Array:
 		b.spot_range = 90.0; b.spot_angle = 34.0; b.spot_angle_attenuation = 0.8; b.spot_attenuation = 2.0; b.light_color = Color(0.93, 0.965, 1.0); b.light_projector = tex; b.shadow_enabled = side > 0
 		b.light_specular = 0.6; b.light_cull_mask = 0xFFFFFFFF & ~2; b.light_intensity_lumens = 78500.0; root.add_child(b); all.append(b)
 	return all
+
+func _dusk(cam: Camera3D, at: Array[Transform3D], sz: PackedStringArray) -> void:
+	await process_frame; cam.look_at(SHOTS.drive[1])
+	var car: Node3D = load("res://vehicle/car.tscn").instantiate(); root.add_child(car); var turn := Node3D.new(); root.add_child(turn)
+	for n in root.get_children(): if n is Node3D and n != turn: n.reparent(turn)
+	var way := deg_to_rad(float(a.get("turn", "250"))); turn.rotation.y = -way; var lit: Array[Transform3D] = []
+	for t in at: lit.append(turn.transform * t)
+	var rig := P992AppRig.new(); root.add_child(rig); await process_frame
+	root.size = Vector2i(int(sz[0]), int(sz[1])); root.use_debanding = false; RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	rig.env.ssr_enabled = false; rig.lamps.real_lights = 14; rig.add_child(rig.lamps); rig.lamps.add_group("row", lit, a.post)
+	for time: String in a.get("times", "17:12").split(","):
+		var utc := 1766620800.0 + (float(a.get("day", "0")) * 24.0 + 5.0 + float(time.get_slice(":", 0)) + float(time.get_slice(":", 1)) / 60.0) * 3600.0
+		for i in int(a.frames):
+			rig.update(utc + i / 30.0, 25.78, -80.13, {"cloud": float(a.get("cloud", "0.35")), "rain": 0.0, "fog": 0.0, "humidity": 0.55, "wetness": float(a.wet)}, 0.0 if i < 3 else 0.033)
+			if "eye" in car: car.eye = rig.kcd_to_picture() / 1000.0
+			car.drive({"speed": 13.0, "night": maxf(rig.night, rig.car_lamps) if "car_lamps" in rig else rig.night, "wetness": float(a.wet)}, 1.0 / 30.0); rig.lamps.update(cam, rig.lamp_level, rig); await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_jpg("%s/%s_%s.jpg" % [a.out, a.names, time.replace(":", "")], 0.9); print("DUSK ", time, " sun ", snappedf(rad_to_deg(rig.state.sun_alt), 0.1), " EV ", snappedf(rig.ev, 0.01), " cirrus ", snappedf(rig.weather.ci_cover, 0.01), " beams ", car.channels.head)

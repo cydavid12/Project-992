@@ -49,8 +49,11 @@ var city_glow := 1.0                 ## share of the sky glow in places.json
 var moon_picture := 3.0              ## the moon on clouds and in the air, times nature: a long exposure shows them so. The light on the ground stays 1
 var night_lift := 0.85                ## stops, after dusk
 var vis := 30000.0                   ## visibility now, metres
+var evening := 1.0                   ## strength of the sky's colour on this day (app_rig.gd evening_of): about 0.75 quiet .. 1.15 glorious
+var sun_gap := 0.0                   ## share of a low sun that finds a gap between the clouds whatever stands over the road
 var enclosed := 0.0                  ## 0 open road .. 1 inside a tunnel; set by the director
 var lamp_level := 0.0
+var car_lamps := 0.0                 ## 0 day .. 1: cars drive with their lamps on, from sunset on (a car's own sensor), ten minutes before the street lamps
 var sun_klux := Vector3.ZERO         ## direct sun on a square surface at the camera now
 var sky_klux := Vector3.ZERO         ## sky light on level ground, estimate used for exposure and cloud shade
 var white_k := 6500.0
@@ -302,6 +305,7 @@ func _update(dt: float) -> void:
 	var ground_m: float = place.get("alt_m", 0.0)   # table heights are above the road
 	# Clouds: one map is written over `_phases` frames with everything frozen, then the two finished ones are cross-faded.
 	var heading := 0.0
+	if cam and get_viewport() is Window: sky_mat.set_shader_parameter("probe_px", maxf(0.0025, 2.2 * tan(deg_to_rad(cam.fov) * 0.5) / maxf(get_viewport().size.y * get_viewport().scaling_3d_scale, 1.0)))
 	if cam: heading = atan2(-cam.global_basis.z.x, cam.global_basis.z.z)
 	if is_finite(heading_soon): heading = heading_soon
 	var jumped := _snap > 0      # before the burst below spends it: a jump of the clock takes the new exposure at once
@@ -357,6 +361,7 @@ func _update(dt: float) -> void:
 	_shade = measured if dt <= 0.0 or _shade_direct > 0 else lerpf(measured, _shade, exp(-dt / 0.5))
 	_shade_direct = maxi(_shade_direct - 1, 0)
 	var shade := _shade
+	shade = lerpf(shade, 1.0, sun_gap * smoothstep(12.0, 6.0, alt))
 	shade = lerpf(shade, 0.0, smoothstep(0.75, 1.0, closed) * (1.0 - w.direct))
 	var esun := ts * TOA
 	_set_light(sun, sd, esun * maxf(shade, 0.02), alt > -1.0)
@@ -383,6 +388,11 @@ func _update(dt: float) -> void:
 	e -= (day_lift if grade_on else 1.05) * smoothstep(-6.0, 8.0, alt) * (1.0 - 0.9 * closed)   # under a closed deck the sky itself is the brightest thing: keep its tone
 	e += 0.4 * w.rain * closed * smoothstep(-6.0, 8.0, alt)   # a rain deck stays dark: exposed as an even white sky it lost its threat
 	e -= night_lift * smoothstep(0.0, -8.0, alt)
+	var look := hour_look(alt) if grade_on else PackedFloat32Array([0, 1, 1, 1])
+	e -= look[0] * (1.0 - 0.5 * closed)
+	var seen := lerpf(look[1], 1.0, 0.7 * closed); var rose := smoothstep(-8.0, -3.0, alt) * smoothstep(14.0, 5.0, alt) * (1.0 - closed) if grade_on else 0.0; var blue := smoothstep(-4.0, -10.0, alt) * (1.0 - 0.5 * closed) if grade_on else 0.0      # after dark the sky one sees keeps the blue of the hour; under the town's glow it came out grey
+	sky_mat.set_shader_parameter("show_filter", Vector3(1.0 + 0.07 * rose, 1.0 - 0.11 * rose, 1.0 + 0.06 * rose) * seen * Vector3.ONE.lerp(Vector3(1.04, 0.89, 1.30), blue))
+	sky_mat.set_shader_parameter("show", Vector4(0.35 * rose, lerpf(1.0, look[2], lerpf(1.0, 0.4, closed) * evening), look[3], smoothstep(0.5, -3.5, alt) * smoothstep(-11.0, -6.0, alt) * pow(1.0 - closed, 2.0) * minf(evening, 1.0) if grade_on else 0.0)); air.seen = seen
 	ev_target = lerpf(e, 6.0, enclosed) - ev_bias
 	_ev_open = ev_target if dt <= 0.0 or jumped else ev_target + (_ev_open - ev_target) * exp(-dt / (0.7 if ev_target > _ev_open else 1.6))
 	_look_round(level + 0.3 * square, alt, dt, jumped)
@@ -394,9 +404,9 @@ func _update(dt: float) -> void:
 	# In deep shade only skylight is left: the balance goes half of the way there, or the street under trees comes out blue.
 	var total := sky_klux + sun_klux * maxf(sd.y, 0.15) * (1.0 - 0.6 * smoothstep(0.2, 1.8, eye)) + Vector3.ONE * 1e-9   # a place without city glow has no light at all on a moonless night
 	total /= total.dot(LUMA)
-	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + 0.32 * (1.0 - smoothstep(2.0, 25.0, alt))
+	var auto_k := 0.75 * smoothstep(2.0, 25.0, alt) + (lerpf(0.42, 0.12, smoothstep(-2.5, 3.0, alt)) if grade_on else 0.32) * (1.0 - smoothstep(2.0, 25.0, alt))
 	var day := Vector3(pow(total.x, -auto_k), pow(total.y, -auto_k), pow(total.z, -auto_k))
-	day.y *= 1.0 - (0.085 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * (smoothstep(-4.0, 3.0, alt) if grade_on else smoothstep(-8.0, -2.0, alt))   # cameras take out the green of a low sun
+	day.y *= 1.0 - (0.03 if grade_on else 0.045) * smoothstep(20.0, 5.0, alt) * (smoothstep(-4.0, 3.0, alt) if grade_on else smoothstep(-8.0, -2.0, alt))   # cameras take out the green of a low sun
 	day /= day.dot(LUMA * total)
 	lens.balance = day.lerp(white_gains(white_k), maxf(lamp_level, enclosed))
 	var dark := lamp_level * smoothstep(-2.0, -7.0, alt)      # not at sunset: that blue is the hour's own
@@ -413,6 +423,7 @@ func _update(dt: float) -> void:
 	finish.set_shader_parameter("grain", lerpf(0.6, 0.8, lamp_level))
 	finish.set_shader_parameter("seed", float(_frame % 211))
 	var natural := level - city * 2000.0       # lamps answer to the sky, not to the glow of their own city under cloud
+	car_lamps = 1.0 - smoothstep(120.0, 600.0, natural)
 	var lamps := clampf(1.0 - smoothstep(15.0, 60.0, natural), 0.0, 1.0)
 	if absf(lamps - lamp_level) > 0.01 or (lamps != lamp_level and (lamps == 0.0 or lamps == 1.0)):
 		lamp_level = lamps
@@ -469,9 +480,21 @@ static func grade(alt: float, closed: float, rain: float, vis_m: float, shade: f
 	c = lerpf(1.25, c, smoothstep(-6.0, 2.0, alt))
 	return {"contrast": c, "veil": lerpf(0.026, 0.013, high), "colour": lerpf(1.12, 1.20, high)}
 
+## The hour as a photographer would set it, by sun height: [degrees, stops opened, depth of the sky one sees, strength of its colour, the sky's light on things].
+## A sunset is exposed for the street and the sky is held back by a graduated filter; the light the sky gives stays whole. By day the same filter makes the blue deeper. At night the lamps' exposure stays
+## as it was measured and only the sky's faint light is stronger: what a town sends back from walls, haze and windows, and what no lamp here counts.
+const HOUR := [[-90.0, [0.0, 1.0, 1.15, 1.7]], [-13.0, [0.0, 1.0, 1.15, 1.7]], [-7.5, [0.50, 0.78, 1.38, 1.25]], [-4.0, [0.75, 0.55, 1.34, 1.0]], [-1.0, [0.38, 0.55, 1.20, 1.0]], [3.0, [0.20, 0.66, 1.14, 1.0]], [9.0, [0.0, 0.80, 1.14, 1.0]], [25.0, [0.0, 0.84, 1.14, 1.0]], [90.0, [0.0, 0.84, 1.14, 1.0]]]
+static func hour_look(alt: float) -> PackedFloat32Array:
+	for i in HOUR.size() - 1:
+		if alt <= HOUR[i + 1][0]:
+			var t := smoothstep(HOUR[i][0], HOUR[i + 1][0], alt); var o := PackedFloat32Array()
+			for k in 4: o.append(lerpf(HOUR[i][1][k], HOUR[i + 1][1][k], t))
+			return o
+	return PackedFloat32Array(HOUR[-1][1])
+
 ## Split tone: what the hour adds to shade (first three, rgb) and to lights (last three), in shares of the finished picture. Black, white and the exposure stay.
 ## High sun: cool shade, warm lights. Low sun: peach in the lights. After sunset: pink in sky and reflections, shade only a little cool, asphalt and silver paint near neutral. A closed deck takes most of it away.
-const SPLIT := [[-90.0, [.0, .0, .010, .010, .0, -.004]], [-9.0, [.0, .0, .010, .010, .0, -.004]], [-3.0, [-.002, .0, .010, .040, -.014, .026]], [2.0, [.0, -.002, .012, .042, -.008, .010]], [8.0, [.002, -.002, .014, .034, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
+const SPLIT := [[-90.0, [.0, .0, .010, .010, .0, -.004]], [-9.0, [.0, .0, .010, .010, .0, -.004]], [-3.0, [-.002, .0, .010, .034, -.010, .016]], [2.0, [.0, -.002, .012, .042, -.008, .010]], [8.0, [.002, -.002, .014, .034, .0, .0]], [25.0, [-.008, .004, .014, .014, .008, -.006]], [90.0, [-.008, .004, .014, .014, .008, -.006]]]
 static func split(alt: float, closed: float) -> PackedFloat32Array:
 	var o := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 	for i in SPLIT.size() - 1:

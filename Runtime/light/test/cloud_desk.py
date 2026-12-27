@@ -37,6 +37,7 @@ def build():
 
 ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); mix = lambda a, b, t: a + (b - a) * t
 W = json.load(open(os.path.join(a["light"], "data/weather.json"))); PL = json.load(open(os.path.join(a["light"], "data/places.json")))["miami"]
+PL["glow"] = json.load(open(os.path.join(a["light"], "data/cities.json")))["miami"]["glow"]      # as the app does
 def gd_from_director(d):
     """from_director() of app_rig.gd, read from the file so that the two never part."""
     s = open(os.path.join(a["light"], "app_rig.gd")).read(); b = re.search(r"static func from_director.*?\n(.*?)\n\n", s, re.S)[1]
@@ -49,6 +50,15 @@ def lux(al):
     for r in LUX:
         if al >= r[0]: x = al / 90; return 10 ** (r[1] + r[2] * x + r[3] * x * x + r[4] * x ** 3)
     return 0.
+def hour(al):
+    """HOUR of light_rig.gd: stops, depth and colour of the sky seen, its light on things."""
+    m = re.search(r"const HOUR := (.*)", open(os.path.join(a["light"], "light_rig.gd")).read()); T = json.loads(m[1]) if m else [[-90, [0, 1, 1, 1]], [90, [0, 1, 1, 1]]]
+    for p, q in zip(T, T[1:]):
+        if al <= q[0]: return [mix(x, y, float(ss(al, p[0], q[0]))) for x, y in zip(p[1], q[1])]
+def band(al, az, yaw, pit, w0, h0):
+    """show.w of sky.gdshader: the red band."""
+    f = np.tan(np.radians(float(a["fov"])) / 2); y, x = np.mgrid[0:h0, 0:w0]; u = ((x + .5) / w0 * 2 - 1) * f * w0 / h0; v = (1 - (y + .5) / h0 * 2) * f; p = np.radians(pit); d = np.stack([u, v * np.cos(p) + np.sin(p), np.cos(p) - v * np.sin(p)], -1); d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    da = np.radians(yaw - az) + np.arctan2(d[..., 0], d[..., 2]); da -= 2 * PI * np.floor(da / 2 / PI + .5); k = (1 - float(ss(al, -3.5, .5))) * float(ss(al, -11, -6)) * np.exp(-np.maximum(np.arcsin(d[..., 1]), 0) * 8 - da * da * .7); return 1 + (np.array([1.3, .75, .52]) - 1) * k[..., None]
 def job(w, al, az):
     """The uniform block of light_rig.gd _update() and its exposure."""
     vis = min(PL["vis"][11] * (1 + 1.2 * w["direct"] * (1 - w["rain"]) * w.get("dry", 1.)), w["vis_km"]) * 1000; v = max(11000., 1.6 * vis if vis < 20000 else vis); ext = max(3.912 / v - 13.558e-6, 3e-6)
@@ -64,8 +74,8 @@ def job(w, al, az):
     P = [*sd, 128. if al > -18.5 else 0, *md, moon, 0, eye, 0, np.radians(270), *msca, mh, ext, g, fog, fh, *deck, under, w["base"], w["top"], w["cover"], w["ext"], w["scale"], w["layered"], wx, wz, w["ci_cover"], w["ci_od"], w["ci_scale"], 9000, wx, wz, city * .25, crgb[1] / crgb[0], 0, 1, np.radians(float(yaw) + float(a['turn'])) if 'yaw' in globals() else 0, 0, m[0], m[1], m[2], 8000, *gr, crgb[2] / crgb[0], 0, eye, 0, clk, wx, wz, wx, wz]; P[43] = w.get('heap', 1.)
     es = ts * 128; lum = clear * mix(1, w["trans"], closed); st = mix(np.array([.94, 1, 1.22]), tone, closed); sky = st / (st @ L709) * max(lum - es @ L709 * max(mu, 0) * (1 - closed), .12 * lum) + city * 2; shade = .75 * (1 - ss(closed, .75, 1) * (1 - w["direct"])); sun = es * shade
     lev = (sky @ L709 + sun @ L709 * max(mu, 0)) * 1000; e = np.log2(max(lev + .3 * (sun @ L709) * 1000 * (1 - max(mu, 0)), 1e-6) / 2.5); e += .1 * max(0, 12 - e); ne = PL["night_ev"]; e = np.log2(2 ** max(e, ne - 8) + 2 ** ne)
-    e += mix(.2, .55, w["direct"]) * ss(al, -7, -2) * (1 - ss(al, 3, 10)); e -= 1.0 * ss(al, -6, 8) * (1 - .9 * closed); e -= .85 * (1 - ss(al, -8, 0)); k = .75 * ss(al, 2, 25) + .32 * (1 - ss(al, 2, 25)); tot = sky + sun * max(mu, .15); tot = tot / (tot @ L709); bal = tot ** -k; bal[1] *= 1 - .045 * ss(-al, -20, -5) * ss(al, -8, -2); bal /= bal @ (L709 * tot)
-    if al < -6: bal = np.ones(3)
+    e += mix(.2, .55, w["direct"]) * ss(al, -7, -2) * (1 - ss(al, 3, 10)); e -= 1.0 * ss(al, -6, 8) * (1 - .9 * closed); e -= .85 * (1 - ss(al, -8, 0)); H = hour(al); e -= H[0] * (1 - .5 * closed); k = .75 * ss(al, 2, 25) + (.12 if H[1] < 1 or H[3] > 1 else .32) * (1 - ss(al, 2, 25)); tot = sky + sun * max(mu, .15); tot = tot / (tot @ L709); bal = tot ** -k; bal[1] *= 1 - .03 * ss(-al, -20, -5) * ss(al, -8, -2); bal /= bal @ (L709 * tot)
+    if al < -5: bal = mix(np.array([.65, 1.02, 1.84]), np.array([.96, 1., 1.09]), float(ss(al, -10, -4)))     # white_gains(3900 K) once the lamps rule
     G = city * crgb / crgb.max() * .5; NB = [float(x) for x in re.search(r'night_blue = vec4\((.*?)\)', open(os.path.join(a['light'], 'sky.gdshader')).read())[1].split(',')]
     return P, 1000 / (1.2 * 2 ** e), bal, es, [*sky, *G, *NB]
 AI = np.array([[.856627153315983, .0951212405381588, .0482516061458583], [.137318972929847, .761241990602591, .101439036467562], [.11189821299995, .0767994186031903, .811302368396859]]); T20 = np.array([[.6274, .3293, .0433], [.0691, .9195, .0113], [.0164, .0880, .8956]])
@@ -92,6 +102,6 @@ if __name__ == "__main__":
         f = os.path.join(work, "j%d" % os.getpid()); np.array(P + [w0, h0, np.radians(float(yaw)), np.radians(float(pit)), np.radians(float(a["fov"])), 1 if cnt else 2 * int(a['map']), 0, *es, *sky], np.float32).tofile(f)
         r = subprocess.run([b, f, f + "o", noise], capture_output=True, text=True); assert r.returncode == 0, (r.returncode, r.stderr[:500]); R = np.fromfile(f + "o", np.float32).reshape(h0, w0, 4); bad = int((~np.isfinite(R)).sum())
         print("DESK", n, "reads, steps, light rays per ray:", r.stdout.strip(), "NOT NUMBERS %d" % bad if bad else "", "clear sky share %.2f" % (R[..., 3] > .5).mean() if cnt else "", flush=True)
-        if not cnt: c = R[..., :3] * k * bal; Y = (c @ L709)[..., None]; c = np.maximum(Y + (c - Y) * 1.2, 0); Image.fromarray((agx(c, mix(1.25, mix(1.42, 1.5, ss(float(al), 6, 30)), ss(float(al), -6, 2)), mix(16.29, 6, ss(float(al), -5, 1))) * 255 + .5).astype(np.uint8)).save("%s_%s.png" % (a["out"], n))
+        if not cnt: al = float(al); H = hour(al); c = np.maximum(R[..., :3], 0); c = c * band(al, float(az), float(yaw), float(pit), w0, h0) if H[1] < 1 or H[3] > 1 else c; Y = (c @ L709)[..., None]; c = np.maximum(Y + (c - Y) * H[2], 0); ro = float(ss(al, -8, -3) * (1 - ss(al, 5, 14))) if H[1] < 1 else 0.; c = c * np.array([1 + .07 * ro, 1 - .11 * ro, 1 + .06 * ro]) * H[1] * (1 + (np.array([1.04, .89, 1.30]) - 1) * (1 - float(ss(al, -10, -4))) * (H[1] < 1 or H[3] > 1)); m = c.max(-1, keepdims=True) * k; c = c / (1 + m * .35 * ro * (1 - ss(m, 40, 400))) * k * bal; Y = (c @ L709)[..., None]; c = np.maximum(Y + (c - Y) * 1.2, 0); Image.fromarray((agx(c, mix(1.25, mix(1.42, 1.5, ss(float(al), 6, 30)), ss(float(al), -6, 2)), mix(16.29, 6, ss(float(al), -5, 1))) * 255 + .5).astype(np.uint8)).save("%s_%s.png" % (a["out"], n))
         os.remove(f); os.remove(f + "o")
     if "sheet" in a: sheet()

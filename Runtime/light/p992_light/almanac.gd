@@ -32,8 +32,9 @@ static func _eq(lon: float, lat: float) -> Vector2:
 	return Vector2(atan2(y * cos(OBL) - z * sin(OBL), x), asin(clampf(y * sin(OBL) + z * cos(OBL), -1, 1)))
 
 static func _refract(alt: float) -> float:
-	var d := maxf(rad_to_deg(alt), -2.0)
-	return alt + (deg_to_rad(maxf(1.02 / tan(deg_to_rad(d + 10.3 / (d + 5.11))) / 60.0, 0.0)) if rad_to_deg(alt) > -2.0 else 0.0)
+	# Below the horizon the bending has no meaning for the eye, but it must end softly: cut off at -2 degrees the sun fell by 0.6 degrees in one picture and the light by a whole stop.
+	var d := maxf(rad_to_deg(alt), -1.0)
+	return alt + deg_to_rad(maxf(1.02 / tan(deg_to_rad(d + 10.3 / (d + 5.11))) / 60.0, 0.0)) * smoothstep(-4.3, -1.0, rad_to_deg(alt))
 
 static func _altaz(eq: Vector2, lst: float, lat: float) -> Vector2:
 	var h := lst - eq.x

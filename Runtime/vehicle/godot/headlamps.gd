@@ -4,8 +4,8 @@ extends RefCounted
 ## Other cars: a cone that points down, whose upper rim stands where a cut-off would, so it lights the road and bumpers, not crowns and walls.
 const PEAK := 42000.0             # candela of both lamps in the hot spot
 const HALF := 44.0                # degrees, half angle of the cone the picture covers
-const RETRO := 0.0035              # cd/m2 of dry asphalt per lux from the lamps, seen from above and behind the car: rough stone throws light back. A smooth surface would give 0.0008 at 30 m, which is why the pool was hardly seen
-const PATCH := Vector2(17.0, 58.0); const PATCH_FROM := 2.0; const PATCH_NITS := 2.0
+const RETRO := 0.008              # cd/m2 of dry asphalt per lux from the lamps, seen from above and behind the car: rough stone throws light back. A smooth surface would give 0.0008 at 30 m, which is why the pool was hardly seen
+const PATCH := Vector2(17.0, 58.0); const PATCH_FROM := 2.0; const PATCH_NITS := 5.0
 const HEIGHT := 0.685
 static var _tex: ImageTexture
 static var _road: ImageTexture
@@ -16,7 +16,8 @@ static func candela(h: float, v: float) -> float:
 	var under := smoothstep(cut + 0.28, cut - 0.28, v)
 	var hot := exp(-pow(h / 7.5, 2.0) - pow((v + 1.5) / 2.0, 2.0))
 	var wide := 0.42 * exp(-pow(h / 17.0, 2.0) - pow((v + 3.2) / 4.0, 2.0))
-	var near := 0.085 * exp(-pow(h / 25.0, 2.0)) * smoothstep(-31.0, -20.0, v) * smoothstep(0.0, -5.0, v)
+	# From the chase camera the car hides the middle of its own beam; what one sees is the broad light on both sides of the bonnet.
+	var near := 0.17 * exp(-pow(h / 31.0, 2.0)) * smoothstep(-31.0, -20.0, v) * smoothstep(0.0, -5.0, v)
 	var rim := smoothstep(HALF - 1.0, 17.0, Vector2(h, v * 0.85).length())   # nothing is left where the cone ends: at 0.011 of the peak its side stood as a straight line across a dark road
 	return rim * maxf(under * minf(hot + wide + near, 1.0), 0.011 * exp(-pow(h / 26.0, 2.0) - pow(v / 7.0, 2.0)))   # stray light above the line
 
