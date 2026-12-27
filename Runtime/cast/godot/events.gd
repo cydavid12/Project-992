@@ -147,7 +147,7 @@ func _waters(from: float, to: float) -> Array:
 func _failed(id: String) -> void: if _plan and _plan.has_method("failed"): _plan.failed(id, ctx.now)
 
 func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
-	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands left behind the car and looks 15 degrees to the right of our way
+	ctx = c; if not c.has("look"): c.look = c.fwd                       # look: where the camera looks on the ground. It stands straight behind the car since 26 December; until then it looked 15 degrees to the right
 	var core: Object = director.get("core"); _plan = core.events if core and "events" in core else null
 	if _plan and "can" in _plan and _plan.can != can: _plan.can = can
 	wink = 0.0; guests = also; also = []; bangs = []; var here := Vector3(c.x, c.y, c.z)
@@ -163,6 +163,7 @@ func step(delta: float, c: Dictionary, director: Node, traffic: Array) -> void:
 	_where_on_path()
 	if _called > 0.0 and ctx.now >= _called: _police_comes()
 	for k: String in _pending.keys():
+		if ctx.speed < 2.0: _pending[k][1] += delta                    # at a red lamp nobody looks for a place: the time does not count
 		if ctx.now > _pending[k][1]:
 			if not missed.has(_pending[k][0].id): missed[_pending[k][0].id] = "no fitting place in time"
 			_done[k] = true; _failed(_pending[k][0].id); _pending.erase(k)
@@ -221,6 +222,8 @@ func scan(slug: String) -> Dictionary:
 			if not l.is_empty() and q[0] - l[-1][1] <= (300 if k == "wreck" else 140): l[-1][1] = q[1]
 			else: l.append(q)
 		out[k] = l if k != "wreck" else l.filter(func(q: Array) -> bool: return q[1] - q[0] >= 300)      # finding the cars takes a while
+	var short := {"road": 80, "lane": 60, "cross": 60, "two": 60, "water": 40, "sea": 40}
+	for k: String in short: var least: int = short[k]; out[k] = out[k].filter(func(q: Array) -> bool: return q[1] - q[0] >= least)      # past before anything can begin there
 	return {"place": slug, "length_m": n * 5, "line": str(hash(_line)), "stretches": out}
 
 ## Whether other cars could have an accident from here on: a straight stretch with lanes beside ours and no junction near, as crash.gd asks for it. In town there is hardly any.
@@ -419,7 +422,7 @@ func _open_car(s: Dictionary) -> String:
 	var on := oncoming(90.0) if s.way == "oncoming" else 0.0; var left := 0.0
 	if s.way != "oncoming":                                         # they drive in a real lane beside ours, the fast side if there is one
 		var fast := -1.0 if not ctx.left_hand else 1.0
-		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 20.0, 45.0, 70.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
+		for k: float in [fast, -fast]: if left == 0.0 and [-20.0, 0.0, 25.0, 50.0, 80.0, 110.0].all(func(u: float) -> bool: return lane_at(u, k) != 0.0): left = lane_at(0.0, k)
 		if left == 0.0: return "no lane beside ours"
 	if s.way == "oncoming" and (on == 0.0 or absf(on) > 12.5): return "wait"      # beyond a wide median nobody would notice them
 	if s.way != "oncoming" and ctx.speed < 3.0: return "wait"
@@ -759,8 +762,9 @@ func _near_walk(r: float) -> Vector3:
 	var best := Vector3.INF; var score := 1e9
 	for i in roofs(ctx.x, ctx.z, 100.0, _walks):
 		var p := _walk[i]; var f := along(p)
-		if f < 28.0 or f > 95.0: continue
-		var q = absf(far(p) - r) + absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal())) * 0.7
+		var aside := absf(Vector2(p.x - ctx.x, p.z - ctx.z).dot(ctx.fwd.orthogonal()))
+		if f < 28.0 or f > 95.0 or aside > f * 0.30: continue               # inside the lens, not down a side street
+		var q = absf(far(p) - r) + aside * 0.7
 		if q < score: score = q; best = p
 	return best
 
@@ -862,7 +866,7 @@ func crossing(a: float, b: float) -> Array:
 	return []
 
 func _open_cross(s: Dictionary) -> String:
-	var q := crossing(45.0, 130.0)
+	var q := crossing(45.0, clampf(90.0 + ctx.speed * 7.0, 130.0, 230.0))
 	if q.is_empty() or Vector2(q[0].x - ctx.x, q[0].z - ctx.z).normalized().dot(ctx.fwd) < 0.97: return "wait"
 	if s.has("car") and Vector2(q[0].x - ctx.x, q[0].z - ctx.z).length() < 40.0 + ctx.speed * 7.0: return "wait"      # it is over the crossing (5 s) long before we are there
 	s.p = q[0]; s.d = q[1] * float(s.e.side)

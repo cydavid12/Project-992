@@ -173,6 +173,8 @@ func _seek(traffic: Array) -> String:
 		1:
 			_found = _lanes(_ahead, _sense)
 			if _found.is_empty(): return "no lanes beside ours"
+			_wide = _sense < 0.0 and absf(_found[0].x) > 9.0
+			if clock < 150.0 and not after and _room() > SEEN - 12.0: return "we are too fast to see it from near"
 			if _sense > 0.0 and _veer != 0.0 and signf(_found[0].x) == _veer: return "we need that lane ourselves"
 		2:
 			_zone = _between_junctions(_ahead, _found[0].x, _sense); _zone = Vector2(maxf(_zone.x, 30.0), minf(_zone.y, _reach))
@@ -186,7 +188,6 @@ func _seek(traffic: Array) -> String:
 	_step = k + 1; return why
 
 func _choose(traffic: Array) -> String:
-	if clock < 150.0 and _room() > SEEN - 12.0: return "we are too fast to see it from near"
 	var seen := _near(traffic); var no := "no cars in the right places"
 	for story: String in stories:
 		if _found.size() < NEEDS_LANES[story] or story == "shed" and absf(_found[0].x) < 3.0: continue
@@ -252,10 +253,12 @@ func _order(story: String, pick: Array, lanes: Array, sense: float, seen: Array,
 		var z: float = (line.mid - (q.s + sense * q.v * LEAD)) * sense; var x: float = q.side * sense; last = maxf(last, z) if role != "by" else last
 		if role == "by":
 			if q.sense != sense or signf(q.side) != signf(lanes[0].x) or z > last + 80.0 or z < -26.0 or q.s < _zone.x or q.s > _zone.y: continue
-			if not q.straight or not lanes.any(func(o: Vector2) -> bool: return absf(o.x - q.side) < 0.5): return "somebody is changing lanes there"
+			if not q.straight: return "somebody is changing lanes there"      # who drives straight on in another lane simply comes along in it
 		if not KINDS.has(q.q.kind): return "a two-wheeler is too near"           # nobody gets hurt
 		if list.size() >= CrashPlan.MOST: return "too many cars at once"
 		list.append({"id": q.q.id, "seed": q.q.seed, "kind": q.q.kind, "role": role, "x": x, "z": z, "yaw": wrapf(float(q.q.yaw) - float(line.along(q.s)[1]) - (0.0 if sense > 0.0 else PI), -PI, PI) if not q.get("own", false) else 0.0, "speed": q.v, "length": KINDS[q.q.kind][0], "width": KINDS[q.q.kind][1], "lane": x}); _d.own.append(q.get("own", false))
+	for q: Dictionary in list:                                                  # the road goes as far as the outermost lane somebody drives in
+		var out := float(q.lane) * sense; if q.role == "by" and absf(out) > absf((lanes[-1] as Vector2).x) + 1.5: lanes = lanes + [Vector2(out, (lanes[-1] as Vector2).y)]
 	var est: float = {"rear": 3.5, "touch": 3.5, "spin": 1.2, "shed": 1.0}[story]; var wait := 0.0
 	if sense < 0.0: wait = maxf(0.0, (line.mid - maxf(110.0, _room() + 22.0)) / maxf(lead.v + c.speed, 1.0) - est)
 	else:                                                                      # we come up to them first
@@ -317,7 +320,12 @@ func _solids(lanes: Array) -> Object:
 	return o if o._ax.size() > 0 else null
 
 ## Metres the Porsche needs to become slow without a fright, at the speed it has now: 40 m at 50 km/h, 360 m at 150.
-func _room() -> float: var v: float = ev.ctx.speed; return maxf(v * v - 100.0, 0.0) / 6.0 + v * 1.5 + 14.0
+## On the far side of a median, more than nine metres beside us, firmer braking will do: 126 m at 110.
+func _room() -> float:
+	var v: float = ev.ctx.speed
+	if _wide: return maxf(v * v - 100.0, 0.0) / 7.6 + v * 0.5
+	return maxf(v * v - 100.0, 0.0) / 6.0 + v * 1.5 + 14.0
+var _wide := false
 
 func _judge() -> void:
 	why = plan.refused if plan else "no plan"
