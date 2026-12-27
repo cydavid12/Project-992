@@ -3,7 +3,7 @@
 Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the machine reports M5, 16 GB, so the 16 GB preset applies). On AC power; the worker runs under `caffeinate -s`.
 
 ## Round 6, 26 December, evening (in progress)
-**The app is installed in Applications and starts** (27 December, 00:23; self test: 18 to 21 pictures per second at the lowest preset, goal 30).
+**The app is installed in Applications with the right road map** (27 December, 02:54; self test: 30.0 pictures per second, preset battery, scale 0.58). It is set to Pause in its own panel: Resume lets it drive.
 - **Step 1, merge:** Round 5 stopped on the owner's word, its crash test not repeated. `origin/main` eefa71e3 merged without a conflict; kept: the `--km` repair in `main.gd`, the plate font in `vehicle/export/lines.py`.
 - **Step 2, build (done):** BUILD READY after 72 minutes, no step stopped. City 767 tiles, drips 3841 edges, 57 cast assets. On the set path of the car: 0 things, 0 walls.
 - **City check** (`Handoff/renders/mac/round_6/validation.json`; Round 5 in brackets): houses overlap 3 (3), steep road 5 (5), road ends 26 (24), hole 2 and double ground 3 (142 together), inside out 8 (5), low deck 3 (3), gap in a parapet 1 (2), wall in the road 43 (41), object on the road 54 (19), object in a house 1 (not counted before). The build also reports 15 things left in lanes off the path (Round 5: 0). The higher numbers are not explained yet; the city has 134 tiles and 24,400 objects more.
@@ -30,6 +30,10 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - `wg_clear.py` had cleared the lanes of the old map: with the new one 58 things stand in lanes (0 on the path). So city, people, drips, venue, plug-in and tests are built again (`build_all.sh --from=4`), then install, crash test, drives and pictures again.
 - **Step 6, stutter** (`speed/drive_day.log`, `drive_night2.log`, window 1280 x 832, old map): day, 5 minutes from km 4.6: 33.3 ms steady, 0 frames over 120 ms after the start. Night, 5 minutes from km 10.6: the same with one stop of 1.5 s at km 11.95 (7 programs of the graphics chip were prepared). The first night drive was hidden for 186 s and is thrown away. Switches: `speed/switches_new.md`; its row "clouds off" had a script error, repaired in `profile.gd`.
 - **Step 7, pictures:** all 66 drawn and pushed, 0 script errors, three of them at the second try. Old map: they are drawn again.
+- **Again with the right map** (from here on everything is measured on it):
+  - Build from the city on: BUILD READY, 49 minutes, tests 330 + 117 + 45, 0 failed; things left in lanes 13, on the path 0. City check (`validation.json`): object on the road 45 (54 before), double ground 2, the rest as in step 2.
+  - **Crash test passed** (`jump.log`, `jump_report.json`): 21 s, `complete: true`, all error counts 0. Frame ms at scale 0.67: ocean-rain 33.0, causeway 23.6, Brickell 28.1 (on the old map 42.4 and 39.9 for rain and Brickell).
+  - **Install: READY**, 30.0 pictures per second, picture after 2.7 s, 294 m driven, 4.0 GB, 0 engine messages. One install before it stopped with `the car did not drive`: Pause had been pressed in the panel, and the self test obeyed the saved setting. The self test, and a start with `-- --run`, now drive although Pause was left on; the setting stays.
 
 **Round 5 was stopped in step 3 and replaced by Round 6.**
 

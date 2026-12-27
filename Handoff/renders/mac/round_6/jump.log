@@ -1,19 +1,12 @@
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
 
-P992 streamer: 91 tiles at once, spread over 7 frames, at most 40 MB in one
-P992 at km 0.69 Ocean Drive, x 3125.9 y 1.88 z -422.7, car over road 0.01 m
-P992 hitch 132 ms at km 0.69 (12 s): scripts 4, drawing 56, waiting 72 | gpu 55 | plants: +0 tiles, +1 sets, 0 uploads
-P992 streamer: 107 tiles at once, spread over 11 frames, at most 17 MB in one
-P992 at km 5.51 MacArthur Causeway, x 167.0 y 1.66 z 75.2, car over road 0.0 m
-P992 hitch 121 ms at km 5.51 (23 s): scripts 7, drawing 47, waiting 67 | gpu 50 | nothing of ours changed, 0 tiles loading
-P992 streamer: 96 tiles at once, spread over 11 frames, at most 49 MB in one
-P992 hitch 10549 ms at km 11.60 (46 s): scripts 51, drawing 10498, waiting 0 | gpu 63 | specialised 2 | prepared 7
-P992 hitch 379 ms at km 11.60 (47 s): scripts 13, drawing 366, waiting 0 | gpu 86 | nothing of ours changed, 0 tiles loading
-P992 hitch 145 ms at km 11.61 (48 s): scripts 7, drawing 138, waiting 0 | gpu 88 | nothing of ours changed, 0 tiles loading
-P992 at km 11.61 Brickell Avenue, x -2943.1 y 2.32 z 1307.9, car over road -0.04 m
-P992 hitch 159 ms at km 11.61 (52 s): scripts 4, drawing 61, waiting 94 | gpu 62 | nothing of ours changed, 0 tiles loading
-P992 profile written in 55.4 s, complete: true
-P992 hitch 292 ms at km 11.61 (55 s): scripts 5, drawing 87, waiting 199 | gpu 91 | nothing of ours changed, 0 tiles loading
+P992 streamer: 91 tiles at once, spread over 7 frames, at most 49 MB in one
+P992 at km 0.72 Ocean Drive, x 3119.2 y 1.86 z -388.3, car over road 0.01 m
+P992 streamer: 107 tiles at once, spread over 11 frames, at most 18 MB in one
+P992 at km 5.51 MacArthur Causeway, x 137.6 y 1.59 z 61.2, car over road 0.01 m
+P992 streamer: 96 tiles at once, spread over 11 frames, at most 50 MB in one
+P992 at km 11.61 Brickell Avenue, x -2944.0 y 2.30 z 1311.5, car over road -0.04 m
+P992 profile written in 20.7 s, complete: true
 WARNING: 5 ObjectDB instances were leaked at exit (run with `--verbose` for details).
    at: cleanup (core/object/object.cpp:2609)

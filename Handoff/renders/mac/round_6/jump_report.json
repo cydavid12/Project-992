@@ -14,9 +14,9 @@
     1912.0
   ],
   "preset": "balanced",
-  "scale": 1.0,
+  "scale": 0.67,
   "schema": "p992.profile/1",
-  "seconds": 55.4,
+  "seconds": 20.7,
   "seed": 992,
   "software_renderer": false,
   "speed_cuts": [
@@ -40,50 +40,50 @@
       "baselines": [
         {
           "compiled_while_measuring": 0,
-          "cpu": 3.72,
-          "frame": 61.96,
-          "frame_spread": 0.83,
+          "cpu": 4.26,
+          "frame": 32.95,
+          "frame_spread": 0.05,
           "frames": 30,
-          "gpu": 57.17,
+          "gpu": 29.84,
           "shadow": {
-            "draws": 273,
-            "objects": 280,
-            "triangles": 639263
+            "draws": 252,
+            "objects": 259,
+            "triangles": 776016
           },
-          "spread": 0.53,
+          "spread": 0.06,
           "visible": {
-            "draws": 1113,
-            "objects": 1152,
-            "triangles": 1419847
+            "draws": 1161,
+            "objects": 1200,
+            "triangles": 1662096
           }
         }
       ],
       "camera": [
-        3127.3,
-        3.48,
-        -429.58
+        3120.55,
+        3.46,
+        -395.46
       ],
       "drift_gpu_ms": 0.0,
-      "frame_ms": 61.96,
-      "gpu_ms": 57.17,
+      "frame_ms": 32.95,
+      "gpu_ms": 29.84,
       "id": "ocean-rain",
       "loaded": true,
       "memory_mb": {
-        "all": 2685.8,
-        "buffers": 376.5,
+        "all": 2877.9,
+        "buffers": 349.0,
         "cast": {
           "only_here": 123.1,
           "used": 123.1
         },
         "city": {
-          "only_here": 308.4,
-          "used": 317.0
+          "only_here": 309.6,
+          "used": 322.2
         },
-        "driver_extra": 796.9,
-        "engine_own": 1012.1,
+        "driver_extra": 1173.6,
+        "engine_own": 826.3,
         "facade_parts": {
-          "only_here": 6.3,
-          "used": 9.6
+          "only_here": 10.9,
+          "used": 14.1
         },
         "largest": [
           [
@@ -144,12 +144,12 @@
           [
             13.3,
             "city",
-            "pave_ah.res 1024 x 1024"
+            "pave_nra.res 1024 x 1024"
           ],
           [
             13.3,
             "city",
-            "pave_nra.res 1024 x 1024"
+            "pave_ah.res 1024 x 1024"
           ],
           [
             12.0,
@@ -158,8 +158,8 @@
           ],
           [
             10.7,
-            "porsche",
-            "car_L1_body_color.png 4096 x 4096"
+            "city",
+            "walls_p.res 1024 x 1024"
           ],
           [
             10.7,
@@ -168,8 +168,8 @@
           ],
           [
             10.7,
-            "city",
-            "walls_p.res 1024 x 1024"
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
           ],
           [
             10.1,
@@ -217,12 +217,12 @@
           "used": 56.0
         },
         "parked": {
-          "only_here": 4.5,
-          "used": 60.0
+          "only_here": 2.3,
+          "used": 57.8
         },
         "plants": {
-          "only_here": 213.8,
-          "used": 217.8
+          "only_here": 203.5,
+          "used": 211.5
         },
         "porsche": {
           "only_here": 76.1,
@@ -232,11 +232,11 @@
           "only_here": 20.9,
           "used": 22.2
         },
-        "textures": 1512.4,
-        "tiles_may_use": 778.1,
+        "textures": 1355.3,
+        "tiles_may_use": 967.6,
         "traffic": {
-          "only_here": 3.6,
-          "used": 59.1
+          "only_here": 7.6,
+          "used": 63.1
         }
       },
       "right_place": true,
@@ -247,14 +247,14 @@
         "ev": 3.95,
         "lamps_lit": 21,
         "lamps_with_shadow": 3,
-        "parked": 70,
-        "people": 109,
+        "parked": 81,
+        "people": 230,
         "probes": 7,
         "sky_klux": 0.02,
         "sun_klux": 0.0,
         "sun_or_moon": false,
-        "tiles": 91,
-        "traffic": 78
+        "tiles": 88,
+        "traffic": 72
       },
       "street_expected": "Ocean Drive",
       "sun_height_deg": -25.5,
@@ -262,11 +262,11 @@
       "weather": "rain",
       "where": {
         "above_road_m": 0.01,
-        "km": 0.69,
+        "km": 0.72,
         "street": "Ocean Drive",
-        "x": 3125.9,
-        "y": 1.88,
-        "z": -422.7
+        "x": 3119.2,
+        "y": 1.86,
+        "z": -388.3
       }
     },
     {
@@ -274,47 +274,47 @@
       "baselines": [
         {
           "compiled_while_measuring": 0,
-          "cpu": 3.47,
-          "frame": 53.94,
-          "frame_spread": 1.11,
+          "cpu": 3.72,
+          "frame": 23.55,
+          "frame_spread": 0.09,
           "frames": 30,
-          "gpu": 50.21,
+          "gpu": 21.36,
           "shadow": {
-            "draws": 293,
-            "objects": 297,
-            "triangles": 456340
+            "draws": 248,
+            "objects": 253,
+            "triangles": 409211
           },
-          "spread": 1.02,
+          "spread": 0.04,
           "visible": {
-            "draws": 546,
-            "objects": 595,
-            "triangles": 1462647
+            "draws": 542,
+            "objects": 597,
+            "triangles": 1457179
           }
         }
       ],
       "camera": [
-        173.57,
-        3.26,
-        78.33
+        144.12,
+        3.19,
+        64.3
       ],
       "drift_gpu_ms": 0.0,
-      "frame_ms": 53.94,
-      "gpu_ms": 50.21,
+      "frame_ms": 23.55,
+      "gpu_ms": 21.36,
       "id": "causeway",
       "loaded": true,
       "memory_mb": {
-        "all": 2845.8,
-        "buffers": 353.2,
+        "all": 2909.9,
+        "buffers": 323.1,
         "cast": {
           "only_here": 122.8,
           "used": 122.8
         },
         "city": {
-          "only_here": 274.2,
-          "used": 279.5
+          "only_here": 277.6,
+          "used": 283.0
         },
-        "driver_extra": 997.9,
-        "engine_own": 1008.9,
+        "driver_extra": 1249.2,
+        "engine_own": 816.9,
         "facade_parts": {
           "only_here": 0.0,
           "used": 0.0
@@ -382,6 +382,11 @@
           ],
           [
             10.7,
+            "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
             "city",
             "walls_p.res 1024 x 1024"
           ],
@@ -389,11 +394,6 @@
             10.7,
             "porsche",
             "car_L1_body_orm.png 4096 x 4096"
-          ],
-          [
-            10.7,
-            "porsche",
-            "car_L1_body_color.png 4096 x 4096"
           ],
           [
             10.1,
@@ -437,7 +437,7 @@
           ],
           [
             4.0,
-            "shared",
+            "city",
             "ImageTexture 1024 x 1024"
           ],
           [
@@ -455,8 +455,8 @@
           "used": 0.0
         },
         "plants": {
-          "only_here": 222.9,
-          "used": 226.9
+          "only_here": 222.8,
+          "used": 226.8
         },
         "porsche": {
           "only_here": 76.1,
@@ -466,11 +466,11 @@
           "only_here": 19.1,
           "used": 20.4
         },
-        "textures": 1494.7,
-        "tiles_may_use": 796.2,
+        "textures": 1337.6,
+        "tiles_may_use": 978.9,
         "traffic": {
-          "only_here": 62.6,
-          "used": 62.6
+          "only_here": 64.0,
+          "used": 64.0
         }
       },
       "right_place": true,
@@ -478,7 +478,7 @@
       "seen": {
         "cloud_shade": 1.0,
         "enclosed": 0.0,
-        "ev": 13.67,
+        "ev": 13.77,
         "lamps_lit": 0,
         "lamps_with_shadow": 0,
         "parked": 0,
@@ -488,19 +488,19 @@
         "sun_klux": 71.5,
         "sun_or_moon": true,
         "tiles": 111,
-        "traffic": 78
+        "traffic": 88
       },
       "street_expected": "MacArthur Causeway",
       "sun_height_deg": 30.7,
       "time": "10:00",
       "weather": "clear",
       "where": {
-        "above_road_m": 0.0,
+        "above_road_m": 0.01,
         "km": 5.51,
         "street": "MacArthur Causeway",
-        "x": 167.0,
-        "y": 1.66,
-        "z": 75.2
+        "x": 137.6,
+        "y": 1.59,
+        "z": 61.2
       }
     },
     {
@@ -508,47 +508,47 @@
       "baselines": [
         {
           "compiled_while_measuring": 0,
-          "cpu": 4.16,
-          "frame": 94.32,
-          "frame_spread": 3.48,
+          "cpu": 3.82,
+          "frame": 28.14,
+          "frame_spread": 0.07,
           "frames": 30,
-          "gpu": 85.83,
+          "gpu": 26.02,
           "shadow": {
-            "draws": 308,
-            "objects": 310,
-            "triangles": 799510
+            "draws": 307,
+            "objects": 309,
+            "triangles": 797400
           },
-          "spread": 3.65,
+          "spread": 0.04,
           "visible": {
-            "draws": 767,
-            "objects": 782,
-            "triangles": 1570361
+            "draws": 776,
+            "objects": 791,
+            "triangles": 1635277
           }
         }
       ],
       "camera": [
-        -2941.42,
-        3.92,
-        1300.77
+        -2942.29,
+        3.9,
+        1304.43
       ],
       "drift_gpu_ms": 0.0,
-      "frame_ms": 94.32,
-      "gpu_ms": 85.83,
+      "frame_ms": 28.14,
+      "gpu_ms": 26.02,
       "id": "brickell",
       "loaded": true,
       "memory_mb": {
-        "all": 2973.8,
-        "buffers": 400.7,
+        "all": 3038.9,
+        "buffers": 370.1,
         "cast": {
-          "only_here": 122.3,
-          "used": 122.3
+          "only_here": 122.4,
+          "used": 122.4
         },
         "city": {
           "only_here": 372.2,
           "used": 384.8
         },
-        "driver_extra": 1001.9,
-        "engine_own": 1020.7,
+        "driver_extra": 1253.1,
+        "engine_own": 841.0,
         "facade_parts": {
           "only_here": 0.2,
           "used": 3.4
@@ -627,17 +627,17 @@
           [
             10.7,
             "porsche",
+            "car_L1_body_color.png 4096 x 4096"
+          ],
+          [
+            10.7,
+            "porsche",
             "car_L1_body_orm.png 4096 x 4096"
           ],
           [
             10.7,
             "city",
             "walls_p.res 1024 x 1024"
-          ],
-          [
-            10.7,
-            "porsche",
-            "car_L1_body_color.png 4096 x 4096"
           ],
           [
             10.1,
@@ -662,12 +662,12 @@
           [
             5.3,
             "porsche",
-            "car_L1_wheel_F_normal.png 2048 x 2048"
+            "car_L1_wheel_R_normal.png 2048 x 2048"
           ],
           [
             5.3,
             "porsche",
-            "car_L1_wheel_R_normal.png 2048 x 2048"
+            "car_L1_wheel_F_normal.png 2048 x 2048"
           ],
           [
             4.3,
@@ -685,12 +685,12 @@
           "used": 56.0
         },
         "parked": {
-          "only_here": 0.7,
-          "used": 61.8
+          "only_here": 3.4,
+          "used": 59.6
         },
         "plants": {
-          "only_here": 222.7,
-          "used": 230.7
+          "only_here": 222.8,
+          "used": 230.8
         },
         "porsche": {
           "only_here": 76.1,
@@ -700,11 +700,11 @@
           "only_here": 21.3,
           "used": 22.6
         },
-        "textures": 1571.2,
-        "tiles_may_use": 730.3,
+        "textures": 1415.7,
+        "tiles_may_use": 921.9,
         "traffic": {
-          "only_here": 5.9,
-          "used": 67.1
+          "only_here": 1.8,
+          "used": 58.0
         }
       },
       "right_place": true,
@@ -712,17 +712,17 @@
       "seen": {
         "cloud_shade": 1.0,
         "enclosed": 0.0,
-        "ev": 13.47,
+        "ev": 13.53,
         "lamps_lit": 0,
         "lamps_with_shadow": 0,
-        "parked": 88,
-        "people": 89,
+        "parked": 87,
+        "people": 113,
         "probes": 7,
         "sky_klux": 9.97,
         "sun_klux": 71.4,
         "sun_or_moon": true,
         "tiles": 96,
-        "traffic": 66
+        "traffic": 61
       },
       "street_expected": "Brickell Avenue",
       "sun_height_deg": 30.7,
@@ -732,14 +732,14 @@
         "above_road_m": -0.04,
         "km": 11.61,
         "street": "Brickell Avenue",
-        "x": -2943.1,
-        "y": 2.32,
-        "z": 1307.9
+        "x": -2944.0,
+        "y": 2.3,
+        "z": 1311.5
       }
     }
   ],
   "stand_ins": [],
-  "start_s": 5.7,
+  "start_s": 5.2,
   "time_marks": false,
   "upscaler": 4,
   "world": "miami"

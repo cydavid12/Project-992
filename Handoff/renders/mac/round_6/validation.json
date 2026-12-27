@@ -2,11 +2,11 @@
  "slug": "miami",
  "tiles": 767,
  "houses": 12986,
- "objects": 100777,
+ "objects": 100939,
  "border points compared": 580,
  "decks over roads": 179,
  "walls": {
-  "points of the ways": 1043914,
+  "points of the ways": 1043913,
   "of them blocked": 333,
   "on the set path": 0
  },
@@ -62,12 +62,12 @@
   "steep road": 5,
   "road ends": 26,
   "inside out": 8,
-  "double ground": 3,
+  "double ground": 2,
   "hole in the ground": 2,
   "low deck": 3,
   "gap in a parapet": 1,
   "wall in the road": 43,
-  "object on the road": 54,
+  "object on the road": 45,
   "object in a house": 1
  },
  "faults": {
@@ -357,10 +357,6 @@
    {
     "at": "tile_-12_-16_lod0",
     "text": "6653 m2 of surface, expected 6631 m2 (7168 m2 of land, 537 m2 under houses)"
-   },
-   {
-    "at": "tile_11_-5_lod0",
-    "text": "1609 m2 of surface, expected 884 m2 (2048 m2 of land, 1164 m2 under houses)"
    }
   ],
   "hole in the ground": [
@@ -725,31 +721,17 @@
    },
    {
     "at": [
-     -3721.0,
+     -3723.0,
      2567.0
     ],
-    "text": "st_bike_rack_0"
+    "text": "st_sign_us_one_hour_0"
    },
    {
     "at": [
-     -3739.0,
-     2225.0
+     -3720.0,
+     1510.0
     ],
-    "text": "st_street_names_0_0"
-   },
-   {
-    "at": [
-     -3704.0,
-     1411.0
-    ],
-    "text": "st_sign_us_no_parking_0"
-   },
-   {
-    "at": [
-     -3765.0,
-     1339.0
-    ],
-    "text": "st_lamp_cobra_0"
+    "text": "st_sign_us_one_hour_0"
    },
    {
     "at": [
@@ -757,20 +739,6 @@
      1273.0
     ],
     "text": "st_lamp_acorn_0"
-   },
-   {
-    "at": [
-     -3626.0,
-     1255.0
-    ],
-    "text": "st_sign_us_one_hour_0"
-   },
-   {
-    "at": [
-     -3625.0,
-     1257.0
-    ],
-    "text": "st_hydrant_0"
    },
    {
     "at": [
@@ -844,13 +812,6 @@
    },
    {
     "at": [
-     -3195.0,
-     -544.0
-    ],
-    "text": "st_signal_ped_post_0"
-   },
-   {
-    "at": [
      -3200.0,
      -578.0
     ],
@@ -865,24 +826,10 @@
    },
    {
     "at": [
-     -3189.0,
-     -549.0
-    ],
-    "text": "st_sign_us_bus_0"
-   },
-   {
-    "at": [
      -2890.0,
      3864.0
     ],
     "text": "st_lamp_cobra_0"
-   },
-   {
-    "at": [
-     -3051.0,
-     3767.0
-    ],
-    "text": "st_street_names_4_0"
    },
    {
     "at": [
@@ -893,24 +840,17 @@
    },
    {
     "at": [
+     -2821.0,
+     -636.0
+    ],
+    "text": "st_lamp_acorn_0"
+   },
+   {
+    "at": [
      -3016.0,
      -552.0
     ],
     "text": "st_lamp_cobra_0"
-   },
-   {
-    "at": [
-     -3007.0,
-     -1668.0
-    ],
-    "text": "st_signal_mast_short_0"
-   },
-   {
-    "at": [
-     -3055.0,
-     -1802.0
-    ],
-    "text": "st_signal_ped_post_0"
    },
    {
     "at": [
@@ -970,6 +910,13 @@
    },
    {
     "at": [
+     -2774.0,
+     699.0
+    ],
+    "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
      -2768.0,
      692.0
     ],
@@ -981,20 +928,6 @@
      386.0
     ],
     "text": "st_signal_mast_long_0"
-   },
-   {
-    "at": [
-     -2674.0,
-     298.0
-    ],
-    "text": "st_signal_mast_short_0"
-   },
-   {
-    "at": [
-     -2687.0,
-     157.0
-    ],
-    "text": "st_signal_mast_0"
    },
    {
     "at": [
@@ -1054,13 +987,6 @@
    },
    {
     "at": [
-     2344.0,
-     -620.0
-    ],
-    "text": "st_signal_mast_short_0"
-   },
-   {
-    "at": [
      2849.0,
      4245.0
     ],
@@ -1086,6 +1012,13 @@
      3002.0
     ],
     "text": "st_signal_ped_post_0"
+   },
+   {
+    "at": [
+     3402.0,
+     3275.0
+    ],
+    "text": "st_sign_us_no_parking_0"
    }
   ],
   "object in a house": [
