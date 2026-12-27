@@ -23,7 +23,7 @@ CANVAS = ["#1f3b32", "#4e2220", "#22324a", "#c9b98f", "#2c2c2c", "#e9e4d6", "#75
 
 class Front:
     """What one side needs: its chain, the plane of the glass and the way back to the ground of the place."""
-    def __init__(self, H, S, c, rb, low): self.H, self.S, self.K, self.c, self.rb, self.low = H, S, H.K, c, rb, low
+    def __init__(self, H, S, c, rb, low): self.H, self.S, self.K, self.c, self.rb, self.low, self.z = H, S, H.K, c, rb, low, H.z0
 
     def ground(self, s, d):
         """Height of the pavement above the foot of the house, d metres out at s. Without the prepared district: level."""
@@ -38,6 +38,10 @@ class Front:
             line = shapely.MultiPoint(np.concatenate([P + out * d for d in np.arange(1.0, f + .1, 1.0)])); near = [i for i in HOUSES[0].query(line) if HOUSES[1][i] != self.S.id]
             for i in near: f = min(f, max(0.0, float(shapely.distance(HOUSES[0].geometries[i], shapely.MultiPoint(P))) - .5)) if HOUSES[0].geometries[i].intersects(line) else f
         return float(f)
+
+    def floor(self, a, b, h):
+        """The floor of a bay lies level with the pavement before it, as shops have it, though the house has one height for all: up to 1.6 m lower, or higher as long as a door still fits. Returns the height of the bay."""
+        z0 = self.H.z0; g = float(np.max(self.ground([a, (a + b) / 2, b], [.4 - self.rb] * 3))) + .03 if GROUND else z0; self.z = min(max(g, z0 - 1.6), z0 + max(0.0, min(.8, h - 2.9))); return h + z0 - self.z
 
     def clear(self, a, b, d):
         """Whether a thing d metres out between a and b stands off every road (with its 1.5 m) and off other houses. free() looks straight out only; a road that comes in at an angle is met at the end of a side."""
@@ -74,7 +78,7 @@ class Front:
     # ------------------------------------------------ bays: a..b clear between the piers, z heights above the foot, h height of the street storey
     def doorleaf(self, a, w, d, met, h=2.4, two=False):
         """Glass door in a steel frame, with its pull."""
-        K, c = self.K, self.c; K.m.lod = NEAR; z0 = self.H.z0
+        K, c = self.K, self.c; K.m.lod = NEAR; z0 = self.z
         for x in (a, a + w): K.block(c, x - .035, x + .035, z0, z0 + h, d - .02, d + .07, met, "fe")
         K.block(c, a - .035, a + w + .035, z0 + h, z0 + h + .09, d - .02, d + .07, met, "fb"); K.m.lod = FINE
         if two: K.block(c, a + w / 2 - .03, a + w / 2 + .03, z0, z0 + h, d - .02, d + .06, met, "f")
@@ -82,7 +86,7 @@ class Front:
 
     def shop(self, a, b, h, r, st_, fr, look):
         """Display windows on a stall riser, a door, the name on its board; canvas, metal or nothing above them."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; q = r.random(); eat = look == "cafe"; trade = .62 if eat or q < .4 else .2 if q < .72 else .9; name = r.choice(EAT if eat else GOODS if trade == .62 else WEAR if trade < .5 else DESK); sill = r.choice([.18, .45, .45, .6]); board = r.choice(["#1f2a33", "#2f2f2f", "#47201e", "#234436", "#5f5240", "#33475a", "#e9e6dc", "#d8cfbb", "#6a3a2c", "#18424a", "#101214"]); col = lin(board)
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; q = r.random(); eat = look == "cafe"; trade = .62 if eat or q < .4 else .2 if q < .72 else .9; name = r.choice(EAT if eat else GOODS if trade == .62 else WEAR if trade < .5 else DESK); sill = r.choice([.18, .45, .45, .6]); board = r.choice(["#1f2a33", "#2f2f2f", "#47201e", "#234436", "#5f5240", "#33475a", "#e9e6dc", "#d8cfbb", "#6a3a2c", "#18424a", "#101214"]); col = lin(board)
         hi = min(max(h - .95, min(h - .4, 2.2)), 3.0 + r.uniform(-.2, .3)); left = r.random() < .5; w = 1.0; da = a + .16 if left else b - .16 - w; seed = r.randrange(1, 250) / 255.0; ga, gb = (a, b)
         if b - a < 2.4: self.pane(a, b, z0 + .02, z0 + hi, seed, 1, trade, d); K.m.lod = NEAR
         else:
@@ -112,11 +116,11 @@ class Front:
 
     def hall(self, a, b, h, r, st_, seed, trade=1.0):
         """Tall glass before a lobby or a bank hall, transom at door height."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; top = min(h - .35, 5.4); n = max(1, round((b - a) / 1.7)); self.pane(a, b, z0 + .16, z0 + top, seed, n, trade, d); K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + .16, d, d + .12, kind(dark(st_, .8), STONE), "fte"); K.block(c, a, b, z0 + top, z0 + h, d, d + .1, kind(st_, STONE), "fbt")
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; top = min(h - .35, 5.4); n = max(1, round((b - a) / 1.7)); self.pane(a, b, z0 + .16, z0 + top, seed, n, trade, d); K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + .16, d, d + .12, kind(dark(st_, .8), STONE), "fte"); K.block(c, a, b, z0 + top, z0 + h, d, d + .1, kind(st_, STONE), "fbt")
 
     def door(self, a, b, h, r, st_, fr, seed, name, big):
         """The way in: a frame of another stone that stands out, doors as high as people need them, light under the lintel, the house's name."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; other = lin(r.choice(["#2b2b2d", "#e9e4d8", "#7a5a3c", "#a98f6a", "#54504c"])); hc = min(h - .5, 3.7 if big else 3.0); m = (a + b) / 2; w = min((b - a) / 2 - .02, 2.9 if big else 1.7); jut = min(.55, self.rb + .3); k = kind(other, STONE if r.random() < .7 else METAL); z1 = z0 + hc
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; other = lin(r.choice(["#2b2b2d", "#e9e4d8", "#7a5a3c", "#a98f6a", "#54504c"])); hc = min(h - .5, 3.7 if big else 3.0); m = (a + b) / 2; w = min((b - a) / 2 - .02, 2.9 if big else 1.7); jut = min(.55, self.rb + .3); k = kind(other, STONE if r.random() < .7 else METAL); z1 = z0 + hc
         self.pane(m - w + .3, m + w - .3, z0 + .02, z0 + hc - .3, seed, max(2, round((2 * w - .6) / 1.0)), 1.0, d - .05); K.m.lod = NEAR
         for sg in (-1, 1): x = m + sg * (w - .15); K.block(c, x - .15, x + .15, self.low, z1, d - .06, d + jut, k, "fe")
         K.block(c, m - w, m + w, z1 - .32, z1 + .3, d - .06, d + jut, k, "ftbe"); self.lamps(m - w + .3, m + w - .3, d + jut * .5, z1 - .33, 4, .07, .9)
@@ -131,7 +135,7 @@ class Front:
 
     def vent(self, a, b, h, r, st_, bw):
         """Plant room: louvres in a stone field, the red pipes of the fire brigade, a steel plate over the pavement."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; K.m.lod = NEAR; m = (a + b) / 2; w = min((b - a) * .4, 1.9); hi = min(h - .8, 3.3); K.block(c, a, b, self.low, z0 + h, d - .01, d + .06, kind(st_, STONE), "fte"); K.block(c, m - w, m + w, z0 + .5, z0 + hi, d + .05, d + .1, kind(lin(r.choice(["#8f9496", "#6f6a62", "#b4b8b8"])), LOUVRE), "f"); met = kind(lin("#7d8284"), METAL)
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; K.m.lod = NEAR; m = (a + b) / 2; w = min((b - a) * .4, 1.9); hi = min(h - .8, 3.3); K.block(c, a, b, self.low, z0 + h, d - .01, d + .06, kind(st_, STONE), "fte"); K.block(c, m - w, m + w, z0 + .5, z0 + hi, d + .05, d + .1, kind(lin(r.choice(["#8f9496", "#6f6a62", "#b4b8b8"])), LOUVRE), "f"); met = kind(lin("#7d8284"), METAL)
         for x in (m - w, m, m + w): K.block(c, x - .04, x + .04, z0 + .46, z0 + hi + .04, d + .05, d + .16, met, "fe")
         for z in (z0 + .46, z0 + hi): K.block(c, m - w - .04, m + w + .04, z, z + .05, d + .05, d + .16, met, "ftb")
         K.m.lod = FINE; x = a + .35; p = c.at(np.array([x, x + .3]), np.array([d + .1, d + .1])); q = c.at(np.array([x, x + .3]), np.array([d + .34, d + .34]))
@@ -140,7 +144,7 @@ class Front:
 
     def service(self, a, b, h, r, st_, bw):
         """Steel doors, a lamp in a cage, meters, a pipe, a second small window high up."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + h, d - .01, d + .06, kind(st_, STONE), "fte"); col = kind(lin(r.choice(["#5b6f73", "#4a4d50", "#7b7f7c", "#3f5a4c", "#8a8c88"])), METAL); two = b - a > 3.2; w = 1.8 if two else 1.0; x = a + .5; e = .16
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + h, d - .01, d + .06, kind(st_, STONE), "fte"); col = kind(lin(r.choice(["#5b6f73", "#4a4d50", "#7b7f7c", "#3f5a4c", "#8a8c88"])), METAL); two = b - a > 3.2; w = 1.8 if two else 1.0; x = a + .5; e = .16
         K.block(c, x - .08, x + w + .08, z0, z0 + 2.3, d + .05, d + .13, kind(lin("#6b6e6d"), METAL), "fte"); K.block(c, x, x + w, z0 + .02, z0 + 2.2, d + .1, d + .1 + .045, col[:3] + [1.0], "fte", mat="metal"); K.m.lod = FINE
         self.stoop(x, x + w, d + .1); K.m.lod = FINE
         if two: K.block(c, x + w / 2 - .012, x + w / 2 + .012, z0 + .02, z0 + 2.2, d + .13, d + .15, kind(lin("#1c1d1e"), METAL), "f")
@@ -151,13 +155,13 @@ class Front:
 
     def stonefield(self, a, b, h, r, st_, bw):
         """A closed field: panels that stand out in steps, light from the ground, green before it."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + h, d - .01, d + .03, kind(st_, STONE), "fte"); n = max(2, int((b - a) / .55)); w = (b - a) / n; alt = kind(dark(st_, .72), STONE)
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; K.m.lod = NEAR; K.block(c, a, b, self.low, z0 + h, d - .01, d + .03, kind(st_, STONE), "fte"); n = max(2, int((b - a) / .55)); w = (b - a) / n; alt = kind(dark(st_, .72), STONE)
         for i in range(n): e = r.choice([.08, .14, .2]); K.block(c, a + i * w + .03, a + (i + 1) * w - .03, self.low, z0 + h - .45, d, d + e, alt if e == .14 else kind(st_, STONE), "fet")
         if self.free(a, b, 4.0) > 3.4: self.hedge(a + .1, b - .1, .3, .95, .35, .5)
 
     def stoop(self, a, b, d):
         """Where the pavement falls away under a door: a slab before it and steps down to the real ground, as far as they stay off the road."""
-        z0 = self.H.z0; g = float(np.min(self.ground([a, b], [d + 1.0, d + 1.0]))) if GROUND else 0.0; n = int(math.ceil((z0 - g - .06) / .17))
+        z0 = self.z; g = float(np.min(self.ground([a, b], [d + 1.0, d + 1.0]))) if GROUND else 0.0; n = int(math.ceil((z0 - g - .06) / .17))
         if n < 1: return
         K, c = self.K, self.c; n = min(n, 9); K.m.lod = NEAR; k = kind(lin("#a9a498"), STONE)
         for i in range(n):
@@ -166,7 +170,7 @@ class Front:
 
     def garage(self, a, b, h, r, st_, bw):
         """Mouth of the garage: decks with their lamps behind it, a rolled shutter, the height bar and yellow posts."""
-        K, c, z0, d = self.K, self.c, self.H.z0, -self.rb; hi = min(2.95, h - .7); w = b - a; q = row(w, hi, a=0.0, b=1.0, lo=0.0, hi=hi, rec=.5, use=3, mull=.001, streak=0); self.wall(a, b, z0, z0 + hi, q, st_, d - .02, NEAR); K.m.lod = NEAR; g = kind(lin("#8f9496"), METAL)
+        K, c, z0, d = self.K, self.c, self.z, -self.rb; hi = min(2.95, h - .7); w = b - a; q = row(w, hi, a=0.0, b=1.0, lo=0.0, hi=hi, rec=.5, use=3, mull=.001, streak=0); self.wall(a, b, z0, z0 + hi, q, st_, d - .02, NEAR); K.m.lod = NEAR; g = kind(lin("#8f9496"), METAL)
         K.block(c, a, b, z0 + hi, z0 + hi + .42, d - .02, d + .3, g, "ftb"); K.block(c, a, b, z0 + hi + .42, z0 + h, d - .02, d + .04, kind(st_, STONE), "f"); K.block(c, a + .3, b - .3, z0 + hi - .28, z0 + hi - .14, d + .34, d + .42, kind(lin("#d9a912"), METAL), "ftbe"); self.text((a + b) / 2, z0 + hi + .21, d + .31, "PARKING", .3, lin("#ffffff"), nn.ACRYLIC)
         for x in (a + .25, b - .25): p = c.at(np.array([x]), np.array([max(d + .5, .25)]))[0]; K.m.cyl("tower_solid", (p[0], self.low, p[1]), (p[0], z0 + 1.05, p[1]), .09, .09, kind(lin("#d9a912"), PAINT), 8, (0, 1))
 
@@ -278,10 +282,11 @@ def foot(H, r0, P, S, wall):
             if b - a < 1.6 and w_ not in ("vent", "stone"): w_ = "stone"
             if w_ == "flat": A.wall(i * bw, (i + 1) * bw, z0, z0 + h, flat, wall, lod=NEAR); K.m.lod = NEAR; K.block(c, (i + .22) * bw, (i + .78) * bw, z0 + .74, z0 + .84, d_, d_ + .1, kind(st_, PRECAST), "ftbe"); continue
             if b - a < .5: K.m.lod = NEAR; A.wall(i * bw, (i + 1) * bw, z0, z0 + h, blank, st_, lod=NEAR); continue
-            if w_ == "shop" or w_ == "cafe": A.shop(a, b, h, r, st_, fr, w_)
-            elif w_ == "hall": A.hall(a, b, h, r, st_, seed)
-            elif w_ == "door": A.door(a, b, h, r, st_, fr, seed, r.choice(BANK) if bank else name, tower)
-            else: dict(vent=A.vent, service=A.service, stone=A.stonefield, garage=A.garage)[w_](a, b, h, r, st_, bw)
+            h_ = A.floor(a, b, h)
+            if w_ == "shop" or w_ == "cafe": A.shop(a, b, h_, r, st_, fr, w_)
+            elif w_ == "hall": A.hall(a, b, h_, r, st_, seed)
+            elif w_ == "door": A.door(a, b, h_, r, st_, fr, seed, r.choice(BANK) if bank else name, tower)
+            else: dict(vent=A.vent, service=A.service, stone=A.stonefield, garage=A.garage)[w_](a, b, h_, r, st_, bw)
         if c is main_ and "door" in what:
             i = what.index("door"); m = (i + .5) * bw; f = A.free(max(m - 7, 0), min(m + 7, c.L), 14.0); span = min(8.5, c.L / 2 - .3); m = min(max(m, span + .2), c.L - span - .2)
             if tower and f > 8.4 and c.L > 18 and r.random() < .75: A.drive(m - span, m + span, f, g, r, kind(lin(r.choice(["#c9ccc9", "#e6e3da", "#4a4d50", "#8c7a5c"])), METAL))
