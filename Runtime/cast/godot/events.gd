@@ -60,9 +60,9 @@ var _line := PackedVector2Array()      # the Porsche's set path, every 5 m, and 
 var at_m := -1.0
 ## Seconds an event may look for its place. The director only announces what `can` says fits here, so a longer wait would only play it somewhere it was not meant for; after that it hears `failed`.
 const PATIENCE := {"car": 60.0, "pass": 60.0, "crash": 130.0, "folk": 90.0, "sea": 60.0, "boat": 45.0, "ride": 60.0, "cross": 60.0, "ledge": 120.0, "meet": 60.0}
-## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it.
+## Metres along the set path where an event belongs, where the kind of stretch alone (NEEDS) does not say it. Below zero: metres before its end, so that they stay in place when the drive grows in the middle.
 const SPOTS := {
-	"miami": {"neon_wave": [[0, 1240], [26500, 29916]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [26500, 29916]]},
+	"miami": {"neon_wave": [[0, 1240], [-3140, 0]], "lowrider": [[0, 2200], [8900, 13000], [16200, 19000], [-3140, 0]]},
 	"new-york": {"acrobat_lines": [[300, 3800], [24500, 30075]], "cape_partner": [[300, 3800], [24500, 30075]], "ledge_figure": [[300, 9000], [24500, 33000]], "ticker_parade": [[600, 3800], [7500, 10200]]},
 }
 
@@ -226,7 +226,7 @@ func _spot_at(id: String, m: float) -> bool:
 		for k: String in String(NEEDS[id]).split("|"): if _found.stretches.get(k, []).any(func(q: Array) -> bool: return m >= q[0] and m <= q[1]): fits = true
 		if not fits: return false
 	var l: Array = SPOTS.get(ctx.slug, {}).get(id, [])
-	return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: return m >= q[0] and m <= q[1])
+	var end := _line.size() * 5.0; return l.is_empty() or at_m < 0.0 or l.any(func(q: Array) -> bool: var o := end if q[0] < 0 else 0.0; return m >= q[0] + o and m <= q[1] + o)
 
 func _offer(e: Dictionary, first := false) -> void:
 	var k := "%s@%d" % [e.id, int(e.t0)]
@@ -398,7 +398,34 @@ func _open_car(s: Dictionary) -> String:
 
 ## Two short blinks of the high beam, seconds after the hand touched the lever.
 static func blink(u: float) -> float: return 1.0 if u >= 0.0 and u < 0.17 or u >= 0.34 and u < 0.51 else 0.0
+var held := 0                          # steps not taken for the Porsche's sake, for the tests
 var wink := 0.0                        # our own headlamps: main.gd passes it to the Porsche
+## Every visitor lives by the rule of the traffic: it goes nowhere where its body would come within ROOM of the Porsche's in the next four seconds, whether the Porsche keeps its speed, pulls away or brakes.
+## Else it brakes (or, in front of us, keeps to its side and goes on). And whatever was foreseen wrongly: a step that would bring it nearer than half of that is not taken, it stays where it is.
+const ROOM := 0.5
+static func apart(p: Vector2, h: Vector2, l: float, w: float, q: Vector2, k: Vector2, m: float, n: float) -> float:      # metres between two bodies seen from above, at least; below zero: they touch
+	var d := q - p; var best := -1e9; var hr := Vector2(-h.y, h.x); var kr := Vector2(-k.y, k.x)
+	for u: Vector2 in [h, hr, k, kr]: best = maxf(best, absf(d.dot(u)) - 0.5 * (absf(h.dot(u)) * l + absf(hr.dot(u)) * w + absf(k.dot(u)) * m + absf(kr.dot(u)) * n))
+	return best
+
+func _to_us(p: Vector3, yaw: float, l: float, w: float) -> float: return apart(Vector2(p.x, p.z), Vector2(-sin(yaw), -cos(yaw)), l, w, Vector2(ctx.x, ctx.z), ctx.fwd, 4.57, 1.9)
+
+func _in_our_way(c: Dictionary, l: float, w: float, towards: bool) -> bool:
+	var v: float = c.v; var me: float = ctx.speed
+	if absf(c.s) > (me + v + 8.0) * 4.0 + 12.0: return false
+	for pull: float in [0.0, 5.0, -5.0]:
+		for n in 9:
+			var t := n * 0.5; var goes := maxf(me + pull * minf(t, 1.6), 0.0); var we := (me + goes) * 0.5 * minf(t, 1.6) + goes * maxf(t - 1.6, 0.0); var a := way(we); var x: float = c.s - v * t if towards else c.s + v * t; var b := way(x, c.off + c.aside)
+			if absf(x - we) > 12.0 or absf((a[0] as Vector3).y - (b[0] as Vector3).y) > 2.5: continue
+			if apart(Vector2(b[0].x, b[0].z), Vector2(b[1].x, b[1].z).normalized(), l, w, Vector2(a[0].x, a[0].z), Vector2(a[1].x, a[1].z).normalized(), 4.57, 1.9) < ROOM: return true
+	return false
+
+## As fast as a careful driver goes round the bend that is under it and just ahead.
+func _bend(c: Dictionary, towards: bool) -> float:
+	var x: float = c.s; var a: Vector3 = way(x)[1]; var most := 99.0
+	for k in 3: var b: Vector3 = way(x + (k + 1) * (-9.0 if towards else 9.0))[1]; var turn := absf(a.signed_angle_to(b, Vector3.UP)); if turn > 0.04: most = minf(most, sqrt(2.8 * 9.0 / turn + 5.0 * 9.0 * k)); a = b
+	return maxf(most, 3.0)
+
 func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 	var alive := false; var me: float = ctx.speed; var before := 1e9
 	for c: Dictionary in s.cars:
@@ -407,7 +434,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			"pass": want = me + (7.5 if c.s < 30.0 else 5.0 if s.t < 60.0 else 9.0) + float(s.get("rush", 0.0))
 			"behind": want = maxf(me - (14.0 if c.s > 90.0 else 5.5), 4.0)
 			"pace": want = me + clampf((1.5 + sin(s.t * 0.35) * 2.5 - c.s) * 0.6, -4.0, 6.0) if s.t < float(s.e.t1) - float(s.e.t0) else me + 6.0
-			_: want = c.v
+			_: want = c.get_or_add("cruise", c.v)
 		if s.way != "oncoming":                                   # keeps its distance from real traffic in its lane
 			for t: Dictionary in traffic:
 				var u = Vector2(t.x - ctx.x, t.z - ctx.z); var f = u.dot(ctx.fwd); var r: float = u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x))
@@ -415,7 +442,9 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			if me < 1.5 and c.s < 6.0: want = 0.0 if c.s > -14.0 else minf(want, 4.0)          # it waits at the same red lamp
 			if before - c.s < minf(float(s.get("gap", 15.0)) - 2.0, 11.0): want = minf(want, c.v - 0.5)
 			if absf(c.off) < 2.0 and c.s < 0.0: want = minf(want, me + clampf((-c.s - 13.0) * 0.4, -8.0, 3.0))      # behind us in our lane: it keeps its distance
-			before = c.s; c.v = move_toward(c.v, want, (3.2 if want > c.v else 5.0) * delta); c.s += (c.v - me) * delta
+			want = minf(want, _bend(c, false)); var info: Dictionary = c.n._now.info; var tight := _in_our_way(c, float(info.L), float(info.W), false); c.tight = tight
+			if tight: want = maxf(want, me + 3.0) if c.s > 3.5 else minf(want, maxf(me - 5.0, 0.0))      # in front of us it goes on and keeps to its side; beside or behind us it lets us go
+			before = c.s; c.v = move_toward(c.v, want, (3.2 if want > c.v else 7.0 if tight else 5.0) * delta); c.s += (c.v - me) * delta
 			c.look_t = float(c.get("look_t", 0.0)) - delta
 			if c.look_t <= 0.0: c.look_t = 0.3; c.lane = lane_at(minf(c.s, 300.0), signf(s.side)); c.next = lane_at(minf(c.s + 14.0 + c.v * 1.5, 320.0), signf(s.side))
 			if c.next == 0.0 or c.lane == 0.0:                     # the lane ends or we have changed into it: in front it moves over, else it drops behind us and waits
@@ -425,10 +454,19 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 			elif c.lane != 0.0: s.side = c.lane
 			if free:
 				for t: Dictionary in traffic: var u = Vector2(t.x - ctx.x, t.z - ctx.z); if absf(u.dot(ctx.fwd) - c.s) < 16.0 and absf(u.dot(Vector2(-ctx.fwd.y, ctx.fwd.x))) < 1.9: free = false
-			if c.lane != 0.0 or free: c.off = move_toward(c.off, 0.0 if free else s.side, (1.1 if absf(c.off - s.side) > 0.8 or free else 2.5) * delta)
-		else: c.s -= (c.v + me) * delta
+			if tight and c.s < 30.0 and absf(0.0 if free else s.side) < absf(c.off): pass                 # not towards us now
+			elif c.lane != 0.0 or free: c.off = move_toward(c.off, 0.0 if free else s.side, (1.1 if absf(c.off - s.side) > 0.8 or free else 2.5) * delta)
+		else:
+			var info: Dictionary = c.n._now.info; want = 0.0 if _in_our_way(c, float(info.L), float(info.W), true) else minf(want, _bend(c, true)); c.v = move_toward(c.v, want, (3.0 if want > c.v else 7.0) * delta); c.s -= (c.v + me) * delta
 		c.off += _slip(c, delta); var q := way(c.s, c.off + c.aside); var p: Vector3 = q[0]; var d: Vector3 = q[1] if s.way != "oncoming" else -q[1]; var yaw := yaw_of(d); var n: TrafficCar = c.n
-		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0)); n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
+		c.yaw = yaw if c.yaw == null else lerp_angle(c.yaw, yaw, 1.0 - exp(-delta * 6.0))
+		var L := float(n._now.info.L); var W := float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9
+		if c.has("at") and absf(p.y - float(ctx.y)) < 2.5:
+			var gap := _to_us(p, c.yaw, L, W)
+			if gap < ROOM * 0.5 and gap < _to_us(c.at[0], c.at[1], L, W):      # it would come too near: it stands where it was
+				p = c.at[0]; c.yaw = c.at[1]; c.v = 0.0; held += 1
+				var u := way(c.s); var e: Vector3 = p - u[0]; c.s += e.dot(u[1]); u = way(c.s); c.off = (p - (u[0] as Vector3)).dot(Vector3(-u[1].z, 0.0, u[1].x)) - c.aside; c.was = [u[0], c.s]
+		c.at = [p, c.yaw]; n.position = rel(p); n.rotation.y = c.yaw; n.visible = c.s < 322.0 and c.s > -70.0
 		var st := {"id": c.id, "seed": c.id, "speed": c.v, "steer": 0.0, "brake": 0.0, "night": ctx.night, "wetness": ctx.wetness, "indicator": 0}
 		if s.get("flash", false):                                  # the Porsche greets first, the other answers
 			if c.s < 170.0 and not s.has("asked"): s.asked = s.t
@@ -438,7 +476,7 @@ func _run_car(s: Dictionary, delta: float, traffic: Array) -> bool:
 		_dress(c, n, s.t)
 		if s.get("hop", false): n.position.y += absf(sin(s.t * 5.2)) * 0.16 * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0); n.rotation.x = 0.05 * sin(s.t * 5.2) * clampf(1.4 - absf(c.s - 40.0) / 35.0, 0.0, 1.0)
 		if s.get("trail", false): _ribbon(s, rel(p) + Vector3(0, 0.55, 0) - d * -0.9)
-		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": yaw, "speed": c.v, "length": float(n._now.info.L), "width": float(n._now.info.W) if float(n._now.info.L) > 2.6 else 0.9, "y": p.y, "hazard": false, "ahead_m": c.s})
+		guests.append({"id": "cast%d" % c.id, "x": p.x, "z": p.z, "yaw": c.yaw, "speed": c.v, "length": L, "width": W, "y": p.y, "hazard": false, "ahead_m": c.s})
 		if (c.s > -45.0 if s.way != "pass" else c.s < 318.0) and not (s.way == "pace" and c.s > 318.0) and s.t < 240.0 and not (s.way != "oncoming" and _tired(c, delta)): alive = true      # never taken away in the picture
 	return alive
 
@@ -766,7 +804,7 @@ func _run_petals(s: Dictionary, _d: float, _t: Array) -> bool: var q := way(24.0
 ## Lights of the season on the fronts along the way ahead: a hanging string under the edge of each roof (or at the second floor), warm on most houses, coloured on some. All of them one draw.
 const HOMES := 34; const BULBS := 18
 func _open_strings(s: Dictionary) -> String:
-	if ctx.slug == "miami" and at_m >= 0.0 and (at_m < 2300.0 or at_m > 28000.0): return "core/holiday.gd has dressed these fronts"      # the hotels of Ocean Drive and Collins Avenue
+	if ctx.slug == "miami" and at_m >= 0.0 and (at_m < 2300.0 or at_m > _line.size() * 5.0 - 1640.0): return "core/holiday.gd has dressed these fronts"      # the hotels of Ocean Drive and Collins Avenue
 	s.homes = {}; s.next = 0.0; s.free = range(HOMES); s.pts = CastFx.Points.new(HOMES * BULBS); add_child(s.pts); s.nodes.append(s.pts); s.at = 1e12; for i in HOMES * BULBS: s.pts.put(i, Vector3(0, -999, 0), 0.001, Color.BLACK)
 	return ""
 func _run_strings(s: Dictionary, delta: float, _t: Array) -> bool:

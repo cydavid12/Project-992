@@ -17,7 +17,7 @@ func _init() -> void:
 
 func _numbers() -> void:
 	var names := {"MacArthur Causeway": "causeway", "Venetian Causeway": "causeway", "Julia Tuttle Causeway": "causeway", "Ocean Drive": "ocean", "Collins Avenue": "collins", "Brickell Avenue": "avenue", "Biscayne Boulevard": "avenue", "Southwest 8th Street": "brickell_side", "SW 10th Street": "brickell_side",
-		"South Miami Avenue": "brickell_side", "Northwest 2nd Avenue": "wynwood", "NW 25th Street": "wynwood", "NW 2nd Street": "other", "NW 7th Street": "other", "SW 27th Street": "other", "5th Street": "other", "": "other"}
+		"South Miami Avenue": "brickell_side", "Northwest 2nd Avenue": "wynwood", "NW 25th Street": "wynwood", "NW 2nd Street": "other", "NW 7th Street": "other", "SW 27th Street": "other", "Northeast 40th Street": "design", "41st Street": "other", "5th Street": "other", "": "other"}
 	for q: String in names: ok(Busy.street_class(q) == names[q], "%s is %s" % [q, Busy.street_class(q)])
 	var last: float = Busy.park_fill("miami", 23.99)
 	for i in 240:

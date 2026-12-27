@@ -231,12 +231,25 @@ func _draw_for_panel() -> void:
 ## venue's buses, "extras" to how often special moments come (director/world_events.gd). Focus, when macOS lets
 ## the helper see it without asking, and a call are quiet; music or a film in another app, once it has lasted, turns ours down.
 func _react(delta: float) -> void:
+	_ask_slow(); var others: float = _slow[1]
 	var core: Object = main.director.get("core")
-	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "battery": Mac.ask(Mac.BATTERY) / 100.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "music": music(Mac.ask(Mac.OTHERS_AUDIO), delta),
-		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(Mac.ask(Mac.FOCUS)) or Mac.ask(Mac.OTHERS_AUDIO) == 2.0,
+	var r := _reactions.observe({"on_battery": Mac.ask(Mac.ON_BATTERY) == 1.0, "battery": Mac.ask(Mac.BATTERY) / 100.0, "thermal": int(maxf(0.0, Mac.ask(Mac.THERMAL))), "music": music(others, delta),
+		"load": maxf(0.0, Mac.ask(Mac.GPU_PERCENT)) / 100.0, "quiet": focus_quiet(_slow[0]) or others == 2.0,
 		"road": "city" if main.director.ego().get("stretch", "") == "city" else "open"}, delta)
 	if core: core.speed_choice = clampf(2.0 * r.pace - 1.0, 0.5, 1.25); core.events.share = r.extras
 	_quiet = r.sound; _mix()
+
+## Focus and the sound of other apps: macOS takes 25 to 30 ms for each answer, more under load; asked in the drawing they were one long frame
+## every second. A worker asks, the answer of the second before is used.
+var _slow: Array[float] = [-1.0, -1.0]
+var _asking := -1
+func _ask_slow() -> void:
+	if OS.get_name() != "macOS": _slow = [Mac.ask(Mac.FOCUS), Mac.ask(Mac.OTHERS_AUDIO)]; return
+	if _asking >= 0:
+		if not WorkerThreadPool.is_task_completed(_asking): return
+		WorkerThreadPool.wait_for_task_completion(_asking)
+	_asking = WorkerThreadPool.add_task(func() -> void: _told.call_deferred(Mac.ask(Mac.FOCUS), Mac.ask(Mac.OTHERS_AUDIO)))
+func _told(focus: float, others: float) -> void: _slow = [focus, others]
 
 ## 0 to 1: another app plays (1) or is in a call (2), long enough not to be a message ping.
 var _plays := 0.0
@@ -346,6 +359,7 @@ func _quit() -> void:
 	if _own: PanelWindow.release(DIR)
 	get_tree().quit()
 func _exit_tree() -> void:
+	if _asking >= 0: WorkerThreadPool.wait_for_task_completion(_asking); _asking = -1
 	if _boot_on and not _booted_ok: boot_quit(DIR, app_version(), false) # a kill skips _quit; a finish already wrote ok
 	elif _boot_on and _booted_ok: boot_settle(DIR, app_version())
 	if _own: PanelWindow.release(DIR)

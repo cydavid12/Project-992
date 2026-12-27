@@ -51,6 +51,8 @@ def bare(city, h, sees=lambda k: True):
             elif k == "wyn_bits":                                          # steel doors
                 t = v[f]
                 q.append(t[(np.ptp(t[:, :, 2], axis=1) > 1.9) & (np.ptp(t[:, :, :2], axis=1).max(1) > .55)])
+            elif k == "dd_skin":                                           # screens of the Design District: all but bare stone (0) and plain metal or plaster (5), and what is left clear of openings by both
+                q.append(v[f[~np.isin(np.floor(c0[f[:, 0], 0] + .0005), (0, 5))]])
             elif k == "mural":
                 q.append(v[f[c0[f[:, 0], 3] > -7]])
     T = np.concatenate(q) if q else np.zeros((0, 3, 3))

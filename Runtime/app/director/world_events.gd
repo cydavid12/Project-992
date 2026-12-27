@@ -206,15 +206,22 @@ func _big_on() -> bool:
 	return false
 
 
-## Metres along the driven loop (context key "km"). Missing or -1 does not block, so a tool with no graph still runs.
+## Metres along the driven loop (context key "km"). Missing or -1 does not block, so a tool with no graph still runs. Below zero: metres before the end of the loop (context key "loop", its length),
+## for places in the last third, which move when something is built into the drive before them.
 func _metres(e: Dictionary, c: Dictionary) -> bool:
 	if not e.has("metres"):
 		return true
 	var km := float(c.get("km", -1.0))
 	if km < 0.0:
 		return true
+	var loop := float(c.get("loop", 0.0))
 	for w in e.metres:
-		if km >= float(w[0]) - 60.0 and km <= float(w[1]):
+		var a := float(w[0]); var b := float(w[1])
+		if a < 0.0:
+			if loop <= 0.0:
+				return true
+			a += loop; b += loop
+		if km >= a - 60.0 and km <= b:
 			return true
 	return false
 

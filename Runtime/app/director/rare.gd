@@ -12,7 +12,7 @@ const KINDS := {
 	"offroad": [5.4, 2.15, 1.3, 16, 8],          # lifted off-roader
 	"limo": [8.0, 1.95, 1.0, 6, 0]}              # too long for a painted bay
 const MOVING := 1.0 / 30.0                       # of all moving cars, the city over
-const PARKED := {"ocean": 1.0 / 12.0, "collins": 1.0 / 12.0, "brickell_side": 1.0 / 40.0, "avenue": 1.0 / 40.0}      # everywhere else 1 / 70
+const PARKED := {"ocean": 1.0 / 12.0, "collins": 1.0 / 12.0, "design": 1.0 / 6.0, "brickell_side": 1.0 / 40.0, "avenue": 1.0 / 40.0}      # everywhere else 1 / 70
 
 static func _night(hour: float) -> float: return clampf(maxf((hour - 17.5) / 2.5, (5.0 - hour) / 2.0), 0.0, 1.0)
 
@@ -21,6 +21,7 @@ static func times(klass: String, hour: float) -> float:
 	if not on: return 0.0
 	match klass:
 		"ocean", "collins": return 1.35
+		"design": return 2.0                                  # who shops here comes in such a car
 		"wynwood": return lerpf(0.08, 0.8, _night(hour))      # workshops and lorries by day, restaurants at night
 		"avenue", "brickell_side", "causeway": return 1.0
 	return 0.75

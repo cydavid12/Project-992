@@ -9,5 +9,6 @@ uniform int surface = 1;
 #define SEED 0.
 #define KIND (surface == 1 ? step(.5, UV2.y) : 0.)
 #define HOLE (surface == 0 || surface == 6 ? UV2 : vec2(9., 0.))
+#define FINE (surface == 1 ? step(COLOR.g, .5) : 0.)      // pale, scrubbed slabs of a rich street (district file: "plazas"): a green vertex colour under 0.5
 #include "pave.gdshaderinc"
 void vertex() { wpos = WORLD_POS; wn0 = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz); }

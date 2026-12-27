@@ -6,7 +6,11 @@ func ok(c: bool, what: String) -> void:
 	if not c: bad += 1; print("FAIL ", what)
 
 func _init() -> void:
-	_ladder(); _lap(); _hitches(); _heat(); _even(); _memory(); _slides(); _settle(); _apart(); _steps(); _entering(); _feet()
+	_ladder(); _lap(); _hitches(); _heat(); _even(); _memory(); _slides(); _settle(); _apart(); _steps(); _entering(); _feet(); _end.call_deferred()
+
+## What needs a running tree comes last.
+func _end() -> void:
+	await process_frame; await _grows()
 	print("P992 steady: %d checks, %d failed" % [n, bad]); quit(1 if bad else 0)
 
 func _ladder() -> void:
@@ -118,6 +122,16 @@ func _slides() -> void:
 	q.resize(0.8, false); q.late = true; q.glide(g - 6); var took := 0.0; while q.sliding() and took < 60.0: took += 1.0 / 30.0; q.step(1.0 / 30.0)
 	ok(q.size_goal == 0.0 and took < 13.0 and took > 5.0, "pictures late: a larger size is off, all slides are there in %.1f s" % (took))
 	q.view.free(); m.free()
+
+## The start window is 1280 wide and grows to the whole screen: 67 percent of the screen has to come out, not the 100 percent that are right for the small window.
+func _grows() -> void:
+	var m := FakeMain.new(); root.add_child(m); for c: Node in [m.rig, m.tiles, m.director, m.speed]: m.add_child(c)
+	var q := Quality.new(); q.main = m; var v := SubViewport.new(); v.size = Vector2i(1280, 832); root.add_child(v); await process_frame; q.view = v; q.jump("balanced")
+	ok(is_equal_approx(v.scaling_3d_scale, 1.0), "a small window is drawn at full size (%.2f)" % v.scaling_3d_scale)
+	v.size = Vector2i(2940, 1912); q.step(0.03); ok(is_equal_approx(v.scaling_3d_scale, Presets.TABLE.balanced.scale), "the window grows to 2940: the preset's share counts (%.2f)" % v.scaling_3d_scale)
+	q.resize(0.6, true); q.hidden = true; q.step(0.03); q.step(0.03); ok(is_equal_approx(v.scaling_3d_scale, 0.6), "the governor's smaller size stays (%.2f)" % v.scaling_3d_scale)
+	v.scaling_3d_scale = 0.9; q.keep(); v.size = Vector2i(2560, 1440); q.step(0.03); ok(is_equal_approx(v.scaling_3d_scale, 0.9), "a size set by hand stays")
+	v.free(); m.free()
 
 ## The real governor and the real ladder on a street whose cost comes from round 3 on the Mac (Handoff/renders/mac/profile_3) and from what each step saves there. MEASURED on the Mac: `ms`, and in
 ## `before` and `leaves` the parts named so in Runtime/teamb/speed2.md; everything else is an ESTIMATE from the pass times of profile 1, scaled to round 3. before: what this version saves before the

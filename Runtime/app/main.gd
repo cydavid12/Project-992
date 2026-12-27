@@ -439,7 +439,7 @@ func set_quality(n: String) -> void:
 	quality.jump(n, opt.text("upscaler", "auto"))
 	if automatic: _climb(governor.rung); quality.hidden = true
 	if opt.has("msaa"): get_viewport().msaa_3d = {"2": Viewport.MSAA_2X, "4": Viewport.MSAA_4X}.get(opt.text("msaa"), Viewport.MSAA_DISABLED)
-	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale")
+	if opt.has("scale"): get_viewport().scaling_3d_scale = opt.num("scale"); quality.keep()
 
 func _climb(rung: int) -> void:
 	governor.rung = rung; governor.tier = Presets.tier_of(rung); preset_name = Presets.ORDER[governor.tier]; preset = Presets.TABLE[preset_name]; tiles.budget_mb = preset.mb; tiles.engine_mb = preset.graphics; quality.glide(rung)

@@ -205,6 +205,9 @@ func _forget_entry() -> void:
 	_entry = {}
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and source != null:      # a tile still being made when the app quits: waited for and freed, it stayed behind for good
+		for t: Vector2i in jobs: if _entry.get("t") != t: source.forget(t, jobs[t])
+		jobs.clear()
 	if what == NOTIFICATION_PREDELETE and _entry.has("node") and is_instance_valid(_entry.node) and not _entry.node.is_inside_tree(): _entry.node.free()
 
 func _keep_shaders(tile: Node3D) -> void:
