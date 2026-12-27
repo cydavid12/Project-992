@@ -15,6 +15,7 @@ const REACH := [0.0, 16.0, 55.0, 0.0]              # a detail level is used up t
 @export var emitters := true
 var force_lod := -1
 var lamp_gain := 1.0
+var eye := 0.0                      ## picture units per cd/m2 of the camera now (main.gd); 0: the bench, where 4000 cd/m2 are 1
 var physical := bool(ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units"))
 var wet := 0.0
 var rain := 0.0
@@ -109,15 +110,16 @@ func _material(tag: String, lod: int) -> ShaderMaterial:
 	if kind == "glass":
 		var t := PackedVector4Array(); t.resize(96); var i := 0
 		for m: Dictionary in _info.materials: t[i] = _tint(m); i += 1
-		s.set_shader_parameter("tints", t); s.render_priority = 1 if atlas == "body" else 0
+		s.set_shader_parameter("tints", t); s.set_shader_parameter("tail_id", _number("P992_Lamp_TailCover")); s.render_priority = 1 if atlas == "body" else 0
 	else:
 		s.set_shader_parameter("t_color", load(base + "color.png")); s.set_shader_parameter("t_orm", load(base + "orm.png"))
 		if kind == "lamp":
 			var c := PackedFloat32Array(); c.resize(96); var j := 0
 			for m: Dictionary in _info.materials: c[j] = float(m.get("transmission", 0.0)); j += 1
 			s.set_shader_parameter("clear_", c); _lamp.append(s)
+			for id: String in ["line", "line_out"]: s.set_shader_parameter(id + "_id", _number({"line": "P992_Lamp_Line", "line_out": "P992_Lamp_LineOut"}[id]))
 		else:
-			for id: String in ["mirror", "latch", "script", "side", "lip"]: s.set_shader_parameter(id + "_id", _number({"lip": "P992_ExhaustLip", "mirror": "MirrorGlass", "latch": "P992_LatchRed", "script": "P992_Lamp_Script", "side": "P992_Lamp_LineSide"}[id]))
+			for id: String in ["mirror", "latch", "script", "side", "lip", "black"]: s.set_shader_parameter(id + "_id", _number({"black": "P992_Lamp_GlossBlack", "lip": "P992_ExhaustLip", "mirror": "MirrorGlass", "latch": "P992_LatchRed", "script": "P992_Lamp_Script", "side": "P992_Lamp_LineSide"}[id]))
 			s.set_shader_parameter("turning", atlas != "body"); if _info.has("paint"): s.set_shader_parameter("paint_color", Vector3(_info.paint[0], _info.paint[1], _info.paint[2]))
 			s.set_shader_parameter("kind", KINDS.get(kind, 0)); var n := base + "normal.png"
 			if ResourceLoader.exists(n): s.set_shader_parameter("t_normal", load(n)); s.set_shader_parameter("has_normal", true)
@@ -134,6 +136,7 @@ func _tint(m: Dictionary) -> Vector4:
 	match String(m.name):
 		"GlassTint": return Vector4(0.36, 0.38, 0.39, 0.02)          # both faces of a pane at once
 		"GlassLamp": return Vector4(0.90, 0.92, 0.93, 0.02)
+		"P992_Lamp_TailCover": return Vector4(0.80, 0.21, 0.17, 0.02)          # the rear lamps lie in a dark red lens
 	if float(m.get("transmission", 0.0)) > 0.3: return Vector4(0.80, 0.82, 0.84, 0.02)
 	var v: Array = m.view if m.view else [0.9, 0.9, 0.9]
 	return Vector4(v[0], v[1], v[2], 0.02)
@@ -256,17 +259,33 @@ func _new(k: String, v: Variant) -> bool:
 	if _seen.has(k) and _seen[k] == v: return false
 	_seen[k] = v.duplicate() if v is PackedVector4Array else v; return true
 
+## A red lamp as the film keeps it: past about 0.8 of a white card the picture's curve turns pure red into pink, so the picture value rises softly towards `most` instead of clipping.
+## `least`: what a lamp that is lit always shows, also against the sun. Takes and gives units of lamp power (NITS).
+var _cd := 1.0
+func _red(power: float, on: float, least: float, most: float) -> float:
+	return maxf(most * (1.0 - exp(-power * _cd / most)), least * on) / _cd
+
 func _push(night := 0.0) -> void:
 	if _glow.is_empty(): _glow.resize(96)
-	var i := 0; var dim := lerpf(1.0, 0.05, clampf(night * 1.6, 0.0, 1.0))          # tail and running lamps are far weaker at night than the brake lamps
+	var unit := NITS if physical else 1.0; _cd = pow(2.0, snappedf(log(eye if eye > 0.0 else 1.0 / NITS) / log(2.0), 0.02)) * lamp_gain * NITS          # steps of 1.4 %: no new numbers for the shader in every picture
+	var i := 0; var dim := lerpf(1.0, 0.05, clampf(night * 1.6, 0.0, 1.0)); var run := float(channels.running); var stop := float(channels.brake)          # tail and running lamps are far weaker at night than the brake lamps
 	for m: Dictionary in _info.materials:
 		if m.glow:
-			var lv := float(channels.get(m.channel, 0.0)) * float(m.power); _glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv * (dim if m.channel == "running" else lerpf(1.0, 0.6, night)))
+			var lv := float(channels.get(m.channel, 0.0)) * float(m.power) * (dim if m.channel == "running" else lerpf(1.0, 0.6, night))
+			match String(m.name).trim_prefix("P992_Lamp_"):
+				"Line": lv = _red(lv, run, 0.42, lerpf(0.62, 0.80, night) + 0.75 * stop)
+				"LineOut": lv = _red(lv, run, 0.42, lerpf(0.70, 0.90, night) + 0.85 * stop)
+				"LineGlow": lv = _red(lv, run, 0.05, 0.16 + 0.3 * stop)
+				"LineBrake": lv = maxf(_red(lv, stop, 1.2, 2.6), _red(1.0, run, 0.03, 0.05))
+				"Brake": lv = maxf(_red(lv, stop, 0.9, 1.9), _red(dim, run, 0.04, 0.13))          # the blocks of the outer lamps: a dark ember while driving, bright when braking
+				"HighStop": lv = _red(lv, stop, 1.2, 2.8)
+				"Fog": lv = _red(lv, 1.0 if lv > 0.0 else 0.0, 0.4, 1.2)
+			_glow[i] = Vector4(m.glow[0], m.glow[1], m.glow[2], lv)
 		i += 1
 	if _new("glow", _glow): for l in _lamp: l.set_shader_parameter("glow", _glow)
-	var web := 0.8 * float(channels.running) * dim * lamp_gain * (NITS if physical else 1.0)
+	var bar := _red(0.95 * dim * run, run, 0.42, lerpf(0.62, 0.80, night) + 0.75 * stop); var web := snappedf(0.55 * bar * lamp_gain * unit, 0.001)
 	if _new("side_glow", web): for s in _mats: s.set_shader_parameter("side_glow", web)
-	var shed := snappedf((0.95 * float(channels.running) * dim + 3.0 * lerpf(1.0, 0.6, night) * float(channels.brake)) * lamp_gain * (NITS if physical else 1.0) * 0.0076, 0.001)      # bar 12 mm high: 2 / pi x height x its brightness
+	var shed := snappedf((bar * lerpf(1.0, 2.0, night) + _red(3.0 * stop, stop, 1.2, 2.6)) * lamp_gain * unit * 0.0076, 0.0001)      # bar 12 mm high: 2 / pi x height x its brightness
 	if _new("tail_glow", shed): for s in _mats: s.set_shader_parameter("tail_glow", shed)
 	if _new("gain", lamp_gain): for l in _lamp: l.set_shader_parameter("gain", lamp_gain * (NITS if physical else 1.0))
 	var up := global_basis if is_inside_tree() else Basis()
@@ -278,7 +297,7 @@ func _push(night := 0.0) -> void:
 	if _new("disc_heat", snappedf(_heat, 0.002)): for d in _discs: d.set_shader_parameter("disc_heat", _heat); d.set_shader_parameter("nits", 300.0 if physical else 1.0)
 	for b in _beams: _shine(b, 23.0, Headlamps.PEAK * PI, channels.head); b.visible = channels.head > 0.01
 	_patch.visible = channels.head > 0.01 and physical; _patch.emission_energy = Headlamps.patch_energy(channels.head * lamp_gain, wet)
-	_shine(_small.tail, 0.12, 330.0, 0.06 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
+	_shine(_small.tail, 0.12, 330.0, 0.14 * channels.running * night + channels.brake); _shine(_small.indicator_l, 0.10, 900.0, channels.indicator_l); _shine(_small.indicator_r, 0.10, 900.0, channels.indicator_r); _shine(_small.plate, 0.03, 25.0, channels.plate)
 	for o: OmniLight3D in _small.values(): o.visible = float(o.get_meta("level", 0.0)) > 0.001
 
 ## A lamp in picture units, or in real lumens (headlamps.gd: candela at its brightest point times PI, as the engine wants it) when the project is physical.

@@ -45,4 +45,5 @@ void fragment() {
 				else EMISSION = gas * (1.0 - c) * wall * 14.0 * on; }
 		}
 	}
+	SPECULAR = 0.4 * ALPHA;      // clear parts of the sheet have no gloss of their own: every sign lay in a pale box
 }

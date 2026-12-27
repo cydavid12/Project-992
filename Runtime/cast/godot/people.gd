@@ -11,7 +11,7 @@ var _cells := {}                         # Vector2i -> [walk index, first point]
 var _d := PackedFloat32Array(); var _w := PackedByteArray(); var _link := PackedInt32Array()      # export/ways.py: across the line, how far to either side is free (cm), where the ends go on
 var _room := PackedByteArray(); var _foot := PackedByteArray(); var _foot_y := PackedFloat32Array(); var _block := {}
 var _spots := {}; var _spot_p := PackedVector3Array(); var _spot_a := PackedFloat32Array()
-var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
+var _seats := {}; var _seat_p := PackedVector3Array(); var _seat_yaw := PackedFloat32Array()
 var walkers: Array = []
 var still: Array = []
 var _r := RandomNumberGenerator.new()
@@ -24,13 +24,14 @@ var _t := 0.0; var _ask := 0.0; var _step := 0.0; var _fresh := true; var _last 
 func _init() -> void: add_child(crowd)
 
 func open(world_dir: String, seed_: int) -> bool:
-	_r.seed = seed_ ^ 0x5eed; walkers = []; still = []; _cells = {}; _spots = {}; _from = []; _len = []; _busy = []; _fresh = true
+	_r.seed = seed_ ^ 0x5eed; walkers = []; still = []; _cells = {}; _spots = {}; _from = []; _len = []; _busy = []; _pass = {}; _slim = {}; _fresh = true
 	var d := CastStore.read(world_dir.path_join("cast.p9ca"))
 	if d.is_empty(): _p = []; return false
 	_p = CastStore.vec3(d.walk_p); _spot_p = CastStore.vec3(d.spot_p); _spot_a = d.spot_a; _seat_p = CastStore.vec3(d.seat_p); _seat_yaw = d.seat_yaw
 	_d = d.get("walk_d", PackedFloat32Array()); _w = d.get("walk_w", PackedByteArray()); _link = d.get("link", PackedInt32Array()); _room = d.get("spot_free", PackedByteArray()); _foot = d.get("foot", PackedByteArray()); _foot_y = d.get("foot_y", PackedFloat32Array()); _block = {}
 	var fk: PackedInt32Array = d.get("foot_key", PackedInt32Array()); for i in _foot_y.size(): _block[Vector2i(fk[i * 2], fk[i * 2 + 1])] = i
 	if _w.size() != _p.size() * 2: _old(d.walk_n)
+	_seats = {}; for i in _seat_p.size(): _seats.get_or_add(_cell(_seat_p[i]), PackedInt32Array()).append(i)
 	var shop := {}
 	for i in _spot_p.size():
 		var c := _cell(_spot_p[i]); _spots.get_or_add(c, []).append(i); var s: Vector2 = shop.get(c, Vector2.ZERO); shop[c] = s + Vector2(_spot_a[i * 3 + 1], 1.0)
@@ -83,11 +84,20 @@ func step(delta: float, ctx: Dictionary) -> void:
 	if not _out.is_empty() or not shut.is_empty():
 		if not _out.is_empty() and Vector2(_out[0].x - car.x, _out[0].z - car.z).length() > 200.0: _out = []
 		for w: Dictionary in walkers: if w.hop <= 0.0 and _blocked(_at(w.walk, clampf(w.s + w.dir * 2.0, 0.0, (_len[w.walk] - 1) * 2.0), w.side * w.dir)): _back(w)      # they turn round before it
+	if delta > 0.0: _heed(delta)
+	_ease = 1.0 - exp(-delta * 4.0); var look: Vector2 = ctx.get("look", ctx.fwd); _view = Vector3(look.x, 0.0, look.y); _behind = _view.dot(eye) - UNSEEN
 	for w: Dictionary in walkers: _walk(w, delta, o, eye, open > 0.0 and float(absi(hash(int(float(w.v) * 9973.0))) % 97) / 97.0 < open)      # who walks together opens together
 	if ctx.rain > 0.3: still = still.filter(func(s: Dictionary) -> bool: return not s.sit or (s.p - o - eye).length() < 45.0)      # terraces empty before we come, not while we look
 	for s: Dictionary in still:
 		if not s.has("id"): s.id = _next()
-		var p: Vector3 = s.p - o; var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; var t: Vector3 = s.get_or_add("track", crowd.track(s.body, s.clip)) if clip == s.clip else crowd.track(s.body, clip); crowd.add(s.body, s.col, p, s.yaw, t.x + fposmod((_t + s.phase) * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
+		var p: Vector3 = s.p - o
+		if p.dot(_view) < _behind: continue
+		var clip: String = "umbrella" if wet and s.umb and not s.sit else s.clip; var t: Vector3
+		if clip == s.clip:
+			if not s.has("track"): s.track = crowd.track(s.body, clip)
+			t = s.track
+		else: t = crowd.track(s.body, clip)
+		crowd.add(s.body, s.col, p, s.yaw, t.x + fposmod((_t + s.phase) * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), clip == "umbrella", s.id, s.get("bag", 0))
 		if s.has("dog"): _with_dog(s.dog, s, p, s.yaw, "wait", _t + s.phase, eye)
 	_crossings(ctx.get("crossings", []), o, eye, wet)
 	if extra.is_valid(): extra.call(crowd)                                       # those at an event (street.gd) go into the same draws
@@ -127,8 +137,9 @@ func _fill(car: Vector3, fwd: Vector2, ctx: Dictionary, everywhere: bool) -> voi
 				if held.has(i): continue
 				var p := _spot_p[i]; var d := Vector2(p.x - car.x, p.z - car.z); var u := _spot_a[i * 3 + 2]; var shop := _spot_a[i * 3 + 1]; var far := d.length()
 				if u > (0.34 if shop > 0.0 else 0.06) * busy or far > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and far < NEAR - 22.0: continue
-				if not _blocked(p): _group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
-	for i in _seat_p.size():
+				if not _blocked(p) and _pass.get(i, true): _group(i, p, _spot_a[i * 3], fposmod(u * 7919.0, 1.0))
+	var close := PackedInt32Array(); for x in range(c0.x - reach, c0.x + reach + 1): for y in range(c0.y - reach, c0.y + reach + 1): if _seats.has(Vector2i(x, y)): close.append_array(_seats[Vector2i(x, y)])
+	for i in close:
 		var p := _seat_p[i]; var d := Vector2(p.x - car.x, p.z - car.z)
 		if held.has(-1 - i) or d.length() > NEAR or d.dot(fwd) < -BEHIND + 8.0 or not everywhere and d.length() < NEAR - 22.0 or ctx.rain > 0.12: continue
 		var u := fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
@@ -145,7 +156,13 @@ func _kid() -> Vector2i: return Vector2i(crowd.roles.child[_r.randi() % crowd.ro
 
 ## fwd: nobody of a group may appear in view of the car, the scatter along the line included; zero: anywhere.
 func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> void:
-	var before := walkers.size()
+	var last := -1; var most := 1 if _thin(walk) else 1 + _len[walk] / 6            # nobody starts out in somebody else; one party for each 12 m, and one at a time where two cannot pass
+	for q: Dictionary in walkers:
+		if q.walk != walk: continue
+		if absf(q.s - s) < 2.5: return
+		if q.party != last: last = q.party; most -= 1
+	if most <= 0: return
+	var before := walkers.size(); _party += 1; var party := [0.0, 1.0, false, 0, 0.0, 0.0, -9.0, Vector3.ZERO, 0.0, -1, 0.0, 0.0]      # where its middle wants to walk, its pace, in a file, number of the last look, how far the first and the last are behind, since when in a file; of the first: place, metres on the line, line, direction, side
 	var n := 1; var u := _r.randf()
 	var g: float = _street.get("groups", 0.40)                       # share that is not alone; one group in six is a three
 	if u < g * 0.85: n = 2
@@ -153,7 +170,7 @@ func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> vo
 	var run := _r.randf() < _runs; var small := 0
 	if run: n = 2 if _r.randf() < 0.15 else 1
 	elif _r.randf() < _kids: n = 2 if _r.randf() < 0.4 else 3 if _r.randf() < 0.85 else 4; small = 1 if n < 4 and _r.randf() < 0.75 or n == 2 else 2
-	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.42, 0.42)      # the lines are 0.9 m apart: nobody walks in a file
+	var dir := 1.0 if _r.randf() < 0.5 else -1.0; var pace := 0.0; var umb := _r.randf() < 0.6; s = clampf(s, 0.5, (_len[walk] - 1) * 2.0 - 0.5); var mid := _r.randf_range(-0.42, 0.42); party[0] = mid      # the lines are 0.9 m apart: nobody walks in a file
 	for k in n:
 		var b := _kid() if k >= n - small else _body()
 		if run: b.x = crowd.roles.jog[_r.randi() % crowd.roles.jog.size()]
@@ -163,11 +180,11 @@ func _spawn(walk: int, s: float, car := Vector3.ZERO, fwd := Vector2.ZERO) -> vo
 		if crowd.bodies[b.x].kind == "adult" and not run and _r.randf() < maxf(0.30, float(_street.get("bags", 0.0))): bag = 2 if _r.randf() < (0.75 if girl else 0.15) else 1      # to or from the beach, more
 		if not clips.has(c): c = "walk_walk"
 		if pace == 0.0: pace = clampf(float(clips[c].speed) * _r.randf_range(0.97, 1.14), 2.7, clampf(1.53 / crowd.track(b.x, c, b.y).z, 2.7, 3.3)) if run else minf(float(clips[c].speed) * _r.randf_range(0.92, 1.08), 1.15 if small > 0 else 9.0)      # small legs set the pace; nobody runs above 184 steps a minute
-		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * _r.randf_range(0.58, 0.70), "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true, "lag": 0.0, "want": 0.0, "hop": 0.0}
-		w.s += _r.randf_range(-0.22, 0.22) if n > 1 else 0.0
+		var w := {"walk": walk, "s": s, "dir": dir, "v": pace, "side": mid + (k - (n - 1) * 0.5) * 0.64, "mid": mid, "slot": k, "n": n, "bag": bag, "body": b.x, "col": b.y, "clip": c, "dist": _r.randf() * 2.0, "yaw": 0.0, "p": Vector3.ZERO, "umb": umb, "new": true, "lag": 0.0, "want": 0.0, "hop": 0.0, "aim": 0.0, "slow": 1.0, "party": _party, "all": party, "turned": -9.0, "at": -1, "across": 0.0, "on": -1, "last": _len[walk] - 2}
+		w.s += _r.randf_range(-0.12, 0.12) if n > 1 else 0.0
 		if run: w.home = w.side
 		elif n == 1 and _dogs > 0.0 and _r.randf() < _dogs: w.clip = "walk_walk"; w.v = float(clips.walk_walk.speed) * _r.randf_range(0.86, 0.98); w.dog = _dog(); w.s = clampf(w.s, 0.5, (_len[walk] - 1) * 2.0 - 0.5)
-		w.lag = minf(_tight(w), w.s if dir > 0.0 else (_len[walk] - 1) * 2.0 - w.s); w.s -= w.lag * dir; _where(w)
+		_abreast(w); w.side = w.aim; w.lag = minf(w.want, w.s if dir > 0.0 else (_len[walk] - 1) * 2.0 - w.s); w.s -= w.lag * dir; _where(w)
 		var d := Vector2(w.p.x - car.x, w.p.z - car.z)
 		if fwd != Vector2.ZERO and d.length() < NEAR - 22.0 and d.dot(fwd) > -12.0: walkers.resize(before); return
 		if not _blocked(w.p): walkers.append(w)
@@ -189,17 +206,95 @@ func _at(walk: int, s: float, side: float) -> Vector3:
 	var i := clampi(int(s * 0.5), 0, _len[walk] - 2); var k := _from[walk] + i; var a := clampf(side, _w[k * 2] * -0.01, _w[k * 2 + 1] * 0.01); var b := clampf(side, _w[k * 2 + 2] * -0.01, _w[k * 2 + 3] * 0.01)
 	return (_p[k] + Vector3(_d[k * 2] * a, 0.0, _d[k * 2 + 1] * a)).lerp(_p[k + 1] + Vector3(_d[k * 2 + 2] * b, 0.0, _d[k * 2 + 3] * b), clampf(s * 0.5 - i, 0.0, 1.0))
 
-## Where it is too narrow to walk abreast the outer ones fall behind, each side by another step: so many metres.
-func _tight(w: Dictionary) -> float:
-	var k: int = _from[w.walk] + clampi(int(w.s * 0.5 + 0.5), 0, _len[w.walk] - 1); var side: float = w.side * w.dir; var over := maxf(side - _w[k * 2 + 1] * 0.01, -side - _w[k * 2] * 0.01)
-	return 0.0 if over <= 0.12 else over * (1.3 if w.side > 0.0 else 2.4)
+## His place in the party on this strip and the next four metres: abreast where there is room for all, else half or wholly one behind the other, always 0.64 m from the next one.
+func _abreast(w: Dictionary) -> void:
+	var i := clampi(int(w.s * 0.5 + 0.5), 0, _len[w.walk] - 1); var left := -9.0; var right := 9.0; var fwd: bool = w.dir > 0.0
+	for j in 3:
+		var k := (_from[w.walk] + clampi(i + (j if fwd else -j), 0, _len[w.walk] - 1)) * 2; right = minf(right, _w[k + (1 if fwd else 0)] * 0.01); left = maxf(left, _w[k + (0 if fwd else 1)] * -0.01)
+	var span: float = (w.n - 1) * 0.64; var u := 1.0 if w.n == 1 else 0.0 if w.all[2] else clampf((right - left) / span, 0.0, 1.0); var half := span * u * 0.5
+	if w.slot == 0: w.all[4] = w.lag; w.all[7] = w.p; w.all[8] = w.s; w.all[9] = w.walk; w.all[10] = w.dir; w.all[11] = w.side
+	elif w.all[9] == w.walk and not w.new:
+		if w.all[10] != w.dir: _face(w); w.lag = 0.0; w.want = 0.0; return      # the others have turned round
+		w.lag = clampf((float(w.all[8]) - w.s) * w.dir + float(w.all[4]), -3.0, 3.0)      # as it is, not as it was meant to be
+	if w.slot == w.n - 1: w.all[5] = w.lag
+	var wide := u if w.n == 1 else maxf(u, sqrt(1.0 - pow(clampf((float(w.all[5]) - float(w.all[4])) / span, 0.0, 1.0), 2.0)))      # nobody moves in before the other one has fallen behind
+	w.left = left; w.right = right; w.aim = clampf(w.all[0], left + half, maxf(right - half, left + half)) + (w.slot * 0.64 - span * 0.5) * wide; w.want = 0.64 * w.slot * sqrt(maxf(1.0 - u * u, 0.0)) if u < 0.93 else 0.0
+	if w.slot > 0 and w.all[9] == w.walk:
+		var apart: float = absf(float(w.side) - float(w.all[11])) / (0.64 * w.slot)
+		if apart < 0.8: w.want = maxf(w.want, minf(w.lag, 0.64 * w.slot * sqrt(1.0 - apart * apart)))      # nor catches up before he has moved out
 
 func _where(w: Dictionary) -> Vector3:
 	if w.hop > 0.0: w.p = (w.to as Vector3).lerp(w.off, w.hop / w.long); var v: Vector3 = w.to - w.off; return Vector3(v.x, 0.0, v.z).normalized()
-	var i := clampi(int(w.s * 0.5), 0, _len[w.walk] - 2); var key := Vector4(w.walk, i, w.side, w.dir)
-	if w.get("key") != key:                                                       # the two ends of his stretch hold for the next 2 m
-		var side: float = w.side * w.dir; w.key = key; w.a = _at(w.walk, i * 2.0, side); w.b = _at(w.walk, i * 2.0 + 2.0, side); w.want = _tight(w); var d: Vector3 = (w.b - w.a) * float(w.dir); w.h = Vector3(d.x, 0.0, d.z).normalized()
-	w.p = (w.a as Vector3).lerp(w.b, clampf(w.s * 0.5 - i, 0.0, 1.0)); return w.h
+	var s: float = w.s * 0.5; var i := clampi(int(s), 0, w.last); var side: float = w.side * w.dir
+	if i != w.at or side != w.across or w.walk != w.on:                           # the two ends of his stretch hold for the next 2 m
+		w.at = i; w.across = side; w.on = w.walk; w.last = _len[w.walk] - 2; i = clampi(i, 0, w.last); w.a = _at(w.walk, i * 2.0, side); w.b = _at(w.walk, i * 2.0 + 2.0, side); var d: Vector3 = (w.b - w.a) * float(w.dir); w.h = Vector3(d.x, 0.0, d.z).normalized()
+	w.p = (w.a as Vector3).lerp(w.b, clampf(s - i, 0.0, 1.0)); return w.h
+
+## Nobody walks through anybody. Three times a second everyone looks at who is before him within 4.5 m, a share of the people in each picture: he goes past where there is room (oncoming on
+## the right), keeps his distance behind a slower one where there is none, and where two parties meet on a strip too narrow for both, one turns round in good time.
+const AIR := 0.55; const CLOSE := 4.0; const HEED := 0.33      # metres from middle to middle, size of a cell, seconds
+const UNSEEN := 14.0      # metres behind the lens from where on nobody is drawn: neither he nor his shadow gets into the picture; he walks on
+var _view := Vector3.FORWARD; var _behind := -1e9; var _ease := 0.0; var _party := 0; var _near := {}; var _heed_i := 0; var _heed_n := 0; var _heed_t := 0.0
+func _heed(delta: float) -> void:
+	_heed_t += delta
+	if _heed_i >= walkers.size():
+		if _heed_t < HEED: return
+		_heed_i = 0; _heed_t = 0.0; _heed_n += 1; _near = {}
+		for l: Array in [walkers, still]:
+			for w: Dictionary in l:
+				var c := Vector2i(floori(w.p.x / CLOSE), floori(w.p.z / CLOSE))
+				if _near.has(c): _near[c].append(w)
+				else: _near[c] = [w]
+	var to := mini(walkers.size(), _heed_i + ceili(walkers.size() * delta / HEED)); for i in range(_heed_i, to): _give_way(walkers[i])
+	_heed_i = to
+
+func _give_way(w: Dictionary) -> void:
+	var all: Array = w.all; w.slow = all[1]
+	if w.hop > 0.0 or w.new: all[1] = 1.0; return
+	if all[3] == _heed_n: _abreast(w); return                                    # one looks for the whole party
+	all[3] = _heed_n; _abreast(w); var p: Vector3 = w.p; var h: Vector3 = w.h; var c := Vector2i(floori(p.x / CLOSE), floori(p.z / CLOSE)); var left: float = w.left; var right: float = w.right; var me := clampf(w.side, left, right); var span: float = (w.n - 1) * 0.64
+	var by := []                                                                # all in the way: [where on our strip, metres ahead, he]
+	for x in range(c.x - 1, c.x + 2):
+		for y in range(c.y - 1, c.y + 2):
+			if not _near.has(Vector2i(x, y)): continue
+			for q: Dictionary in _near[Vector2i(x, y)]:
+				var v: Vector3 = q.p - p; var f := v.x * h.x + v.z * h.z
+				if f < (-0.4 if w.n == 1 else -1.5) or f > 4.5: continue
+				var at := me + v.z * h.x - v.x * h.z                           # positive: to my right
+				if at < left - AIR - span or at > right + AIR + span or absf(v.y) > 1.5: continue
+				if q.has("walk"):
+					if q.party == w.party: continue
+					var same: float = q.h.x * h.x + q.h.z * h.z; at += (float(q.aim) - float(q.side)) * signf(same); by.append([at, f, q, same > 0.0])      # where he is going to be
+				else: by.append([at, f, null, false])
+	var was: float = all[0]; var home: float = w.mid; var free := false; all[2] = false; all[1] = 1.0
+	var filed: bool = _t - float(all[6]) < 3.0                                  # not in and out of the file at every step
+	if by.is_empty(): all[0] = home; all[2] = filed; return
+	for far: float in [9.0, 1.8]:                                               # past everybody, or else past the next one
+		if far < 9.0: by = by.filter(func(o: Array) -> bool: return o[1] < far)
+		for file in range(1 if filed and w.n > 1 else 0, 2 if w.n > 1 else 1):  # abreast, or else one behind the other
+			var half := span * 0.5 if file == 0 else 0.0; var lo := left + half; var hi := right - half; var need := half + AIR
+			if lo > hi: continue
+			var tries := [clampf(home, lo, hi), clampf(was, lo, hi), lo, hi]; for o: Array in by: tries.append(o[0] + need); tries.append(o[0] - need)
+			var best := 1e9
+			for x: float in tries:
+				if x < lo - 0.01 or x > hi + 0.01: continue
+				var cost_ := absf(x - home) + absf(x - was) * 0.7 - x * 0.15
+				if cost_ < best and by.all(func(o: Array) -> bool: return absf(o[0] - x) > need - 0.12): best = cost_; all[0] = x; free = true
+			if free:
+				if file == 1 and not filed: all[6] = _t
+				all[2] = file == 1; break
+		if free: break
+	if free: _abreast(w); return
+	all[2] = w.n > 1; all[6] = _t; var slow := 1.0; var turn := false                        # no way past: behind him, or back
+	for o: Array in by:
+		if o[2] == null: continue
+		var q: Dictionary = o[2]
+		if o[3]:
+			var first: Vector3 = (q.all[7] as Vector3) - (all[7] as Vector3)     # where two parties are mixed the one whose first is behind waits
+			if o[1] < 1.4 and first.x * h.x + first.z * h.z > 0.0: slow = minf(slow, clampf(float(q.v) * maxf(q.slow, 0.5) / float(w.v), 0.0, 1.0) * clampf(o[1] - 0.05, 0.4, 1.0))
+		elif o[1] > 0.4 and o[1] < 3.5 and (int(w.party) > int(q.party) or _t - float(q.turned) < 4.0) and _t - float(w.turned) > 4.0: turn = true
+	all[1] = maxf(slow, 0.75 if w.has("home") else 0.3); all[0] = clampf(was, left, right); _abreast(w)
+	if turn: _back(w)
 
 ## Whoever runs goes round those who walk, in good time and back again.
 func _round(w: Dictionary, delta: float) -> void:
@@ -211,17 +306,22 @@ func _round(w: Dictionary, delta: float) -> void:
 	w.side = move_toward(at, clampf(to, -1.1, 1.1), delta * 1.3) * w.dir
 
 func _walk(w: Dictionary, delta: float, o: Vector3, eye: Vector3, wet: bool) -> void:
-	var go: float = w.v * delta; var end: float = (_len[w.walk] - 1) * 2.0
-	if w.lag != w.want: var lag := move_toward(w.lag, w.want, delta * 0.45); go -= lag - w.lag; w.lag = lag
+	var go: float = w.v * w.slow * delta; var end: float = (_len[w.walk] - 1) * 2.0
+	if w.lag != w.want: var lag := move_toward(w.lag, w.want, delta * 0.8); go -= lag - w.lag; w.lag = lag
 	if w.hop > 0.0: w.hop -= go
 	else:
 		w.s += w.dir * go
 		if w.s < 0.0 or w.s > end: _turn(w, end)
 	if w.has("home"): _round(w, delta)
-	var h := _where(w); var yaw := atan2(-h.x, -h.z); w.yaw = yaw if w.new else lerp_angle(w.yaw, yaw, 1.0 - exp(-delta * 4.0)); w.dist += go; w.new = false
+	elif w.side != w.aim: w.side = move_toward(w.side, w.aim, delta * 0.7)
+	var h := _where(w); if w.new or h != w.go: w.go = h; w.head = atan2(-h.x, -h.z); w.turns = true
+	if w.new: w.yaw = w.head; w.turns = false
+	elif w.turns: w.yaw = lerp_angle(w.yaw, w.head, _ease); w.turns = absf(angle_difference(w.yaw, w.head)) > 0.002
+	w.dist += go; w.new = false
 	var p: Vector3 = w.p - o; var umb: bool = wet and w.umb and crowd.has_clip(w.body, "walk_umbrella")
 	if not w.has("id"): w.id = _next()
 	if w.get("wet") != umb: w.wet = umb; w.track = crowd.track(w.body, "walk_umbrella" if umb else w.clip, w.col)
+	if p.dot(_view) < _behind: return
 	var t: Vector3 = w.track; crowd.add(w.body, w.col, p, w.yaw, t.x + fposmod(w.dist * t.z, 1.0) * t.y, 0.0, 0.0, p.distance_to(eye), umb, w.id, w.bag)
 	if w.has("dog"): _with_dog(w.dog, w, p, w.yaw, "walk_walk", w.dist, eye)
 
@@ -232,20 +332,54 @@ func _turn(w: Dictionary, end: float) -> void:
 	w.off = _at(w.walk, w.s, w.side * w.dir); w.walk = _link[k]; w.s = _link[k + 1] * 2.0; w.dir = float(_link[k + 2]); w.to = _at(w.walk, w.s, w.side * w.dir); w.long = maxf((w.off as Vector3).distance_to(w.to), 0.001); w.hop = w.long
 ## Back the same way, on the same side of the pavement.
 func _back(w: Dictionary) -> void:
-	w.dir = -w.dir; w.side = -w.side; w.lag = -w.lag
+	if w.n > 1 and w.all[9] == w.walk and w.all[10] != w.dir: _face(w); return   # the last one: the others are on their way back
+	if w.n > 1: for q: Dictionary in walkers: if q.party == w.party and not is_same(q, w) and q.walk == w.walk and q.hop <= 0.0 and q.dir == w.dir: _face(q)      # nobody walks back through his own party
+	_face(w); w.all[0] = -w.all[0]
+func _face(w: Dictionary) -> void:
+	w.dir = -w.dir; w.at = -1; w.side = -w.side; w.lag = -w.lag; w.aim = -w.aim; w.mid = -w.mid; w.slot = w.n - 1 - w.slot; w.turned = _t
 	if w.has("home"): w.home = -w.home
+
+## A line of which a fifth or more is too narrow for two people to pass.
+var _slim := {}
+func _thin(walk: int) -> bool:
+	if not _slim.has(walk):
+		var n := 0; for k in range(_from[walk], _from[walk] + _len[walk]): n += int(_w[k * 2] + _w[k * 2 + 1] < 45)
+		_slim[walk] = n * 5 >= _len[walk]
+	return _slim[walk]
+
+## Whether somebody who stands at p leaves no way past him, 0.55 m on one side or the other, on the free strip of a line that runs there. _pass: spots where nobody can stand.
+var _pass := {}
+func _in_the_way(p: Vector3) -> bool:
+	var c := Vector2i(floori((p.x - 16.0) / CELL), floori((p.z - 16.0) / CELL)); var e := Vector2i(floori((p.x + 16.0) / CELL), floori((p.z + 16.0) / CELL))
+	for x in range(c.x, e.x + 1):
+		for y in range(c.y, e.y + 1):
+			for q: Vector2i in _cells.get(Vector2i(x, y), []):
+				var a := _from[q.x] + q.y
+				if absf(_p[a].x - p.x) > 16.0 or absf(_p[a].z - p.z) > 16.0: continue
+				for k in range(a, mini(a + 8, _from[q.x] + _len[q.x])):
+					var v := p - _p[k]
+					if v.x * v.x + v.z * v.z > 6.0 or absf(v.y) > 1.5: continue
+					var at := v.x * _d[k * 2] + v.z * _d[k * 2 + 1]; var r := _w[k * 2 + 1] * 0.01; var l := _w[k * 2] * -0.01
+					if absf(v.x * _d[k * 2 + 1] - v.z * _d[k * 2]) < 1.05 and at + AIR > r + 0.1 and at - AIR < l - 0.1 and at > l - 0.4 and at < r + 0.4: return true
+	return false
 
 func _group(i: int, p: Vector3, yaw: float, u: float) -> void:
 	var out := Vector3(-sin(yaw), 0.0, -cos(yaw)); var n := 1 if u < 0.45 else 2 if u < 0.78 else 3 if u < 0.93 else 4; var room := _room[i] * 0.01 if i < _room.size() else 1.2; n = mini(n, 4 if room > 0.80 else 3 if room > 0.68 else 2 if room > 0.56 else 1)
 	if n == 1:
 		var b := _body(); var list := ["wait", "phone", "look", "coffee", "crossed", "call", "phone", "photo"]; var c: String = list[_r.randi() % list.size()]
 		if not crowd.has_clip(b.x, c): c = "wait"
-		var one := {"key": i, "p": p + out * _r.randf_range(0.0, minf(0.5, room)), "yaw": yaw + _r.randf_range(-0.9, 0.9), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6, "bag": 0 if _r.randf() < 0.7 else 2 if crowd.bodies[b.x].female else 1}
+		var here := p + out * _r.randf_range(0.0, minf(0.5, room))
+		if _in_the_way(here): here = p
+		if _in_the_way(here): _pass[i] = false; return
+		var one := {"key": i, "p": here, "yaw": yaw + _r.randf_range(-0.9, 0.9), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6, "bag": 0 if _r.randf() < 0.7 else 2 if crowd.bodies[b.x].female else 1}
 		if _r.randf() < _dogs * 1.5 and room > 1.3: one.clip = "wait"; one.dog = _dog()
 		still.append(one); return
 	var mid := p; var rad := minf((0.40 + 0.11 * n) * _r.randf_range(0.92, 1.15), room / 1.12); var a0 := _r.randf() * TAU; var talk := ["chat", "chat", "laugh", "crossed", "look", "chat"]
+	var turn := range(6).map(func(j: int) -> float: return a0 + j * TAU / 6.0 / n).filter(func(a: float) -> bool: return range(n).all(func(k: int) -> bool: return not _in_the_way(mid + Vector3(sin(a + TAU * k / n), 0.0, cos(a + TAU * k / n)) * rad)))
+	if turn.is_empty(): _group(i, p, yaw, 0.0); return                          # no room for a group: one alone
+	a0 = turn[0]
 	for k in n:
-		var a := a0 + TAU * k / n + _r.randf_range(-0.3, 0.3); var b := _kid() if k > 0 and k == n - 1 and _r.randf() < _kids * 1.5 else _body(); var c: String = "chat" if k == 0 else talk[_r.randi() % talk.size()]
+		var a := a0 + TAU * k / n + _r.randf_range(-0.2, 0.2); var b := _kid() if k > 0 and k == n - 1 and _r.randf() < _kids * 1.5 else _body(); var c: String = "chat" if k == 0 else talk[_r.randi() % talk.size()]
 		if not crowd.has_clip(b.x, c): c = "wait"
 		still.append({"key": i, "p": mid + Vector3(sin(a), 0.0, cos(a)) * rad * _r.randf_range(0.9, 1.12), "yaw": a + _r.randf_range(-0.22, 0.22), "body": b.x, "col": b.y, "clip": c, "phase": _r.randf() * 15.0, "sit": false, "umb": _r.randf() < 0.6, "bag": 2 if crowd.bodies[b.x].female and crowd.bodies[b.x].kind == "adult" and _r.randf() < 0.35 else 0})
 

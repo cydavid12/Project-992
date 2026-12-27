@@ -4,7 +4,9 @@ extends SceneTree
 func _init() -> void: _run.call_deferred()
 
 func _mat(name_: String, here: String, tex: Dictionary) -> ShaderMaterial:
-	var s := Shader.new(); s.code = FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % name_)); var m := ShaderMaterial.new(); m.shader = s; m.resource_name = name_
+	var s := Shader.new(); var code := FileAccess.get_file_as_string(here.path_join("shaders/%s.gdshader" % name_))
+	for i: String in ["shaders/neon_on", "shaders/sign_light", "neon/neon_light"]: code = code.replace("#include \"%s.gdshaderinc\"" % i.get_file(), FileAccess.get_file_as_string(here.path_join(i + ".gdshaderinc")))
+	s.code = code; var m := ShaderMaterial.new(); m.shader = s; m.resource_name = name_
 	for k: String in tex: m.set_shader_parameter(k, tex[k])
 	return m
 
@@ -12,7 +14,9 @@ func _run() -> void:
 	var a := OS.get_cmdline_user_args(); var here := (get_script() as Script).resource_path.get_base_dir(); var src := here.path_join("../../../cache/facades/bench").simplify_path(); var sz := a[1].split("x"); root.size = Vector2i(int(sz[0]), int(sz[1])); root.msaa_3d = Viewport.MSAA_2X
 	var im := Image.load_from_file(src.path_join("noise_a.png")); im.generate_mipmaps(); var noise := ImageTexture.create_from_image(im); var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rows := ImageTexture.create_from_image(Image.create_from_data(64, rb.size() / 1024, false, Image.FORMAT_RGBAF, rb))
 	var pl := Image.create(4, 4, false, Image.FORMAT_RGB8); pl.fill(Color(0.665, 0.665, 0.665)); var pn := Image.create(4, 4, false, Image.FORMAT_RGB8); pn.fill(Color(0.5, 0.5, 1.0))      # the plaster scan is not on this machine
-	var t := {"noise_t": noise}; var mats := {"tower_face": _mat("tower_face", here, {"noise_t": noise, "row_t": rows}), "tower_rail": _mat("tower_rail", here, {}), "tower_solid": _mat("tower_solid", here, {"noise_t": noise, "a_t": ImageTexture.create_from_image(pl), "n_t": ImageTexture.create_from_image(pn)}), "lamp": _mat("lamp", here, {}), "shade": _mat("shade", here, {}), "leaf": _mat("leaf", here, t), "solid_matt": _mat("solid", here, t), "metal": _mat("solid", here, t), "stucco": _mat("solid", here, t)}
+	var t := {"noise_t": noise}; var mats := {"tower_face": _mat("tower_face", here, {"noise_t": noise, "row_t": rows}), "tower_rail": _mat("tower_rail", here, {}), "tower_solid": _mat("tower_solid", here, {"noise_t": noise, "a_t": ImageTexture.create_from_image(pl), "n_t": ImageTexture.create_from_image(pn)}), "lamp": _mat("lamp", here, {}), "shade": _mat("shade", here, {}), "leaf": _mat("leaf", here, t), "solid_matt": _mat("solid", here, t), "metal": _mat("solid", here, t), "stucco": _mat("solid", here, t), "vitrine": _mat("vitrine", here, t), "cloth": _mat("cloth", here, t)}
+	if FileAccess.file_exists(src.path_join("signs.png")): var si := Image.load_from_file(src.path_join("signs.png")); si.generate_mipmaps(); mats["neon"] = _mat("neon", here, {"sign_t": ImageTexture.create_from_image(si), "v_scale": 8192.0 / float(si.get_height())}); mats["tube"] = _mat("tube", here, {}); mats["glow"] = _mat("glow", here, {}); mats["bulb"] = _mat("bulb", here, {})
+	var gv := StandardMaterial3D.new(); gv.vertex_color_use_as_albedo = true; gv.roughness = 0.9; gv.cull_mode = BaseMaterial3D.CULL_DISABLED; mats["ground"] = gv
 	var J: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(src.path_join("bench.json"))); var world := Node3D.new(); root.add_child(world); var boxes := OS.get_environment("P992_BENCH") == "boxes"; var line: Array = J.line
 	var rig := P992Light.new(); rig.quality = "test"; root.add_child(rig); var cam := Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.15; cam.far = 9000.0; root.add_child(cam); cam.make_current(); await process_frame
 	var W := func(col: Color, r: float) -> StandardMaterial3D: var q := StandardMaterial3D.new(); q.albedo_color = col; q.roughness = r; return q
@@ -23,7 +27,7 @@ func _run() -> void:
 		for c in world.get_children(): c.queue_free()
 		var eye := o - f * 6.4 + Vector3(0, 2.1, 0); var dir := f.rotated(Vector3.UP, -deg_to_rad(float(p[2]) if p.size() > 2 else 0.0)); dir = (dir + Vector3.UP * tan(deg_to_rad(float(p[3]) if p.size() > 3 else 1.0))).normalized()
 		cam.fov = float(p[4]) if p.size() > 4 else 54.0; cam.look_at_from_position(eye, eye + dir)
-		for e in [[34.0, -0.02, walk], [15.0, 0.0, asphalt]]:
+		for e in [] if J.has("real") else [[34.0, -0.02, walk], [15.0, 0.0, asphalt]]:
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var hw: float = e[0] / 2.0
 			for k in range(maxi(i - 60, 1), mini(i + 200, line.size() - 1)):
 				var u := Vector3(line[k][0], line[k][1] + e[1], line[k][2]); var v := Vector3(line[k + 1][0], line[k + 1][1] + e[1], line[k + 1][2]); var d := (v - u); d.y = 0.0
@@ -33,9 +37,11 @@ func _run() -> void:
 			var r := MeshInstance3D.new(); r.mesh = st.commit(); r.material_override = e[2]; world.add_child(r)
 			if (r.mesh as ArrayMesh).get_surface_count() > 0: (e[2] as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 		var g := MeshInstance3D.new(); var gm := PlaneMesh.new(); gm.size = Vector2(9000, 9000); g.mesh = gm; g.position = Vector3(o.x, o.y - 0.12, o.z); g.material_override = ground; world.add_child(g); var tris := 0
-		for h: Dictionary in J.houses:
-			var at := Vector3(h.origin[0], o.y + 0.1, h.origin[2]); var d := Vector2(at.x - eye.x, at.z - eye.z).length(); if d > 2600.0: continue
-			var lod := 0 if d < 300.0 else 1 if d < 750.0 else 2 if d < 1600.0 else 3; var fs := ["%s_lod%d.glb" % [h.id, lod]]
+		if J.has("real"): g.position.y -= 1.5
+		var all_: Array = J.houses.duplicate(); if J.has("real"): all_.append({"id": "ground", "origin": J.real, "near": 0})      # bench/downtown_view.py: the real ground and heights
+		for h: Dictionary in all_:
+			var at := Vector3(h.origin[0], h.origin[1] if J.has("real") else o.y + 0.1, h.origin[2]); var d := Vector2(at.x - eye.x, at.z - eye.z).length(); if d > 2600.0: continue
+			var lod := 0 if d < 300.0 else 1 if d < 750.0 else 2 if d < 1600.0 else 3; var fs := ["%s_lod%d.glb" % [h.id, lod]] if h.id != "ground" else ["ground.glb"]
 			if lod == 0 and int(h.near) > 0 and d < 160.0: fs.append(h.id + "_near.glb")
 			if boxes: continue
 			for fn: String in fs:

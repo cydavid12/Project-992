@@ -1645,7 +1645,7 @@ func parked_look(e: int, n: int) -> Array:
 		return [k[1], k[2]]
 	var t: Dictionary = REGION.get(g.slug, REGION["miami"])
 	if g.slug == "miami":                                     # rare ones by the street, everyday ones by the table
-		var slot := int(hour / 3.0); var odd := Rare.parked(_klass(e), slot * 3.0 + 1.5, Seeds.at(e, n, 101 + slot), Seeds.at(e, n, 121 + slot))
+		var slot := int(hour / 3.0); var odd := Rare.parked(_klass(e), slot * 3.0 + 1.5, Rare.lot(e, n, slot), Seeds.at(e, n, 121 + slot))
 		if odd != "": return [odd, int(Seeds.at(e, n, 60 + slot) * 2147483000.0)]
 	var small := ["compact", "hatch", "sedan", "estate", "suv", "suv_large", "kei", "kei_van", "van", "exotic_gt"]
 	var x := 0.0

@@ -36,7 +36,7 @@ void fragment() {
 #endif
 	vec3 c; float thin = 1., ao = COLOR.g; vec3 n = normalize(NORMAL);
 	if (card) {
-		vec4 a = texture(tex_a, UV, -1.); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));
+		vec4 a = texture(tex_a, UV, bake > 0 ? -1. : N_SOFT); vec2 px = UV * vec2(textureSize(tex_a, 0)); float mip = .5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))));
 		if (bake > 0) { if (a.a < .4) discard; }
 #ifdef N_A2C
 		else { ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = .25; ALPHA_ANTIALIASING_EDGE = .25; ALPHA_TEXTURE_COORDINATE = vec2(0.); }      // the engine makes the edge at .25 + .25 one pixel wide and turns it into covered samples

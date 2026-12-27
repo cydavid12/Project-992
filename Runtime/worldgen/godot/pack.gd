@@ -48,7 +48,7 @@ func _run() -> void:
 func _place(f: String) -> String: return here.get_base_dir().get_base_dir().path_join("places").path_join(slug).path_join(f)
 
 ## Defines go in after the first line, before the inlined includes: P992_LOD is the tile level (wall, facade, pane, trim), P992_KIND the kind of ground. A far or single-kind program is shorter than one that branches.
-const LEVELS := ["wall", "facade", "pane", "trim"]
+const LEVELS := ["wall", "barrier", "facade", "pane", "trim"]
 func _shader(n: String, lod := 0, kind := -1) -> Shader:
 	var dir := here.path_join("shaders")
 	if FileAccess.file_exists(_place("shaders/%s.gdshader" % n)): dir = _place("shaders")
@@ -128,7 +128,7 @@ func _materials(fresh: bool) -> void:
 		"seawall": ["cwall", 2.6, 0, Color(0.33, 0.315, 0.28), null, 0.8, 0.1, 1.5], "verge": ["grass", 2.2, 3, Color(0.13, 0.14, 0.05), Color(0.21, 0.185, 0.085), 1.2, 0.0, 1.5], "grass": ["grass", 2.2, 3, Color(0.118, 0.150, 0.045), Color(0.200, 0.185, 0.080), 1.2, 0.0, 1.5],
 		"pitch": ["grass", 1.8, 3, Color(0.085, 0.155, 0.045), Color(0.12, 0.17, 0.06), 0.8, 0.0, 1.5], "dune": ["grass", 3.1, 3, Color(0.16, 0.18, 0.07), Color(0.42, 0.38, 0.27), 1.4, 0.0, 1.5],
 		"sand": ["sand", 2.4, 4, Color(0.56, 0.50, 0.39), null, 1.0, 0.1, 1.5]}
-	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "houses"], "barrier": ["wall", "cwall"], "facade": ["facade", "houses"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
+	var plain := {"paint": ["paint", "asphalt"], "wall": ["wall", "houses"], "barrier": ["barrier", "cwall"], "facade": ["facade", "houses"], "pane": ["pane", ""], "trim": ["trim", ""], "rail_glass": ["glass", ""], "awning": ["awning", ""],
 		"sign": ["sign", "signs"], "corrugated": ["sheet", ""], "roller": ["sheet", ""], "deck_inside": ["deck_inside", ""], "pool": ["pool", ""], "roof": ["ground", "gravel"], "roof_tile": ["wall", "tiles"], "roof_unit": ["trim", ""], "grating": ["grating", ""]}
 	var extra: Dictionary = {}
 	if FileAccess.file_exists(_place("materials.json")): extra = JSON.parse_string(FileAccess.get_file_as_string(_place("materials.json"))).get("materials", {})
@@ -138,7 +138,7 @@ func _materials(fresh: bool) -> void:
 		for n: String in names: if FileAccess.file_exists(out.path_join("shared/%s.res" % n)): mats[n] = load(out.path_join("shared/%s.res" % n))
 		return
 	var sh := {}; var tx := {}
-	for n in ["ground", "paint", "wall", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool", "grating"]: sh[n] = _shader(n)
+	for n in ["ground", "paint", "wall", "barrier", "facade", "pane", "trim", "glass", "awning", "sign", "sheet", "deck_inside", "pool", "grating"]: sh[n] = _shader(n)
 	for k in 5: sh["ground%d" % k] = _shader("ground", 0, k)
 	for n: String in LEVELS: for l in [1, 2, 3]: sh[n + str(l)] = _shader(n, l)
 	var noise := _texture("noise_a")
@@ -158,7 +158,7 @@ func _materials(fresh: bool) -> void:
 		var g: Array = plain[n]; var m := ShaderMaterial.new(); m.shader = sh[g[0]]
 		m.set_shader_parameter("noise_t", noise)
 		if n == "roof": m.shader = sh.ground0
-		if g[0] in ["wall", "facade"]: plaster.call(m, g[1])
+		if g[0] in ["wall", "facade", "barrier"]: plaster.call(m, g[1])
 		elif g[1] != "":
 			m.set_shader_parameter("a_t", get_t.call(g[1] + "_a"))
 			if g[1] != "signs": m.set_shader_parameter("n_t", get_t.call(g[1] + "_n"))

@@ -151,7 +151,7 @@ class House:
         """Slabs and rails of many storeys. zs: heights of their floors. D: depth or function(s, z). rail: 1 glass, 2 closed, 3 bars."""
         K = self.K
         if self.level(c) == 2 or not len(zs): return
-        zs = np.asarray(zs, float); K.m.lod = NEAR; f = "ftb" if wrap else "ftbe"; col = kind(white, PAINT); K.block(c, a, b, zs - th, zs, back, D, col, f, wrap, soffit=kind(dark(white, 0.92), SOFFIT), step=step)
+        zs = np.asarray(zs, float); K.m.lod = NEAR; far_off = min(self.near[i] for i in c.ids) > 200; f = ("fb" if far_off else "ftb") if wrap or far_off else "ftbe"; step = step and step * (2 if far_off else 1); col = kind(white, PAINT); K.block(c, a, b, zs - th, zs, back, D, col, f, wrap, soffit=kind(dark(white, 0.92), SOFFIT), step=step)
         c0, c1 = c.cuts(a, b, step and 3 * step); mean = float(np.mean(D(np.array([a, (a + b) / 2, b]), zs[:1].repeat(3)))) if callable(D) else D
         if mean > 1.0 and len(c0) * len(zs) < 420: K.m.lod = (1, 1); K.block(c, a, b, zs - th, zs, back, D, col, "fb", wrap, soffit=kind(dark(white, 0.85), SOFFIT), step=step and 3 * step)      # from 170 m: one slab and its rail; dividers and frames are painted
         far = K.m.lod if K.m.lod == (1, 1) else None; K.m.lod = NEAR
@@ -159,7 +159,7 @@ class House:
         rc = (list(tint[:3]) + [1.0]) if rail == 1 else list(tint[:3]) + [0.67 if rail == 2 else 0.33]; dr = (lambda s, z: D(s, z) - 0.06) if callable(D) else D - 0.06; h = 1.08; mean = float(np.mean(D(np.array([a, (a + b) / 2, b]), zs[:1].repeat(3)))) if callable(D) else D
         W = lambda p, t: np.stack([np.stack([np.full_like(p, mean), np.full_like(p, self.fh)], -1)] * 4, 2); rv = lambda z: np.where(np.isin(np.round(z, 3), np.round(zs, 3)), 0.0, h); K.sheet(c, "tower_rail", a, b, zs, zs + h, dr, rc, v=rv, U2=W, wrap=wrap, step=step)
         if far: K.m.lod = far; K.sheet(c, "tower_rail", a, b, zs, zs + h, dr, rc, v=rv, U2=W, wrap=wrap, step=step and 3 * step); K.m.lod = NEAR
-        if not wrap:
+        if not wrap and not far_off:
             for s, sg in ((a + 0.05, -1), (b - 0.05, 1)): ds = dr(np.full(len(zs), s), zs) if callable(D) else dr; K.cheek(c, "tower_rail", s, zs, zs + h, back, ds, rc, sg, U2=np.broadcast_to(np.array([b - a, self.fh]), (len(zs), 4, 2)))
 
     def ledge(self, z0, z1, d1, col, k=PAINT, d0=0.0, lod=(0, 3), faces="ftb"):
@@ -186,7 +186,7 @@ class House:
 
     def machines(self, plants, r, z):
         from shapely.geometry import Polygon, Point, box as sbox
-        K = self.K; P = Polygon(self.ring).buffer(-0.8); K.m.lod = (0, 2); alu = kind(lin("#a5a7a5"), LOUVRE); grey = kind(lin("#8c8f90"), METAL); area = P.area; done = 0
+        K = self.K; P = Polygon(self.ring).buffer(-0.8); eye = min(self.near); K.m.lod = (0, 2); alu = kind(lin("#a5a7a5"), LOUVRE); grey = kind(lin("#8c8f90"), METAL); area = P.area; done = 0
         if P.is_empty: return
         for x, zz, w, d, h in plants:      # measured: a housing with louvres and its own small roof
             if not P.contains(Point(x, zz)): continue
@@ -204,10 +204,28 @@ class House:
                 p = cen + nn * (d / 2 + 2.6) + t * (i - 0.5) * 3.6
                 if P.contains(Point(*p)): K.box((p[0], z + 1.3, p[1]), (2.6, 2.2, 2.6), alu, yaw); K.m.cyl("tower_solid", (p[0], z + 2.4, p[1]), (p[0], z + 3.0, p[1]), 1.0, 1.1, grey, 14)
         K.m.lod = NEAR; u = (q - cen) @ t; v = (q - cen) @ nn
-        for i in range(int(min(area / 90.0, 14))):      # small units in rows, ducts, vents, a hatch
+        for i in range(int(min(area / 90.0, 14 if self.roof < 14 else 4 if self.roof < 40 else 2))):      # small units in rows, ducts, vents, a hatch: from the road nobody sees them on a high roof
             p = cen + t * r.uniform(u.min(), u.max()) * 0.85 + nn * (v.min() + (v.max() - v.min()) * r.choice([0.2, 0.5, 0.8]))
             if not P.contains(Point(*p)): continue
             s = r.choice([(1.1, 0.95, 0.9), (0.9, 0.8, 0.9), (2.2, 1.2, 1.2), (4.5, 0.55, 0.7), (0.5, 0.9, 0.5)]); K.box((p[0], z + 0.15 + s[1] / 2, p[1]), s, alu if s[1] > 0.7 else grey, yaw)
+        rr = rnd(K.seed, round(self.roof, 1), "roof"); inside = lambda q_: P.contains(Point(*q_)); steel = kind(lin("#c9c9c6"), METAL)
+        if area > 260 and self.roof > 16 and len(plants) < 3 and eye < 420:      # cooling towers in a row: louvres below, a fan in its ring on top
+            o = cen + t * rr.uniform(u.min(), u.max()) * 0.5 + nn * rr.choice([v.min(), v.max()]) * 0.55; k = rr.choice([2, 2, 3, 4]) if area > 600 else 2; w = 2.6 if area < 600 else 3.3
+            for i in range(k):
+                p = o + t * (i - (k - 1) / 2) * (w + 0.25)
+                if not (inside(p + t * w / 2 + nn * w / 2) and inside(p - t * w / 2 - nn * w / 2)): continue
+                K.m.lod = (0, 1); K.box((p[0], z + 0.5 + w * 0.5, p[1]), (w, w, w), alu, yaw); K.m.cyl("tower_solid", (p[0], z + 0.5 + w, p[1]), (p[0], z + 1.15 + w, p[1]), w * 0.42, w * 0.38, grey, 8, (0, 0)); K.m.lod = NEAR; K.lid([(p[0] + math.cos(a_) * w * 0.38, p[1] + math.sin(a_) * w * 0.38) for a_ in np.arange(8) * math.pi / 4], z + 0.9 + w, kind(lin("#191a1b"), ROOF))
+        if self.roof > 60:      # red lamps on opposite corners; the arm of the window cleaners, folded or out over the edge
+            K.m.lod = (0, 2)
+            for i in (0, 2): p = q[i] + (cen - q[i]) * 0.12; p = p if inside(p) else cen; K.m.box("lamp", np.array([p[0], self.top + 0.6, p[1]]), (0.35, 0.35, 0.35), lin("#ff2412"), uv2=(0.5, 0)); K.m.cyl("tower_solid", (p[0], z, p[1]), (p[0], self.top + 0.45, p[1]), 0.05, 0.05, steel, 4, (0, 0))
+            if area > 420 and rr.random() < 0.6:
+                p = cen + nn * v.max() * 0.45; e = nn * math.cos(0.5) + t * math.sin(0.5) * rr.choice([-1, 1]); L = v.max() * 0.62 + 1.6; a_ = np.array([p[0], self.top + 2.2, p[1]]); b_ = a_ + np.array([e[0], 0.12, e[1]]) * min(L, 13.0)
+                if inside(p): K.box((p[0], (z + self.top + 2.2) / 2, p[1]), (1.5, self.top + 2.2 - z, 1.5), kind(lin("#d9d6cc"), METAL), yaw); K.m.cyl("tower_solid", a_ - np.array([e[0], 0, e[1]]) * 2.2, b_, 0.32, 0.2, steel, 5); K.m.lod = NEAR; K.m.cyl("tower_solid", b_, b_ - (0, 1.3, 0), 0.03, 0.03, steel, 4, (0, 0)); K.box(b_ - (0, 1.8, 0), (2.6, 1.0, 0.75), kind(lin("#b9bdbf"), METAL), yaw)
+        if area > 200 and rr.random() < 0.35 and eye < 250:      # a dish or two
+            for i in range(rr.choice([1, 2])):
+                p = cen + t * u.min() * 0.6 + nn * (v.min() * 0.5 + i * 2.6)
+                if inside(p): K.m.lod = NEAR; b_ = np.array([p[0], z + 1.7, p[1]]); K.m.cyl("tower_solid", (p[0], z, p[1]), b_, 0.08, 0.08, steel, 5, (0, 0)); K.m.cyl("tower_solid", b_, b_ + (0.28, 0.36, 0.1), 0.25, 1.05, kind(lin("#eeede8"), PAINT), 12, (1, 1))
+        K.m.lod = NEAR
         if self.roof > 45 and r.random() < 0.7:
             p = cen + t * r.uniform(-3, 3); h = r.uniform(6, 14); K.m.lod = (0, 2); K.m.cyl("tower_solid", (p[0], z, p[1]), (p[0], z + h, p[1]), 0.12, 0.05, kind(lin("#c9c9c6"), METAL), 5, (0, 0)); K.m.box("lamp", np.array([p[0], z + h, p[1]]), (0.35, 0.35, 0.35), lin("#ff2412"), uv2=(0.6, 0))
 
@@ -228,7 +246,7 @@ def condo(H, r, P):
         if lv is None: H.closed(c, H.z0 + H.g, H.top, white); continue
         nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; long_ = c.L > 13
         G = dict(rec=0.10, lo=0.0, hi=hd, n=2 if bw < 3.2 else 3, mull=0.05, F=F, rough=0.05, frame=fr, slab=th, streak=0.35)
-        rB = row(bw, fh, D=D, rail=0, **G); rBf = row(bw, fh, D=D, rail=rail, **G); rG = row(bw, fh, **G); rP = row(bw, fh, a=0.5, b=0.5, lo=1.0, hi=1.0, panel=(0, 0), streak=0.0)
+        rB = row(bw, fh, D=D, rail=0, **G); rBf = row(bw, fh, D=D, rail=rail, **G); rG = row(bw, fh, **G); rP = row(bw, fh, a=0.5, b=0.5, lo=1.0, hi=1.0, panel=(0, 0), streak=0.0); rN = row(bw, fh, a=0.34, b=0.66, lo=1.1, hi=2.35, rec=0.16, n=1, F=F, frame=fr, streak=0.6)      # bath and stair: a small window, never a closed field from top to bottom
         rW = row(bw, fh, a=0.2, b=0.8, lo=0.75, hi=2.4, rec=0.18, n=2, F=F, frame=fr, streak=0.8, second=acc, mode=0.5 if P.get("band") else 0.0)
         kinds = ["B"] * nb if ribbon and c.L > 2 else (spread(pat if long_ else pat2, nb) if c.L > 5.5 else ["G" if new else "P"] * nb); i = 0
         while i < nb:
@@ -239,12 +257,23 @@ def condo(H, r, P):
                 H.wall(c, a, b, g0, H.roof, rB, white, u, far=rBf)
                 f = (lambda s, z, rl=rl: D * (0.86 + 0.42 * np.sin(s * 0.19 + rl[0] + z * 0.045) * np.sin(z * 0.021 + rl[1]))) if wave else D
                 H.balconies(c, a, b, zs, f, white, rail, rcol, wrap=ribbon, th=th, step=2.6 if wave else None)
+                if lv == 0 and min(H.near[k] for k in c.ids) < 70: _pots(H, c, a, b, zs, D * (0.6 if wave else 1.0), r)
                 if lv != 2 and not wave:      # walls between the flats, from top to bottom in one piece
                     H.K.m.lod = NEAR; k = max(2, int(round((b - a) / (bw * 2)))); xs = np.linspace(a, b, k + 1)[1:-1] if ribbon else np.linspace(a, b, k + 1)
                     for x in xs: x = min(max(x, a + 0.09), b - 0.09); H.K.block(c, x - 0.09, x + 0.09, float(zs[0]) if len(zs) else g0, H.roof, 0.0, D - 0.02 if new else D * 0.8, kind(white, PAINT), "fe")
-            else: H.wall(c, a, b, g0, H.roof, {"G": rG, "P": rP, "W": rW}[q], acc if q == "P" and new else white, u)
+            else: H.wall(c, a, b, g0, H.roof, {"G": rG, "P": rN, "W": rW}[q], acc if q == "P" and new else white, u)
         H.wall(c, 0, c.L, H.roof, H.top, rP, white, u)
     H.ledge(H.roof - 0.02, H.roof + 0.22, (D if ribbon else 0.35), white); return white
+
+
+def _pots(H, c, a, b, zs, D, r):
+    """What people put on a balcony and one sees over the rail from the road: tall plants, a folded sunshade. The rail itself paints chairs and low pots."""
+    K = H.K; K.m.lod = NEAR
+    for z in zs[zs < 34]:
+        for _ in range(r.choice([0, 0, 1, 1, 2]) if b - a < 14 else r.choice([1, 2, 3])):
+            s = r.uniform(a + 0.6, b - 0.6); d = r.uniform(0.4, max(D - 0.45, 0.45)); p = c.at(np.array([s]), np.array([d]))[0]; w = r.uniform(0.4, 0.75); h = r.uniform(1.15, 1.9)
+            if r.random() < 0.8: K.m.box("leaf", np.array([p[0], z + h * 0.62, p[1]]), (w, h * 0.76, w), lin(r.choice(["#3f6a25", "#35501f", "#5a7a35", "#2f4f2a"]))[:3] + [1.0], r.uniform(0, 3))
+            else: K.m.cyl("tower_solid", (p[0], z, p[1]), (p[0], z + 2.1, p[1]), 0.09, 0.05, kind(lin(r.choice(["#e9e4d6", "#22324a", "#b9764a"])), SOFFIT), 6, (0, 0))
 
 
 def office(H, r, P):
@@ -284,95 +313,86 @@ def stone(H, r, P):
 
 def masonry(H, r, P):
     """Old downtown: single windows deep in brick, limestone or plaster, ledges, a heavy cornice."""
-    F = [0.05, 0.065, 0.07]; wall = lin(r.choice(CREAM + ["#b5896a", "#9c5f48", "#d8cdb6", "#c9b79a", "#e9e4d8", "#bfc6c4"])); trim = lin(r.choice(["#efe8d8", "#e2d8c4", "#f3f0e6"])); fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(2.7, 3.7); w = r.uniform(0.42, 0.6); fr = lin(r.choice(["#e8e6df", "#3b3f42", "#5a4a3c", "#8d9296"])); h = min(r.uniform(1.6, 2.05), fh - 1.0)
-    pair = r.random() < 0.3; tall = H.n >= 3
+    k_ = r.uniform(0.7, 1.7); F = [0.062 * k_, 0.078 * k_, 0.086 * k_]; wall = lin(r.choice(CREAM + ["#a88b76", "#8a6656", "#d8cdb6", "#c9b79a", "#e9e4d8", "#bfc6c4"])); trim = lin(r.choice(["#efe8d8", "#e2d8c4", "#f3f0e6"])); fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(2.7, 3.7); w = r.uniform(0.42, 0.6); fr = lin(r.choice(["#e8e6df", "#3b3f42", "#5a4a3c", "#8d9296"])); h = min(r.uniform(1.6, 2.05), fh - 1.0)
+    pair = r.random() < 0.3; tall = H.n >= 3; look = rnd(H.K.seed, "masonry").choice(["plain", "piers", "piers", "frames", "bands"]); band = lin(rnd(H.K.seed, "band").choice(["#6f5a4a", "#8a8f8c", "#a4917a", "#4f5a5c", "#b9a48a"])); fine = rnd(H.K.seed, "ac")
     for c in H.ch:
         lv = H.level(c)
         if lv is None: H.closed(c, g0, H.top, wall); continue
         nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; rP = row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0)
         if c.L < 2.2: H.wall(c, 0, c.L, g0, H.top, rP, wall, u); continue
-        q = row(bw, fh, a=0.5 - w / 2, b=0.5 + w / 2, lo=0.85, hi=0.85 + h, rec=0.24, n=2 if pair or bw * w > 1.7 else 1, cross=0.5, mull=0.055, F=F, rough=0.08, frame=fr, use=1 if P.get("work") else 0, streak=0.9, speck=0.14, ledge=0.1); e = min(1.0, c.L * 0.08)
+        q = row(bw, fh, a=0.5 - w / 2, b=0.5 + w / 2, lo=0.85, hi=0.85 + h, rec=0.24, n=(3 if look == "bands" else 2) if pair or bw * w > 1.7 else 1, cross=0.68 if look in ("bands", "piers") else 0.5, mull=0.055, F=F, rough=0.08, frame=fr, use=1 if P.get("work") else 0, streak=0.35 + 0.8 * H.K.seed, speck=0.14, ledge=0.1, second=band, mode=0.5 if look == "bands" else 0.0); e = min(1.0, c.L * 0.08)
         H.wall(c, 0, c.L, g0, H.roof, q, wall, u); H.wall(c, 0, c.L, H.roof, H.top, rP, wall, u)
         if lv == 2: continue
         H.K.m.lod = NEAR; zs = g0 + fh * np.arange(H.n); near = min([H.near[i] for i in c.ids]) < 120
         if near:      # sills stand out under every window near the road
             for i in range(nb): H.K.block(c, (i + 0.5 - w / 2) * bw - 0.08, (i + 0.5 + w / 2) * bw + 0.08, zs + 0.75, zs + 0.85, 0.0, 0.09, kind(trim, PRECAST), "ftbe")
+            for i in range(nb):
+                x0, x1 = (i + 0.5 - w / 2) * bw, (i + 0.5 + w / 2) * bw
+                if look == "frames" and near < 75:      # a raised frame round every window
+                    for a, b in ((x0 - 0.16, x0), (x1, x1 + 0.16)): H.K.block(c, a, b, zs + 0.85, zs + 0.85 + h, 0.0, 0.07, kind(trim, PRECAST), "fe")
+                    H.K.block(c, x0 - 0.22, x1 + 0.22, zs + 0.85 + h, zs + 1.05 + h, 0.0, 0.13, kind(trim, PRECAST), "ftbe")
+                if near < 75 and not P.get("work"):
+                    for z in zs:      # coolers hang in some windows, each with its drip
+                        if fine.random() < 0.07: H.K.block(c, x0 + 0.08, x0 + 0.76, z + 0.86, z + 1.28, -0.1, 0.34, kind(lin("#c9c7bd"), LOUVRE), "ftbe")
+        if look == "piers" and c.L > 5:      # flat piers from the shops to the cornice
+            for x in np.arange(nb + 1) * bw: x = min(max(x, 0.3), c.L - 0.3); H.K.block(c, x - 0.3, x + 0.3, g0, H.roof - 0.25, 0.0, 0.16, kind(wall if H.K.seed < 0.5 else trim, PRECAST), "fe")
+        if near < 75 and c.L > 9:
+            for x in {round(bw * v, 2) for v in ((1, nb - 1) if nb > 3 else (1,))}: H.K.block(c, x - 0.05, x + 0.05, H.z0 + H.g + 0.1, H.roof, 0.16 if look == "piers" else 0.0, 0.28 if look == "piers" else 0.12, kind(lin("#8c8f8e" if H.K.seed < 0.6 else "#b9b19f"), METAL), "fe")
+            if tall and c.L > 12 and H.K.seed > 0.35 and H.top - H.roof < 1.6: H.K.m.lod = (0, 1); H.K.block(c, c.L * 0.36, c.L * 0.64, H.top, H.top + 0.75, -0.3, 0.05, kind(wall, PAINT), "ftke"); H.K.block(c, c.L * 0.36 - 0.1, c.L * 0.64 + 0.1, H.top + 0.75, H.top + 0.87, -0.35, 0.12, kind(trim, PRECAST), "ftbke")
     if tall: H.ledge(g0 + fh - 0.12, g0 + fh + 0.1, 0.18, trim, PRECAST)
     H.ledge(H.roof - 0.25, H.roof - 0.05, 0.22, trim, PRECAST, lod=NEAR); H.ledge(H.roof - 0.05, H.roof + 0.16, 0.6 if tall else 0.3, trim, PRECAST); return wall
 
 
 def parking(H, r, P, below=None):
-    """Parking decks: open bands with lamps inside, or screens of louvres in front (the foot of most Brickell towers)."""
-    con = lin(r.choice(["#cfcbc2", "#dedbd3", "#b9b5ab", "#e9e7e1"])) if below is None else below; fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(7.5, 9.0); screen = below is not None and r.random() < 0.7 or r.random() < 0.3; fr = lin(r.choice(["#b4b8b8", "#8f9496", "#d9d6cc", "#7d8a86", "#a8926c"]))
+    """Parking decks, the foot of most Brickell towers. What hangs before the decks changes from house to house: louvres in fields that are not all alike, upright blades, folded sheets of metal, troughs with green on every edge, or open decks with cables."""
+    con = lin(r.choice(["#cfcbc2", "#dedbd3", "#b9b5ab", "#e9e7e1"])) if below is None else below; fh = H.fh; g0 = H.z0 + H.g; bay0 = r.uniform(7.5, 9.0); fr = lin(r.choice(["#b4b8b8", "#8f9496", "#d9d6cc", "#7d8a86", "#a8926c"])); q_ = rnd(H.K.seed, round(g0, 1), "decks"); look = q_.choice(["louvres", "blades", "blades", "folded", "green", "open"] if below is not None else ["open", "louvres", "louvres", "blades", "green"]); far_off = min(H.near) > 90; look = "louvres" if far_off and look in ("blades", "folded", "green") else look; met = lin(q_.choice(["#c9cbc8", "#8f9496", "#b08d5e", "#e9e6de", "#6f7a7a", "#5a4636"]))
     for c in H.ch:
         lv = H.level(c)
         if lv is None: H.closed(c, g0, H.top, con); continue
-        nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; rP = row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0)
-        q = row(bw, fh, a=0.03, b=0.97, lo=0.35, hi=fh - 0.35, rec=0.12, use=4, frame=fr, streak=0.6) if screen else row(bw, fh, a=0.045, b=0.955, lo=1.05, hi=fh - 0.4, rec=0.35, use=3, streak=1.0)
-        H.wall(c, 0, c.L, g0, H.roof, q if c.L > 3 else rP, con, u); H.wall(c, 0, c.L, H.roof, H.top, rP, con, u)
-        if screen and lv != 2 and c.L > 5: H.K.m.lod = NEAR; [H.K.block(c, max(x - 0.2, 0), min(x + 0.2, c.L), g0, H.roof, 0.0, 0.25, kind(con, PAINT), "fe") for x in np.arange(nb + 1) * bw]
+        nb, bw = H.grid(c, bay0); u = lambda s, bw=bw: s / bw; rP = row(bw, fh, a=0.5, b=0.5, lo=1, hi=1, streak=0); near = min(H.near[i] for i in c.ids); K = H.K; zs = g0 + fh * np.arange(H.n)
+        deck = row(bw, fh, a=0.045, b=0.955, lo=1.05 if look != "blades" else 0.5, hi=fh - 0.4, rec=0.35, use=3, streak=0.6 + 0.5 * q_.random()); lou = row(bw, fh, a=0.03, b=0.97, lo=0.35, hi=fh - 0.35, rec=0.12, use=4, frame=fr, streak=0.5); far = lou if look in ("blades", "folded") else None
+        if c.L <= 3: H.wall(c, 0, c.L, g0, H.roof, rP, con, u)
+        elif look == "louvres" and nb > 2 and lv != 2:      # some fields stay open or closed: the ramp, the plant, the stair
+            K.m.lod = NEAR; i = 0; k = [q_.choice("LLLLOP") for _ in range(nb)]; pl = row(bw, fh, a=0.44, b=0.56, lo=0.6, hi=fh - 0.6, rec=0.2, use=4, frame=fr, streak=0.4)
+            while i < nb:
+                j = i
+                while j < nb and k[j] == k[i]: j += 1
+                H.wall(c, i * bw, j * bw, g0, H.roof, {"L": lou, "O": deck, "P": pl}[k[i]], con, u); i = j
+        else: H.wall(c, 0, c.L, g0, H.roof, lou if look == "louvres" else deck, con, u, far=far)
+        H.wall(c, 0, c.L, H.roof, H.top, rP, con, u)
+        if lv == 2 or c.L <= 5: continue
+        K.m.lod = NEAR
+        if look == "louvres": [K.block(c, max(x - 0.2, 0), min(x + 0.2, c.L), g0, H.roof, 0.0, 0.25, kind(con, PAINT), "fe") for x in np.arange(nb + 1) * bw]
+        elif look == "blades":      # upright blades, closer and wider apart in waves, from the shops to the pool deck
+            x, k = 0.25, 0; ph = q_.uniform(0, 6); gap = max(0.62 if near < 45 else 0.95, c.L / 38)
+            while x < c.L - 0.2: d = 0.42 + 0.16 * math.sin(x * 0.21 + ph); K.block(c, x - 0.035, x + 0.035, g0 + 0.1, H.roof - 0.05, 0.03, d, kind(met, METAL), "fe"); x += gap * (1.0 + 0.45 * math.sin(x * 0.13 + ph)); k += 1
+            K.block(c, 0, c.L, zs[1::2] - 0.06, zs[1::2] + 0.06, 0.0, 0.2, kind(met, METAL), "fb")
+        elif look == "folded" and H.n * nb < 64:      # sheets bent along their middle, every one of its own tone
+            m = max(2, int(round(bw / 2.8))); w = bw / m; tone = [kind([v * k for v in met[:3]], METAL) for k in (0.82, 1.0, 1.12)]
+            for z in zs:
+                for i in range(nb * m):
+                    if q_.random() < 0.16: continue
+                    x0, x1 = i * w + 0.04, (i + 1) * w - 0.04; hi = 0.34 if (i + int(z)) % 2 else 0.16; K.sheet(c, "tower_solid", x0, x1, z + 0.35, z + fh - 0.3, lambda s, z_, a=x0, b=x1, e=hi: 0.06 + e * (s - a) / (b - a), q_.choice(tone)); K.cheek(c, "tower_solid", x1, z + 0.35, z + fh - 0.3, 0.02, 0.06 + hi, tone[0], 1)
+        elif look == "green":
+            for z in zs:      # a trough on the edge of every deck; the green hangs over it, thick here and thin there
+                K.m.lod = NEAR; K.block(c, 0, c.L, z + 0.2, z + 0.85, 0.0, 0.5, kind(con, PRECAST), "fb"); x = 0.3 if z - g0 < 9 or c.L < 25 else c.L
+                while x < c.L - 1.2:
+                    w = min(q_.uniform(2.0, 7.0), c.L - 0.3 - x)
+                    if q_.random() < 0.8: drop = q_.uniform(0.05, 0.75); K.block(c, x, x + w, z + 0.85 - drop, z + 1.1 + q_.uniform(0, 0.45), 0.12, 0.58 + q_.uniform(0, 0.14), lin(q_.choice(["#3f6a25", "#4d7030", "#35501f"]))[:3] + [1.0], "fte", mat="leaf")
+                    x += w * q_.uniform(0.9, 1.3)
+        elif near < 90:      # open decks: cables in the gaps, a kerb, a stair tower in glass bricks would stand behind
+            for h in (1.25, 1.5): K.block(c, 0.2, c.L - 0.2, zs + h, zs + h + 0.025, 0.02, 0.045, kind(lin("#8c8f8e"), METAL), "f")
+            for x in np.arange(nb + 1) * bw: x = min(max(x, 0.35), c.L - 0.35); K.block(c, x - 0.35, x + 0.35, g0, H.roof, 0.0, 0.14, kind(con, PRECAST), "fe")
     H.ledge(H.top - 0.15, H.top + 0.05, 0.12, con); return con
 
 
 FAMILY = {"condo_glass": condo, "condo_white": condo, "office": office, "stone": stone, "masonry": masonry, "parking": parking}
-SHOPS = ["CAFE", "OPTICA", "PHARMACY", "DELI", "FLOWERS", "BARBER", "SUSHI", "BAKERY", "CIGARS", "SHOES", "PRINT", "JUICE", "TAILOR", "MARKET", "GELATO", "TAQUERIA", "WATCHES", "TRAVEL"]
 
 
 def foot(H, r, P, S, wall):
-    """Street level: stone piers with the glass lying back behind them, shops under canopies, or a lobby with steps, doors and a canopy where the road passes nearest."""
-    K = H.K; g = H.g; z0 = H.z0; fam = P["family"]; tower = H.top > 34 or P.get("tower"); st_ = lin(r.choice(STONES)); fr = lin(r.choice(FRAMES)); F = [0.07, 0.085, 0.085]; low = -P.get("sink", 1.6)
-    from shapely.geometry import Polygon
-    short = min(c.L for c in H.ch); rb = min(1.6 if tower else 0.5, short * 0.3) if g > 3.2 and len(H.ch) < 26 else 0.0; rb = 0.0 if rb < 0.25 else rb
-    if fam == "parking": rb = 0.0
-    dst = {id(c): min(H.near[i] for i in c.ids) for c in H.ch}; main_ = min((c for c in H.ch if c.L > 7 and H.level(c) is not None), key=lambda c: (dst[id(c)] // 6, -c.L), default=None)
-    for c in H.ch:
-        lv = H.level(c)
-        if lv is None: K.m.lod = (0, 3); K.sheet(c, "tower_solid", 0, c.L, low, z0 + g, -rb, kind(wall, PAINT), wrap=True); continue
-        close = lv == 0 and dst[id(c)] < 75; shop = c is not main_ and r.random() < (0.55 if tower else 0.75) or (not tower and c is main_); nb = max(1, int(round(c.L / (r.uniform(4.2, 6.0))))); bw = c.L / nb; u = lambda s, bw=bw: s / bw; u2 = c.L > 4
-        hi = g - (1.25 if shop else 0.6); q = row(bw, g, a=0.03, b=0.97, lo=0.45 if shop else 0.18, hi=max(hi, 2.2), rec=0.12, n=max(1, int(round(bw / (1.5 if shop else 1.9)))), cross=0.0 if g < 4.5 else 0.62, mull=0.05, F=F, frame=fr, use=2, panel=(1.2, 0.75), joint=0.5, streak=0.3, gloss=0.5, speck=0.15)
-        rP = row(bw, max(g, 1.0), a=0.5, b=0.5, lo=1, hi=1, panel=(1.2, 0.75), joint=0.5, streak=0, gloss=0.5, speck=0.15); cc = list(st_[:3]) + [K.seed]
-        for l, e in ((NEAR, 0.0), ((1, 3), 0.5)): K.m.lod = l; K.sheet(c, "tower_face", 0, c.L, z0, z0 + g, -rb, cc, u=u, v=lambda z: (z - z0) / g, wrap=True, U2=lambda p, t: np.stack([np.stack([np.full_like(p, (q if u2 else rP) + e), h], -1) for h in (p, p, t, t)], 2))
-        K.m.lod = (0, 3); K.sheet(c, "tower_solid", 0, c.L, low, z0, -rb, kind(st_, STONE), wrap=True)
-        if rb: K.m.lod = (0, 1); K.flat(c, "tower_solid", 0, c.L, z0 + g, -rb, 0.0, kind(lin("#e6e4dd"), SOFFIT), -1.0, True)
-        if lv == 2: continue
-        K.m.lod = NEAR; pw = 0.42 if tower else 0.24; dp = 0.12 if rb else 0.2
-        for x in np.arange(nb + 1) * bw: x = min(max(x, pw), c.L - pw); K.block(c, x - pw, x + pw, low, z0 + g, -rb, dp, kind(st_, STONE), "fek" if rb and (x < 2 * pw or x > c.L - 2 * pw) else "fe")      # round the corner one looks at the back of the last pier
-        K.m.lod = NEAR
-        K.block(c, 0, c.L, z0 + g - 0.28, z0 + g + 0.12, 0.0, dp + 0.1, kind(st_ if tower else wall, PRECAST), "ftb", True)
-        K.m.lod = (1, 1); K.sheet(c, "tower_solid", 0, c.L, z0 + g - 0.28, z0 + g + 0.12, dp + 0.1, kind(st_ if tower else wall, PRECAST), wrap=True)
-        if shop and close and c.L > 6:
-            q_ = c.at(np.linspace(0.5, c.L - 0.5, 9), np.zeros(9)); n_ = c.nrm(c.L / 2); wide = room(np.stack([q_[:, 0] + S.o[0], S.o[1] - q_[:, 1]], 1), (n_[0], -n_[1]), 1.15)
-            for i in range(nb):
-                a, b = i * bw + pw + 0.05, (i + 1) * bw - pw - 0.05; zc = z0 + min(g - 0.9, 3.1); col = lin(r.choice(["#1f2a33", "#2f2f2f", "#5a2320", "#234436", "#6b5a3e", "#33475a", "#e9e6dc"]))
-                if b - a < 2: continue
-                K.m.lod = NEAR; K.block(c, a, b, zc, zc + 0.55, -rb, -rb + 0.12, kind(col, METAL), "ftbe")
-                t3 = c.at(np.array([a, b]), np.array([-rb + 0.13] * 2)); d3 = t3[1] - t3[0]; d3 = np.array([d3[0], 0, d3[1]]) / np.hypot(*d3); name = r.choice(SHOPS); m3 = t3.mean(0); lum = sum(col[:3])
-                if S.signs: st.lettering(K.m, S.signs, name, np.array([m3[0], zc + 0.275, m3[1]]), d3, np.array([0, 1.0, 0]), 0.36, lin("#f4f2ea") if lum < 1.2 else lin("#20242a"), neon=False, font="BebasNeue-Regular", px=34)
-                if r.random() < 0.6: K.m.lod = NEAR; K.block(c, a - 0.1, b + 0.1, zc + 0.62, zc + 0.74, -rb, wide, kind(col, METAL), "ftbe", soffit=kind(lin("#d9d7d0"), SOFFIT))
-                da = a + (0.2 if r.random() < 0.5 else b - a - 1.25); K.m.lod = NEAR; K.block(c, da, da + 0.07, z0, z0 + 2.45, -rb - 0.02, -rb + 0.06, kind(fr, METAL), "fe"); K.block(c, da + 0.98, da + 1.05, z0, z0 + 2.45, -rb - 0.02, -rb + 0.06, kind(fr, METAL), "fe"); K.block(c, da, da + 1.05, z0 + 2.4, z0 + 2.5, -rb - 0.02, -rb + 0.06, kind(fr, METAL), "ftb")
-                K.m.lod = (0, 0); K.block(c, da + 0.8, da + 0.84, z0 + 0.9, z0 + 1.5, -rb + 0.03, -rb + 0.09, kind(lin("#c8ccd0"), BRIGHT), "fe")
-        if c is main_ and close and not shop: _entrance(H, c, r, S, rb, st_, fr)
-        if rb and close:      # lamps in the ceiling of the recess
-            K.m.lod = NEAR; n = max(1, int(c.L / 3.0)); p = c.at((np.arange(n) + 0.5) * c.L / n, np.full(n, -rb * 0.45), True)
-            for x in p: K.m.quad("lamp", np.array([(x[0] - .08, z0 + g - 0.01, x[1] - .08), (x[0] + .08, z0 + g - 0.01, x[1] - .08), (x[0] + .08, z0 + g - 0.01, x[1] + .08), (x[0] - .08, z0 + g - 0.01, x[1] + .08)]), lin("#ffe2b4"), uv2=(0.55, 0))
-
-
-def _entrance(H, c, r, S, rb, st_, fr):
-    """Doors between two stone cheeks, a canopy with lamps, two steps, planters, the number of the house."""
-    K = H.K; z0, g = H.z0, H.g; m = c.L / 2; w = min(3.4, c.L * 0.3); hc = min(max(3.2, g * 0.55), g - 0.7); met = kind(lin(r.choice(["#b9bdbf", "#3b4146", "#8c7a5c"])), METAL); out = r.uniform(2.2, 3.4); q = c.at(np.linspace(m - w - 1, m + w + 1, 5), np.zeros(5)); n_ = c.nrm(m); out = min(out, room(np.stack([q[:, 0] + S.o[0], S.o[1] - q[:, 1]], 1), (n_[0], -n_[1]), out)); narrow = out < 1.6
-    out = max(out, 0.3); K.m.lod = (0, 1); K.block(c, m - w - 0.5, m + w + 0.5, z0 + hc, z0 + hc + 0.24, -rb, out, met, "fte"); K.flat(c, "tower_solid", m - w - 0.5, m + w + 0.5, z0 + hc, -rb, out, kind(lin("#e9e6dd"), SOFFIT), -1.0)
-    K.m.lod = NEAR
-    for i in (0, 1) if not narrow else (): K.block(c, m - w - 0.9 + 0.35 * i, m + w + 0.9 - 0.35 * i, z0 - 0.9, z0 - 0.15 + 0.15 * i, -rb, 1.5 - 0.4 * i, kind(st_, STONE), "fte")
-    for sg in (-1, 1): x = m + sg * (w + 0.1); K.block(c, x - 0.25, x + 0.25, z0, z0 + hc, -rb, -rb + 0.45, kind(st_, STONE), "fe")
-    for x in np.linspace(m - w + 0.2, m + w - 0.2, 5): K.block(c, x - 0.04, x + 0.04, z0, z0 + 2.6, -rb - 0.02, -rb + 0.10, met, "fe")
-    K.block(c, m - w + 0.16, m + w - 0.16, z0 + 2.6, z0 + 2.75, -rb - 0.02, -rb + 0.14, met, "ftb")
-    n = 6; p = c.at(np.linspace(m - w, m + w, n), np.full(n, out * 0.55))
-    for x in p: K.m.quad("lamp", np.array([(x[0] - .09, z0 + hc - 0.01, x[1] - .09), (x[0] + .09, z0 + hc - 0.01, x[1] - .09), (x[0] + .09, z0 + hc - 0.01, x[1] + .09), (x[0] - .09, z0 + hc - 0.01, x[1] + .09)]), lin("#ffe6be"), uv2=(0.7, 0))
-    K.m.lod = (0, 0); t = c.at(np.array([m, m + 1]), np.zeros(2)); d = t[1] - t[0]; yaw = math.atan2(-d[1], d[0])
-    for x in np.linspace(m - w + 0.4, m + w - 0.4, 8): q = c.at(np.array([x]), np.array([-rb + 0.12]))[0]; K.m.cyl("tower_solid", (q[0], z0 + 0.8, q[1]), (q[0], z0 + 1.7, q[1]), 0.018, 0.018, kind(lin("#c8ccd0"), BRIGHT), 6)
-    for sg in (-1, 1):
-        q = c.at(np.array([m + sg * (w + 1.7)]), np.array([0.75]))[0]
-        if 1 < m + sg * (w + 1.7) < c.L - 1 and not narrow: st.planter(K.m, np.array([q[0], z0 - 0.15, q[1]]), 1.8, 0.7, 0.6, lin("#8f8a82"), 0.8, yaw, (S.key, sg))
+    """Street level: places/foot.py."""
+    from . import foot as F
+    F.foot(H, r, P, S, wall)
 
 
 class Site:
