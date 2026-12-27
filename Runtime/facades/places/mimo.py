@@ -18,10 +18,10 @@ def _sides(F, S, P, r, n, g, fh, par, top):
     e = F.plan.edges; per = F.plan.per; S.fields = []
     for (ea_, eb_), sgn in ((e[1], 1), ((e[3][0] - per, e[3][1] - per), -1)):
         if sgn > 0 and P.get("side_front"): continue
-        L = eb_ - ea_; fe = ea_ if sgn > 0 else eb_; k = max(2, int((L - 4.0) / 4.2)); tall = n >= 5 and L > 12; ww = 1.1 if tall else 0.7
+        L = eb_ - ea_; fe = ea_ if sgn > 0 else eb_; tall = n >= 5 and L > 12; k = max(2, int((L - 4.0) / (5.4 if tall else 4.2))); ww = 1.25 if tall else 0.7
         for j in range(k):
             c = fe + sgn * (3.2 + j * (L - 5.4) / max(k - 1, 1))
-            for i in range(1, n): h = g + fh * (i - 1); F.win(c - ww, c + ww, h + 0.95, h + 2.25, cols=2, bars=0, ac=r.random() < 0.25, simple=j > 2)
+            for i in range(1, n): h = g + fh * (i - 1); F.win(c - ww, c + ww, h + 0.95, h + 2.25, cols=2, bars=0, sill=not tall, ac=r.random() < 0.25, simple=j > 2 or tall and (j > 0 or i > 3))
             if tall and j % 2 == 0: S.fields.append((c - ww - 0.12, c + ww + 0.12)); F.cs += [c - ww - 0.12, c + ww + 0.12]
         if tall:      # floor slabs show as thin ledges round the side
             m = F.m; keep = m.lod

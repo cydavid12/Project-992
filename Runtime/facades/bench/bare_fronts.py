@@ -101,6 +101,7 @@ def main():
     from scipy.spatial import cKDTree
     tree = cKDTree(way)
     for pre, sp in S.items():
+        if "num" in sp: continue      # known towers have a plan of their own (places/known_near.py) and glass from foot to top: not measured
         for q in sp.get("members", [sp]):
             i = q["b"]["id"] if "b" in q else next(i for i in B if i.startswith(pre)); b = B[i]
             if tree.query(np.asarray(b["footprint"])[:, :2])[0].min() > 100: continue
