@@ -83,7 +83,7 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 		t *= mix(vec3(1.0), vec3(0.46, 0.43, 0.38), clamp(band * 0.8, 0.0, 0.5));   // the drip under a downpipe; gone once it is thinner than a pixel
 	}
 	c = m.b * m.b * 2.5 * t;
-	c *= mix(1.0, 0.82, smoothstep(0.50, 0.95, max(col.r, max(col.g, col.b))));      // white paint is 0.75 to 0.8, not 1: the tone curve needs room for the grain
+	c *= mix(1.0, 0.90, smoothstep(0.50, 0.95, max(col.r, max(col.g, col.b))));      // white paint is 0.75 to 0.8, not 1: the tone curve needs room for the grain
 	// gloss is never even: rubbed, washed and dusty fields of a hand's breadth to metres
 	r = clamp(m.a + 0.34 * (dirt.a - 0.5) + 0.22 * (dirt.g - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.16), 0.30, 1.0);
 }

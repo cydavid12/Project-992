@@ -52,7 +52,7 @@ void fragment() {
 	AO = open; AO_LIGHT_AFFECT = 0.28;
 	ALBEDO = c;
 	ROUGHNESS = mix(r, 0.35, p992_wetness * 0.6) - gloss;
-	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary());   // 0.5 keeps barriers and sills on the old dielectric
+	SPECULAR = mix(0.5, mix(0.22, 0.62, wall_sheen()), wall_vary()) * smoothstep(0.0, 0.25, dot(NORMAL, VIEW));      // a normal bent away from the eye would mirror the whole sky   // 0.5 keeps barriers and sills on the old dielectric
 #endif
 }
 #include bounce

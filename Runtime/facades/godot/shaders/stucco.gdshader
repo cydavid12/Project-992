@@ -34,7 +34,7 @@ void fragment() {
 	// paint chalks and fades in large uneven fields, stronger high up
 	float fade = smoothstep(0.45, 0.85, nz.r + foot * 0.012) * 0.3;
 	c = mix(c, mix(vec3(lum), c, 0.6) * 1.04 + 0.015, fade);
-	tex = mix(vec3(1.0), tex, 0.75) * (0.90 + 0.20 * nz2.g);      // the grain and hand-wide clouds of the trowel; at 0.45 a wall across the street was one flat tone
+	tex = mix(vec3(1.0), tex, 0.66);      // 0.45 left a wall across the street one flat tone, 0.75 made a kept hotel look derelict
 	// patch repairs: fresh, slightly different paint in rough rectangles
 	vec2 pg = m / vec2(2.9, 1.9) + vec2(nz2.r, nz2.g) * 0.08; vec2 pi = floor(pg), pf = fract(pg); float ph = h21(pi + 7.3);
 	float rect = step(0.9, ph) * smoothstep(0.0, 0.04, min(min(pf.x - 0.12 * ph, 0.95 - pf.x), min(pf.y - 0.2, 0.9 - 0.3 * ph - pf.y)));
@@ -57,8 +57,8 @@ void fragment() {
 	// tops of ledges collect dirt and algae
 	float topd = smoothstep(0.5, 0.9, up); if (topd > 0.0) c = mix(c, c * texture(g_t, lp.xz * 0.7).rgb / 0.40 * vec3(0.55, 0.55, 0.47), topd * (0.5 + 0.4 * nz2.r));
 	c *= mix(1.0, 0.6, p992_wetness * (0.4 + 0.6 * topd));
-	ALBEDO = c * mix(1.0, 0.80, smoothstep(0.50, 0.95, max(COLOR.r, max(COLOR.g, COLOR.b)))) * mix(1.0, ao, 0.35); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = clamp(mix(0.78, 0.55, p992_wetness * 0.6) - rect * 0.10 + (nz2.g - 0.5) * 0.5 + (nz.r - 0.5) * 0.25, 0.32, 1.0); SPECULAR = 0.3;
-	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.65 * (1.0 - rect * 0.5) + chip * 1.2;
+	ALBEDO = c * mix(1.0, 0.88, smoothstep(0.50, 0.95, max(COLOR.r, max(COLOR.g, COLOR.b)))) * mix(1.0, ao, 0.35); AO = ao * cover_ao(lp, cover); AO_LIGHT_AFFECT = 0.3; ROUGHNESS = clamp(mix(0.78, 0.55, p992_wetness * 0.6) - rect * 0.10 + (nz2.g - 0.5) * 0.4 + (nz.r - 0.5) * 0.2 + chip * 0.3, 0.45, 1.0); float seen = smoothstep(0.05, 0.45, dot(NORMAL, VIEW)); SPECULAR = 0.3 * seen;
+	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = 0.65 * (1.0 - rect * 0.5) * seen + chip * 0.2 * seen;      // at a flat angle a bumped normal turns away from the eye, and the engine then mirrors the whole sky in that pixel: bright blue dots
 	// night: the hotel's own colour thrown up the front by lamps at flood_geo.x, pools with dark between them
 	EMISSION = vec3(0.0);
 	if (p992_night > 0.0) {
