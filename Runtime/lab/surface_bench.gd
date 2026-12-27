@@ -6,7 +6,7 @@ const VIEW := {
 	"sixth": [Vector3(2983.0, 1.70, 123.4), Vector3(-1, 0, 0), 24.0, 5.0, 34.0], "lilac": [Vector3(2983.0, 1.70, 123.4), Vector3(-1, 0, 0), -32.0, 5.0, 34.0],   # car on the drive (x, y, z), heading, looks this many degrees to the right of it, up, zoom angle
 	"ocean": [Vector3(3027.4, 1.83, 77.1), Vector3(-0.195, 0, 0.98), 24.0, 5.0, 30.0], "collins": [Vector3(3446.0, 0.95, -2571.0), Vector3(0, 0, 1), 22.0, 6.0, 34.0],
 	"brickell": [Vector3(-2984.1, 1.27, 1492.7), Vector3(-0.15, 0, 0.98), 14.0, 9.0, 34.0], "biscayne": [Vector3(-2606.2, 2.39, 169.4), Vector3(0, 0, 1), 16.0, 6.0, 34.0], "wynwood": [Vector3(-3747.4, 4.39, -2934.9), Vector3(0, 0, -1), 20.0, 4.0, 34.0]}
-const TEST := "wall|facade|pane|shopglass|wyn_glass|stucco|window|tower_face|vitrine|keystone|mural"
+const TEST := "wall|facade|pane|trim|deck_inside|tower_solid|coast|shopglass|wyn_glass|stucco|window|tower_face|vitrine|keystone|mural"
 var _flat := {}
 ## Everything that is not under test gets a plain material and small things leave: the software renderer compiles each program for minutes and holds 30 MB for it.
 func _strip(n: Node) -> void:
@@ -35,7 +35,7 @@ func _strip(n: Node) -> void:
 		if m.material_override: var g: Material = fix.call(m.material_override); if g: m.material_override = g; continue
 		if m is MeshInstance3D: for i in me.get_surface_count(): var g2: Material = fix.call(m.get_active_material(i)); if g2: m.set_surface_override_material(i, g2)
 const TIME := {"day": "2026-03-21T10:30", "low": "2026-12-21T16:50", "noon": "2026-03-21T13:20", "night": "2026-12-21T21:40", "wet": "2026-12-21T21:40"}
-var a := {"out": "/tmp/s", "views": "ocean", "times": "day", "sets": "new", "old": "", "frames": "3", "reach": "150"}
+var a := {"out": "/tmp/s", "views": "ocean", "times": "day", "sets": "new", "old": "", "frames": "3", "scale": "0.67", "reach": "150"}
 var here := ""
 func _init() -> void: _run.call_deferred()
 func _code(root_: String, path: String) -> String:
@@ -57,6 +57,7 @@ func _code(root_: String, path: String) -> String:
 	return ""
 var _made := {}                      # set and path -> shader. New ones beside the packed ones, nothing is compiled over a program in use
 var _orig := {}                      # material -> the shader it was packed with
+var _skins: Texture2DArray; var _skin0 := {}      # skins=<folder with wall_0_p.png ...>: new wall scans for the set new
 func _swap(n: Node, set_: String, root_: String) -> void:
 	for m in n.find_children("*", "GeometryInstance3D", true, false):
 		var all: Array = [m.material_override]
@@ -77,6 +78,8 @@ func _swap(n: Node, set_: String, root_: String) -> void:
 		if q.shader != _made[k]:      # the parameters belong to the material, but a new program must be told them again
 			var keep := {}; for u: Dictionary in (_orig[q] as Shader).get_shader_uniform_list(): keep[u.name] = q.get_shader_parameter(u.name)
 			q.shader = _made[k]; for u: String in keep: if keep[u] != null: q.set_shader_parameter(u, keep[u])
+			if not _skin0.has(q): _skin0[q] = keep.get("p_t")
+			q.set_shader_parameter("p_t", _skins if _skins and set_ == "new" else _skin0[q])
 func _inline(f: String) -> String:
 	var s := FileAccess.get_file_as_string(f); var re := RegEx.create_from_string("#include \"([^\"]+)\"")
 	for m in re.search_all(s): var g := f.get_base_dir().path_join(m.get_string(1).get_file()); g = g if FileAccess.file_exists(g) else f.get_base_dir().get_base_dir().path_join("neon").path_join(m.get_string(1).get_file()); if FileAccess.file_exists(g): s = s.replace(m.get_string(0), FileAccess.get_file_as_string(g))
@@ -88,26 +91,37 @@ func _drawn() -> void:
 	else: await RenderingServer.frame_post_draw
 func _light(rig: Node3D, old: bool) -> void:
 	var e: Environment = rig.env; e.ssr_enabled = a.has("ssr")
+	e.ssao_enabled = old      # the app runs without it (presets.gd, bare): the new walls carry their shade themselves; the old picture keeps it
 	if rig.night > 0.9: e.ssao_enabled = false      # as speed_plan.gd (dark_plain, dry_ssr) in balanced
 	if not "lit_air" in rig: return      # this checkout has only the new glass
 	rig.lit_air = not old
 	if old: e.glow_blend_mode = Environment.GLOW_BLEND_MODE_MIX; e.glow_bloom = 1.0; e.glow_hdr_threshold = 1.0; e.glow_mix = e.glow_intensity / 3.0; e.glow_intensity = 1.0
 	else: e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; e.glow_bloom = (load("res://light/presets.gd") as GDScript).get_script_constant_map().get("BLOOM", 1.0); e.glow_hdr_threshold = 1.5
 	for i in 7: e.set("glow_levels/%d" % (i + 1), ([0.0, 0.6, 0.8, 1.0, 1.0, 0.8, 0.6] if old else [0.0, 1.0, 0.8, 0.62, 0.48, 0.36, 0.0])[i])
+## Any other place: name:x:y:z:heading x:heading z:degrees to the right:up:zoom angle[:reach in metres:narrowness of the far cone]
+func _view(s: String) -> Array:
+	var p := s.split_floats(":"); return [Vector3(p[1], p[2], p[3]), Vector3(p[4], 0, p[5]), p[6], p[7], p[8]] + (Array(p.slice(9, 11)) if p.size() > 10 else [])
 func _run() -> void:
 	here = (get_script() as Script).resource_path.get_base_dir().get_base_dir().get_base_dir()
 	for s in OS.get_cmdline_user_args(): var k := s.trim_prefix("--").split("=", true, 1); a[k[0]] = k[1] if k.size() > 1 else "1"
 	var dir := "user://worlds/miami"; var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("world.json")))
 	var world := Node3D.new(); var tiles := {}; root.add_child(world); var cam := Camera3D.new(); root.add_child(cam); cam.current = true; cam.near = 0.15; cam.far = 14000.0; cam.keep_aspect = Camera3D.KEEP_WIDTH
+	if a.has("skins"):
+		var l: Array[Image] = []; var packed: Texture2DArray = load("user://worlds/miami/shared/walls_p.res")
+		for i in packed.get_layers():
+			var f := "%s/wall_%d_p.png" % [a.skins, i]; var im: Image = Image.load_from_file(f) if FileAccess.file_exists(f) else packed.get_layer_data(i)
+			if im.is_compressed(): im.decompress()
+			im.convert(Image.FORMAT_RGBA8); im.generate_mipmaps(); l.append(im)
+		_skins = Texture2DArray.new(); _skins.create_from_images(l)
 	for view: String in a.views.split(","):
 		for c in world.get_children(): c.free()
 		tiles.clear(); _orig.clear()
-		var v: Array = VIEW[view]; var car: Vector3 = v[0]; var way: Vector3 = (v[1] as Vector3).normalized(); var ts := float(info.tile_size)
+		var v: Array = VIEW[view] if VIEW.has(view) else _view(view); var car: Vector3 = v[0]; var way: Vector3 = (v[1] as Vector3).normalized(); var ts := float(info.tile_size)
 		var org := Vector3(floorf(car.x / 256.0) * 256.0, 0, floorf(car.z / 256.0) * 256.0); var o64 := PackedFloat64Array([org.x, 0.0, org.z])
 		for t: Dictionary in info.tiles:
 			var d := Vector2(maxf(maxf(t.x * ts - car.x, car.x - t.x * ts - ts), 0.0), maxf(maxf(t.y * ts - car.z, car.z - t.y * ts - ts), 0.0)).length(); var f := ""
 			for l: Dictionary in t.lods: if d <= float(l.max_distance): f = l.file; break
-			if f == "" or d > float(a.reach) and not (d < 1400.0 and way.dot((Vector3((t.x + 0.5) * ts, 0, (t.y + 0.5) * ts) - car).normalized()) > 0.8): continue
+			if f == "" or d > (float(v[5]) if v.size() > 5 else float(a.reach)) and not (d < 1400.0 and (way.rotated(Vector3.UP, -deg_to_rad(float(v[2]))) if v.size() > 5 else way).dot((Vector3((t.x + 0.5) * ts, 0, (t.y + 0.5) * ts) - car).normalized()) > (float(v[6]) if v.size() > 6 else 0.8)): continue
 			var n: Node3D = (load(dir.path_join(f)) as PackedScene).instantiate(); n.position = Vector3(t.x * ts, 0, t.y * ts) - org; world.add_child(n); _strip(n)
 		print("SURF ", view, " tiles ", world.get_child_count(), " ", Time.get_ticks_msec())
 		RenderingServer.global_shader_parameter_set("p992_origin", org)
@@ -116,7 +130,7 @@ func _run() -> void:
 		for i in 30: var p := car + way * (i + 1) * 10.0; route.append_array([p.x, p.y, p.z])
 		for time: String in a.times.split(","):
 			var rig: Node3D = SkyRig.new(); root.add_child(rig); Presets.apply("balanced", root, rig, Streamer.new(), "fsr2"); rig.apply_quality("test")      # small cloud maps, or the processor works at the sky alone for minutes; house light is the same
-			P992Presets.shadows(rig, 220.0); root.scaling_3d_scale = 0.67; root.msaa_3d = Viewport.MSAA_DISABLED; Engine.max_fps = 0
+			P992Presets.shadows(rig, 220.0); root.scaling_3d_scale = float(a.scale); root.msaa_3d = Viewport.MSAA_DISABLED; Engine.max_fps = 0
 			rig.use_meter = false; rig.probes.ahead = 2; if a.has("probe"): rig.probes.spread = true
 			var utc := Time.get_unix_time_from_datetime_string(TIME[time] + ":00") - float(info.utc_offset_hours) * 3600.0; var w: Dictionary = load("res://core/lab.gd").sky_for("clear"); if time == "wet": w.wetness = 0.9
 			for i in 12: rig.update(utc, info.lat, info.lon, w, 6.0)
@@ -125,16 +139,20 @@ func _run() -> void:
 				_swap(world, set_, a[set_] if a.has(set_) else here)
 				rig.probes.cut(); if rig.probes.get_parent(): rig.probes._last = Vector3.INF
 				var n := 0; var t0 := Time.get_ticks_msec(); var most := int(a.frames)
-				while n < most or not rig.probes.settled() and n < 160:
+				while n < most or not a.has("noprobes") and not rig.probes.settled() and n < 160:      # noprobes: mirrors show the sky map alone; for walls and shade
 					for c in rig.probes.get_children(): if c is ReflectionProbe: c.layers = 1 | 1 << 15
 					cam.cull_mask = 0xFFFFF if rig.probes.settled() or n < 2 else 1 << 15      # the probes take their pictures one after another; the eye need not look on
 					rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.4); _light(rig, set_ != "new")
 					await _drawn(); n += 1; if n % 8 == 1: print("SURF   ", n, " probes ", rig.probes._live.size(), " ", Time.get_ticks_msec() - t0, " ms")
 				cam.cull_mask = 0xFFFFF
-				root.scaling_3d_scale = 0.6; await _drawn(); root.scaling_3d_scale = 0.67      # new buffers: otherwise FSR 2 remembers the bare sky of the frames before and leaves dots of it on edges and chips
+				root.scaling_3d_scale = 0.6; await _drawn(); root.scaling_3d_scale = float(a.scale)      # new buffers: otherwise FSR 2 remembers the bare sky of the frames before and leaves dots of it on edges and chips
 				for i in 9: rig.update(utc, info.lat, info.lon, w, 0.03); rig.travel(car - org, route, o64, 0.03); _light(rig, set_ != "new"); await _drawn()
-				var out := "%s%s_%s_%s.png" % [a.out, view, time, set_]; var pic := root.get_texture().get_image()
+				var out := "%s%s_%s_%s.png" % [a.out, view.get_slice(":", 0), time, set_]; var pic := root.get_texture().get_image()
 				if pic: pic.save_png(out)
+				var from_ := cam.position
+				for i in int(a.get("drive", "0")):      # a slow drive, half a metre a picture: what crawls or flickers shows only here
+					cam.position += way * 0.45; rig.update(utc, info.lat, info.lon, w, 0.03); await _drawn(); root.get_texture().get_image().save_png(out.replace(".png", "_%02d.png" % i))
+				cam.position = from_
 				if a.has("why"):
 					for q in ["lamps", "probes", "neon", "moon"]:
 						var was: Variant = rig.get(q).visible if q != "neon" else rig.neon.most

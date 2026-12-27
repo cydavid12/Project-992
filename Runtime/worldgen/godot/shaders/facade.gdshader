@@ -20,7 +20,7 @@ varying float hole_px;
 void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + p992_origin; cu = CUSTOM0;
 	cu.z = mod(CUSTOM0.z, 100.0); CUSTOM0_v = vec4(cu.z, 0.0, floor(CUSTOM0.z / 100.0) * 0.1, 0.0); wall_span = UV2.y;      // hundreds of z: height of the coping in tenths of a metre, 0 not said
-	wall_look = wall_kind(floor(cu.z + 1e-4), 1.0, COLOR.a);
+	wall_look = wall_kind(floor(cu.z + 1e-4), 1.0, COLOR.a); COLOR.rgb = house_paint(COLOR.rgb, wall_house());
 	vec3 wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); row0 = w - normalize(cross(vec3(0.0, 1.0, 0.0), wn)) * (UV.x * (cu.w - floor(cu.w / 100.0) * 100.0));
 #if P992_LOD == 0
 	geo_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);   // the flat wall, so a bumped normal cannot move the recess shadow
@@ -35,6 +35,7 @@ vec3 edge_face(vec2 q, vec2 ws, vec3 nrm, vec3 T, float outk) {
 	else if (dt <= dl && dt <= dr && dt <= db) s = vec3(0.0, -1.0, 0.0);
 	return normalize(s * 0.9 + nrm * outk);
 }
+vec3 frame_mean(bool tower) { return tower ? vec3(0.07, 0.075, 0.08) : vec3(0.42, 0.41, 0.38); }
 float edge_cav(vec2 q, vec2 ws) {   // ambient is not a sun: the head stays darker than the sill
 	float dl = q.x, dr = ws.x - q.x, db = q.y, dt = ws.y - q.y;
 	if (dt <= dl && dt <= dr && dt <= db) return 0.50;
@@ -54,8 +55,8 @@ void fragment() {
 	bool tower = k0 == 5.0, open = k0 == 4.0, shop = k0 == 2.0;
 	vec2 lo = vec2(0.5 - UV2.x * 0.5, cu.x), hi = vec2(0.5 + UV2.x * 0.5, cu.x + UV2.y);
 	vec2 in2 = smoothstep(lo - aa * 0.5, lo + aa * 0.5, f) * (1.0 - smoothstep(hi - aa * 0.5, hi + aa * 0.5, f));
-	float m = in2.x * in2.y, cover = UV2.x * UV2.y, far = smoothstep(0.35, 1.1, max(aa.x, aa.y));
-	m = mix(m, cover, far);
+	vec2 fa = smoothstep(vec2(0.22), vec2(0.55), aa); in2 = mix(in2, UV2, fa);      // each way by itself: under four pixels a window the grid melts into its mean, the Mac draws at 0.58 of its size
+	float m = in2.x * in2.y, far = max(fa.x, fa.y);
 	vec3 c = vec3(0.0); float r = 1.0;
 	vec2 wp = UV * cell; float ppm = max(aa.x * cw, aa.y * fh), near = 1.0 - smoothstep(0.05, 0.25, ppm);
 #if P992_LOD >= 3
@@ -71,10 +72,10 @@ void fragment() {
 #if P992_LOD < 2
 	vec2 off = max(max(lo - f, f - hi), vec2(0.0)) * cell; float de = length(off), below = (lo.y - f.y) * fh;
 	if (near > 0.0 && !tower) {
-		c *= 1.0 - near * 0.22 * exp(-de * 16.0);
+		c *= 1.0 - near * (0.20 * exp(-de * 16.0) + 0.12 * exp(-de * 3.5));
 		if (below > 0.0 && below < 1.6 && off.x < 0.06 && wall_look.w > 0.02) {      // below a sill: the same water marks, not under every window
 			float run = textureLod(run_t, vec2(wp.x / 12.0 + wall_house() * 0.61 + id.y * 0.23, 0.002 + below / 1.7), log2(max(ppm * 170.0, 1.0))).r;
-			c *= mix(vec3(1.0), vec3(0.40, 0.38, 0.33), near * clamp(run * (0.2 + 1.4 * wall_look.w), 0.0, 0.8) * smoothstep(0.06, 0.02, off.x));
+			c *= mix(vec3(1.0), vec3(0.44, 0.42, 0.37), near * clamp(run * (2.6 * wall_look.w - 0.12), 0.0, 0.75) * step(0.45, hash(id + wall_house())) * smoothstep(0.06, 0.02, off.x));
 		}
 #if P992_LOD == 0
 		float crease = exp(-below * below / (0.00028 + ppm * ppm)) * step(0.0, below) * (1.0 - far);   // the sill's shadow line, one pixel tall, no negative pow
@@ -90,7 +91,7 @@ void fragment() {
 	vec2 p = (f - lo) * cell, ws = (hi - lo) * cell;
 	vec3 glow = vec3(0.0), g = vec3(0.0);
 	bool fancy = false;
-	float rd = 0.0, px = ppm, ins = 0.0, sky = 0.0, rev = 0.0, lip = 0.0, gap = 0.0, mull = 0.0;
+	float rd = 0.0, px = ppm, ins = 0.0, sky = 0.0, rev = 0.0, lip = 0.0, gap = 0.0, mull = 0.0, lid = 1.0;
 	vec2 pin = vec2(0.0);
 	vec3 hn = n;
 	// plain wall between the windows is almost the whole front: no room is worked out behind it, the mix would throw it away. p992_once 0 measures the difference
@@ -110,24 +111,26 @@ void fragment() {
 		vec3 skycol = mix(vec3(0.38, 0.48, 0.58), vec3(0.74, 0.80, 0.86), sky);
 		if (fancy) g = mix(g * (shop ? mix(1.0, 0.42, day) : 1.0), skycol, day * sky * 0.12);   // dark by day, still enough curtain to read; night stays the room
 		float fw = tower ? 0.045 : 0.062;
+#if P992_LOD >= 2
+		if (fancy) { lid = 0.80; g = mix(g, frame_mean(tower), 0.16); }      // from 620 m frames, reveals and tilted panes are a tenth of a pixel: their mean. Worked out one by one they were a printed grain
+#else
 		if (fancy && rd > 0.01) {
 			float ein = min(min(pin.x, ws.x - pin.x), min(pin.y, ws.y - pin.y));
 			rev = (1.0 - smoothstep(-px, px, ein)) * (1.0 - far);                 // back-plane hit outside the hole: the ray met a reveal first
 			vec2 pf = p + d.xy / max(d.z, 0.05) * (rd * 0.60);
 			float fe = min(min(pf.x, ws.x - pf.x), min(pf.y, ws.y - pf.y));
-			float reach = smoothstep(-px, px, fe);
+			float reach = smoothstep(-px, px, fe) * (1.0 - smoothstep(0.08, 0.30, px)); rev *= 1.0 - smoothstep(0.20, 0.50, px);
 			lip = (1.0 - smoothstep(fw * 0.48, fw * 0.48 + px, fe)) * reach * (1.0 - far);
-			gap = smoothstep(fw * 0.42, fw * 0.42 + px, fe) * (1.0 - smoothstep(fw, fw + px, fe)) * (1.0 - far);
-			if (!tower) mull = (1.0 - smoothstep(fw * 0.40, fw * 0.40 + px, abs(pf.x - ws.x * 0.5))) * smoothstep(fw, fw + px, fe) * (1.0 - far);
-			g *= mix(0.74, 1.0, smoothstep(0.0, 0.20, ein));
-#if P992_LOD < 3
+			gap = smoothstep(fw * 0.42, fw * 0.42 + px, fe) * (1.0 - smoothstep(fw, fw + px, fe)) * (1.0 - far) * (1.0 - smoothstep(0.08, 0.30, px));
+			if (!tower) mull = (1.0 - smoothstep(fw * 0.40, fw * 0.40 + px, abs(pf.x - ws.x * 0.5))) * smoothstep(fw, fw + px, fe) * (1.0 - far) * (1.0 - smoothstep(0.08, 0.30, px));
+			lid = 1.0 - 0.60 * exp(-max(ws.y - pin.y, 0.0) / max(rd * 2.2, 0.12)); g *= mix(0.74, 1.0, smoothstep(0.0, 0.20, ein)) * lid;      // the head keeps sky and daylight off the top of the pane
 			// no two panes of a front hang exactly alike and each is a little hollow: a fifth of a degree breaks the mirrored sky at every joint
 			vec2 lie = vec2(hash(vec2(seed, 4.4)), hash(vec2(seed, 6.6))) - 0.5 + (pin / ws - 0.5) * 0.7;
-			hn = normalize(n + (T * lie.x + vec3(0.0, lie.y, 0.0)) * (tower ? 0.016 : 0.022));
-#endif
+			hn = normalize(n + (T * lie.x + vec3(0.0, lie.y, 0.0)) * (tower ? 0.016 : 0.022) * (1.0 - far));
 			if (rev > 0.45) hn = edge_face(pin, ws, n, T, 0.28);
 			else if (gap > 0.35) hn = edge_face(pf, ws, n, T, 0.16);
 		}
+#endif
 	}
 	float evening2 = smoothstep(0.05, 0.6, p992_night);
 	vec3 frame = tower ? vec3(0.12, 0.13, 0.14) : vec3(0.76, 0.74, 0.68), hole = g;
@@ -141,15 +144,20 @@ void fragment() {
 	hole_w = vec3(max(ws, vec2(0.2)), rd);
 	hole_px = px;
 #endif
+#if P992_LOD >= 1
+	// from 170 m: what floors and roof do to a wall. Shade below every slab of a tall house, a dark line under the coping, a darker street floor. Shares of the pixel, so nothing flickers
+	float top_ = CUSTOM0_v.z; c *= 1.0 - 0.30 * smoothstep(4.0, 0.0, max(wp.y, 0.0)); if (top_ > 0.0) c *= 1.0 - 0.34 * exp(-max(top_ - wp.y, 0.0) * 0.8);
+	if (top_ > 18.0) { float s = max(aa.y, 0.02); c *= 1.0 - 0.30 * mix(smoothstep(0.62, 1.0, f.y), 0.19, smoothstep(0.3, 0.8, s)); }
+#endif
 	ALBEDO = mix(c, hole, m);
 #if P992_LOD < 3
 	float bs = (lo.y - f.y) * fh; if (bs < 0.0 || abs(f.x - 0.5) > UV2.x * 0.5 + 0.02) bs = 1e3;
-	AO = mix(wall_open(CUSTOM0_v.z > 0.0 ? max(CUSTOM0_v.z - wp.y, 0.0) : 1e3, vec3(1e3, bs, 1e3), max(wp.y, 0.0), 1.0), 1.0, m); AO_LIGHT_AFFECT = 0.28;
+	AO = mix(wall_open(CUSTOM0_v.z > 0.0 ? max(CUSTOM0_v.z - wp.y, 0.0) : 1e3, vec3(1e3, bs, 1e3), max(wp.y, 0.0), 1.0), 1.0, m); AO_LIGHT_AFFECT = 0.28; ALBEDO *= mix(1.0, AO, 0.45);
 #endif
 	EMISSION = glow * m * (1.0 - occ) * (shop ? 48.0 : room_nits) * mix(0.05, 1.0, evening2);   // a lamp left on at noon was a white pane; night keeps the room
 	EMISSION = broken(EMISSION) ? vec3(0.0) : clamp(EMISSION, vec3(0.0), vec3(1500.0));
-	ROUGHNESS = mix(r, 0.012, glass);
-	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? GLASS_COATED : GLASS) * sky, glass);
+	ROUGHNESS = mix(r, mix(0.012, 0.14, far), glass);
+	SPECULAR = mix(mix(0.22, 0.62, wall_sheen()), (tower ? GLASS_COATED : GLASS) * sky * lid, glass);
 	METALLIC = tower ? 0.25 * glass : 0.0;
 	vec3 view_hole = normalize((VIEW_MATRIX * vec4(hn, 0.0)).xyz);
 #if P992_LOD < 2
@@ -158,7 +166,7 @@ void fragment() {
 #if P992_LOD == 0
 		vec2 e = wall_slope(wp, ppm, COLOR.a, pm, 0.7 * near) + joint.yz;
 #else
-		vec2 e = (pm.xy * 2.0 - 1.0) * 0.7 * near;
+		vec2 e = (pm.xy * 2.0 - 1.0) * vec2(-0.7, 0.7) * near;
 #endif
 		NORMAL = normalize(mix(lean(sm, VERTEX, wp, e), view_hole, m));
 	} else

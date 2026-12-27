@@ -48,12 +48,13 @@ func _materials() -> void:
 	var tex := func(n: String) -> Texture2D: return load(out.path_join("shared/%s.res" % n))
 	var noise: Texture2D = tex.call("noise_a")
 	var im := Image.load_from_file(src.path_join("signs.png")); im.convert(Image.FORMAT_RG8); im.generate_mipmaps(); im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_GENERIC); var signs := ImageTexture.create_from_image(im); _keep(signs, "t_signs")
-	var defs := {"stucco": ["stucco", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n"), "g_t": tex.call("grime_a")}], "window": ["window", {}],
+	var skins: Texture2DArray = load(out.path_join("shared/walls_p.res"))
+	var defs := {"stucco": ["stucco", {"p_t": skins, "g_t": tex.call("grime_a")}], "window": ["window", {}],
 		"metal": ["solid", {"rough": 0.5, "metal": 0.0}], "chrome": ["solid", {"rough": 0.2, "metal": 1.0, "dirt": 0.1}], "solid_matt": ["solid", {"rough": 0.85, "metal": 0.0}],
 		"roofing": ["solid", {"rough": 0.95, "metal": 0.0, "dirt": 0.9}], "terrazzo": ["terrazzo", {}], "cloth": ["cloth", {}], "leaf": ["leaf", {}],
 		"neon": ["neon", {"sign_t": signs, "v_scale": 8192.0 / float(im.get_height())}], "tube": ["tube", {}], "bulb": ["bulb", {}], "glow": ["glow", {}], "lamp": ["lamp", {}], "shade": ["shade", {}],
-		"tower_face": ["tower_face", {}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}],
-		"coast": ["coast", {"a_t": tex.call("plaster_a"), "n_t": tex.call("plaster_n")}], "vitrine": ["vitrine", {}], "rail": ["rail", {}]}      # Mid-Beach (fx/coast.py)
+		"tower_face": ["tower_face", {"p_t": skins}], "tower_rail": ["tower_rail", {}], "tower_solid": ["tower_solid", {"p_t": skins}],
+		"coast": ["coast", {"p_t": skins}], "vitrine": ["vitrine", {}], "rail": ["rail", {}]}      # Mid-Beach (fx/coast.py)
 	if FileAccess.file_exists(src.path_join("tower_rows.bin")):      # downtown's kinds of walls: 8 texels a row, 8 rows side by side (places/tower.py)
 		var rb := FileAccess.get_file_as_bytes(src.path_join("tower_rows.bin")); var rt := ImageTexture.create_from_image(Image.create_from_data(64, rb.size() / 1024, false, Image.FORMAT_RGBAF, rb)); _keep(rt, "t_tower_rows"); defs["tower_face"][1]["row_t"] = rt
 	for n: String in defs:

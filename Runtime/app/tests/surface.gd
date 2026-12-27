@@ -14,4 +14,9 @@ func _go() -> void:
 		ok(f.get_file() + ": near panes are not cut for low rays", not RegEx.create_from_string("[^_\\w]mirror\\(").search(_text(f + ".gdshader")))
 	var g := RegEx.create_from_string("GLASS = ([0-9.]+)").search(_text("worldgen/godot/shaders/roomfn.inc")); var f0 := 0.16 * pow(float(g.get_string(1)), 2.0) if g else 0.0
 	ok("a pane mirrors 8 to 13 % head on", f0 >= 0.08 and f0 <= 0.13, str(f0))
+	# job real: shade that needs no pass of its own, one paint a house, grids that melt into their mean before they flicker
+	ok("walls carry their shade in the colour", "ALBEDO = c * mix(1.0, open" in _text("worldgen/godot/shaders/wall.gdshader") and "ALBEDO *= mix(1.0, AO" in _text("worldgen/godot/shaders/facade.gdshader"))
+	ok("wall and window wall of a house wear the same paint", "house_paint(COLOR.rgb, wall_house())" in _text("worldgen/godot/shaders/wall.gdshader") and "house_paint(COLOR.rgb, wall_house())" in _text("worldgen/godot/shaders/facade.gdshader"))
+	for f in ["facades/godot/shaders/tower_face", "facades/godot/shaders/tower_solid", "facades/godot/shaders/tower_rail"]:
+		ok(f.get_file() + ": lines of under three pixels are their mean", "smoothstep(0.3, 0.7, w)" in _text(f + ".gdshader") and not "smoothstep(0.5, 1.2, w)" in _text(f + ".gdshader"))
 	print("P992 surface: ", n, " checks, ", bad, " failed"); quit(1 if bad else 0)

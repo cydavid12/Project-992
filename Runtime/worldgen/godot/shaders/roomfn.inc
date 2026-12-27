@@ -139,6 +139,9 @@ vec3 behind(vec2 p, vec3 d, vec3 R, float w0, float w1, vec3 at, vec3 T, float s
 		day = mix(near_day, day, small); lit = mix(near_lit, lit, small);
 	}
 #endif
+#if P992_LOD >= 1
+	{ float f = smoothstep(0.18, 0.55, px); on = mix(on, 0.30, f); cloth = mix(cloth, vec3(0.62, 0.59, 0.53), f); }      // a window under a few pixels: the mean of curtains. One pale or dark dot a window was the printed grain of far towers
+#endif
 	// cloth: lit from behind it glows round the lamp; by day it is the brightest thing in the window
 	vec2 l2 = q - lamp.xy; float round_ = office ? 0.9 : 0.35 + 1.0 / (1.0 + 0.9 * dot(l2, l2));
 	vec3 through_cloth = L * cloth * stripe * round_ * mix(0.62, 0.20, dense) * (1.0 - 0.45 * shade);

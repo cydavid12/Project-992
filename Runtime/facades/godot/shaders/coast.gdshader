@@ -1,10 +1,9 @@
 // Painted render of Collins Avenue, Indian Creek Drive and 41st Street (fx/coast.py). Same attributes as stucco.gdshader: COLOR = paint with the baked shade of slabs above
 // (alpha < 0.9: rust in the streaks), UV = metres along and up the wall, UV2.x = metres below the nearest ledge, UV2.y = metres above the wall's foot.
-// Texture reads: 2 far, 5 within about 30 m (stucco: 12 everywhere).
+// Texture reads: 3 far, 4 within about 30 m.
 shader_type spatial;
 global uniform float p992_night; global uniform float p992_wetness;
-uniform sampler2D a_t : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D n_t : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray p_t : filter_linear_mipmap_anisotropic, repeat_enable;      // the scans of the ordinary houses (worldgen, shared/walls_p.res): rg slope, b brightness, a roughness in one reading. 0 fine stucco, 1 rough stucco, 2 trowelled, 3 scratched, 6 cast concrete
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 instance uniform vec4 flood : instance_index(0) = vec4(0.0);                      // colour of the light washing the front at night, alpha = strength
 instance uniform vec4 flood_geo : instance_index(1) = vec4(3.6, 3.2, 5.0, 0.0);   // height of the first floor, spacing of the lamps, reach, seed of the house
@@ -28,21 +27,20 @@ void fragment() {
 	// streaks under everything that sheds water, longest where the noise is densest; rust under metal
 	float rust = step(COLOR.a, 0.9);
 	float reach = exp(-drip / (0.18 + 1.5 * sn.b * sn.b)); float st = smoothstep(0.5, 0.78, sn.g) * reach + smoothstep(0.62, 0.8, sn.r) * reach * 0.6 + 0.3 * exp(-drip / 0.06);
-	c = mix(c, c * mix(vec3(0.47, 0.44, 0.38), vec3(0.62, 0.34, 0.16), rust), clamp(st * (0.35 + 0.6 * age + 0.4 * rust), 0.0, 0.8) * vert);
+	c = mix(c, c * mix(vec3(0.47, 0.44, 0.38), vec3(0.62, 0.34, 0.16), rust), clamp(st * (0.35 + 0.6 * age + 0.4 * rust) * (0.12 + 1.15 * smoothstep(0.40, 0.62, nz.g)), 0.0, 0.8) * vert);      // in places, not a comb under every edge
 	// foot: splashed dirt and a thin green damp line, uneven
 	float ft = exp(-max(foot, 0.0) * (3.6 - 2.2 * nz.b)) * vert; c = mix(c, c * vec3(0.52, 0.51, 0.43), ft * (0.35 + 0.5 * age));
 	float topd = smoothstep(0.5, 0.9, up); c = mix(c, c * vec3(0.50, 0.49, 0.45) * (0.8 + 0.5 * nz.b), topd * 0.75);
-	float rough = 0.80 + 0.12 * nz.b - rect * 0.12; vec3 nm = vec3(0.5, 0.5, 1.0); float dep = 0.0;
+	float rough = 0.80 + 0.12 * nz.b - rect * 0.12; vec4 pm = texture(p_t, vec3(m * 0.55 + o, floor(fract(seed * 5.3) * 3.99))); vec3 nm = vec3(pm.xy, 1.0); float dep = 0.7;
+	c *= pm.b * pm.b * 2.5; rough += pm.a - 0.82;      // the mipmaps let the grain go, not a distance: it was gone 25 m off
 	if (near > 0.0) {      // grain, trowel waves, knocked edges: only where a pixel can show them
-		vec2 q = m * 0.55 + o; vec3 tx = textureGrad(a_t, q, gx * 0.55, gy * 0.55).rgb; nm = textureGrad(n_t, q, gx * 0.55, gy * 0.55).rgb;
 		vec4 f = textureGrad(noise_t, m * 0.61 + o, gx * 0.61, gy * 0.61);
-		c *= mix(vec3(1.0), clamp(tx / 0.40, 0.6, 1.3), 0.4 * near);
 		float edge = max(exp(-drip / 0.05), smoothstep(0.35, 0.0, foot) * 0.8); float chip = smoothstep(0.66, 0.70, f.r * 0.7 + f.a * 0.3 + edge * 0.10 - 0.05) * clamp(edge * 1.3, 0.0, 1.0) * age * near;
-		c = mix(c, vec3(0.40, 0.375, 0.33) * (0.8 + 0.4 * f.g), chip); rough = mix(rough, 0.96, chip); dep = near * (0.45 + 0.9 * chip); rough += (f.b - 0.5) * 0.12 * near;
+		c = mix(c, vec3(0.40, 0.375, 0.33) * (0.8 + 0.4 * f.g), chip); rough = mix(rough, 0.96, chip); dep = 0.7 + 0.5 * near * chip; rough += (f.b - 0.5) * 0.12 * near;
 	}
-	float ao = mix(0.62, 1.0, smoothstep(0.0, 0.35, drip));
+	float ao = (1.0 - 0.42 * exp(-max(drip, 0.0) * 5.0) - 0.12 * exp(-max(drip, 0.0) * 0.9)) * (1.0 - vert * (0.36 * exp(-max(foot, 0.0) * 3.2) + 0.12 * exp(-max(foot, 0.0) * 0.55)));
 	float wet = p992_wetness * (0.35 + 0.65 * max(topd, exp(-max(foot, 0.0) * 1.5))); c *= mix(1.0, 0.62, wet); rough = mix(rough, 0.42, wet * 0.8);
-	ALBEDO = c * mix(1.0, ao, 0.4); AO = ao; AO_LIGHT_AFFECT = 0.25; ROUGHNESS = clamp(rough, 0.3, 1.0); SPECULAR = 0.35;
+	ALBEDO = c * mix(1.0, ao, 0.5); AO = ao; AO_LIGHT_AFFECT = 0.25; ROUGHNESS = clamp(rough, 0.3, 1.0); SPECULAR = 0.35;
 	NORMAL_MAP = nm; NORMAL_MAP_DEPTH = dep;
 	// night: soft light from the lit ground floor, and for hotels a wash from lamps standing at the first floor
 	float dh = lp.y - flood_geo.x, face = smoothstep(0.1, 0.7, ln.z) + smoothstep(-0.3, -0.8, up) * 0.7; vec3 e = vec3(0.0);

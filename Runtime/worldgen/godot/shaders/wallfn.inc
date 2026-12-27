@@ -49,7 +49,13 @@ vec3 wall_joint(vec2 p, float px) {
 	vec2 k = (1.0 - smoothstep(vec2(HALF), vec2(HALF + soft), abs(q))) * (HALF / soft + 0.15);
 	return vec3(clamp(max(k.x, k.y), 0.0, 1.0), clamp(sign(q) * k, -1.0, 1.0) * 0.55) * (1.0 - smoothstep(0.05, 0.10, px));
 }
-// m: the surface at this place (wall_read). px: metres per pixel. edge: metres to the house corner, metres below a sill, metres to a downpipe. 1e4 means the mesh did not say.
+// Colour of a house, called in the vertex: this coast paints white houses cream, sand, peach, aqua or grey as often as white. Every level, wall and window wall, finds the same one. Costs a pixel nothing.
+vec3 house_paint(vec3 c, float house) {
+	const vec3 PAINT[7] = vec3[](vec3(1.0, 0.94, 0.82), vec3(0.93, 0.86, 0.75), vec3(1.0, 0.86, 0.75), vec3(0.83, 0.90, 0.87), vec3(0.80, 0.80, 0.79), vec3(0.97, 0.86, 0.84), vec3(1.0, 0.92, 0.68));
+	float h = hash(vec2(house, 41.7)), lo = min(c.r, min(c.g, c.b)); vec3 t = h < 0.42 ? vec3(mix(0.90, 1.02, h / 0.42)) : PAINT[int((h - 0.42) / 0.58 * 6.99)];
+	return c * mix(vec3(1.0), t, smoothstep(0.38, 0.62, lo));
+}
+// m: the surface at this place (wall_read). px: metres per pixel. edge: metres to the house corner, metres below a sill, free. 1e4 means the mesh did not say.
 // What goes into r is read again in the engine's pre-pass (normals and roughness), what goes only into c is not: water marks stay out of r.
 void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float base, vec4 col, vec3 edge, out vec3 c, out float r) {
 	float worn = wall_look.z, leak = wall_look.w, vary = wall_vary(), house = wall_house();
@@ -60,13 +66,13 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 	// paint: sun and salt take the colour out of it, more towards the top, in broad uneven fields; blotches of dust
 	float grey = dot(t, vec3(0.3, 0.55, 0.15)), pale = worn * (0.10 + 0.30 * dirt.g) * (base != 0.0 ? mix(0.55, 1.0, smoothstep(0.0, 9.0, foot)) : 0.8);
 	t = mix(t, vec3(grey) * 1.03 + 0.012, pale);
-	t *= 1.0 + (dirt.g - 0.5) * (0.06 + 0.13 * worn) + (dirt.a - 0.5) * 0.05;
+	t *= 1.0 + (dirt.g - 0.5) * (0.06 + 0.13 * worn) + (dirt.a - 0.5) * 0.12;
 	t *= mix(vec3(1.0), vec3(0.79, 0.765, 0.71), clamp((dirt.r - 0.45) * 2.4, 0.0, 1.0) * (0.12 + 0.85 * worn));
 	// water: only where a ledge sheds it. Below a sill the marks are short, below the coping (0.3 m of it are mouldings) long
-	float drop = edge.y < 2.2 ? edge.y / 2.2 : (top > 0.01 ? max(dtop - 0.30, 0.0) / 6.0 : 1.0), wet = 0.0;
+	float drop = edge.y < 2.2 ? edge.y / 2.2 : (top > 0.01 ? max(dtop - 0.30, 0.0) / (2.2 + 7.0 * dirt.b) : 1.0), wet = 0.0;
 	if (drop < 1.0 && leak > 0.02 && vert > 0.5) {
 		vec2 run = textureLod(run_t, vec2(p.x / 12.0 + house * 0.173, 0.002 + drop * 0.99), log2(max(px * 170.0, 1.0))).rg;
-		wet = clamp(run.r * (0.35 + 1.9 * leak) * (edge.y < 2.2 ? 0.75 : 1.0), 0.0, 0.88);
+		wet = clamp(run.r * (0.35 + 1.9 * leak) * (0.10 + 1.25 * smoothstep(0.42, 0.62, dirt.g)), 0.0, 0.80);      // in places, not a comb along the whole edge
 		t *= mix(vec3(1.0), vec3(0.36, 0.345, 0.30), wet);
 		t *= mix(vec3(1.0), vec3(0.72, 0.43, 0.24), clamp(run.g * leak * 1.5, 0.0, 0.7));
 	}
@@ -78,18 +84,15 @@ void wall_colour(vec2 p, float px, vec4 m, vec3 wn, vec3 wp, float top, float ba
 	}
 	t *= 1.0 - 0.45 * worn * max(wn.y, 0.0) * smoothstep(0.25, 0.8, dirt.a);
 	if (edge.x < 2.0) t *= 1.0 - clamp(exp(-edge.x * 5.0) * vert * worn * (0.1 + 0.5 * dirt.b), 0.0, 0.4);
-	if (edge.z < 0.28) {
-		float band = exp(-edge.z * edge.z / 0.0022) * vert * leak * (1.0 - smoothstep(0.035, 0.10, px));
-		t *= mix(vec3(1.0), vec3(0.46, 0.43, 0.38), clamp(band * 0.8, 0.0, 0.5));   // the drip under a downpipe; gone once it is thinner than a pixel
-	}
-	c = m.b * m.b * 2.5 * t;
+	float grain = m.b * m.b * 2.5; c = (grain + (grain - 1.0) * 0.15) * t;
 	c *= mix(1.0, 0.90, smoothstep(0.50, 0.95, max(col.r, max(col.g, col.b))));      // white paint is 0.75 to 0.8, not 1: the tone curve needs room for the grain
 	// gloss is never even: rubbed, washed and dusty fields of a hand's breadth to metres
 	r = clamp(m.a + 0.34 * (dirt.a - 0.5) + 0.22 * (dirt.g - 0.5) + 0.10 * sp * worn + vary * ((hash(vec2(house, 3.1)) - 0.5) * 0.20 - wall_sheen() * 0.16), 0.30, 1.0);
 }
 // Plaster is never flat: waves of a few millimetres, which only raking light shows. The slope adds to that of the grain, so both need one tangent frame. Grain scale is per house; the tangent stays in metres.
 vec2 wall_slope(vec2 p, float px, float age, vec4 m, float grain) {
-	vec2 e = (m.xy * 2.0 - 1.0) * grain; float k = (1.0 - smoothstep(0.08, 0.30, px)) * (1.0 + 0.9 * age);
+	vec2 e = (m.xy * 2.0 - 1.0) * vec2(-grain, grain);      // lean() turns with the sign of the picture: across, the scans were lit from the wrong side
+	 float k = (1.0 - smoothstep(0.08, 0.30, px)) * (1.0 + 0.9 * age);
 	if (k > 0.01) e += clamp((textureLod(wave_t, p / 5.3 + wall_house() * 0.29, log2(max(px * 48.3, 1.0))).rg - 0.5) * k * 0.15, -0.16, 0.16);
 	return e;
 }
