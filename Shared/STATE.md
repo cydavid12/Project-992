@@ -851,3 +851,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 
 ### 27 Dec 2026, 03:30 UTC
 - The owner says Round 6 is running on the Mac (main eefa71e). Its last push e2f5c24 was still Round 5: crash test there not passed because the window was not drawn (locked screen likely), no crash seen; its repair of `--km` after a gap is taken into fin/next (8611d0a).
+
+### 27 Dec 2026, 03:40 UTC: USAGE RULE of the owner
+- "will it be done tmr night if so try to save usage and get it done peak quality": target evening of 27 December (about 01:00 UTC on the 28th), no new workers unless a fault needs one, ONE full build here for Round 7, hand-ins until 09:00 UTC (greens, lanes, events earlier). Six workers run: surface, design, lanes, greens, downtown, events.
