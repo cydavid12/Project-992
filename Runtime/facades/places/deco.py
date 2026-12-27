@@ -4,8 +4,9 @@ Every building is one dictionary of choices (places/<slug>.py); sizes come from 
 import math
 import numpy as np
 from fx.mesh import lin, mixc
-from fx.parts import Front, coping, roof, railing, rnd, dark, CHROME
+from fx.parts import Front, coping, roof, railing, rnd, dark, service, CHROME
 from fx import street as st, neon as nn
+from .mimo import rear
 
 
 def deco_hotel(S, P):
@@ -126,7 +127,8 @@ def deco_hotel(S, P):
                 c = front_end + sgn * (4.6 + j * (L - 6.0) / max(k - 1, 1)); F.win(c - 0.6, c + 0.6, h + sill + 0.05, h + sill + wh - 0.05, cols=2, bars=1, ac=r.random() < 0.45, simple=abs(c - front_end) > 12.0)
         F.pipe(front_end + sgn * 3.5, 0.0, par - 0.2); F.pipe(front_end + sgn * (L * 0.6), 0.0, par - 0.2)
         F.pipe(front_end + sgn * 3.75, 0.4, top + 0.3, 0.012, lin("#2a2a2a"))
-        for j in range(2): c = front_end + sgn * (6 + j * 9.0); F.win(c - 0.5, c + 0.5, 1.4, 2.5, cols=2, bars=1, kind=1.0, simple=j > 0)
+        service(F, *sorted((front_end + sgn * 4.0, front_end + sgn * (L - 0.6))), g, (S.key, sgn))
+    rear(F, S, r, n, g, fh)
     def paint(s, h):
         if h < 0.42: return plinth
         if 0 <= s <= W and h > g:

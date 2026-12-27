@@ -31,6 +31,16 @@ def off_the_road(fp, c, t, n, u0, u1, v0, v1):
     return tuple(q)
 
 
+SEEN = {}
+
+
+def seen_sides(i):
+    """{side: [share, ...]} of a house by the committed list of what the drive sees."""
+    if not SEEN:
+        f = os.path.join(ROOT, "Runtime/worldgen/seen_miami.json"); SEEN.update(json.load(open(f))["houses"] if os.path.exists(f) else {"": {}})
+    return SEEN.get(i, {})
+
+
 class Site:
     """One building's place: local frame on its front wall (x along the front, z out to the street), sizes from the map."""
     def __init__(self, b, street, spec, signs):
@@ -43,6 +53,7 @@ class Site:
         u = (fp - c) @ t; v = (fp - c) @ n
         u0, u1, v0, v1 = u.min(), u.max(), v.min(), v.max()
         if getattr(spec.get("make"), "__module__", "") != "fx.coast": u0, u1, v0, v1 = off_the_road(fp, c, t, n, u0, u1, v0, v1)      # that kit follows the true outline
+        q = seen_sides(b["id"]); rear = [i for i, a in enumerate(fp) if (lambda e: np.array([e[1], -e[0]]) @ n < -0.7 * np.hypot(*e))(fp[(i + 1) % len(fp)] - a)]; self.back = any(q.get(str(i), [0])[0] >= 60 for i in rear)      # the drive sees the rear wall
         self.W = float(u1 - u0); self.D = float(v1 - v0); self.set_back = float(spec.get("set_back", 0.0))
         o = c + t * u0 + n * (v1 - self.set_back)
         self.gap = float((street[k] - c) @ n - v1) + self.set_back     # wall to the middle of the road

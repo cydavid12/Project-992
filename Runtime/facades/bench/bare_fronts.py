@@ -2,7 +2,7 @@
 """bare.py for the houses that Runtime/facades builds (hotels, Collins, downtown towers): python3 Runtime/facades/bench/bare_fronts.py km0 km1 [--list 20] [--max 60] [--tris]
 Needs only cache/worldgen/miami/{buildings,network}.json of a city build (a link will do). The houses are really built by their kits; the same rule as bare.py is laid on every wall of 12 m and longer that the drive sees from
 nearer than 90 m: openings are windows, doors, shops, louvres, pierced blocks, painted walls. Upper volumes count as walls of their own.
-Bare metres = stretches of 6 m or more of a storey (3.6 m) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
+Bare metres = stretches of 6 m or more of a storey (3.6 m, one metre of parapet taken off) without an opening; a storey with less than a quarter of openings counts whole. --tris: triangles of the houses, levels 0 to 3 and near parts."""
 import collections, json, os, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); F = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(F)); sys.path[:0] = [F, HERE]
@@ -59,7 +59,7 @@ def measure(vols, Q, seen, way):
             if c.L < 12 or not sh or max(s[0] for s in sh) < 10: continue
             P = np.stack([c.p[:, 0], -c.p[:, 1]], 1); mid = np.array([np.interp(c.L * t, c.s, P[:, i]) for t in (0, .5, 1) for i in (0, 1)]).reshape(3, 2); d = np.linalg.norm(way[None] - mid[:, None], axis=2); i = int(np.argmin(d.min(0))); near = float(d.min())
             if near > 90: continue
-            n = max(1, int(round(H / 3.6))); cover = [[] for _ in range(n)]
+            n = max(1, int(round((H - 1.0) / 3.6))); cover = [[] for _ in range(n)]
             for k in range(len(c.l)):
                 a = P[k]; t = (P[k + 1] - a) / c.l[k]; nn = np.array([t[1], -t[0]]); d_ = (Q[:, :, :2] - a) @ nn; U = (Q[:, :, :2] - a) @ t; q = (abs(d_.mean(1)) < 2.4) & (np.ptp(d_, axis=1) < 1.0) & (U.max(1) > 0) & (U.min(1) < c.l[k]); V = Q[q][:, :, 2] - b["base"]
                 for u0, u1, y0, y1 in zip(U[q].min(1), U[q].max(1), V.min(1), V.max(1)):
@@ -67,6 +67,17 @@ def measure(vols, Q, seen, way):
                     for j in range(max(0, int((y0 + .3) / H * n)), min(n, int((y1 - .3) / H * n) + 1)): cover[j].append((c.s[k] + max(u0, 0), c.s[k] + min(u1, c.l[k])))
             out.append((c.ids, c.L, H, uncovered(cover, c.L), i, near, max(s[0] for s in sh)))
     return out
+
+
+def as_built(b, S, seen):
+    """A hotel of the older kits is a rectangle, not the map's outline: its four real walls, each with the shares of the outline's sides that look the same way."""
+    c, s = np.cos(S.yaw), np.sin(S.yaw); z = S.D - S.set_back; R = np.array([[S.origin[0] + x * c + y * s, -S.origin[2] + x * s - y * c] for x, y in ((0, -z), (0, 0), (S.W, 0), (S.W, -z))])
+    if np.sum(R[:, 0] * np.roll(R[:, 1], -1) - np.roll(R[:, 0], -1) * R[:, 1]) < 0: R = R[::-1]
+    n_ = lambda P: (lambda e: np.stack([e[:, 1], -e[:, 0]], 1) / np.maximum(np.hypot(*e.T), 1e-9)[:, None])(np.roll(P, -1, 0) - P); fp = np.asarray(b["footprint"], float)[:, :2]; fp = fp[:-1] if np.allclose(fp[0], fp[-1]) else fp; e = seen.get(b["id"], {}); N = n_(fp); out = {}
+    for k, m in enumerate(n_(R)):
+        q = [e[str(i)] for i in range(len(fp)) if str(i) in e and N[i] @ m > .7]
+        if q: out[str(k)] = [max(v[0] for v in q)]
+    return {**b, "footprint": R.tolist(), "top": b["base"] + S.H}, out
 
 
 def specs(B, links):
@@ -93,7 +104,9 @@ def main():
             if "--tris" in a: g = [site.m.collect(0, False)] + build.levels(site, q)[1:] + [site.m.collect(0, True)]; tris += [sum(len(v[5]) for v in x.values()) for x in g]
             vols = [b] + (q["parts"] if "b" in q else q["upper"] if "upper" in q else [])
             f = q.get("family") or q.get("base", q["make"].__name__) + "/" + q.get("face", "")
-            for r, l, H, x, at, near, share in measure(vols, openings(site.m, site.origin, site.yaw), seen, way):
+            look = seen
+            if "b" not in q and "upper" not in q: v, e = as_built(b, site, seen); vols, look = [v], {i: e}
+            for r, l, H, x, at, near, share in measure(vols, openings(site.m, site.origin, site.yaw), look, way):
                 at += int(k0 * 200); wall[at // 200] += l; km[at // 200] += x; fam[f] += x
                 if x > 0: rows.append((x * min(1, share / 1000), x, l, H, at / 200, near, i[:8], r, f, share))
     for j in range(int(k0), int(np.ceil(k1))): print("km %2d  long walls %5.0f m   bare %5.0f m" % (j, wall[j], km[j]))

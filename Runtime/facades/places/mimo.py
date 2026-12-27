@@ -4,7 +4,7 @@ One dictionary of choices per building; sizes come from the map. The same two fa
 import math
 import numpy as np
 from fx.mesh import lin, mixc
-from fx.parts import Front, coping, roof, railing, rnd, dark, CHROME
+from fx.parts import Front, coping, roof, railing, rnd, dark, service, CHROME
 from fx import street as st, neon as nn
 
 SHOPS = ["SUNDRIES", "BEACH MARKET", "OPTICA", "SWIMWEAR", "CIGARS", "GELATO", "PHARMACY", "BIKES", "SURF SHOP", "LIQUOR", "SOUVENIRS", "TAQUERIA", "LAUNDRY", "BARBER", "BAKERY", "SHOES"]
@@ -14,15 +14,30 @@ ALU = lin("#bfc3c6")
 
 def _sides(F, S, P, r, n, g, fh, par, top):
     """Plain side walls: rows of simple windows, pipes."""
-    e = F.plan.edges; per = F.plan.per
+    e = F.plan.edges; per = F.plan.per; S.fields = []
     for (ea_, eb_), sgn in ((e[1], 1), ((e[3][0] - per, e[3][1] - per), -1)):
         if sgn > 0 and P.get("side_front"): continue
-        L = eb_ - ea_; fe = ea_ if sgn > 0 else eb_; k = max(2, int((L - 4.0) / 4.2))
-        for i in range(1, n):
-            h = g + fh * (i - 1)
-            for j in range(k):
-                c = fe + sgn * (3.2 + j * (L - 5.0) / max(k - 1, 1)); F.win(c - 0.7, c + 0.7, h + 0.95, h + 2.2, cols=2, bars=0, ac=r.random() < 0.3, simple=j > 2)
-        F.pipe(fe + sgn * 2.0, 0.0, par - 0.2)
+        L = eb_ - ea_; fe = ea_ if sgn > 0 else eb_; k = max(2, int((L - 4.0) / 4.2)); tall = n >= 5 and L > 12; ww = 1.1 if tall else 0.7
+        for j in range(k):
+            c = fe + sgn * (3.2 + j * (L - 5.4) / max(k - 1, 1))
+            for i in range(1, n): h = g + fh * (i - 1); F.win(c - ww, c + ww, h + 0.95, h + 2.25, cols=2, bars=0, ac=r.random() < 0.25, simple=j > 2)
+            if tall and j % 2 == 0: S.fields.append((c - ww - 0.12, c + ww + 0.12)); F.cs += [c - ww - 0.12, c + ww + 0.12]
+        if tall:      # floor slabs show as thin ledges round the side
+            m = F.m; keep = m.lod
+            for i in range(1, n): m.lod = (0, 2); m.slab(F.plan, "stucco", ea_ + 0.05, eb_ - 0.05, g + fh * i - 0.62, g + fh * i - 0.5, 0.0, 0.34, F.trim, "ft"); m.slab(F.plan, "stucco", ea_ + 0.05, eb_ - 0.05, g + fh * i - 0.62, g + fh * i - 0.5, 0.0, 0.34, dark(F.trim, 0.6), "b"); F.drips.append((ea_, eb_, g + fh * i - 0.62))
+            m.lod = keep
+        F.pipe(fe + sgn * 2.0, 0.0, par - 0.2); service(F, *sorted((fe + sgn * 2.4, fe + sgn * (L - 0.6))), g, (S.key, sgn))
+    rear(F, S, r, n, g, fh)
+
+
+def rear(F, S, r, n, g, fh):
+    """The back of the house, only where the drive sees it."""
+    if not getattr(S, "back", False): return
+    a, b = F.plan.edges[2]; b0 = (a + b) / 2; k = max(2, 2 * int(round((b - a - 1.2) / 8.0))); bw = (b - a - 1.2) / k
+    for i in range(1, n):
+        for j in range(k):
+            c = a + 0.6 + (j + 0.5) * bw; c -= F.plan.per if c > b0 else 0.0; F.win(c - 0.8, c + 0.8, g + fh * (i - 1) + 0.95, g + fh * (i - 1) + 2.2, cols=2, bars=0, ac=r.random() < 0.3, simple=True)
+    for u, v in ((a + 0.5, b0 - 0.1), (b0 + 0.1 - F.plan.per, b - 0.5 - F.plan.per)): service(F, u, v, g, (S.key, "rear"))
 
 
 def _finish(F, S, m, plan, W, g, par, top, paint, body, trim, r):
@@ -107,6 +122,7 @@ def mimo_slab(S, P):
         m.lod = (0, 3)
     def paint(s, h):
         if h < 0.38: return lin("#4a4a48")
+        if h > g and any(a < s < b for a, b in getattr(S, "fields", ())): return acc2
         if px0 <= s <= px1 and h > g - 1.2: return acc
         if ((face == "ribbon" and bx0 <= s <= bx1) or (side and side[0] <= s <= side[1])) and h > g:
             if (h - g) % fh < 0.95: return acc2

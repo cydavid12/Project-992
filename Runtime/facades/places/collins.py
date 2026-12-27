@@ -80,6 +80,13 @@ def style(b, street, H, W, area, r, names, flats, shops):
             if q < 0.34 and s["face"] != "curtain": s.update(pylon=r.uniform(2.6, 3.8), pylon_over=r.uniform(1.6, 3.6), pylon_left=r.random() < 0.5, pier=max(s["pier"], 0.9))
             elif q < 0.62: s.update(roof_sign=True, roof_cap=min(1.5, 0.9 + H / 60))
             if r.random() < 0.5: s.update(flood_power=r.uniform(0.25, 0.6), flood=r.choice(["#ffe2ba", "#ffe2ba", "#ff9fb8", "#8fd8ff", "#ffc27a"]), flood_step=s["bay"] * 2)
+    q = random.Random(zlib.crc32((b["id"] + "mimo").encode()))      # a stream of its own: what was drawn above stays as it was
+    if s["base"] in ("lobby", "garage"):
+        s["canopy_shape"] = q.choice(["flat", "folded", "arch", "arch", "wing", "wing"])
+        if H > 24 and q.random() < 0.42:      # the glass condominiums since 2000 between the old hotels
+            s.update(face="balcony", glassy=True, rail="glass", bay=q.uniform(4.4, 5.6), pier=0.0, fins=q.choice([2, 3, 4]), slab_out=q.uniform(0.35, 0.6), depth=1.5, frame=q.choice(["#2b2d2f", "#3b4146"]), stone=q.choice(["#b9a88c", "#8f8a80", "#d8d2c4"]), wings="glass", **dict(zip(("body", "trim", "accent", "accent2"), ("#f1f1ee", "#f5f5f2", "#6d7a80", "#d9dcda")))); s.pop("pylon", None)
+        elif s["face"] in ("balcony", "cells", "ribbon") and q.random() < 0.6: s.update(stair=q.choice(["plain", "paint"]), pier=3.3)
+    elif s["base"] == "flats" or s["face"] == "punched": u = q.random(); s.update(tie=u < 0.42, course=0.42 <= u < 0.85, win_w=q.choice([1.7, 2.0, 2.4]), bay_side=q.uniform(3.4, 4.3))
     if s.get("crest") == "tower" and H > 6.5: s["tower_name"] = r.choice(["DRUGS", "SHOES", "CAFE", "MODAS", "BOOKS", "OPTICA", "LOUNGE", "BAKERY", "HOTEL", "CIGARS", "DELI", "FLORIST"]) if s["base"] == "shops" else r.choice(["APTS", "MOTEL", "INN", "ROOMS", "COURT"])
     s.update(make=coast, street=street, half_road=HALF.get(street, 6.5)); return s
 
