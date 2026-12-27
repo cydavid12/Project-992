@@ -9,7 +9,7 @@ const StartShow := preload("res://core/start_show.gd")
 const FirstPicture := preload("res://core/first_picture.gd")
 const DIR := "user://"
 const SETTLED := 600.0       # a start that ran this long was a good one
-const LONGEST := 900.0         # and even if the programs of core/warm.gd are
+const LONGEST := 360.0         # and even if the programs of core/warm.gd are
 var patience := 60.0           # seconds of drawing after which the picture opens even if shaders are still compiling
 var main: Node3D
 var settings := Settings.new()

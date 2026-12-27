@@ -2,8 +2,8 @@ extends "res://tests/events_play.gd"
 ## Every event and every car once, for core/programs.json: see tests/programs_list.gd. Takes the arguments of events_play.gd (--part=1/4, --only=...).
 ## Each event only until everything it brings has stood in the scene for some seconds.
 var P := Programs.new(); var found := {}; var _t := 0
-func frame() -> void:
-	super.frame(); _t += 1
+func frame(dt := STEP) -> void:
+	super.frame(dt); _t += 1
 	if _t % 8 == 0: P.of_tree(root, found)
 func one(id: String) -> void:
 	start(id, 0.5); var places := spots(id)

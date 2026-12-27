@@ -898,3 +898,6 @@ Windows reset at 03:40, 08:40, 13:40, 18:40, 23:40 UTC. Measured: about 15 sessi
 ### 27 Dec 2026, 09:05 UTC (fin/next)
 - Merged **lanes** part 4 (c12c359): cars in each other: day 14 pairs and dusk 84 before, now 0 in most parts, the rest over 100 m away; same car twice 0. Bursts over 100: 13 by day, 10 to 15 at night, 5 to 6 in the rush, 1 in rain; top 173. OPEN: one stand of 105 s in rain; a hop at km 0.00 at the very start in lap.gd; tiles at 180 km/h not seen.
 - build9 runs since 08:44 (tiles, materials, pack). Left: freeze, dusk.
+
+### 27 Dec 2026, 09:20 UTC (fin/next)
+- Merged **freeze** (af43baf): programs for the graphics chip built behind the still picture at the start (132 listed pairs, 2 to 5 minutes the first time, ESTIMATE; lead: at most 6 minutes, not 15); late programs in its test 287 to 16, not 0. After build9: `programs_list.gd -- files`, `-- drive`, `programs_events.gd` on the finished city. The Mac has to measure `ready after` at the first and second start, hitches, processor time. Off: P992_NO_WARM=1.
