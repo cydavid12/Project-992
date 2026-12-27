@@ -20,6 +20,9 @@ Machine: Apple M5, 16 GB, macOS 27.2.1, 222 GB free (START_HERE says M5 Pro; the
   - `P992 programs: 137 pairs of shader and mesh ready after 168 s`
   - `P992 run fps 27.5 over 300 s, km 12.74, 4254 MB, preset battery, scale 0.58, 0 long frames`
   - `P992 run fps 30.0 over 300 s, km 14.31, 4395 MB, preset battery, scale 0.58, 0 long frames`
+- **Step 3, things turning black: not seen.** Two drives in the test window (`--resolution 2560x1664 --preset=balanced`, clear), a picture every 15 s, 40 in all, looked at in small size: km 0.7 to 1.65 by day (10:30), km 9.0 to 11.4 from 17:30 to 17:35. No black surface, black tree or black block, so no picture is kept. Not covered: the minutes after 17:35 (the street lamps were not on yet), rain, night, the installed app itself. The drive by day got only 0.95 km far (two long red lights).
+- **Step 4, `--msaa=2`** (scale 0.67, frame ms without / with): ocean-day 38.7 / 42.9, Brickell 39.8 / 42.1. **Both are much slower than this morning without it (26.6 and 27.5 in Round 7):** new code or a warm Mac, not looked into.
+- **Step 5:** the app runs since 14:02 with `-- --run`.
 
 ## Round 7, 27 December (stopped for Round 8)
 - **Step 1:** Round 6 closed, `origin/main` merged without a conflict.
