@@ -41,7 +41,7 @@ class Front:
 
     def floor(self, a, b, h):
         """The floor of a bay lies level with the pavement before it, as shops have it, though the house has one height for all: up to 1.6 m lower, or higher as long as a door still fits. Returns the height of the bay."""
-        z0 = self.H.z0; g = float(np.max(self.ground([a, (a + b) / 2, b], [.4 - self.rb] * 3))) + .03 if GROUND else z0; self.z = min(max(g, z0 - 1.6), z0 + max(0.0, min(.8, h - 2.9))); return h + z0 - self.z
+        z0 = self.H.z0; g = float(np.max(self.ground([a, (a + b) / 2, b], [.4 - self.rb] * 3))) + .03 if GROUND else z0; self.z = min(max(g, z0 - 1.6), z0 + max(0.0, min(.8, h - 2.9))); self.buried = g - self.z > .3; return h + z0 - self.z
 
     def clear(self, a, b, d):
         """Whether a thing d metres out between a and b stands off every road (with its 1.5 m) and off other houses. free() looks straight out only; a road that comes in at an angle is met at the end of a side."""
@@ -78,6 +78,7 @@ class Front:
     # ------------------------------------------------ bays: a..b clear between the piers, z heights above the foot, h height of the street storey
     def doorleaf(self, a, w, d, met, h=2.4, two=False):
         """Glass door in a steel frame, with its pull."""
+        if min(self.H.near[i] for i in self.c.ids) > 50: return
         K, c = self.K, self.c; K.m.lod = NEAR; z0 = self.z
         for x in (a, a + w): K.block(c, x - .035, x + .035, z0, z0 + h, d - .02, d + .07, met, "fe")
         K.block(c, a - .035, a + w + .035, z0 + h, z0 + h + .09, d - .02, d + .07, met, "fb"); K.m.lod = FINE
@@ -92,12 +93,12 @@ class Front:
         else:
             ga, gb = (da + w + .1, b) if left else (a, da - .1); self.pane(ga, gb, z0 + sill, z0 + hi, seed, max(1, round((gb - ga) / 1.6)), trade, d); self.pane(min(da - .16, da + w + .1) if left else da - .1, da + w + .1 if left else b, z0 + .02, z0 + hi, seed, 1, trade, d - .001, True)
             K.m.lod = NEAR; K.block(c, ga, gb, self.low, z0 + sill, d, d + .1, kind(st_ if q > .5 else col, STONE if q > .5 else PAINT), "fte"); self.doorleaf(da, w, d, fr, min(2.3, hi - .1)); self.stoop(da, da + w, d)
-        K.m.lod = NEAR; top = min(hi + .7, h); K.block(c, a, b, z0 + hi, z0 + top, d, d + .14, kind(col, METAL), "ftbe"); lum = sum(col[:3]); ink = lin("#f4f2ea") if lum < 1.0 else lin("#20242a"); lit = r.random() if lum < 1.0 else 1.0
+        K.m.lod = NEAR; top = min(hi + .7, h); K.block(c, a, b, z0 + hi, z0 + top, d, d + .14, kind(col, METAL), "fbt"); lum = sum(col[:3]); ink = lin("#f4f2ea") if lum < 1.0 else lin("#20242a"); lit = r.random() if lum < 1.0 else 1.0
         size = min(.5, (b - a) / max(len(name), 4) * 1.8); s = (a + b) / 2 if r.random() < .6 else a + (b - a) * .36; self.text(s, z0 + (hi + top) / 2, d + .15, name, min(size, (top - hi) * .7), lin("#ffedd0") if lit < .55 else ink, nn.ACRYLIC if lit < .55 else None, r.choice(["BebasNeue-Regular", "BebasNeue-Regular", "Oswald", "Pacifico-Regular"]))
         if h - top > .15: K.m.lod = NEAR; K.block(c, a, b, z0 + top, z0 + h, d - .01, d + .02, kind(st_, STONE), "f")
         out = min(self.free(a, b, 1.7), 1.6); u = r.random()
         if out > .8 and u < .42:      # canvas
-            z = z0 + hi + .02; cv = lin(r.choice(CANVAS)); drop = .75; p = c.at(np.array([a + .05, b - .05]), np.array([d + .16] * 2)); q_ = c.at(np.array([a + .05, b - .05]), np.array([out] * 2)); K.m.lod = NEAR; uv2 = (r.choice([0, 0, 1.6]), .8); n = 5
+            z = z0 + hi + .02; cv = lin(r.choice(CANVAS)); drop = .75; p = c.at(np.array([a + .05, b - .05]), np.array([d + .16] * 2)); q_ = c.at(np.array([a + .05, b - .05]), np.array([out] * 2)); K.m.lod = NEAR; uv2 = (r.choice([0, 0, 1.6]), .8); n = 3
             P = np.array([[(p[0] * (1 - t) + p[1] * t) * (1 - v) + (q_[0] * (1 - t) + q_[1] * t) * v for t in np.linspace(0, 1, n)] for v in (0, .5, 1)]); Y = np.array([[z - drop * v - .07 * math.sin(math.pi * v) for _ in range(n)] for v in (0, .5, 1)]); G = np.stack([P[..., 0], Y, P[..., 1]], -1); G = np.concatenate([G, G[-1:] - (0, .24, 0)]); C = np.tile(np.array(cv), (4, n, 1)); C[3, :, 3] = 0; UV = np.stack(np.meshgrid(np.linspace(a, b, n), [0, .5, 1, 1.2]), 2); K.m.grid("cloth", G, C, UV, uv2=uv2)
             for i in (0, 1): K.m.add("cloth", [(p[i][0], z, p[i][1]), (q_[i][0], z - drop, q_[i][1]), (p[i][0], z - drop, p[i][1])], [(c.t[0][0], 0, c.t[0][1])], [(0, 0), (0, 1), (0, 1)], [(0, 1, 2)], cv, [(0, 0)] * 3)
         elif out > .8 and u < .66:      # a thin roof of metal on two rods, lamps under it
@@ -150,7 +151,7 @@ class Front:
         if two: K.block(c, x + w / 2 - .012, x + w / 2 + .012, z0 + .02, z0 + 2.2, d + .13, d + .15, kind(lin("#1c1d1e"), METAL), "f")
         K.block(c, x + w * (.44 if two else .84), x + w * (.44 if two else .84) + .05, z0 + .95, z0 + 1.15, d + .14, d + .2, kind(lin("#c8ccd0"), BRIGHT), "fe"); K.block(c, x + w / 2 - .16, x + w / 2 + .16, z0 + 2.55, z0 + 2.72, d + .05, d + .2, kind(lin("#3a3c3d"), METAL), "ftbe"); self.lamps(x + w / 2 - .1, x + w / 2 + .1, d + .13, z0 + 2.54, 1, .07, .9)
         if b - x - w > 1.0:
-            for i in range(int(min((b - x - w - .5) / .42, 4))): y = x + w + .4 + i * .42; K.m.lod = FINE; K.block(c, y, y + .32, z0 + 1.1, z0 + 1.62, d + .05, d + .22, kind(lin("#a9aaa4"), METAL), "ftbe"); K.block(c, y + .13, y + .18, z0 + 1.62, z0 + h - .1, d + .05, d + .1, kind(lin("#8c8f8e"), METAL), "fe")
+            for i in range(int(min((b - x - w - .5) / .42, 2))): y = x + w + .4 + i * .42; K.m.lod = FINE; K.block(c, y, y + .32, z0 + 1.1, z0 + 1.62, d + .05, d + .22, kind(lin("#a9aaa4"), METAL), "ftbe"); K.block(c, y + .13, y + .18, z0 + 1.62, z0 + h - .1, d + .05, d + .1, kind(lin("#8c8f8e"), METAL), "fe")
         if h > 3.6: K.m.lod = NEAR; K.block(c, a + .4, b - .4, z0 + h - .95, z0 + h - .35, d + .05, d + .1, kind(lin("#8f9496"), LOUVRE), "f")
 
     def stonefield(self, a, b, h, r, st_, bw):
@@ -162,7 +163,7 @@ class Front:
     def stoop(self, a, b, d):
         """Where the pavement falls away under a door: a slab before it and steps down to the real ground, as far as they stay off the road."""
         z0 = self.z; g = float(np.min(self.ground([a, b], [d + 1.0, d + 1.0]))) if GROUND else 0.0; n = int(math.ceil((z0 - g - .06) / .17))
-        if n < 1: return
+        if n < 1 or z0 - g < .2: return
         K, c = self.K, self.c; n = min(n, 9); K.m.lod = NEAR; k = kind(lin("#a9a498"), STONE)
         for i in range(n):
             if i and not self.clear(a, b, d + .8 + .3 * i): break
@@ -237,9 +238,17 @@ def lowest(S, ring):
     return float(min(GROUND[0].H(np.stack([X[:, 0] + S.o[0], S.o[1] - X[:, 1]], 1)).min() - S.origin[1] - .25, -1.6))
 
 
+def highest(S, ring):
+    if not GROUND: return 0.0
+    P = np.asarray(ring, float); Q = np.roll(P, -1, 0); t = np.linspace(0, 1, 12, endpoint=False)[:, None, None]; X = (P * (1 - t) + Q * t).reshape(-1, 2); return float(GROUND[0].H(np.stack([X[:, 0] + S.o[0], S.o[1] - X[:, 1]], 1)).max() - S.origin[1])
+
+
 def foot(H, r0, P, S, wall):
     K = H.K; g = H.g; z0 = H.z0; fam = P["family"]; tower = H.top > 34 or bool(P.get("tower")); low = lowest(S, H.ring); r = rnd(S.id, "foot", round(H.z0, 1)); st_ = lin(r.choice(STONES)); fr = kind(lin(r.choice(["#2b2f33", "#8d9296", "#3b4146", "#5a5f62", "#6b5236"])), METAL); F = [.07, .085, .085]
     short = min(c.L for c in H.ch); rb = min(1.6 if tower else .5, short * .3) if g > 3.2 and len(H.ch) < 26 else 0.0; rb = 0.0 if rb < .25 or fam == "parking" else rb
+    from shapely.geometry import Polygon
+    hull = Polygon(H.ring); rb = min(rb, .5) if short < 5 or hull.area < .96 * hull.convex_hull.area else rb      # round narrow sides and inner corners one looked through a deep loggia at the backs of the next side
+    if rb and highest(S, H.ring) > z0 + g - 2.7: rb = 0.0      # beside a ramp the ground reaches up to the ceiling of the loggia
     dst = {id(c): min(H.near[i] for i in c.ids) for c in H.ch}; main_ = min((c for c in H.ch if c.L > 7 and H.level(c) is not None), key=lambda c: (dst[id(c)] // 6, -c.L), default=None); name = r.choice(HOUSE); seed = r.randrange(1, 250) / 255.0; bank = tower and fam in ("stone", "office") and r.random() < .45; mouth = tower or fam == "parking"
     home = not tower and g < 3.4 and P.get("b", {}).get("style") in ("apart", "house", "condo", "villa"); upper = r.choice(["glass", "glass", "stone", "louvre"]); garage = None
     if mouth: garage = min((c for c in H.ch if c is not main_ and c.L > 13 and H.level(c) is not None and dst[id(c)] < 120), key=lambda c: dst[id(c)], default=main_ if main_ is not None and main_.L > 34 else None)
@@ -283,6 +292,8 @@ def foot(H, r0, P, S, wall):
             if w_ == "flat": A.wall(i * bw, (i + 1) * bw, z0, z0 + h, flat, wall, lod=NEAR); K.m.lod = NEAR; K.block(c, (i + .22) * bw, (i + .78) * bw, z0 + .74, z0 + .84, d_, d_ + .1, kind(st_, PRECAST), "ftbe"); continue
             if b - a < .5: K.m.lod = NEAR; A.wall(i * bw, (i + 1) * bw, z0, z0 + h, blank, st_, lod=NEAR); continue
             h_ = A.floor(a, b, h)
+            if A.buried and w_ != "stone":      # beside a ramp the pavement stands so high that no door would clear it: plain stone
+                K.m.lod = NEAR; K.block(c, a, b, low, z0 + h, -rb - .01, -rb + .06, kind(st_, STONE), "fte"); continue
             if w_ == "shop" or w_ == "cafe": A.shop(a, b, h_, r, st_, fr, w_)
             elif w_ == "hall": A.hall(a, b, h_, r, st_, seed)
             elif w_ == "door": A.door(a, b, h_, r, st_, fr, seed, r.choice(BANK) if bank else name, tower)
